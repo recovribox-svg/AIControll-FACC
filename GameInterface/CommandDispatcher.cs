@@ -468,7 +468,53 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         private static void LogPathEndError(UnitEntityData unit, Exception ex)
         {
-            if (Main.VerboseOn) Main.Verbose($"[Dispatch] {unit.CharacterName}: reach check skipped: {ex.Message}");
+            // ★ v0.5.0 audit (HYG-01): retain the existing InReach fallback while reporting once per fight at normal
+            // level so a systematic geometry/navmesh exception is visible in playtest logs.
+            if (Tactics.CombatMemory.FirstThisFight("path-end-err|" + ex.GetType().Name))
+                Main.Log($"[Dispatch] {unit?.CharacterName}: reach check skipped ({ex.GetType().Name}: {ex.Message}); keeping existing fallback");
+            else if (Main.VerboseOn)
+                Main.Verbose($"[Dispatch] {unit?.CharacterName}: reach check skipped: {ex.Message}");
+        }
+
+        /// <summary>★ v0.5.0 audit (SAFE-01): true when a command (or the rider command it delegates) was issued by the player.</summary>
+        internal static bool IsPlayerCommand(UnitCommand command) =>
+            command != null && (command.CreatedByPlayer || (command.RiderCommand?.CreatedByPlayer ?? false));
+
+        /// <summary>★ v0.5.0 audit (SAFE-01): true when <paramref name="unit"/> or its mount has an unfinished player-issued command.</summary>
+        internal static bool HasPlayerCommand(UnitEntityData unit)
+        {
+            if (unit == null) return false;
+            try
+            {
+                if (HasActivePlayerCommand(unit.Commands)) return true;
+                var mount = unit.RiderPart?.SaddledUnit;
+                if (mount != null && HasActivePlayerCommand(mount.Commands)) return true;
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool HasActivePlayerCommand(UnitCommands commands)
+        {
+            if (commands == null || commands.Empty) return false;
+            var raw = commands.Raw;
+            if (raw != null)
+            {
+                for (int i = 0; i < raw.Length; i++)
+                {
+                    var cmd = raw[i];
+                    if (cmd != null && !cmd.IsFinished && IsPlayerCommand(cmd)) return true;
+                }
+            }
+            var queue = commands.Queue;
+            if (queue != null)
+            {
+                foreach (var cmd in queue)
+                {
+                    if (cmd != null && !cmd.IsFinished && IsPlayerCommand(cmd)) return true;
+                }
+            }
+            return false;
         }
 
         private static readonly Core.PathEndDiagnosticLog PathEndNotes = new Core.PathEndDiagnosticLog();
@@ -569,8 +615,15 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
             catch (Exception ex)
             {
-                Main.Verbose($"[Dispatch] {unit.CharacterName}: real-time " +
-                    (pathConstraint == null ? "path check skipped: " : "exit validation unavailable: ") + ex.Message);
+                // ★ v0.5.0 audit (HYG-01): retain the documented fallback for ordinary walks while reporting once per
+                // fight at normal level so systematic path-check exceptions are visible in playtest logs.
+                if (Tactics.CombatMemory.FirstThisFight("rt-walk-err|" + ex.GetType().Name))
+                    Main.Log($"[Dispatch] {unit.CharacterName}: real-time " +
+                        (pathConstraint == null ? "path check skipped" : "exit validation unavailable") +
+                        $" ({ex.GetType().Name}: {ex.Message})");
+                else
+                    Main.Verbose($"[Dispatch] {unit.CharacterName}: real-time " +
+                        (pathConstraint == null ? "path check skipped: " : "exit validation unavailable: ") + ex.Message);
                 if (diagnostics) LogWalkPath(unit, command, null, "path check exception: " + ex.GetType().Name,
                     false, false, pricedAttacks);
                 if (pathConstraint != null) { failure = "exit path validation unavailable: " + ex.GetType().Name; return true; }

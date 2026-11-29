@@ -485,6 +485,8 @@ namespace CompanionAI_Pathfinder.Tactics
             Fight++;
             TacticalEngine.ResetFactionObservations();
             TacticalEngine.ResetHeldStates();   // ★ v0.3.24
+            TacticalEngine.ClearCombatCaches(); // ★ v0.5.0 audit (HYG-01): drop retained entity/context caches at combat end
+            CombatMath.ClearCombatCaches();     // ★ v0.5.0 audit (HYG-01): drop routines, DamageContexts, ImmunityComponents, DeliveryWeapons
             CombatMath.ResetAfflictionSources(); // The fact-bearing on-hit readers cannot retain actors across fights.
             PendingCasts.Clear();
             RefusedWalks.Clear();
@@ -511,6 +513,27 @@ namespace CompanionAI_Pathfinder.Tactics
             _lastRound = int.MaxValue;
             _realTimeStart = -1d;
             AbilityProfile.ClearConditionCache();
+        }
+
+        /// <summary>
+        /// ★ v0.5.0 audit (SAFE-01, author decision #1): a player-issued command acted during <paramref name="unit"/>'s
+        /// turn-based turn; yield the rest of this turn to the player (never force-ending it) and resume next round.
+        /// </summary>
+        public static void YieldTurnToPlayer(UnitEntityData unit, UnitCommand command)
+        {
+            if (unit == null) return;
+            var memory = ForTurn(unit);
+            if (memory.YieldedToPlayer) return;
+            memory.YieldedToPlayer = true;
+            memory.Waiting = false;
+            Main.Log($"[TBController] {unit.CharacterName}: player command acted ({command?.GetType().Name ?? "order"}) - yielding rest of turn to player");
+        }
+
+        /// <summary>True when <paramref name="unit"/>'s current turn-based turn has been yielded to the player.</summary>
+        public static bool IsTurnYieldedToPlayer(UnitEntityData unit)
+        {
+            if (unit == null) return false;
+            return Turns.TryGetValue(unit.UniqueId, out var memory) && memory.Round == Round && memory.YieldedToPlayer;
         }
 
         public static string AbilityKey(AbilityData ability)
@@ -594,6 +617,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public float LastTick { get; set; }
         public UnityEngine.Vector3 LastPosition { get; set; }
         public bool Finished { get; set; }
+        /// <summary>★ v0.5.0 audit (SAFE-01, author decision #1): a player command acted this turn; yield until next round.</summary>
+        public bool YieldedToPlayer { get; set; }
         /// <summary>★ v0.3.14: orders given this turn to stand the unit up (TurnBasedController.StandUp).</summary>
         public int StandUpAttempts { get; set; }
         /// <summary>★ v0.3.14 (test5): "cannot act but can walk" was reported this turn.</summary>

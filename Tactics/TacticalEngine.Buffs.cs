@@ -1209,9 +1209,10 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 off.Caster = ally.Descriptor.Spellbooks.Any(b => b.CasterLevel > 0 && b.MaxSpellLevel >= 1);
                 // The enemy it would attack: the nearest one still fighting.
-                var enemy = ctx.Enemies.Where(e => !CombatMath.IsDisabled(e))
+                // ★ v0.5.0 audit (LOGIC-02): never benchmark weapon offence or Shifter's Fury against a dominated companion.
+                var enemy = ctx.Enemies.Where(e => !CombatMath.IsDisabled(e) && !ctx.TurnedAllies.Contains(e))
                                        .OrderBy(e => Vector3.Distance(e.Position, ally.Position)).FirstOrDefault()
-                            ?? ctx.Enemies.FirstOrDefault();
+                            ?? ctx.Enemies.FirstOrDefault(e => !ctx.TurnedAllies.Contains(e));
                 var recipientSettings = PureMagePolicy.SettingsFor(ally);
                 bool pureMage = PureMagePolicy.IsActive(recipientSettings);
                 bool weaponAllowed = !pureMage || (ally == ctx.Unit ? ctx.PureMageWeapon : PureMagePolicy.HasEnergyShot(ally));

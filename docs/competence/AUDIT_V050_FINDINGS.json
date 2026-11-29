@@ -33,7 +33,12 @@
     "summary": "Out-of-combat Soul Power loop drained 9 daily uses after Fight 8 (Log.txt:5266-5299): ReadSoulHarvest omits native AbilityTargetsAround LoS, untargetable, MechanicsDistance, and CanTargetFriends gates (plus an unparenthesized || operator precedence bug), and HarvestMayStart resets its retry cap whenever IsActed is true even when burn/overflow did not change.",
     "fix": "Use GameHelper.GetTargetsAround(unit.EyePosition, profile.AoERadius, checkLOS: true, includeDead: true) with native targetability/faction checks in ReadSoulHarvest, and track pre-cast (AcceptedBurn, OverflowRank, Units) in HarvestTry so zero-progress casts increment Tries and stop at HarvestMaxTries.",
     "effort": "S",
-    "verification": "ProfileAudit IL check on ReadSoulHarvest, unit test on HarvestProgressRules, and post-combat Dark Elementalist playtest."
+    "verification": "ProfileAudit IL check on ReadSoulHarvest, unit test on HarvestProgressRules, and post-combat Dark Elementalist playtest.",
+    "status": "fixed",
+    "verdict": "corrected",
+    "batch": 1,
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "LOGIC-02",
@@ -45,7 +50,12 @@
     "summary": "Dominated companions (ctx.TurnedAllies) are only filtered by SparesTurnedAlly at TacticalEngine.cs:525 after candidate generation, leaking into AddWeaponCandidates, AddMobilityCandidate, AddWeaponSetCandidate (Target == null bypasses SparesTurnedAlly), OffenceOf, and AddShifterFuryCandidates (observed in Log.txt:280-854).",
     "fix": "Skip ctx.TurnedAllies.Contains(enemy) at entry in AddWeaponCandidates, AddWeaponSetCandidate, OffenceOf, and AddShifterFuryCandidates, and add !SparesTurnedAlly(ctx, c) && !PolicyBlocks(ctx, c) to AddMobilityCandidate.",
     "effort": "S",
-    "verification": "ProfileAudit member-reference check on weapon-set/mode/buff candidate builders plus Fight 1 Dominate Person replay."
+    "verification": "ProfileAudit member-reference check on weapon-set/mode/buff candidate builders plus Fight 1 Dominate Person replay.",
+    "status": "fixed",
+    "verdict": "confirmed",
+    "batch": 1,
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "LOGIC-03",
@@ -93,7 +103,12 @@
     "summary": "Unlike TrapAvoidancePatch.cs:71, RealTimeController and TurnBasedController do not inspect UnitCommand.CreatedByPlayer: RT stuck/threat replans interrupt manual walks/casts after 2-3 s, and TB IsClearableLeftover interrupts unstarted manual orders after 1 s and spends remaining actions right after a manual action finishes.",
     "fix": "Check cmd.CreatedByPlayer in RealTimeController (never interrupt or replan over active player orders) and in TurnBasedController (exclude CreatedByPlayer from IsClearableLeftover and yield or wait cleanly per author policy).",
     "effort": "S",
-    "verification": "Pure PlayerOrderRules unit tests plus in-game RT manual doorway walk and TB manual move/cast playtest."
+    "verification": "Pure PlayerOrderRules unit tests plus in-game RT manual doorway walk and TB manual move/cast playtest.",
+    "status": "fixed",
+    "verdict": "confirmed",
+    "batch": 1,
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "SAFE-02",
@@ -105,7 +120,12 @@
     "summary": "Two turn-completion gaps in CompleteTurn: (1) if Wait hits 15 s COMMAND_MAX_WAIT while unit.Commands.IsRunning() stays true, and (2) if unit.Commands.Empty is true while mount.Commands holds an idle unstarted command, neither CompleteTurn branch fires and ForceToEnd() is never called.",
     "fix": "Interrupt non-cutscene rider/mount commands on COMMAND_MAX_WAIT in TurnBasedController.Wait, broaden CompleteTurn's idle-cleanup branch to cover mount.Commands, and add a post-Finished wall-clock interrupt backstop before ForceToEnd().",
     "effort": "S",
-    "verification": "Pure TurnCompletionRules unit tests covering all rider/mount/timeout states plus ProfileAudit IL check."
+    "verification": "Pure TurnCompletionRules unit tests covering all rider/mount/timeout states plus ProfileAudit IL check.",
+    "status": "fixed",
+    "verdict": "confirmed",
+    "batch": 1,
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "SAFE-03",
@@ -117,7 +137,12 @@
     "summary": "CommandDispatcher.RealTimeWalkRefused returns false immediately when unit.RiderPart != null (disabling AoE, AoO, and exit-path checks for all mounted RT units), ProcessPendingUnitsQueue drops conscious Diehard units via legacy unit.HPLeft <= 0, and PreBuffController.Tick lacks cutscene/dialog/pause guards.",
     "fix": "Evaluate RealTimeWalkRefused using unit.GetSaddledUnit() ?? unit instead of skipping RiderPart != null, replace unit.HPLeft <= 0 with !unit.Descriptor.State.IsConscious, and guard PreBuffController.Tick with RealTimeController.QuiverModeBlock().",
     "effort": "S",
-    "verification": "ProfileAudit check on RealTimeWalkRefused/ProcessPendingUnitsQueue plus mounted RT Grease/Blade Barrier playtest."
+    "verification": "ProfileAudit check on RealTimeWalkRefused/ProcessPendingUnitsQueue plus mounted RT Grease/Blade Barrier playtest.",
+    "status": "corrected",
+    "verdict": "corrected",
+    "batch": "1 (partial), 6",
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "MOD-01",
@@ -129,7 +154,12 @@
     "summary": "Main.Load runs HarmonyInstance.PatchAll(Assembly.GetExecutingAssembly()) in a single outer try/catch before the individually isolated manual combat patches, so any signature mismatch on optional PetItemsPatch, PlayerTogglePatch, or TrapAvoidancePatch aborts the entire mod.",
     "fix": "Patch each attribute-patched class individually via CreateClassProcessor(type).Patch() in its own try/catch, logging warnings and degrading only the affected optional feature if patching fails.",
     "effort": "S",
-    "verification": "ProfileAudit reflection check ensuring Main.Load does not call bulk HarmonyInstance.PatchAll(Assembly)."
+    "verification": "ProfileAudit reflection check ensuring Main.Load does not call bulk HarmonyInstance.PatchAll(Assembly).",
+    "status": "fixed",
+    "verdict": "confirmed",
+    "batch": 1,
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "MOD-02",
@@ -153,7 +183,12 @@
     "summary": "CombatMemory.ResetCombat and OnPartyCombatEnd do not clear CombatMath.ClearAttackCache(), DamageContexts, DeliveryWeapons, ReleaseAbilities, s_Strikes, or s_ChainDamage (retaining entity graphs across combat end/save unloads), and four catch blocks in CommandDispatcher, Spots, and HitChanceCalculator fail open on exceptions.",
     "fix": "Clear all static combat entity caches in CombatMemory.ResetCombat() and flip the four fail-open catch blocks to fail closed (OutOfReach / walk refused / cell blocked / 0f chance) with once-per-fight diagnostic logging.",
     "effort": "S",
-    "verification": "ProfileAudit check asserting ResetCombat invokes ClearAttackCache and static inspection of fail-closed catch blocks."
+    "verification": "ProfileAudit check asserting ResetCombat invokes ClearAttackCache and static inspection of fail-closed catch blocks.",
+    "status": "fixed",
+    "verdict": "corrected",
+    "batch": 1,
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "HYG-02",
@@ -213,7 +248,12 @@
     "summary": "UnusedState.Record keeps a positive Best score from an earlier decision while overwriting Reason on a later decision (e.g. 'InvisibilityBombItem best 127 (item on a summon)' at Log.txt:3501), and BuildContext never calls ObserveFaction(other, false, ctx.Unit) when a dominated ally returns to ctx.Allies (omitting '[Faction] arcan back' after L950 dispel).",
     "fix": "Preserve Reason = UnusedReason.Scored whenever Best > 0f across decisions (and rank companion reasons above ItemOnSummon when Best == 0f), and call ObserveFaction(other, false, ctx.Unit) in BuildContext's ally branch.",
     "effort": "S",
-    "verification": "Unit tests in UnusedStateTests.cs reproducing cross-decision Scored -> ItemOnSummon and Dominate dispel replay."
+    "verification": "Unit tests in UnusedStateTests.cs reproducing cross-decision Scored -> ItemOnSummon and Dominate dispel replay.",
+    "status": "fixed",
+    "verdict": "corrected",
+    "batch": 1,
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "TEST-01",
@@ -225,6 +265,11 @@
     "summary": "GameInterface/ and TurnBasedController runtime command/turn state machines have zero unit tests, SummonControlCheck.cs:139-141 hardcodes a 9-byte Release-only IL length that fails on Debug builds, and UnusedState.Issued triggers CS0649 in CompanionAI.Tests.",
     "fix": "Extract pure runtime rule structs into CompanionAI.Tests, make SummonControlCheck's ShouldDriveForIssue IL check ignore Debug nop/return-local padding while verifying ldc.i4.1 + ReadAuthority, and eliminate CS0649 on UnusedState.Issued.",
     "effort": "M",
-    "verification": "dotnet test with 0 warnings plus ProfileAudit passing against both Debug and Release builds."
+    "verification": "dotnet test with 0 warnings plus ProfileAudit passing against both Debug and Release builds.",
+    "status": "deferred",
+    "verdict": "confirmed",
+    "batch": "1 (partial), 5",
+    "source_commit": "ed29c2d",
+    "pr": 124
   }
 ]

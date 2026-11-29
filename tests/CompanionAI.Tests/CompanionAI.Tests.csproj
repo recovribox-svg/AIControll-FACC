@@ -81,6 +81,9 @@
     <Compile Include="..\..\Tactics\OptionalApiBinding.cs" Link="OptionalApiBinding.cs" />
     <Compile Include="..\..\Tactics\UserAbilityRules.cs" Link="UserAbilityRules.cs" />
     <Compile Include="..\..\Tactics\HiddenRules.cs" Link="HiddenRules.cs" />
+    <Compile Include="..\..\Tactics\SoulHarvestRules.cs" Link="SoulHarvestRules.cs" />
+    <Compile Include="..\..\Tactics\PlayerOrderRules.cs" Link="PlayerOrderRules.cs" />
+    <Compile Include="..\..\Tactics\TurnCompletionRules.cs" Link="TurnCompletionRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
   </ItemGroup>
   <ItemGroup>

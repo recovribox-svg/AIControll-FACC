@@ -1,4 +1,4 @@
-﻿# Turn-based tactical AI (v0.3.0, revised in v0.3.1-v0.3.7)
+# Turn-based tactical AI (v0.3.0, revised in v0.3.1-v0.3.7)
 
 This document describes how companions decide what to do in **turn-based combat**. Real-time combat still uses
 the older `UnifiedDecisionEngine`, which already handled weapon attacks. It now shares the consumable settings.
@@ -7725,3 +7725,58 @@ logs: four turn-based and five real-time fights, no AI Control exception. Next b
   - review2 on `ffb3e0b`: Release 0 warnings; 1,196 unit + 27/21/3 script tests; `V0370-RELEASE-REVIEW` 9 checks; every
     other line, the Fusion matrix and the summon detail unchanged from review1; harnesses 98/14/10; one external member
     added (`UnitDescriptor.get_Encumbrance`, defined in the supplied Assembly-CSharp).
+
+## 231. v0.5.0 audit remediation Batch 1: safety, correctness, diagnostics, and isolated patching (29 November 2026, Antigravity)
+
+[Remediation plan and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/AUDIT_V050_BATCH1_CHECKS.json). Branch
+`antigravity/remediation-batch1-safety` from `8dc390c` (after PR #123). Draft PR into development; unplayed, nothing merged.
+
+- **Critical pass:** All 19 audit findings were re-verified against `8dc390c`, decompiled `Assembly-CSharp.dll`, and
+  existing tests before editing. Corrections (including Claude's four review notes on `LOGIC-01`, `SAFE-03`, `PERF-01`,
+  and `LOGIC-03`, plus `DIAG-01` `TheLastDecisionsVerdictWins` and `HYG-01` documented path fallbacks) and the author's
+  five decisions are recorded in [AUDIT_V050_REMEDIATION.md](AUDIT_V050_REMEDIATION.md).
+- **Fixes (both modes unless noted):**
+  1. **Out-of-combat Soul Power (`LOGIC-01`, real time):** `ReadSoulHarvest` (and `BurnSnapshot`) now mirror native
+     `AbilityTargetsAround.Select` via `GameHelper.GetTargetsAround(unit.EyePosition, radius, checkLOS: true, includeDead)`,
+     `Targets`, `SoulHarvestRules.PassesCanTargetFriends`, and `AreaReaches`. `HarvestMayStart` snapshots burn, Overflow
+     headroom, and harvestable souls (`SoulHarvestRules`), halting after one zero-progress acted OOC cast until conditions
+     improve or the next fight begins.
+  2. **Dominated companions (`LOGIC-02`):** `ctx.TurnedAllies` is skipped at entry in `AddWeaponCandidates`,
+     `AddWeaponSetCandidate`, `OffenceOf`, and `AddShifterFuryCandidates`; `AddMobilityCandidate` mirrors `Decide`'s
+     `PolicyBlocks`, `PointlessAgainstHelpless`, and `SparesTurnedAlly` filters.
+  3. **Manual player orders (`SAFE-01`, Author Decision #1):** `CommandDispatcher.IsPlayerCommand` / `HasPlayerCommand`,
+     `CommandTrace` (`IUnitCommandActHandler` + `IUnitCommandEndHandler`), and pure `PlayerOrderRules`. In turn-based
+     combat, once a player-issued (`CreatedByPlayer`) command acts, AI Control yields the rest of that unit's turn, skips
+     player orders in `IsClearableLeftover`, and `TurnBasedPatches.CompleteTurn` never auto-ends a yielded turn; AI resumes
+     next round. In real time, AI never interrupts or replans over a player command and stands aside for one
+     `RealTimeDecisionInterval` after player command activity.
+  4. **Turn-based completion backstops (`SAFE-02`, turn-based):** `TurnBasedController.Wait` interrupts stuck non-player
+     rider and mount commands at `COMMAND_MAX_WAIT`. `TurnBasedPatches.CompleteTurn` routes through
+     `TurnCompletionRules.Decide`, clearing idle mount commands and interrupting stuck running commands 5 s after
+     `Finished` without ever writing `TurnController.Status` or ending a player-yielded turn.
+  5. **Diehard pending queue & Pre-Buff mode guard (`SAFE-03`, partial):** `RealTimeController.ProcessPendingUnitsQueue`
+     checks `!unit.Descriptor.State.IsConscious` instead of `unit.HPLeft <= 0`; `PreBuffController.Tick` pauses when
+     `RealTimeController.OutOfCombatModeBlock()` is non-null (cutscene, dialogue, pause, loading, or combat, without
+     coupling manual Pre-Buff to `AiRecastsSelfBuffs`). Mounted RT path validation stays scheduled for Batch 6.
+  6. **Isolated optional Harmony patches (`MOD-01`):** `Main.Load` patches each `[HarmonyPatch]` class individually via
+     `CreateClassProcessor(type).Patch()` inside its own `try/catch`, so a signature mismatch on an optional patch cannot
+     disable the core combat AI.
+  7. **Diagnostics & hygiene (`DIAG-01`, `HYG-01`, `TEST-01` partial):** `BuildContext` calls
+     `ObserveFaction(other, false, ctx.Unit)` so restored allies log `[Faction] ... back`. `UnusedState` prevents
+     same-decision `ItemOnSummon` from overwriting companion reasons while keeping `TheLastDecisionsVerdictWins`, tracks
+     `EverScored` for clearer `UnusedWitness.Report` text, and adds `NoteIssued()` eliminating `CS0649`.
+     `CombatMemory.ResetCombat()` clears `TacticalEngine` and `CombatMath` static entity caches; `CellFreeAt` fails closed
+     with once-per-fight `Main.Log`, and `CommandDispatcher` path-error catches log once per fight at normal level while
+     retaining documented fallbacks.
+- **Checks** on `ed29c2d`:
+  - Release build: **0 warnings, 0 errors** (real game assemblies, SDK `10.0.115` / Roslyn `5.0.0-2.26529.108`).
+  - Tests: **1,205 unit** (0 warnings; +9 in `AuditV050Batch1Tests` and `UnusedStateTests`) + **27/21/3 script tests**.
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **13 checks, 0 failures**, `V0370-RELEASE-REVIEW` **9/9**; every unrelated
+    report row unchanged; `fusion.json` and `summon_kits.txt` **byte-identical** to `8dc390c`.
+  - Native harnesses: **98/14/10**, 0 failures.
+  - `SigDump`: **2,158 external signatures** (`+4 / -1` vs `8dc390c`: `Harmony::CreateClassProcessor`,
+    `PatchClassProcessor::Patch`, `AccessTools::GetTypesFromAssembly`, `GameHelper::GetTargetsAround`; removed
+    `Harmony::PatchAll`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.zip`, MVID
+  `1872d387-64db-4f7d-9acb-ab011d96ff62`, UMM 0.5.0 (unplayed; played `review2` preserved).
+

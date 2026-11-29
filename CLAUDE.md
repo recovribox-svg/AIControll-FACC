@@ -8,7 +8,42 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Claude): Antigravity's v0.5.0 audit merged (PR #123); remediation handed to
+**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 1 implemented on
+`antigravity/remediation-batch1-safety` (draft PR into development; not played, nothing merged).** Read
+[docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §231, and the
+[receipt](docs/competence/AUDIT_V050_BATCH1_CHECKS.json).
+- **Critical pass & plan:** All 19 audit findings re-verified against `8dc390c`, decompiled `Assembly-CSharp.dll`, and
+  existing tests/checks. Corrections recorded in `docs/AUDIT_V050_REMEDIATION.md` (including Claude's four spot-check
+  points on `LOGIC-01`, `SAFE-03`, `PERF-01`, and `LOGIC-03`, plus `DIAG-01` `TheLastDecisionsVerdictWins` and `HYG-01`
+  fallbacks). Author's five open-question answers applied.
+- **Batch 1 fixes (both modes unless noted):**
+  - `LOGIC-01` (RT, corrected): `ReadSoulHarvest` uses native `GameHelper.GetTargetsAround(EyePosition, ..., checkLOS: true, includeDead)`
+    + `Targets` + `PassesCanTargetFriends` + `AreaReaches`; `HarvestMayStart` halts after 1 no-progress acted OOC cast
+    (`SoulHarvestRules`).
+  - `LOGIC-02`: `ctx.TurnedAllies` skipped at entry in `AddWeaponCandidates`, `AddWeaponSetCandidate`, `OffenceOf`, and
+    `AddShifterFuryCandidates`; `AddMobilityCandidate` mirrors `Decide` filters.
+  - `SAFE-01` (Author Decision #1): `CreatedByPlayer` respected in both modes (`PlayerOrderRules`, `CommandTrace`
+    `IUnitCommandActHandler`); TB yields remainder of turn on acted player order and `CompleteTurn` never auto-ends a
+    yielded turn; RT stands aside during and one `DecisionInterval` after player orders.
+  - `SAFE-02` (TB): `Wait` interrupts stuck non-player rider/mount commands at `COMMAND_MAX_WAIT`; `CompleteTurn` routes
+    through `TurnCompletionRules.Decide` (idle mount cleanup + 5 s post-`Finished` stuck running backstop, zero
+    `TurnController.Status` writes).
+  - `SAFE-03` (partial, straight bugs): `ProcessPendingUnitsQueue` uses `IsConscious` (Diehard safe);
+    `PreBuffController.Tick` pauses under `OutOfCombatModeBlock()`. Mounted RT walk validation deferred to Batch 6.
+  - `MOD-01`: `Main.Load` isolates each optional `[HarmonyPatch]` class via `CreateClassProcessor(type).Patch()`.
+  - `DIAG-01` (corrected): `BuildContext` logs `[Faction] ... back` transitions; `UnusedState` prevents same-decision
+    `ItemOnSummon` clobbering while preserving `TheLastDecisionsVerdictWins`, and `UnusedWitness.Report` notes `EverScored`.
+  - `HYG-01` (corrected): `CombatMemory.ResetCombat()` clears `TacticalEngine` and `CombatMath` entity caches; `CellFreeAt`
+    fails closed with once-per-fight `Main.Log`; `CommandDispatcher` path catches keep documented fallbacks with normal once-per-fight log.
+  - `TEST-01` (partial): `UnusedState.NoteIssued()` removes `CS0649` (`0` warnings in `CompanionAI.Tests`).
+- **Checks** on `ed29c2d`: Release 0 warnings; **1,205 unit** (0 warnings) + **27/21/3 script tests**; `ProfileAudit`
+  exit 0 (`AUDIT-V050` **13/13**, `V0370-RELEASE-REVIEW` **9/9**, Fusion matrix and summon detail byte-identical);
+  harnesses **98/14/10**; `SigDump` **2,158** (`+4 / -1`, all 4 added members resolved).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.zip`, MVID
+  `1872d387-64db-4f7d-9acb-ab011d96ff62`, UMM 0.5.0 (unplayed; played `review2` preserved).
+- **Next:** Stacked Batches 2–7 per `docs/AUDIT_V050_REMEDIATION.md` §4 (Batch 2: `PERF-01`/`PERF-02`).
+
+**Earlier handover (29 November 2026, Claude): Antigravity's v0.5.0 audit merged (PR #123); remediation handed to
 Antigravity.**
 - **Audit:**
   - Files: [docs/AUDIT_V050.md](docs/AUDIT_V050.md) and the

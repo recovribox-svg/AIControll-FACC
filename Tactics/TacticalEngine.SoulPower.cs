@@ -17,8 +17,10 @@ using System.Linq;
 using Kingmaker;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
+using Kingmaker.Designers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Class.Kineticist;
 using Kingmaker.UnitLogic.FactLogic;
@@ -30,12 +32,18 @@ namespace CompanionAI_Pathfinder.Tactics
 {
     public static partial class TacticalEngine
     {
+        private static readonly System.Reflection.FieldInfo SoulIncludeDeadField =
+            HarmonyLib.AccessTools.Field(typeof(AbilityTargetsAround), "m_IncludeDead");
+        private static readonly System.Reflection.FieldInfo SoulConditionField =
+            HarmonyLib.AccessTools.Field(typeof(AbilityTargetsAround), "m_Condition");
+
         internal sealed class SoulHarvest
         {
             public int Pool, Souls, Units, Burn;
             public bool Succeeds;
             /// <summary>Damage one more Overflow rank adds to a blast hit, and the attack bonus (0 at the cap).</summary>
             public int OverflowDamage, OverflowAttack;
+            public SoulHarvestSnapshot ToSnapshot() => new SoulHarvestSnapshot(Burn, OverflowDamage, OverflowAttack, Units, Souls);
             public string Describe() =>
                 $"souls {Souls}/{Pool} from {Units} unit(s), burn {Burn}" +
                 (OverflowDamage > 0 ? $", Overflow +{OverflowAttack} attack +{OverflowDamage} damage a blast hit" : ", Overflow at its cap");
@@ -53,16 +61,40 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 try
                 {
-                    foreach (var other in Game.Instance.State.Units)
+                    // ★ v0.5.0 audit (LOGIC-01): match native AbilityTargetsAround.Select exactly — GameHelper.GetTargetsAround
+                    // from EyePosition with checkLOS: true, m_IncludeDead, !IsUntargetable, Targets, !CanTargetFriends, and the
+                    // ability's own m_Condition (profile.AreaReaches). Before, dead summons behind walls/untargetable were
+                    // counted while the native cast skipped them, causing an OOC loop that drained all daily uses.
+                    var around = ability?.Blueprint?.GetComponent<AbilityTargetsAround>();
+                    float radius = around != null ? around.AoERadius.Meters : profile.AoERadius;
+                    bool includeDead = around == null || (SoulIncludeDeadField != null && (bool)SoulIncludeDeadField.GetValue(around));
+                    bool canTargetFriends = ability?.Blueprint?.CanTargetFriends ?? true;
+                    bool selectiveEnemyOnly = false;
+                    if (around != null && around.Targets == TargetType.Any && ability.HasMetamagic(Kingmaker.UnitLogic.Abilities.Metamagic.Selective))
                     {
-                        if (other == null || !other.IsInGame && !(other.Descriptor?.State?.IsDead ?? false)) continue;
-                        if (Vector3.Distance(other.Position, unit.Position) > profile.AoERadius + other.Corpulence) continue;
+                        var cond = SoulConditionField?.GetValue(around) as Kingmaker.ElementsSystem.ConditionsChecker;
+                        selectiveEnemyOnly = cond == null || !cond.HasIsAllyCondition();
+                    }
+                    foreach (var other in GameHelper.GetTargetsAround(unit.EyePosition, radius, checkLOS: true, includeDead: includeDead))
+                    {
+                        if (other == null) continue;
+                        if (around != null)
+                        {
+                            if (around.Targets == TargetType.Enemy && !unit.IsEnemy(other)) continue;
+                            if (around.Targets == TargetType.Ally && !unit.IsAlly(other)) continue;
+                            if (selectiveEnemyOnly && !unit.IsEnemy(other)) continue;
+                        }
+                        if (!SoulHarvestRules.PassesCanTargetFriends(canTargetFriends, other.IsPlayerFaction, unit.CanAttack(other))) continue;
                         if (!profile.AreaReaches(ability, other)) continue;   // the ability's own filter (dead, not yet used)
                         h.Souls += Math.Max(0, other.Descriptor?.Progression?.CharacterLevel ?? 0);
                         h.Units++;
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    if (CombatMemory.FirstThisFight("soul-harvest-err|" + ex.GetType().Name))
+                        Main.Log($"[Kinetic] {unit.CharacterName}: soul harvest area check unavailable ({ex.GetType().Name}: {ex.Message})");
+                }
             }
             else h.Souls = h.Pool;
             h.Succeeds = ValueModel.SoulHarvestSucceeds(h.Pool, h.Souls);
@@ -152,8 +184,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// Overflow rank under the cap); its daily uses are the game's (IsAvailableForCast). Checked at most every 1.5 s;
         /// the ability list is read again every 10 s.
         /// </summary>
-        internal static AbilityData SoulHarvestToCast(UnitEntityData unit)
+        internal static AbilityData SoulHarvestToCast(UnitEntityData unit) =>
+            SoulHarvestToCast(unit, out _);
+
+        internal static AbilityData SoulHarvestToCast(UnitEntityData unit, out SoulHarvestSnapshot snapshot)
         {
+            snapshot = default;
             var part = unit?.Get<UnitPartKineticist>();
             if (part == null || (unit.CombatState?.IsInCombat ?? false)) return null;
             float now = Time.time;
@@ -172,11 +208,13 @@ namespace CompanionAI_Pathfinder.Tactics
                     var profile = AbilityProfile.Get(ability);
                     string why;
                     AbilityData result = null;
+                    SoulHarvestSnapshot found = default;
                     if (UserAbilityPolicy.Blocks(unit, ability)) why = "on the block list";
                     else if (!ability.IsAvailableForCast) why = "no use left or not castable now";
                     else
                     {
                         var h = ReadSoulHarvest(unit, ability, profile);
+                        found = h.ToSnapshot();
                         if (!h.Succeeds) why = null;   // the usual case between fights: nothing to say
                         else if (h.Burn <= 0 && h.OverflowDamage <= 0) why = $"nothing to gain ({h.Describe()})";
                         else { why = $"harvest: {h.Describe()}"; result = ability; }
@@ -187,7 +225,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (result != null) Main.Log($"[Kinetic] {unit.CharacterName}: out of combat, {ability.Name} - {why}");
                         else Main.Verbose($"[Kinetic] {unit.CharacterName}: out of combat, no {ability.Name} - {why}");
                     }
-                    if (result != null) return result;
+                    if (result != null) { snapshot = found; return result; }
                 }
             }
             catch (Exception ex)

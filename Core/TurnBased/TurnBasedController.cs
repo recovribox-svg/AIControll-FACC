@@ -53,6 +53,16 @@ namespace CompanionAI_Pathfinder.Core.TurnBased
             {
                 CombatMemory.Sync();
                 var memory = CombatMemory.ForTurn(unit);
+                // ★ v0.5.0 audit (SAFE-01, author decision #1): never interfere with a player-issued command, and once a
+                // player command acts during this unit's turn, yield the rest of the turn (do not return EndTurn so
+                // CompleteTurn never force-ends it; AI resumes next round).
+                var playerAction = PlayerOrderRules.TurnDecision(CommandDispatcher.HasPlayerCommand(unit), memory.YieldedToPlayer);
+                if (playerAction != PlayerOrderRules.TurnAction.Proceed)
+                {
+                    memory.Waiting = false;
+                    return ExecutionResult.Waiting(playerAction == PlayerOrderRules.TurnAction.YieldedToPlayer
+                        ? "Yielded to player" : "Player command active");
+                }
                 if (memory.Finished) return ExecutionResult.EndTurn("Turn finished");
 
                 // ★ v0.3.14: lying down (tripped, Grease, healed back up) with nothing queued: the game waits for an order
@@ -180,11 +190,22 @@ namespace CompanionAI_Pathfinder.Core.TurnBased
             if (memory.IdleSeconds > COMMAND_IDLE_TIMEOUT || memory.WaitSeconds > COMMAND_MAX_WAIT)
             {
                 Main.Log($"[TBController] {unit.CharacterName}: command wait timeout ({memory.IdleSeconds:F1}s without progress, " +
-                         $"{memory.WaitSeconds:F1}s total) - ending turn");
+                         $"{memory.WaitSeconds:F1}s total) - interrupting stuck command and ending turn");
+                // ★ v0.5.0 audit (SAFE-02): clear non-cutscene, non-player stuck commands on rider and mount so
+                // CompleteTurn reaches noCommands instead of stalling forever on a stuck running command.
+                InterruptStuckCommands(unit);
+                InterruptStuckCommands(unit.RiderPart?.SaddledUnit);
                 memory.Finished = true;
                 return ExecutionResult.EndTurn("Wait timeout");
             }
             return ExecutionResult.Waiting("Command in progress");
+        }
+
+        private static void InterruptStuckCommands(UnitEntityData actor)
+        {
+            if (actor?.Commands == null || actor.Commands.Empty) return;
+            actor.Commands.InterruptAll(c => c != null && TurnCompletionRules.CanInterruptStuck(
+                CommandDispatcher.IsPlayerCommand(c), c.Cutscene, c.IsInterruptible));
         }
 
         /// <summary>
@@ -230,9 +251,13 @@ namespace CompanionAI_Pathfinder.Core.TurnBased
         private static bool IsClearableLeftover(UnitCommand command)
         {
             // Same protections as the game's own UnitCommands.InterruptAll(): interruptible, not cutscene/scripted-TB.
-            return command != null && !command.IsStarted && !command.IsFinished &&
-                   command.IsInterruptible && !command.Cutscene && !command.DontInterruptInTurnBasedMode &&
-                   !(command is UnitActivateAbility) && !(command is UnitAttackOfOpportunity);
+            // ★ v0.5.0 audit (SAFE-01): never treat player-issued orders as leftovers.
+            if (command == null) return false;
+            return PlayerOrderRules.IsClearableLeftover(
+                CommandDispatcher.IsPlayerCommand(command),
+                command.IsStarted, command.IsFinished, command.IsInterruptible,
+                command.Cutscene, command.DontInterruptInTurnBasedMode,
+                command is UnitActivateAbility || command is UnitAttackOfOpportunity);
         }
 
         public void ResetAll()

@@ -140,7 +140,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 var cell = Analysis.BattlefieldGrid.CellAt(point);
                 return cell == null || SpotRules.CellFree(cell.Walkable, cell.AllyBlocked);
             }
-            catch { return true; }
+            catch (Exception ex)
+            {
+                // ★ v0.5.0 audit (HYG-01): match CellSpot's fail-closed default and report once per fight so systematic
+                // grid lookup failures are visible in playtest logs.
+                if (CombatMemory.FirstThisFight("cell-free-err|" + ex.GetType().Name))
+                    Main.Log($"[Approach] grid cell check unavailable ({ex.GetType().Name}: {ex.Message}); treating cell as blocked");
+                return false;
+            }
         }
 
         /// <summary>

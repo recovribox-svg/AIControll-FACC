@@ -13,19 +13,29 @@ namespace CompanionAI_Pathfinder.Tactics
     /// ★ consumables review: what the [Unused] witness keeps for one option (pure, unit-tested). The last decision's verdict
     /// wins, but within one decision an option that formed a candidate on some target keeps "scored": the exclusions of
     /// its other targets (one out of range, another a summon) do not explain why it was not chosen.
+    /// ★ v0.5.0 audit (DIAG-01): within an un-scored decision, a per-target ItemOnSummon skip must not overwrite a
+    /// substantive non-summon target reason (NoGain, ItemBar, FriendlyFire, NoApproach) recorded earlier in the same
+    /// decision, and EverScored remembers whether Best came from an earlier scored decision.
     /// </summary>
     internal struct UnusedState
     {
         public float Best;
         public int Issued;
         public UnusedReason Reason;
+        public bool EverScored;
         private int scoredIn;
+        private int recordedIn;
+
+        public void NoteIssued() => Issued++;
 
         public void Record(UnusedReason reason, float value, int decision)
         {
             if (value > Best) Best = value;
             if (Reason == UnusedReason.Scored && scoredIn == decision) return;
+            if (recordedIn == decision && reason == UnusedReason.ItemOnSummon && IsSubstantiveTargetReason(Reason))
+                return;
             Reason = reason;
+            recordedIn = decision;
         }
 
         public void Score(float value, int decision)
@@ -33,7 +43,13 @@ namespace CompanionAI_Pathfinder.Tactics
             if (value > Best) Best = value;
             if (!(value > 0f)) return;
             Reason = UnusedReason.Scored;
+            EverScored = true;
             scoredIn = decision;
+            recordedIn = decision;
         }
+
+        private static bool IsSubstantiveTargetReason(UnusedReason reason) =>
+            reason == UnusedReason.NoGain || reason == UnusedReason.ItemBar ||
+            reason == UnusedReason.FriendlyFire || reason == UnusedReason.NoApproach;
     }
 }

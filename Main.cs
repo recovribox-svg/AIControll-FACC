@@ -45,8 +45,9 @@ namespace CompanionAI_Pathfinder
                 // Harmony 패치 적용
                 HarmonyInstance = new Harmony(modEntry.Info.Id);
 
-                // 자동 패치 (attribute 기반)
-                HarmonyInstance.PatchAll(Assembly.GetExecutingAssembly());
+                // ★ v0.5.0 audit (MOD-01): apply each attribute-patched optional class in its own try/catch so a game
+                // hotfix or third-party UI/item/trap patch clash degrades only that feature instead of aborting Load.
+                PatchAttributeClassesIndividually();
 
                 // ★ 수동 패치: AiBrainController.TickBrain (private static 메서드)
                 PatchTickBrainManually();
@@ -99,6 +100,39 @@ namespace CompanionAI_Pathfinder
             {
                 Error($"모드 로드 실패: {ex}");
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// ★ v0.5.0 audit (MOD-01): patch each attribute-marked Harmony class individually so a signature clash on an
+        /// optional UI, pet-item, or trap patch degrades only that patch instead of disabling the entire mod.
+        /// </summary>
+        private static void PatchAttributeClassesIndividually()
+        {
+            foreach (var type in AccessTools.GetTypesFromAssembly(Assembly.GetExecutingAssembly()))
+            {
+                try
+                {
+                    if (type == null) continue;
+                    bool hasPatchAttr = type.GetCustomAttributes(typeof(HarmonyPatch), inherit: false).Length > 0;
+                    if (!hasPatchAttr)
+                    {
+                        foreach (var m in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+                        {
+                            if (m.GetCustomAttributes(typeof(HarmonyPatch), inherit: false).Length > 0)
+                            {
+                                hasPatchAttr = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!hasPatchAttr) continue;
+                    HarmonyInstance.CreateClassProcessor(type).Patch();
+                }
+                catch (Exception ex)
+                {
+                    Error($"[Harmony] Optional patch class {type?.FullName ?? "unknown"} failed and was skipped: {ex.Message}");
+                }
             }
         }
 

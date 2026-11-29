@@ -361,33 +361,82 @@ namespace CompanionAI_Pathfinder.GameInterface
         /// that is not directly controllable, so their gate is the turn still being in Acting; ForceToEnd itself has no
         /// such requirement - the game calls it for these units too, TurnController.OnInterruptCommand).
         /// </summary>
+        // ★ v0.5.0 audit (SAFE-02): tracks how long CompleteTurn has waited for a stuck running command after Finished.
+        private static TurnController s_FinishedWaitTurn;
+        private static float s_FinishedWaited;
+        private static float s_FinishedLastTick;
+
         internal static void CompleteTurn(TurnController turn, UnitEntityData rider, string endReason, bool nativeRider)
         {
             string unitName = rider.Descriptor?.CharacterName ?? "Unknown";
             bool canEnd = nativeRider ? turn.Status == TurnController.TurnStatus.Acting : turn.CanEndTurn();
-            if (!canEnd) return;
             var mount = turn.Mount;
-            bool noCommands = rider.Commands.Empty && (mount == null || mount.Commands.Empty);
-            // CanEndTurn() accepts both Preparing and Acting for a directly-controllable unit.
-            if (noCommands)
+            bool riderEmpty = rider.Commands.Empty;
+            bool mountEmpty = mount == null || mount.Commands.Empty;
+            bool riderRunning = !riderEmpty && rider.Commands.IsRunning();
+            bool mountRunning = !mountEmpty && mount.Commands.IsRunning();
+
+            if (!ReferenceEquals(turn, s_FinishedWaitTurn))
             {
-                // ★ v0.3.27 (author): ended the way the game ends its own units' turns - after the unit's projectiles
-                // have landed and it has stood idle for the game's idle pause. Ended at once, the rest of the
-                // animation and any projectile in flight played in the gap to the next turn, which the game runs
-                // at triple speed (CombatController.TimeScaleBetweenTurns): spells looked sped up, projectiles vanished.
-                if (!ReadyToEndTurn(turn, rider, endReason, out string reason, out float waited)) return;
-                // ★ v0.3.19 (release): the decision line already says "=> END TURN" when nothing is left to do.
-                // ★ v0.3.20: "Nothing worth doing" repeats the decision line's "=> END TURN".
-                if (reason != "Nothing worth doing") Main.Log($"[TurnTick] {unitName}: EndTurn - {reason}");
-                if (Main.VerboseOn) Main.Verbose($"[TurnTick] {unitName}: turn end waited {waited:0.00} s (projectiles, idle pause)");
-                turn.ForceToEnd(true);
+                s_FinishedWaitTurn = turn;
+                s_FinishedWaited = 0f;
+                s_FinishedLastTick = UnityEngine.Time.unscaledTime;
             }
-            else if (!rider.Commands.Empty && !rider.Commands.IsRunning())
+            if (riderEmpty && mountEmpty)
             {
-                // Leftover command that never started (e.g. after the wait timeout) would block
-                // CanEndTurnAndNoActing() forever; clear it so the turn can end next frame.
-                Main.Log($"[TurnTick] {unitName}: EndTurn blocked by idle command - interrupting it");
-                rider.Commands.InterruptAll();
+                s_FinishedWaited = 0f;
+                s_FinishedLastTick = UnityEngine.Time.unscaledTime;
+            }
+            else
+            {
+                float now = UnityEngine.Time.unscaledTime;
+                s_FinishedWaited += UnityEngine.Mathf.Clamp(now - s_FinishedLastTick, 0f, 0.1f);
+                s_FinishedLastTick = now;
+            }
+
+            // ★ v0.5.0 audit (SAFE-01, SAFE-02): shared pure state machine — skips yielded player turns, clears idle
+            // rider or mount commands, and enforces a bounded backstop on stuck running commands before ForceToEnd.
+            var action = Tactics.TurnCompletionRules.Decide(
+                canEnd, riderEmpty, riderRunning,
+                mount != null, mountEmpty, mountRunning,
+                s_FinishedWaited,
+                CommandDispatcher.HasPlayerCommand(rider),
+                Tactics.CombatMemory.IsTurnYieldedToPlayer(rider));
+
+            switch (action)
+            {
+                case Tactics.TurnCompletionRules.Action.Complete:
+                    // ★ v0.3.27 (author): ended the way the game ends its own units' turns - after the unit's projectiles
+                    // have landed and it has stood idle for the game's idle pause. Ended at once, the rest of the
+                    // animation and any projectile in flight played in the gap to the next turn, which the game runs
+                    // at triple speed (CombatController.TimeScaleBetweenTurns): spells looked sped up, projectiles vanished.
+                    if (!ReadyToEndTurn(turn, rider, endReason, out string reason, out float waited)) return;
+                    // ★ v0.3.19 (release): the decision line already says "=> END TURN" when nothing is left to do.
+                    // ★ v0.3.20: "Nothing worth doing" repeats the decision line's "=> END TURN".
+                    if (reason != "Nothing worth doing") Main.Log($"[TurnTick] {unitName}: EndTurn - {reason}");
+                    if (Main.VerboseOn) Main.Verbose($"[TurnTick] {unitName}: turn end waited {waited:0.00} s (projectiles, idle pause)");
+                    turn.ForceToEnd(true);
+                    break;
+                case Tactics.TurnCompletionRules.Action.InterruptIdleRider:
+                    // Leftover command that never started (e.g. after the wait timeout) would block
+                    // CanEndTurnAndNoActing() forever; clear it so the turn can end next frame.
+                    Main.Log($"[TurnTick] {unitName}: EndTurn blocked by idle command - interrupting it");
+                    rider.Commands.InterruptAll(c => c != null && Tactics.TurnCompletionRules.CanInterruptStuck(
+                        CommandDispatcher.IsPlayerCommand(c), c.Cutscene, c.IsInterruptible));
+                    break;
+                case Tactics.TurnCompletionRules.Action.InterruptIdleMount:
+                    Main.Log($"[TurnTick] {unitName}: EndTurn blocked by idle mount command - interrupting it");
+                    mount?.Commands.InterruptAll(c => c != null && Tactics.TurnCompletionRules.CanInterruptStuck(
+                        CommandDispatcher.IsPlayerCommand(c), c.Cutscene, c.IsInterruptible));
+                    break;
+                case Tactics.TurnCompletionRules.Action.InterruptStuckRunning:
+                    Main.Log($"[TurnTick] {unitName}: EndTurn blocked by stuck running command for {s_FinishedWaited:F1} s - interrupting it");
+                    rider.Commands.InterruptAll(c => c != null && Tactics.TurnCompletionRules.CanInterruptStuck(
+                        CommandDispatcher.IsPlayerCommand(c), c.Cutscene, c.IsInterruptible));
+                    mount?.Commands.InterruptAll(c => c != null && Tactics.TurnCompletionRules.CanInterruptStuck(
+                        CommandDispatcher.IsPlayerCommand(c), c.Cutscene, c.IsInterruptible));
+                    s_FinishedWaited = 0f;
+                    break;
             }
         }
 
