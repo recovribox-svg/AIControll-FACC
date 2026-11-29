@@ -3,6 +3,7 @@
 // in-game test shows exactly where a movement request stops. Uses the game's EventBus (no Harmony).
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem;
@@ -12,7 +13,7 @@ using UnityEngine;
 
 namespace CompanionAI_Pathfinder.GameInterface
 {
-    public class CommandTrace : IUnitCommandActHandler, IUnitCommandEndHandler
+    public class CommandTrace : IUnitRunCommandHandler, IUnitCommandActHandler, IUnitCommandEndHandler
     {
         private struct Entry
         {
@@ -25,6 +26,38 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         private static CommandTrace _instance;
         private static readonly Dictionary<UnitCommand, Entry> Tracked = new Dictionary<UnitCommand, Entry>();
+        // ★ v0.5.0 audit (SAFE-01 follow-up): read-only association of player action-bar/ability-click commands
+        // (Owlcat runs these without setting UnitCommand.CreatedByPlayer). ConditionalWeakTable frees them with GC.
+        private static readonly ConditionalWeakTable<UnitCommand, object> PlayerClickCommands = new ConditionalWeakTable<UnitCommand, object>();
+        private static readonly object PlayerClickMarker = new object();
+        private static int _playerClickDepth;
+
+        internal static void EnterPlayerClickScope() => _playerClickDepth++;
+
+        internal static void ExitPlayerClickScope()
+        {
+            if (_playerClickDepth > 0) _playerClickDepth--;
+        }
+
+        internal static void NotePlayerClickCommand(UnitCommand command)
+        {
+            if (command == null) return;
+            try
+            {
+                if (!PlayerClickCommands.TryGetValue(command, out _))
+                    PlayerClickCommands.Add(command, PlayerClickMarker);
+            }
+            catch { }
+        }
+
+        internal static bool IsPlayerClickCommand(UnitCommand command) =>
+            command != null && PlayerClickCommands.TryGetValue(command, out _);
+
+        public void HandleUnitRunCommand(UnitCommand command)
+        {
+            if (!Main.Enabled || command == null || _playerClickDepth <= 0) return;
+            NotePlayerClickCommand(command);
+        }
 
         public static void Subscribe()
         {
@@ -39,6 +72,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             EventBus.Unsubscribe(_instance);
             _instance = null;
             Tracked.Clear();
+            _playerClickDepth = 0;
         }
 
         public static void Track(UnitEntityData unit, UnitCommand command, string label, float? pathLength)

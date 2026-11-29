@@ -193,6 +193,8 @@ namespace CompanionAI_Pathfinder.Tactics
                             bool blastModifier = TacticalEngine.IsBlastModifier(bp) && !resource.HasValue;
                             if (!blastModifier && (!startsNothingNow || bp.ActivateWithUnitCommand || resource.HasValue)) continue;
                         }
+                        // ★ v0.5.0 audit (MOD-02): honor CodexLib manual-lock sentinels on post-combat toggle restoration.
+                        if (!ToggleLockRules.CanSwitch(toggle.Blueprint.WeightInGroup, wasOn)) continue;
                         if (!wasOn || toggle.IsAvailable)
                         {
                             toggle.IsOn = wasOn;

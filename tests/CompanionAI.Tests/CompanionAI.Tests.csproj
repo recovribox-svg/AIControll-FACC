@@ -86,6 +86,8 @@
     <Compile Include="..\..\Tactics\TurnCompletionRules.cs" Link="TurnCompletionRules.cs" />
     <Compile Include="..\..\Tactics\ApproachPruningRules.cs" Link="ApproachPruningRules.cs" />
     <Compile Include="..\..\Tactics\BookCopyRules.cs" Link="BookCopyRules.cs" />
+    <Compile Include="..\..\Tactics\ToggleLockRules.cs" Link="ToggleLockRules.cs" />
+    <Compile Include="..\..\Tactics\MountedWalkRules.cs" Link="MountedWalkRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

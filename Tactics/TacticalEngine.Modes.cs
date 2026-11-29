@@ -731,8 +731,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (changes.Count == 0) continue;
                 // A mode that cannot start now cannot be chosen on; one whose buff stays until the round ends cannot be
                 // taken off this attack.
-                if (changes.Any(m => !m.On && !m.Toggle.IsAvailable)) continue;
-                if (changes.Any(m => m.On && m.StaysUntilRoundEnd)) continue;
+                if (changes.Any(m => !m.On && (!m.Toggle.IsAvailable || !ToggleLockRules.CanSwitchOn(m.Toggle.Blueprint.WeightInGroup)))) continue;
+                if (changes.Any(m => m.On && (m.StaysUntilRoundEnd || !ToggleLockRules.CanSwitchOff(m.Toggle.Blueprint.WeightInGroup)))) continue;
                 if (changes.Any(m => CombatMemory.ToggleSwitchedThisRound(unit, m.Toggle))) continue;
                 var v = valueOf(set);
                 if (v.Key < 0f) continue;
@@ -867,6 +867,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 try
                 {
                     var toggle = change.Key;
+                    if (toggle?.Blueprint == null || !ToggleLockRules.CanSwitch(toggle.Blueprint.WeightInGroup, change.Value)) continue;
                     bool wasOn = toggle.IsOn;
                     if (change.Value)
                     {
@@ -943,6 +944,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.19: also when the player had it on before the fight (it goes back on when the fight ends), but not
             // when the player switched it during this fight.
             if (toggle == null || !(toggle.IsOn || toggle.IsStarted) || CombatMemory.PlayerOwnsToggle(unit, toggle)) return;
+            if (!ToggleLockRules.CanSwitchOff(toggle.Blueprint.WeightInGroup)) return;
             if (CombatMemory.ToggleSwitchedThisRound(unit, toggle)) return;
             bool threatened;
             try { threatened = unit.CombatState.EngagedBy.Any(e => e != null && e.Descriptor.State.IsConscious); }
@@ -963,7 +965,8 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!(ModSettings.Instance?.AiManagesToggles ?? true) || ctx.NoMovementLeft || ctx.StepTaken) return;
             var unit = ctx.Unit;
             var toggle = MobilityToggle(unit);
-            if (toggle == null || toggle.IsOn || toggle.IsStarted || !toggle.IsAvailable) return;
+            if (toggle == null || toggle.IsOn || toggle.IsStarted || !toggle.IsAvailable ||
+                !ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup)) return;
             if (CombatMemory.ToggleSwitchedThisRound(unit, toggle) || CombatMemory.PlayerOwnsToggle(unit, toggle)) return;
             // ★ user-ability-blacklist: not switched on by the AI (MobilityHousekeeping still switches it off).
             var blockedBy = UserAbilityPolicy.SourceOf(ctx.Blocks, toggle);

@@ -17,12 +17,29 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly Guid CoreModule = new Guid("cdfed43f-53a0-4186-a181-75496eecec8f");
         private static readonly Guid TomeModule = new Guid("6b63b5c2-ba69-4676-992f-ec22b4b92cb7");
         private const BindingFlags Fields = BindingFlags.Public | BindingFlags.Instance;
+        private static readonly System.Collections.Generic.HashSet<string> MvidNotices = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+
+        // ★ v0.5.0 audit (MOD-02): keep fail-closed single-version MVID pins intact while surfacing mod updates once per session.
+        private static void NoteMvidMismatch(string modLabel, Type type, Guid expected)
+        {
+            if (type == null) return;
+            string key = $"{modLabel}|{type.FullName}|{type.Module.ModuleVersionId}";
+            if (MvidNotices.Count < 32 && MvidNotices.Add(key))
+                Main.Log($"[Interop] {modLabel} property '{type.FullName}' has module MVID {type.Module.ModuleVersionId} " +
+                         $"(expected {expected}); staying fail-closed on burn-property reading until that version is verified");
+        }
+
         private sealed class Layout
         {
             internal readonly FieldInfo Properties, Mode, Property, Bonus, Numerator, Denominator;
             internal Layout(Type type)
             {
-                if (type.FullName != Composite || type.Module.ModuleVersionId != CoreModule) return;
+                if (type.FullName != Composite) return;
+                if (type.Module.ModuleVersionId != CoreModule)
+                {
+                    NoteMvidMismatch("TabletopTweaks-Core", type, CoreModule);
+                    return;
+                }
                 Properties = type.GetField("Properties", Fields); Mode = type.GetField("CalculationMode", Fields);
                 var entry = Properties?.FieldType.GetElementType();
                 if (entry?.FullName != Composite + "+ComplexCustomProperty" || entry.Module.ModuleVersionId != CoreModule) return;
@@ -61,6 +78,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     continue;
                 }
                 var type = property?.GetType();
+                if (type?.FullName == HasFeature && type.Module.ModuleVersionId != TomeModule)
+                {
+                    NoteMvidMismatch("TomeOfTheFirebird", type, TomeModule);
+                    return false;
+                }
                 if (conditional || type?.FullName != HasFeature || type.Module.ModuleVersionId != TomeModule || property.Settings != null || numerator != -2f ||
                     type.BaseType?.FullName != "TomeOfTheFirebird.New_Components.Properties.ConditionalPropertyGetter") return false;
                 var nested = type.GetField("Property", Fields)?.GetValue(property) as KineticistBurnPropertyGetter;

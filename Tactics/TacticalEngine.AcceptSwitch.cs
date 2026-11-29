@@ -149,7 +149,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     if (grant.Buff != effect.Blueprint) continue;
                     var toggle = AcceptSwitchFor(unit, grant);
-                    if (toggle == null || !toggle.IsOn || CombatMemory.PlayerOwnsToggle(unit, toggle) ||
+                    if (toggle == null || !toggle.IsOn || !ToggleLockRules.CanSwitchOff(toggle.Blueprint.WeightInGroup) ||
+                        CombatMemory.PlayerOwnsToggle(unit, toggle) ||
                         CombatMemory.ToggleSwitchedThisRound(unit, toggle)) continue;
                     float? given = HeldGrantPerRound(ctx, effect);
                     if (!given.HasValue || !ValueModel.DeclinesGrant(edge, given.Value)) return false;
@@ -177,7 +178,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (toggle?.Blueprint == null || toggle.IsOn) continue;
                 string key = $"{unit.UniqueId}|{toggle.Blueprint.AssetGuid}";
                 if (!s_Declined.TryGetValue(key, out float given)) continue;
-                if (CombatMemory.PlayerOwnsToggle(unit, toggle) || CombatMemory.ToggleSwitchedThisRound(unit, toggle) ||
+                if (!ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup) ||
+                    CombatMemory.PlayerOwnsToggle(unit, toggle) || CombatMemory.ToggleSwitchedThisRound(unit, toggle) ||
                     UserAbilityPolicy.Blocks(unit, toggle) || !toggle.IsAvailable) continue;
                 // Its spells are allowed now, so its own decisions keep measuring them (NoteSpellEdge).
                 if (!TrySpellEdge(unit, out float edge, out _) || !ValueModel.ReacceptsGrant(edge, given)) continue;
