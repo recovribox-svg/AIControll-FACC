@@ -8,8 +8,31 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 2 (performance) implemented on
-`antigravity/remediation-batch2-perf` (stacked on PR #124; draft PR into development; not played, nothing merged).**
+**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 3 (consumables, numeric safety,
+pacing & summons) implemented on `antigravity/remediation-batch3-consumables-summons` (stacked on PR #125; draft PR
+into development; not played, nothing merged).** Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md),
+`docs/TACTICAL_AI.md` §233, and the [receipt](docs/competence/AUDIT_V050_BATCH3_CHECKS.json).
+- **Changes (both modes):**
+  - `LOGIC-03` (corrected): Pure `Tactics/BookCopyRules.cs` (`SlotCopyDominatesItem`, `HealThresholdFraction`).
+    `HasAvailableBookCopy` preserves "slots before items" when an affordable, no-slower book copy with equal-or-higher
+    CL & DC (`CombatMath.ParamsOf`) is available, while letting strictly stronger/faster items compete and deferring
+    Progressive-scoped book copies until `FilterDeferredBookCopyItems` after `ApplyProgressive`.
+  - `LOGIC-04` (corrected): Explicit `float.IsNaN` guards in `RiskMath` and `ValueModel.Clamp`; `RealTimePacing`
+    tracks `CriticalAllies` (`< 40%` HP) to wake quiet waits immediately and clamps `QuietSeconds` to `[0.2f, 3.0f]`.
+    TB `AreaCrossing` (`REVIEW_86_89` R6) stays real-time-only per `Coverage7FollowupCheck.cs:92`.
+  - `SUM-01` (corrected, Author Decisions #2 & #3): `SummonControl.SummonerActive` checks `!IsFinallyDead` (drives
+    summons while summoner is unconscious); `InParty` accepts `PartyAndPets` / pet `Master` (e.g. Aivu); MC pet stays
+    under `ControlCompanions` (UI copy in Batch 5); `CombatMath.HealThreshold` uses `PotionHealThresholdPercent` for
+    `UsableItemType.Potion` regardless of `target == caster` (`PotionForOther`).
+- **Checks** on `b8f1f98`: Release 0 warnings; **1,213 unit** (0 warnings) + **27/21/3 script tests**; `ProfileAudit`
+  exit 0 (`AUDIT-V050` **21/21**, Fusion matrix and summon detail byte-identical); harnesses **98/14/10**; `SigDump`
+  **2,158** (`+1` added: `UnitEntityData::get_Master()`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit3-b8f1f98-UMM-test.zip`, MVID
+  `de6d7aee-a419-4208-bfb3-38722b2845c1`, UMM 0.5.0 (unplayed; replaces unplayed `audit2`; played `review2` preserved).
+- **Next:** Stacked Batch 4 (isolated `LEG-01` legacy real-time engine removal).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 2 (performance) implemented on
+`antigravity/remediation-batch2-perf` (stacked on PR #124; draft PR #125 into development; not played, nothing merged).**
 Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §232, and the
 [receipt](docs/competence/AUDIT_V050_BATCH2_CHECKS.json).
 - **Changes (both modes, behavior-preserving):**

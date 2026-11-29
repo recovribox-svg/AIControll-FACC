@@ -77,7 +77,11 @@
     "summary": "HasAvailableBookCopy suppresses all matching Potions, Scrolls, and Wands whenever any spellbook copy has IsAvailable == true, ignoring higher scroll CL/DC, SpellResourcePolicy.Progressive (Conservative) slot withholding, and Move/Swift potions when ctx.HasStandard is already false.",
     "fix": "Suppress an item via HasAvailableBookCopy only when a spellbook copy's action slot is currently Affordable and no slower than the item's slot, copy.CasterLevel >= item.CasterLevel, and ProgressiveGate does not block the copy.",
     "effort": "S",
-    "verification": "Pure BookCopyRules unit tests in CompanionAI.Tests covering CL upgrades, Conservative gating, and Swift/Move potions after Standard spend."
+    "verification": "Pure BookCopyRules unit tests in CompanionAI.Tests covering CL upgrades, Conservative gating, and Swift/Move potions after Standard spend.",
+    "status": "fixed",
+    "verdict": "corrected",
+    "batch": 3,
+    "source_commit": "b8f1f98"
   },
   {
     "id": "LOGIC-04",
@@ -89,7 +93,11 @@
     "summary": "RiskMath.Clamp01 and ValueModel.Clamp pass NaN through unchanged; RealTimePacing.ShouldWake misses heavy HP loss on still-conscious allies during quiet waits (delaying emergency heals up to 2 s); and Turn-Based TryPrepare omits LastAreaCrossing / NoteAreaCrossing when a navmesh path bends through an AoE (REVIEW_86_89 R6).",
     "fix": "Guard float.IsNaN in RiskMath.Clamp01 and ValueModel.Clamp and use !(danger > 0f); add CriticalAllies count to RealTimePacing.Snapshot and clamp QuietSeconds to [0.2f, 3.0f]; wire LastAreaCrossing + NoteAreaCrossing into TurnBasedController.",
     "effort": "S",
-    "verification": "Unit tests in RiskMathTests, ValueModelTests, and RealTimePacingTests plus ProfileAudit check on TB NoteAreaCrossing."
+    "verification": "Unit tests in RiskMathTests, ValueModelTests, and RealTimePacingTests plus ProfileAudit check on TB NoteAreaCrossing.",
+    "status": "fixed",
+    "verdict": "corrected",
+    "batch": 3,
+    "source_commit": "b8f1f98"
   },
   {
     "id": "SUM-01",
@@ -101,7 +109,11 @@
     "summary": "SummonControl drops control of living summons the instant their summoner falls unconscious, InParty excludes pet-cast summons (e.g., Azata's Aivu) by checking PartyCharacters instead of PartyAndPets/Master, MC's unmounted pet uses ControlCompanions rather than ControlMainCharacter, and PotionForOther uses HealAtHPPercent + 20 instead of PotionHealThresholdPercent.",
     "fix": "Keep driving summons while their party summoner is present in game and player-faction even if unconscious, accept summoner.IsPet && InParty(summoner.Master), align MC pet gate per author preference, and apply PotionHealThresholdPercent to healing potions regardless of target == caster.",
     "effort": "S",
-    "verification": "Updated SummonRulesTests and HealThreshold unit tests in CompanionAI.Tests."
+    "verification": "Updated SummonRulesTests and HealThreshold unit tests in CompanionAI.Tests.",
+    "status": "fixed",
+    "verdict": "corrected",
+    "batch": 3,
+    "source_commit": "b8f1f98"
   },
   {
     "id": "SAFE-01",

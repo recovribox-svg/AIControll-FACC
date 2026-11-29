@@ -7809,4 +7809,41 @@ development; unplayed, nothing merged.
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.zip`, MVID
   `f092cdeb-fbeb-4648-8242-689c33e8c9dc`, UMM 0.5.0 (unplayed; replaces unplayed `audit1`; played `review2` preserved).
 
+## 233. v0.5.0 audit remediation Batch 3: consumables, numeric safety, pacing & summons (29 November 2026, Antigravity)
+
+[Remediation plan and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/AUDIT_V050_BATCH3_CHECKS.json). Branch
+`antigravity/remediation-batch3-consumables-summons`, stacked on PR #125 (`antigravity/remediation-batch2-perf`). Draft
+PR into development; unplayed, nothing merged.
+
+- **Consumable slots-before-items refinement (`LOGIC-03`, both modes):**
+  - Added pure `Tactics/BookCopyRules.cs` (`SlotCopyDominatesItem`, `HealThresholdFraction`), linked into
+    `CompanionAI.Tests`.
+  - `TacticalEngine.HasAvailableBookCopy` preserves the author's "slots before items" rule when an affordable,
+    no-slower spellbook copy with equal-or-higher CL and DC (`CombatMath.ParamsOf`) is available, while letting an item
+    compete when it has strictly higher CL/DC, uses a faster action slot (e.g. Swift/Move potion after Standard is
+    spent), or when every matching book copy is subject to `SpellResourcePolicy.Progressive`.
+  - Book-copy-deferred items are marked `Candidate.DeferredBookCopy` and filtered in `FilterDeferredBookCopyItems`
+    immediately after `ApplyProgressive` only if a spellbook copy actually survived Progressive gating.
+- **Numeric safety & real-time pacing (`LOGIC-04`, both modes):**
+  - Added explicit `float.IsNaN` guards across `RiskMath` (`ChanceAtLeast`, `RoundDropChance`, `ExpectedTakenIfStillUp`,
+    `Clamp01`) and `ValueModel.Clamp`.
+  - Added `Snapshot.CriticalAllies` (`< 40%` HP) to `RealTimePacing` and `RealTimeTactics.SnapshotOf` so quiet waits
+    wake immediately when a conscious ally drops critical; clamped `QuietSeconds` to `[0.2f, 3.0f]` with NaN guard.
+  - **Correction (`REVIEW_86_89` R6):** TB `TryPrepare` intentionally keeps `AddThroughAreaAdvance` / `AreaCrossing`
+    real-time-only per `TacticalEngine.cs:6050,6090` and `Coverage7FollowupCheck.cs:92`.
+- **Summon continuity, pet-cast summons & potion heal threshold (`SUM-01`, both modes, Author Decisions #2 & #3):**
+  - `SummonControl.SummonerActive` now checks `!IsFinallyDead` (continuing to drive summons while their party summoner
+    is unconscious; stopping on final death, party departure, or hostility).
+  - `SummonControl.InParty` now accepts `PartyAndPets` and pets whose `Master` is in party (e.g., Azata's Aivu).
+  - Recorded Author Decision #2 in `CustomBrainPatch.cs`: MC's pet remains under `ControlCompanions` (UI copy clarifies
+    this in Batch 5).
+  - `CombatMath.HealThreshold` applies `PotionHealThresholdPercent` to `UsableItemType.Potion` regardless of
+    `target == caster` (fixing `PotionForOther`) while keeping scrolls/wands on `HealAtHPPercent + 20%` (min 35%).
+- **Checks** on `b8f1f98`: Release 0 warnings; **1,213 unit** (0 warnings; +5 in `AuditV050Batch3Tests`) + **27/21/3
+  script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **21 checks, 0 failures**, Fusion matrix and summon detail
+  byte-identical); harnesses **98/14/10**; `SigDump` **2,158** (`+1` added: `UnitEntityData::get_Master()`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit3-b8f1f98-UMM-test.zip`, MVID
+  `de6d7aee-a419-4208-bfb3-38722b2845c1`, UMM 0.5.0 (unplayed; replaces unplayed `audit2`; played `review2` preserved).
+
+
 
