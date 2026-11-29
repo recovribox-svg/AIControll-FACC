@@ -7984,6 +7984,49 @@ Draft PR targeting development; unplayed, nothing merged.
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7a-83912c9-UMM-test.zip`, MVID
   `0c0c416d-a9bc-4fed-b4b7-9c211ccbb261`, UMM 0.5.0 (unplayed; replaces unplayed `audit6`; played `review2` preserved).
 
+## 238. v0.5.0 roadmap Batch 7B: Death-Trigger Safety — live active-fact reader, incremental valuation & progress fallback (29 November 2026, Antigravity)
+
+[Proposal](DEATH_TRIGGER_SAFETY_PROPOSAL.md) · [design note, verification and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/ROADMAP_7B_CHECKS.json).
+Branch `antigravity/roadmap-7b-death-triggers`, stacked on PR #130 (`antigravity/roadmap-7a-victim-grapple-swallow`).
+Draft PR targeting development; unplayed, nothing merged. Strictly valuation & live-fact reading — zero unapproved movement policies.
+
+- **Offline corpus inventory & native mechanism (`Assembly-CSharp.dll`):**
+  - Surveyed all `44,819` game blueprints: `158` `DeathActions` components (`157` blueprints), including `46` direct
+    `ContextActionCastSpell` payloads (`6` `CastByTarget`, `0` dynamic DC/SL/book overrides) and all 8 Risen Follower
+    (`DLC3_archpriestBoss`) explosion buffs (`ZombieDeathEffectElectroBuff`, `SlashingBuff`, `DispelBuff`, etc.).
+  - `DeathActions` gates on `m_DeathTrigger` (`OnUnitDeath` vs `OnUnitLifeState` + `m_WithUnconsciousLifeState`),
+    `OnlyOnParty`, `CheckResource` (`GetResourceAmount > 0`), `OnlyNaturalDeath` (`!ForceKill`), and `IFactContextOwner`.
+  - `ContextActionCastSpell` resolves `sourceCaster = CastByTarget ? Target.Unit : Context.MaybeCaster`, distinguishing
+    enemy death bombs (`TargetType.Enemy` hits the party) from party-applied on-death debuffs (`FungalInfestationBuff`
+    with `CastByTarget=false` spares the party).
+- **Changes (both modes):**
+  - Added pure `Tactics/DeathTriggerRules.cs` (`ShouldTrigger`, `AffectsPartyAlly`, `CombineStatus`, `AllyBlastHarm`,
+    `DispelBlastRisk`, `IncrementalKillRisk`, `TerminalHarmPenalty`, `ApplyTerminalHarm`, `SelectProgressFallback`).
+  - Added `Tactics/TacticalEngine.DeathTriggers.cs`: blueprint-only metadata cache (`BlueprintDeathCache`, zero entity
+    retention) and decision-local lazy enemy quotes (`ConditionalWeakTable<TacticalContext, DeathTriggerDecision>` +
+    stack-scoped `DeathTriggerScope` cleared on exit and `ClearCombatCaches`) reading live active facts
+    (`enemy.Facts.List` where `fact.Active && !fact.IsDisposed && fact is IFactContextOwner`, never enabling static
+    difficulty-gated grants from `BlueprintUnit`).
+  - Reuses `AbilityProfile.Get`, `CombatMath.ParamsOf`, `EstimateAbilityDamage`, `EffectChance`, and `DispelTakes`
+    (honoring `ContextSetAbilityParams` fixed DC 30/CL 20, Reflex half, Evasion, DR, energy immunity/resistance, SR,
+    summons, downed allies, and faction). Accumulates multi-blast damage per ally before pricing drop risk; explicitly
+    classifies dispel payloads as `DamageAndNonDamage` (incomplete) and unread actions as `Unknown`.
+  - Wired signed incremental terminal harm into `DamageValue`, `CoupDeGraceValue`, and `KillApplies`: nonlethal chip
+    (`kill == 0`) takes zero penalty, multi-hit/multi-packet attacks count one blast, in-flight ally lethal attacks
+    reduce marginal attribution, and mixed-target AoEs combine positive and negative targets honestly.
+  - Added `DeathTriggerProgressFallback` (encounter-progress guarantee): any safer useful action (`>= MinMainValue`)
+    wins automatically; ONLY when `chosen == null` does fallback pick the lowest-harm affordable suppressed attack
+    (still validated through `PreflightMainCandidates` and `CommandDispatcher.Run`) so combat never stalls in `Wait`,
+    logging bounded `[DeathTrigger]` notices once per fight.
+- **Checks** on `bd99830`: Release 0 warnings (`1,507,840` bytes); **1,250 unit** (0 warnings; +6 in
+  `Roadmap7bDeathTriggerTests`) + **27/21/3 script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **36/36**, verifying
+  native IL + real Risen Follower `Electro`/`Slashing`/`Dispel`/`Var3` fixtures + compiled routes + values, Fusion
+  matrix and summon detail byte-identical); harnesses **98/14/10**; `SigDump` **2,126** (`+12` verified
+  `Assembly-CSharp.dll` members, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.zip`, MVID
+  `99e1eed5-b996-4b87-8b17-a9ede5b862a2`, UMM 0.5.0 (unplayed; replaces unplayed `audit7a`; played `review2` preserved).
+
+
 
 
 

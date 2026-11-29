@@ -143,6 +143,9 @@ namespace CompanionAI_Pathfinder.Tactics
         // Present only for a Pure Mage's exceptional critical touch-heal walk.
         internal List<UnitEntityData> TouchSafetyEnemies;
         internal Vector3? TouchTargetAt;
+        /// <summary>★ v0.5.0 roadmap (Batch 7B): incremental death-trigger blast penalty applied to this candidate and its pre-harm value.</summary>
+        internal float DeathHarm;
+        internal float PreDeathValue;
 
         public override string ToString() => $"{Label}={Value:F1}";
     }
@@ -257,6 +260,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public string FriendlyFireNote;
         // F1: a hard veto must still allow the existing bounded cone re-aim, without formatting a penalty note.
         public bool FriendlyFireVeto;
+        /// <summary>★ v0.5.0 roadmap (Batch 7B): incremental death-trigger blast harm subtracted during the last ScoreAbility call.</summary>
+        internal float DeathTriggerHarm;
         internal CombatMath.FusionDamageRead FusionDamageScratch;
         internal CombatMath.FusionDamageRead FusionPoolReadScratch, FusionPoolMissScratch; // ★ Fusion coverage C8: a pool's two outcomes
         internal ValueModel.ControlEnvelope FusionControlScratch;
@@ -478,6 +483,9 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             timings?.Mark(DecisionStage.Context);
 
+            // ★ v0.5.0 roadmap (Batch 7B): decision-local lazy death-trigger quotes (released on exit).
+            using var deathTriggerScope = EnterDeathTriggerScope(ctx);
+
             var candidates = new List<Candidate>();
             try { AddWeaponCandidates(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] weapon candidates: {ex}"); }
             try { AddMagusWeaponCandidates(ctx, candidates); } catch (Exception ex) { Main.Error($"[Magus] weapon candidates: {ex}"); }
@@ -622,6 +630,10 @@ namespace CompanionAI_Pathfinder.Tactics
             else chosen = usable.FirstOrDefault(WeakWeaponFallback);
             if (chosen == null && PureMagePolicy.IsActive(ctx.Settings))
                 chosen = usable.FirstOrDefault(PureMageCantripFallback);
+            // ★ v0.5.0 roadmap (Batch 7B): encounter-progress guarantee — when every remaining attack was suppressed by
+            // an enemy's death-trigger blast and no safer useful action exists, pick the least-harmful affordable attack.
+            if (chosen == null)
+                chosen = DeathTriggerProgressFallback(ctx, candidates, memory, preview);
             // ★ v0.3.19 (test11): restraint with buffs that take the turn's Standard or full-round action - the player's
             // wish: such a buff is cast over the best immediate main action only when clearly better
             // (ValueModel.BuffBeatsImmediate, 15 %); a near tie or a weaker case goes to the immediate action.
@@ -660,6 +672,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (chosen?.RiskAt != null) chosen.CountPathAttackers = RealPathCounter(ctx, chosen);
             FlushNoFreeSide(ctx);   // ★ v0.3.70 features review: one row for the decision's crowded enemies
             LogDecision(ctx, usable, chosen);
+            NoteDeathTriggerAvoided(ctx, candidates, chosen);   // ★ v0.5.0 roadmap (Batch 7B)
             NoteFastBombs(unit, chosen);   // ★ v0.3.23 (bombs task)
             NoteArcherChoice(ctx, usable, chosen);   // ★ v0.3.23 (quiver task)
             // ★ kinetic-infusion-value: only the chosen plan is logged, after its existing native burn pricing.
@@ -1252,8 +1265,11 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!ctx.Unit.IsEnemy(target)) return 0f;
             if (!CoupDeGraceDelivery.TryWeapon(ctx.Unit, ability, out var weapon, out _) ||
                 !CombatMath.EstimateCoupDeGrace(ctx.Unit, target, weapon, out float damage, out float kill)) return 0f;
-            float value = kill * (Math.Max(1, target.HPLeft) + CombatMath.TargetWorth(target)) + (1f - kill) * DamageValue(target, damage, 0f);
-            value *= RoleWeight(ctx, "damage");
+            float raw = kill * (Math.Max(1, target.HPLeft) + CombatMath.TargetWorth(target)) + (1f - kill) * DamageValue(target, damage, 0f);
+            float value = raw * RoleWeight(ctx, "damage");
+            // ★ v0.5.0 roadmap (Batch 7B): Coup de Grace kills trigger DeathActions on the dying enemy.
+            float deathPenalty = ComputeDeathTriggerPenalty(target, kill);
+            if (deathPenalty > 0f) return DeathTriggerRules.ApplyTerminalHarm(value, deathPenalty);
             // ★ v0.3.18: when it provokes (Tabletop Tweaks' version makes the caster provoke: AbilityProfile.CasterProvokes)
             // it is priced in EvaluateAbility (ProvokeLoss), like every other provoking ability. It was also subtracted
             // here, so a provoking Coup de Grace paid its attacks of opportunity twice.
@@ -2593,8 +2609,12 @@ namespace CompanionAI_Pathfinder.Tactics
             float hp = Math.Max(1, enemy.HPLeft);
             float kill = landChance > 0f && expectedDamage > 0f ? ValueModel.KillChance(landChance, expectedDamage / landChance, hp) : 0f;
             kill = ValueModel.RegeneratingKill(kill, RegenerationRuns(enemy), endsRegeneration);
-            return ValueModel.DamageWithConsequences(expectedDamage + Math.Max(0f, laterDamage), hp,
+            float raw = ValueModel.DamageWithConsequences(expectedDamage + Math.Max(0f, laterDamage), hp,
                 CombatMath.TargetWorth(enemy), kill, onHitUtility);
+            // ★ v0.5.0 roadmap (Batch 7B): incremental terminal-harm valuation for enemies carrying active DeathActions
+            // (docs/DEATH_TRIGGER_SAFETY_PROPOSAL.md). Nonlethal chip (kill == 0) incurs zero blast penalty.
+            float deathPenalty = ComputeDeathTriggerPenalty(enemy, kill);
+            return DeathTriggerRules.ApplyTerminalHarm(raw, deathPenalty);
         }
 
         /// <summary>★ v0.3.21 (gaps): its regeneration keeps it alive now (not stopped this round by fire, acid...).</summary>
@@ -2935,7 +2955,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (full != null && full.Attacks > 1)
                     {
                         float fullCarnage = KillDisplayCredit(killDisplay, enemy, full, unit.Position, out string fullCarnageTag);
-                        float fullValue = (DamageValue(enemy, full) + fullCarnage) * weight * (fiveFootReach ? 0.95f : 1f) * WakeFactor(enemy, full.ExpectedDamage);
+                        s_LastDeathHarm = 0f;
+                        float fullDmg = DamageValue(enemy, full);
+                        float fullDeathHarm = s_LastDeathHarm;
+                        float fullValue = (fullDmg + fullCarnage) * weight * (fiveFootReach ? 0.95f : 1f) * WakeFactor(enemy, full.ExpectedDamage);
                         // ★ cast disruption (real time): its first attacks may break the enemy's cast (TacticalEngine.Disrupt.cs).
                         fullValue += WeaponDisruptBonus(ctx, enemy, full, true,
                             fiveFootReach ? BurstRules.WalkSeconds(dist, reach, unit.CurrentSpeedMps) : 0f, out string fullDisruptTag);
@@ -2948,6 +2971,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         // what MoveRisk says (no attacks of opportunity: the step provokes none).
                         var stepRisk = fiveFootReach ? MoveRisk(ctx, ApproachPoint(unit, enemy, reach)) : null;
                         if (stepRisk != null) fullValue = fullValue * (1f - stepRisk.StopChance) - stepRisk.Cost;
+                        float fullModeFactor = weight * (fiveFootReach ? 0.95f : 1f) * WakeFactor(enemy, full.ExpectedDamage) *
+                                               (1f - (provoke?.StopChance ?? 0f)) * (1f - (stepRisk?.StopChance ?? 0f));
+                        float fullDeathScaled = fullDeathHarm * fullModeFactor;
                         list.Add(new Candidate
                         {
                             Kind = CandidateKind.WeaponAttack,
@@ -2957,8 +2983,9 @@ namespace CompanionAI_Pathfinder.Tactics
                             FullAttack = true,
                             FullAttackApproach = fiveFootReach,
                             Value = fullValue,
-                            ModeFactor = weight * (fiveFootReach ? 0.95f : 1f) * WakeFactor(enemy, full.ExpectedDamage) * (1f - (provoke?.StopChance ?? 0f)) *
-                                         (1f - (stepRisk?.StopChance ?? 0f)),
+                            DeathHarm = fullDeathScaled,
+                            PreDeathValue = fullDeathScaled > 0f ? fullValue + fullDeathScaled : 0f,
+                            ModeFactor = fullModeFactor,
                             DisruptWalkSeconds = fiveFootReach ? BurstRules.WalkSeconds(dist, reach, unit.CurrentSpeedMps) : 0f,
                             DisruptFactor = (1f - (provoke?.StopChance ?? 0f)) * (1f - (stepRisk?.StopChance ?? 0f)),
                             Label = $"FullAttack({full.Attacks})->{enemy.CharacterName}{(fiveFootReach ? "+5ft" : "")}{ProvokeTag(provoke)}{stepRisk?.Tag}{fullCarnageTag}{fullDisruptTag}{fullFlankTag}",
@@ -2974,10 +3001,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var provoke = shotProvokes ? AttackRollProvokeRisk(ctx, unit.Position, 1) : null;
                     float singleCarnage = KillDisplayCredit(killDisplay, enemy, single, unit.Position, out string singleCarnageTag);
-                    float singleValue = (DamageValue(enemy, single) + singleCarnage) * weight * WakeFactor(enemy, single.ExpectedDamage);
+                    s_LastDeathHarm = 0f;
+                    float singleDmg = DamageValue(enemy, single);
+                    float singleDeathHarm = s_LastDeathHarm;
+                    float singleValue = (singleDmg + singleCarnage) * weight * WakeFactor(enemy, single.ExpectedDamage);
                     singleValue += WeaponDisruptBonus(ctx, enemy, single, false, 0f, out string singleDisruptTag);   // ★ cast disruption
                     singleValue += FlankPartnerBonus(enemy, single, out string singleFlankTag) * weight;               // ★ slice D2
                     if (provoke != null) singleValue = singleValue * (1f - provoke.StopChance) - provoke.Cost;
+                    float singleModeFactor = weight * WakeFactor(enemy, single.ExpectedDamage) * (1f - (provoke?.StopChance ?? 0f));
+                    float singleDeathScaled = singleDeathHarm * singleModeFactor;
                     list.Add(new Candidate
                     {
                         Kind = CandidateKind.WeaponAttack,
@@ -2985,7 +3017,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         Slot = ActionSlot.Standard,
                         Target = enemy,
                         Value = singleValue,
-                        ModeFactor = weight * WakeFactor(enemy, single.ExpectedDamage) * (1f - (provoke?.StopChance ?? 0f)),
+                        DeathHarm = singleDeathScaled,
+                        PreDeathValue = singleDeathScaled > 0f ? singleValue + singleDeathScaled : 0f,
+                        ModeFactor = singleModeFactor,
                         DisruptFactor = 1f - (provoke?.StopChance ?? 0f),
                         Label = $"Attack->{enemy.CharacterName}{ProvokeTag(provoke)}{singleCarnageTag}{singleDisruptTag}{singleFlankTag}",
                         Key = $"atk:{enemy.UniqueId}"
@@ -2993,7 +3027,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 else if (ctx.HasMove && dist - reach <= ctx.MoveRange * 0.95f)
                 {
+                    s_LastDeathHarm = 0f;
                     float attackWorth = DamageValue(enemy, single) * weight;
+                    float moveDeathHarm = s_LastDeathHarm;
                     float wake = WakeFactor(enemy, single.ExpectedDamage);
                     float value = attackWorth * 0.9f * wake;
                     // ★ cast disruption (real time): a walk and one attack can still break a long cast.
@@ -3034,6 +3070,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     if (approach.Detours) label += $" ({approach.Detour})";
                     else if (approach.Crowded != null) label += " (crowded, no free side found)";
+                    float moveModeFactor = weight * 0.9f * walkFactor * WakeFactor(enemy, single.ExpectedDamage) *
+                                           (1f - (risk?.StopChance ?? 0f)) * (1f - (provoke?.StopChance ?? 0f));
+                    float moveDeathScaled = moveDeathHarm * moveModeFactor;
                     list.Add(new Candidate
                     {
                         Kind = CandidateKind.WeaponAttack,
@@ -3043,8 +3082,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         FreeSideWalk = approach.Beside != null,
                         Target = enemy,
                         Value = value,
-                        ModeFactor = weight * 0.9f * walkFactor * WakeFactor(enemy, single.ExpectedDamage) * (1f - (risk?.StopChance ?? 0f)) *
-                                     (1f - (provoke?.StopChance ?? 0f)),
+                        DeathHarm = moveDeathScaled,
+                        PreDeathValue = moveDeathScaled > 0f ? value + moveDeathScaled : 0f,
+                        ModeFactor = moveModeFactor,
                         DisruptWalkSeconds = BurstRules.WalkSeconds(dist, reach, unit.CurrentSpeedMps),
                         DisruptFactor = walkFactor * (1f - (risk?.StopChance ?? 0f)) * (1f - (provoke?.StopChance ?? 0f)),
                         ModeAt = approach.Point,
@@ -3344,6 +3384,8 @@ namespace CompanionAI_Pathfinder.Tactics
             s_ChainDamageFrame = -1;
             s_ActiveEnemies = null;
             s_CoupDeGraceAllies = null;
+            s_DeathCtx = null;
+            s_LastDeathHarm = 0f;
         }
 
         /// <summary>★ v0.3.18 (test10): the caster's accepted burn and the dead units within the ability's area.</summary>
@@ -3909,7 +3951,9 @@ namespace CompanionAI_Pathfinder.Tactics
                             using (AbilityProfile.AimedAt(wrapper))
                                 value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, ctx.Unit.Position,
                                     out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null);
-                            if (ApproachPruningRules.ShouldSkipApproach(value, itemDelivery, itemBar))
+                            bool deathPreSuppressed = ctx.DeathTriggerHarm > 0f && value <= 0f &&
+                                value + ctx.DeathTriggerHarm >= MinMainValue;
+                            if (!deathPreSuppressed && ApproachPruningRules.ShouldSkipApproach(value, itemDelivery, itemBar))
                             {
                                 if (value <= 0f)
                                 {
@@ -4052,9 +4096,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 // short of that spot - and the cone left from further back: allies fighting in front of the caster were
                 // behind its tip in the appraisal and inside it for real (test 11: Seelah and Camellia).
                 bool coneWalk = needsMove && approach != null && profile.IsProjectileArea;   // ★ C4: and a line
+                float abilityDeathHarm = ctx.DeathTriggerHarm;
+                bool deathSuppressed = value <= 0f && abilityDeathHarm > 0f && value + abilityDeathHarm >= MinMainValue;
                 bool infusionProspect = value <= 0f && ctx.ScoredInfusionHits?.Count > 0 && !needsMove &&
                     (ctx.Global?.AiManagesToggles ?? true) && ctx.InfusionProspects.Count < InfusionSearchBudget.MaxAims;
-                if (value <= 0f && !infusionProspect)
+                if (value <= 0f && !infusionProspect && !deathSuppressed)
                 {
                     unused?.Record(witness, ctx.FriendlyFireVeto || friendlyFire != null ? UnusedReason.FriendlyFire :
                         !profile.HasDetectableEffect ? UnusedReason.Unread : UnusedReason.NoGain, value);
@@ -4153,6 +4199,11 @@ namespace CompanionAI_Pathfinder.Tactics
                         weapon.Weapon == ctx.Unit.Body.EmptyHandWeapon ||
                         !needsMove && !InRangeNow(ctx.Unit, target.Position, weapon.Reach, true);
                 }
+                float abilityPreDeath = abilityDeathHarm > 0f
+                    ? (scored + abilityDeathHarm) * itemDelivery * (needsMove ? 0.9f : 1f) * walkFactor * deliveryChance *
+                      concentrationChance * (1f - (provoke?.StopChance ?? 0f)) * (1f - (risk?.StopChance ?? 0f)) -
+                      provokeLoss - (risk?.Cost ?? 0f)
+                    : 0f;
                 var candidate = new Candidate
                 {
                     Kind = CandidateKind.Ability,
@@ -4167,6 +4218,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     MagusNeedsStrikeOff = strikeNeedsOff,
                     GatherPower = gather,
                     Value = value,
+                    DeathHarm = abilityDeathHarm,
+                    PreDeathValue = abilityPreDeath,
                     InfusionNote = infusionNote,
                     InfusionAim = ctx.ScoredInfusionHits == null ? null : new InfusionAim
                     {
@@ -4452,6 +4505,7 @@ namespace CompanionAI_Pathfinder.Tactics
             ctx.AimCounted = false;
             ctx.FriendlyFireNote = null;
             ctx.FriendlyFireVeto = false;
+            ctx.DeathTriggerHarm = 0f;
             var reasons = new List<string>();
             bool fusionOutcomes = FusionOutcomeModel(ability, profile);
             if (profile.Fusion != null && !fusionOutcomes) FusionValueFallback(ability, profile);
@@ -4771,6 +4825,9 @@ namespace CompanionAI_Pathfinder.Tactics
                                    CombatMath.KillNestedFactor(ability, profile, enemy);
                         float hp = Math.Max(1, enemy.HPLeft);
                         float killValue = ValueModel.DamageValue(hp * pk, hp, CombatMath.TargetWorth(enemy), pk);
+                        // ★ v0.5.0 roadmap (Batch 7B): instant-kill actions trigger DeathActions on the killed enemy.
+                        float killDeathPenalty = ComputeDeathTriggerPenalty(enemy, pk);
+                        killValue = DeathTriggerRules.ApplyTerminalHarm(killValue, killDeathPenalty);
                         part = Math.Max(part, killValue);
                         if (killValue > 0f) beneficialChance = Math.Max(beneficialChance, pk);
                     }
@@ -4858,17 +4915,21 @@ namespace CompanionAI_Pathfinder.Tactics
                     float damageRole = RoleWeight(ctx, "damage");
                     value += dmgValue * damageRole;
                     slotSensitive += dmgValue * damageRole;
+                    if (ctx.DeathTriggerHarm > 0f) ctx.DeathTriggerHarm *= damageRole;
                     if (consumable) outsideItemRestraint -= (friendlyDamageCost + turnedCost) * damageRole;
                     reasons.Add("dmg");
                 }
                 // ★ v0.3.28 test 12: when the allies it catches cost more than the enemies are worth, the difference counts
                 // against the option. It was cut off at nothing, so the area's other parts (a debuff, an infusion's
                 // effect) still made it worth casting into the party.
-                else if (dmgValue <= 0f && ctx.FriendlyFireNote != null)
+                // ★ v0.5.0 roadmap (Batch 7B): same for death-trigger blast suppression; mark dmg:death-risk offensive
+                // so the last-enemy progress fallback can recover it if no safer action exists.
+                else if (dmgValue <= 0f && (ctx.FriendlyFireNote != null || ctx.DeathTriggerHarm > 0f))
                 {
                     value += dmgValue;
                     if (consumable) outsideItemRestraint -= friendlyDamageCost + turnedCost;
-                    if (dmgValue < 0f) reasons.Add("friendly fire");
+                    if (ctx.DeathTriggerHarm > 0f) reasons.Add("dmg:death-risk");
+                    else if (dmgValue < 0f) reasons.Add("friendly fire");
                 }
                 if (disrupt > 0f)
                 {

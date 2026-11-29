@@ -350,6 +350,52 @@ Written before implementation on `antigravity/roadmap-7a-victim-grapple-swallow`
    - *Scenario:* Fight a swallowing monster (e.g., Giant Frog, Bulette, Purple Worm, Retriever) alongside another enemy; let it swallow or pin a companion.
    - *Expected:* Party damage dealers switch focus onto the monster holding/swallowing the ally (including if it is stunned/disabled, since `SpitOut` runs only on death) rather than dispersing onto unencumbered enemies; companions with Bull Rush / Pushing Infusion prioritize shoving a grappler holding a teammate in both TB and RT.
 
+---
+
+### Roadmap Batch 7B — Design Note (Pre-Implementation: Death-Trigger Safety — Valuation & Live-Fact Reader Only)
+
+Written before implementation on `antigravity/roadmap-7b-death-triggers` (stacked on PR #130). Addresses the gap documented in `docs/DEATH_TRIGGER_SAFETY_PROPOSAL.md` (where two dying Risen Followers dealt 485 of 501 enemy damage after dying in review2) **strictly within valuation and live active-fact reading — zero unapproved movement, retreat, corpse-escape, or commitment policies**.
+
+- **Offline blueprint inventory (`44,819` game blueprints) & decompiled native mechanism (`Assembly-CSharp.dll`):**
+  - Across the entire blueprint corpus there are **158** `DeathActions` components (`157` blueprints): `152` `OnUnitDeath`, `3` `OnUnitLifeState` + `m_WithUnconsciousLifeState`, `2` `OnUnitDeath` with unused flag, `1` `OnUnitLifeState` (death only); `2` `CheckResource`, `3` `OnlyOnParty`.
+  - Direct actions inside `DeathActions.Actions`: `60` `DestroyUnit`, **`46` `ContextActionCastSpell`** (`0` `OverrideDC`, `0` `OverrideSpellLevel`, `0` `OverrideSpellbook`, `6` `CastByTarget`, `0` `OnlyOnParty`, `0` `CheckResource`), `26` `ContextActionApplyBuff`, `14` `Conditional`, `11` `ContextActionRemoveBuff`, `6` `ContextActionRemoveSelf`, `6` `ContextActionSpawnMonster`, `5` `LaunchProjectileFxAction`, `3` `RemoveFact`, `2` `ContextActionSpawnAreaEffect`.
+  - **`Kingmaker.UnitLogic.Mechanics.Components.DeathActions`:** dispatches via `HandleUnitDeath` (`m_DeathTrigger == OnUnitDeath`) or `HandleUnitLifeStateChanged` (`m_DeathTrigger == OnUnitLifeState && (IsDead || (m_WithUnconsciousLifeState && IsUnconscious))`), then checks `entityData == Owner`, `!OnlyOnParty || PartyAndPets.Contains(entityData)`, `Fact is IFactContextOwner`, `!CheckResource || Owner.Resources.GetResourceAmount(Resource) > 0`, and `!OnlyNaturalDeath || !entityData.Descriptor.State.ForceKill`.
+  - **`Kingmaker.UnitLogic.Mechanics.Actions.ContextActionCastSpell`:** resolves `sourceCaster = CastByTarget ? Target.Unit : Context.MaybeCaster`, constructs `new AbilityData(Spell, sourceCaster.Descriptor)`, applies optional overrides, and triggers `RuleCastSpell`. Reading `sourceCaster` distinguishes enemy death bombs (`ZombieDeathEffectElectroBuff` -> `TargetType.Enemy` hits party) from party-applied on-death debuffs (`FungalInfestationBuff` -> `sourceCaster` is a party ally, so `TargetType.Enemy` spares the party; `CorruptedBloodBuff` has `CastByTarget=true`, so the dying enemy casts it).
+  - **Risen Follower fixtures (`DLC3_archpriestBoss`):** `ArchpriestBoss_ZombieStandardVar3` (`61cabd2ab6bf4699905407cf9e13a6eb`) difficulty-gates `ZombieDeathEffectSlashingBuff` (Core) and `ZombieDeathEffectDispelBuff` (Unfair); inner blasts `ZombieElectricExplosion` (10d6 electric + 6d6 unholy, Reflex half, fixed DC 30/CL 20, 10 ft `Enemy`), `ZombieSlashingExplosion` (10d6 slashing, Reflex half, DC 30/CL 20, 10 ft `Enemy`), and `ZombieDispelExplosion` (1 spell-buff dispel + 6d6 unholy, Reflex half, DC 30/CL 20, 10 ft `Any`).
+- **Existing code extended:**
+  - Pure `Tactics/DeathTriggerRules.cs` (linked into `CompanionAI.Tests`): `DeathTriggerKind`, `DeathPayloadStatus` (`None`, `DamageOnly`, `DamageAndNonDamage`, `Unknown`), `BlastRecipientSide`, `ShouldTrigger`, `AffectsPartyAlly`, `AllyBlastHarm` (conscious + downed + summon weights + combined drop risk), `DispelBlastRisk`, `IncrementalKillRisk` (marginal attribution when another ally already has an in-flight lethal attack), `ApplyTerminalHarm`, and `ProgressFallbackSelect` (last-enemy / unavoidable-harm progress guarantee).
+  - `Tactics/TacticalEngine.DeathTriggers.cs`:
+    - Blueprint metadata cache (`Dictionary<BlueprintScriptableObject, BlueprintDeathTrigger[]>`) storing only parsed `DeathActions` metadata (no entity/context retention).
+    - Decision-local lazy enemy quotes (`ConditionalWeakTable<TacticalContext, DeathTriggerDecision>` + active `s_DeathCtx` cleared in `Decide`'s `finally` and `ClearCombatCaches`) scanning live active facts (`enemy.Facts.List` where `fact.Active && !fact.IsDisposed && fact is IFactContextOwner`) **once per living enemy per decision**.
+    - Reuses `AbilityProfile.Get`, `CombatMath.ParamsOf`, `CombatMath.EstimateAbilityDamage`, and `CombatMath.EffectChance` (no rolls, no actor simulation, no resource spend; preserves `ContextSetAbilityParams` fixed DC/CL, Reflex half, Evasion, DR, energy immunity/resistance, SR, summons, downed allies, and faction). Accumulates per-ally damage across multiple active death triggers on the same enemy before computing `AllyBlastHarm` drop risk. Explicitly classifies dispel/non-damage components as `DamageAndNonDamage` (incomplete) and unread action types as `Unknown`.
+    - Wires signed incremental terminal harm (`incrementalKill * partyBlastHarm`) into `TacticalEngine.DamageValue` (and instant-kill / Coup de Grace scoring), so nonlethal chip (`kill == 0`) takes zero penalty, multi-hit/multi-packet attacks count one blast, and mixed-target AoEs combine positive and negative targets honestly.
+    - **Encounter-progress guarantee (no `Wait` deadlock):** `Candidate` records `DeathHarm` and `PreDeathValue` when a candidate's value was penalized by death triggers. Normal ranking lets any safer useful action (`>= MinMainValue`: another enemy, heal, protection buff, safe ranged finish, control) win cleanly. **Only** when `chosen == null` (no safer useful action exists at all) does `DeathTriggerProgressFallback` select the least-harmful affordable suppressed attack (validated through `PreflightMainCandidates` and `CommandDispatcher.Run`) and log one bounded `[DeathTrigger]` diagnostic per fight/enemy/outcome.
+- **Per-decision cost:** One `O(facts)` blueprint-cache lookup per evaluated living enemy, returning a static empty array on 99%+ of facts. Zero AoE/damage quotes when no enemy carries an active `DeathActions` fact; when present, one quote per `(enemy, decision)` reused across all candidates.
+- **What it will NOT do:** No new separation/escape/retreat/corpse-hazard movement policy, no command cancellation or commitment rewrite, no world scan, no rule rolls or resource spending, no cross-fight entity retention, and no claiming a damage-only quote is complete when dispel or unknown actions are present.
+
+### Roadmap Batch 7B — Death-Trigger Safety (`antigravity/roadmap-7b-death-triggers`, stacked on PR #130)
+
+- **Checked source commit:** `bd99830` (`bd9983089c5522fe727156bdd24a714d5d783b85`, clean worktree).
+- **Verification ([receipt](competence/ROADMAP_7B_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,250 passed, 0 failed, 0 warnings** (+6 tests in `Roadmap7bDeathTriggerTests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,507,840` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **36 checks, 0 failures** (+4 `ROADMAP-7B` checks: native IL on `DeathActions`/`ContextActionCastSpell`, real Risen Follower `Electro`/`Slashing`/`Dispel` + `ArchpriestBoss_ZombieStandardVar3` fixtures, compiled routes, and pure progress policy); `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,126 external signatures** (`+12` verified `Assembly-CSharp.dll` members, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.zip`, MVID `99e1eed5-b996-4b87-8b17-a9ede5b862a2`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit7a`; played `review2` preserved).
+
+#### Batch 7B In-Game Replay Checklist
+
+1. **Risen Follower at range vs with melee ally inside 10 ft (TB & RT):**
+   - *Scenario:* Spawn a Risen Follower (`ArchpriestBoss_ZombieStandardVar3` or Electro/Slashing/Dispel variants) alongside a normal enemy.
+   - *Expected log:* When no ally is inside 10 ft, ranged attacks finish the Risen Follower at full value (`0` penalty). When melee allies stand inside 10 ft, lethal attacks log `[DeathTrigger] ... avoided ... in favor of ...` and party members prefer another target, heal, or protection buff (`Protection from Energy`) over detonating the bomb on hurt teammates; nonlethal chip (`kill == 0`) stays unpenalized.
+2. **Damage-immune ally & last explosive enemy progress guarantee (TB & RT):**
+   - *Scenario:* Test with a companion carrying *Protection from Energy (Electricity)* (or immunity) beside an Electro Risen Follower, and test finishing the encounter when ONLY one or two Risen Followers remain next to the party with no heals/buffs left.
+   - *Expected log:* Immune ally incurs `0` blast harm; when no safer useful action remains, `[DeathTrigger] ... no safer action left; proceeding with least-harmful finish ...` finishes the fight cleanly (picking single-blast over double-blast first) with zero `Wait` deadlocks.
+
+
+
 
 
 
