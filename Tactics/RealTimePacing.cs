@@ -15,6 +15,9 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Longest quiet wait: the unit still looks again at least this often.</summary>
         public const float MaxQuietSeconds = 2f;
 
+        /// <summary>★ v0.5.0 audit (LOGIC-04): HP ratio below which a conscious ally counts as critical for waking quiet waits.</summary>
+        public const float CriticalAllyHpRatio = 0.40f;
+
         /// <summary>
         /// Seconds the unit may wait without deciding after a decision that chose nothing, or 0 to decide again at the
         /// normal interval. Only while its standard action is on cooldown (<paramref name="standardCooldownLeft"/>
@@ -22,9 +25,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public static float QuietSeconds(bool hasStandardAction, float standardCooldownLeft, float decisionInterval)
         {
-            if (hasStandardAction || standardCooldownLeft <= 0f) return 0f;
+            if (hasStandardAction || !(standardCooldownLeft > 0f)) return 0f;
+            // ★ v0.5.0 audit (LOGIC-04): clamp interval to a sane [0.2, 3.0] range so bad settings cannot break pacing.
+            float interval = float.IsNaN(decisionInterval) ? 0.5f
+                : decisionInterval < 0.2f ? 0.2f : decisionInterval > 3.0f ? 3.0f : decisionInterval;
             float quiet = standardCooldownLeft < MaxQuietSeconds ? standardCooldownLeft : MaxQuietSeconds;
-            return quiet > decisionInterval ? quiet : 0f;
+            return quiet > interval ? quiet : 0f;
         }
 
         /// <summary>What a quiet wait watches; any change ends it.</summary>
@@ -36,14 +42,17 @@ namespace CompanionAI_Pathfinder.Tactics
             public int Areas;
             /// <summary>Party members still up.</summary>
             public int Allies;
+            /// <summary>★ v0.5.0 audit (LOGIC-04): conscious party members currently below CriticalAllyHpRatio (40% HP).</summary>
+            public int CriticalAllies;
         }
 
         /// <summary>
         /// Whether a quiet wait ends now: its time is up, or the unit lost HP, was engaged or disengaged, stands in more
-        /// harmful areas than before, the number of enemies changed, or an ally went down.
+        /// harmful areas than before, the number of enemies changed, an ally went down, or another ally dropped critical.
         /// </summary>
         public static bool ShouldWake(double now, double until, Snapshot then, Snapshot current) =>
             now >= until || current.Hp < then.Hp || current.EngagedBy != then.EngagedBy || current.Areas > then.Areas ||
-            current.Enemies != then.Enemies || current.Allies < then.Allies;
+            current.Enemies != then.Enemies || current.Allies < then.Allies ||
+            current.CriticalAllies > then.CriticalAllies;
     }
 }

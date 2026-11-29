@@ -152,7 +152,9 @@ namespace CompanionAI_Pathfinder.GameInterface
             f.SummonerIsSummon = summoner.Get<UnitPartSummonedMonster>() != null;
             f.SummonerIsMain = summoner.IsMainCharacter;
             f.SummonerInParty = f.SummonerIsMain || InParty(summoner);
-            f.SummonerActive = summoner.IsInGame && summoner.IsPlayerFaction && (summoner.Descriptor?.State?.IsConscious ?? false);
+            // ★ v0.5.0 audit (SUM-01, Author Decision #3): keep driving summons while their summoner is unconscious;
+            // stop only when the summoner dies for good (IsFinallyDead), leaves the party, or turns hostile.
+            f.SummonerActive = summoner.IsInGame && summoner.IsPlayerFaction && !(summoner.Descriptor?.State?.IsFinallyDead ?? true);
             f.ControlMain = settings.ControlMainCharacter;
             f.ControlCompanions = settings.ControlCompanions;
             // The summoner's existing row only: nothing is created for this check.
@@ -164,10 +166,22 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         private static bool InParty(UnitEntityData unit)
         {
+            if (unit == null) return false;
+            // ★ v0.5.0 audit (SUM-01): include pet-cast summons (e.g. Azata's Aivu) by checking PartyAndPets / Master.
+            if (unit.IsPet && unit.Master != null && unit.Master != unit)
+                return unit.Master.IsMainCharacter || InParty(unit.Master);
             var party = Game.Instance?.Player?.PartyCharacters;
-            if (party == null) return false;
-            for (int i = 0; i < party.Count; i++)
-                if (party[i].Value == unit) return true;
+            if (party != null)
+            {
+                for (int i = 0; i < party.Count; i++)
+                    if (party[i].Value == unit) return true;
+            }
+            var partyAndPets = Game.Instance?.Player?.PartyAndPets;
+            if (partyAndPets != null)
+            {
+                for (int i = 0; i < partyAndPets.Count; i++)
+                    if (partyAndPets[i] == unit) return true;
+            }
             return false;
         }
 

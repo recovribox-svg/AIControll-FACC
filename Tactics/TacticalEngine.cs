@@ -87,6 +87,9 @@ namespace CompanionAI_Pathfinder.Tactics
         internal TacticalEngine.ControlAimDiagnostics ControlAims;
         internal float BurnPrice;
         internal int NativeBurn;
+        /// <summary>★ v0.5.0 audit (LOGIC-03): consumable shadowed by a Progressive-scoped spellbook copy; dropped after ApplyProgressive if that slot copy survives.</summary>
+        internal bool DeferredBookCopy;
+        internal int Witness = -1;
         public string Key;
         /// <summary>★ v0.3.7: chance the effect lands on its main target (1 for non-hostile options).</summary>
         public float SuccessChance = 1f;
@@ -174,7 +177,6 @@ namespace CompanionAI_Pathfinder.Tactics
         internal DecisionTimings Timings;
         internal UnusedWitness.Group Unused;
         internal Dictionary<BlueprintAbility, List<AbilityData>> BookCopies;
-        internal Dictionary<BlueprintAbility, bool> BookCopyAvailable;
         // Point-dispel area worth is recipient-independent and lives only for this decision. NaN means unread.
         internal Dictionary<AreaEffectEntityData, float> AreaRemovalValues;
         internal int AreaRemovalVersion;
@@ -543,6 +545,9 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 try { usable = ApplyProgressive(ctx, usable); }
                 catch (Exception ex) { Main.Error($"[Progressive] {unit.CharacterName}: {ex.Message} - policy skipped"); }
+                // ★ v0.5.0 audit (LOGIC-03): now that Conservative (Progressive) has kept or withheld spellbook copies,
+                // suppress shadowed consumables only when a dominating spellbook copy actually survived.
+                usable = FilterDeferredBookCopyItems(ctx, usable);
             }
             var beforeMarks = usable;
             timings?.Mark(DecisionStage.Preparation);
@@ -3483,9 +3488,44 @@ namespace CompanionAI_Pathfinder.Tactics
         private static float ConsumableDeliveryChance(TacticalContext ctx, AbilityData ability) =>
             ability.SourceItem is ItemEntityUsable ? CombatMath.UseMagicDeviceChance(ability, ctx.Unit) : 1f;
 
-        /// <summary>Decision-local index of spellbook copies. Native availability is read only for a matching item.</summary>
-        private static bool HasAvailableBookCopy(TacticalContext ctx, AbilityData item)
+        private static int SlotCostRank(ActionSlot slot)
         {
+            switch (slot)
+            {
+                case ActionSlot.Free: return BookCopyRules.SlotFree;
+                case ActionSlot.Swift: return BookCopyRules.SlotSwift;
+                case ActionSlot.Move: return BookCopyRules.SlotMove;
+                case ActionSlot.FullRound: return BookCopyRules.SlotFullRound;
+                default: return BookCopyRules.SlotStandard;
+            }
+        }
+
+        private static bool SlotAffordableNow(TacticalContext ctx, ActionSlot slot)
+        {
+            switch (slot)
+            {
+                case ActionSlot.Free: return true;
+                case ActionSlot.Swift: return ctx.HasSwift;
+                case ActionSlot.Move: return ctx.HasMove || ctx.HasStandard;
+                case ActionSlot.Standard: return ctx.HasStandard;
+                case ActionSlot.FullRound: return ctx.HasFullRound;
+                default: return true;
+            }
+        }
+
+        /// <summary>Decision-local index of spellbook copies. Native availability is read only for a matching item.</summary>
+        private static bool HasAvailableBookCopy(TacticalContext ctx, AbilityData item) =>
+            HasAvailableBookCopy(ctx, item, AbilityProfile.Get(item), out _);
+
+        /// <summary>
+        /// ★ v0.5.0 audit (LOGIC-03): preserves the author's "slots before items" policy while letting an item through
+        /// when it is strictly better: faster action slot or slot unaffordable right now, strictly higher CL or DC,
+        /// or when the spellbook copy is subject to Conservative (Progressive) withholding this fight (deferred until
+        /// after ApplyProgressive in Decide).
+        /// </summary>
+        private static bool HasAvailableBookCopy(TacticalContext ctx, AbilityData item, AbilityProfile profile, out bool deferUntilProgressive)
+        {
+            deferUntilProgressive = false;
             if (!(item.SourceItem is ItemEntityUsable source) || ctx.AllowedAbilities == null) return false;
             switch (source.Blueprint.Type)
             {
@@ -3498,7 +3538,6 @@ namespace CompanionAI_Pathfinder.Tactics
             if (ctx.BookCopies == null)
             {
                 ctx.BookCopies = new Dictionary<BlueprintAbility, List<AbilityData>>();
-                ctx.BookCopyAvailable = new Dictionary<BlueprintAbility, bool>();
                 foreach (var book in ctx.AllowedAbilities)
                 {
                     if (book.Spellbook == null || book.SourceItem != null || book.StickyTouch != null) continue;
@@ -3508,18 +3547,66 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
             if (!ctx.BookCopies.TryGetValue(item.Blueprint, out var matching)) return false;
-            if (ctx.BookCopyAvailable.TryGetValue(item.Blueprint, out bool found)) return found;
+
+            int itemSlotRank = SlotCostRank(SlotOf(item));
+            var itemParams = CombatMath.ParamsOf(item);
+            int itemCl = itemParams?.CasterLevel ?? 0;
+            int itemDc = itemParams?.DC ?? 0;
+            bool progressiveOffensive = ctx.Settings?.SpellPolicy == SpellResourcePolicy.Progressive && profile != null &&
+                                        (profile.DealsDamage || profile.Control != CCType.None || profile.ControlStrength != ControlStrength.None ||
+                                         profile.TargetBuffs.Any(b => b != null && b.Harmful));
+
             foreach (var copy in matching)
             {
-                if (copy.IsAvailable && !AbilityClassifier.IsBlacklistedForCombat(copy, valuedByEffect: true) &&
-                    PureMagePolicy.AllowsAbility(ctx.Settings, copy, AbilityProfile.Get(copy)))
-                {
-                    found = true;
-                    break;
-                }
+                bool copyAllowed = !AbilityClassifier.IsBlacklistedForCombat(copy, valuedByEffect: true) &&
+                                   PureMagePolicy.AllowsAbility(ctx.Settings, copy, AbilityProfile.Get(copy));
+                var copySlot = SlotOf(copy);
+                bool copyAffordable = SlotAffordableNow(ctx, copySlot);
+                var copyParams = copy.IsAvailable && copyAllowed ? CombatMath.ParamsOf(copy) : null;
+                int copyCl = copyParams?.CasterLevel ?? 0;
+                int copyDc = copyParams?.DC ?? 0;
+                bool mayBeWithheld = progressiveOffensive && ProgressiveGate.EffectiveSlotLevel(copy) > 0;
+                if (BookCopyRules.SlotCopyDominatesItem(copy.IsAvailable, copyAllowed, copyAffordable,
+                        SlotCostRank(copySlot), itemSlotRank, copyCl, itemCl, copyDc, itemDc, mayBeWithheld, out bool defer))
+                    return true;
+                if (defer) deferUntilProgressive = true;
             }
-            ctx.BookCopyAvailable[item.Blueprint] = found;
-            return found;
+            return false;
+        }
+
+        private static List<Candidate> FilterDeferredBookCopyItems(TacticalContext ctx, List<Candidate> usable)
+        {
+            if (usable == null || usable.Count == 0 || !usable.Any(c => c.DeferredBookCopy)) return usable;
+            var filtered = new List<Candidate>(usable.Count);
+            foreach (var c in usable)
+            {
+                if (!c.DeferredBookCopy || c.Ability == null) { filtered.Add(c); continue; }
+                int itemSlotRank = SlotCostRank(c.Slot);
+                var itemParams = CombatMath.ParamsOf(c.Ability);
+                int itemCl = itemParams?.CasterLevel ?? 0;
+                int itemDc = itemParams?.DC ?? 0;
+                bool dominated = false;
+                foreach (var b in usable)
+                {
+                    if (b.Kind != CandidateKind.Ability || b.Ability == null || b.Ability.SourceItem != null ||
+                        b.Ability.Spellbook == null || b.Ability.Blueprint != c.Ability.Blueprint) continue;
+                    var bp = CombatMath.ParamsOf(b.Ability);
+                    if (BookCopyRules.SlotCopyDominatesItem(true, true, true,
+                            SlotCostRank(b.Slot), itemSlotRank, bp?.CasterLevel ?? 0, itemCl, bp?.DC ?? 0, itemDc,
+                            copyMayBeWithheldByPolicy: false, out _))
+                    {
+                        dominated = true;
+                        break;
+                    }
+                }
+                if (dominated)
+                {
+                    if (c.Witness >= 0) ctx.Unused?.Record(c.Witness, UnusedReason.SlotCopy);
+                    continue;
+                }
+                filtered.Add(c);
+            }
+            return filtered;
         }
 
         private static float ArcaneDeliveryChance(TacticalContext ctx, AbilityData ability, bool explain)
@@ -3622,7 +3709,8 @@ namespace CompanionAI_Pathfinder.Tactics
             var pricedItem = sourceItem?.Blueprint ?? material;
             if (pricedItem != null && !ConsumablePolicy.IsAllowed(pricedItem.Type))
             { unused?.Record(witness, UnusedReason.ConsumablePolicy); return none; }
-            if (!ignorePolicy && HasAvailableBookCopy(ctx, ability))
+            bool deferBookCopy = false;
+            if (!ignorePolicy && HasAvailableBookCopy(ctx, ability, profile, out deferBookCopy))
             { unused?.Record(witness, UnusedReason.SlotCopy); return none; }
             float itemDelivery = ConsumableDeliveryChance(ctx, ability);
             if (!(itemDelivery > 0f)) { unused?.Record(witness, UnusedReason.ConsumablePolicy); return none; }
@@ -4088,6 +4176,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     },
                     GeometryRecipients = geometryRecipients,
                     ControlAims = controlAims,
+                    DeferredBookCopy = deferBookCopy,
+                    Witness = witness,
                     Offensive = IsOffensive(why),
                     // ★ v0.3.25: getting a held state back (psionic focus) is a buff for the restraint rule too.
                     PureBuff = IsPureBuff(why),

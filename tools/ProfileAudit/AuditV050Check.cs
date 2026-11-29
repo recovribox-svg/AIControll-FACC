@@ -179,6 +179,39 @@ namespace ProfileAudit
             Check(doseAlloc == 0 && Math.Abs(ValueModel.PoisonDoses(0.5f, 4, 2) - 2.625f) < 1e-4f && doseSink > 10000f,
                   $"PERF-02 value/alloc: ValueModel.PoisonDoses 10000 warm calls allocated {doseAlloc} bytes");
 
+            // --- LOGIC-03: Refined slots-before-items BookCopyRules ---
+            Check(Calls(engine, "HasAvailableBookCopy", "SlotCopyDominatesItem") &&
+                  Calls(engine, "HasAvailableBookCopy", "ParamsOf") &&
+                  Calls(engine, "HasAvailableBookCopy", "EffectiveSlotLevel") &&
+                  Calls(engine, "Decide", "FilterDeferredBookCopyItems"),
+                  "LOGIC-03 route: HasAvailableBookCopy checks slot affordability/speed/CL/DC via BookCopyRules and Decide resolves Progressive-deferred items");
+            Check(BookCopyRules.SlotCopyDominatesItem(true, true, true, BookCopyRules.SlotStandard, BookCopyRules.SlotStandard, 10, 10, 18, 18, false, out bool def1) && !def1 &&
+                  !BookCopyRules.SlotCopyDominatesItem(true, true, true, BookCopyRules.SlotStandard, BookCopyRules.SlotStandard, 8, 15, 16, 16, false, out _) &&
+                  !BookCopyRules.SlotCopyDominatesItem(true, true, true, BookCopyRules.SlotStandard, BookCopyRules.SlotMove, 10, 10, 18, 18, false, out _) &&
+                  !BookCopyRules.SlotCopyDominatesItem(true, true, true, BookCopyRules.SlotStandard, BookCopyRules.SlotStandard, 10, 10, 18, 18, true, out bool def2) && def2,
+                  "LOGIC-03 value: equal/stronger ready slot dominates item; higher CL, faster slot, or Progressive-scoped slot lets item compete");
+
+            // --- LOGIC-04: NaN guards + RT critical-ally quiet wake ---
+            Check(RiskMath.ChanceAtLeast(float.NaN, 10f) == 0f &&
+                  RiskMath.RoundDropChance(10f, float.NaN) == 0f &&
+                  !float.IsNaN(ValueModel.PoisonDoses(float.NaN, 3, 2)) &&
+                  RealTimePacing.ShouldWake(10.0, 11.5,
+                      new RealTimePacing.Snapshot { Hp = 50, Allies = 4, CriticalAllies = 0 },
+                      new RealTimePacing.Snapshot { Hp = 50, Allies = 4, CriticalAllies = 1 }) &&
+                  snapshotMembers.Any(m => m.Name == "CriticalAllies"),
+                  "LOGIC-04 route/value: RiskMath/ValueModel guard NaN and RealTimePacing wakes immediately when an ally drops critical");
+
+            // --- SUM-01: Unconscious summoner stays driven (Author Decision #3), pet-cast summons, PotionForOther threshold ---
+            var summonRead = Members(typeof(SummonControl), "Read").ToList();
+            var inParty = Members(typeof(SummonControl), "InParty").ToList();
+            Check(summonRead.Any(m => m.Name == "get_IsFinallyDead") &&
+                  inParty.Any(m => m.Name == "get_IsPet") &&
+                  inParty.Any(m => m.Name == "get_PartyAndPets") &&
+                  Calls(typeof(CombatMath), "HealThreshold", "HealThresholdFraction") &&
+                  Math.Abs(BookCopyRules.HealThresholdFraction(true, 65, 30) - 0.65f) < 1e-4f &&
+                  Math.Abs(BookCopyRules.HealThresholdFraction(false, 65, 30) - 0.50f) < 1e-4f,
+                  "SUM-01 route/value: SummonControl drives summons of unconscious summoners and party pets; PotionForOther uses PotionHealThresholdPercent");
+
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
             return lines;

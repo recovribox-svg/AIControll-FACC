@@ -181,6 +181,8 @@ namespace CompanionAI_Pathfinder.GameInterface
             else
             {
                 // 동료 제어 여부
+                // ★ v0.5.0 audit (SUM-01, Author Decision #2): the main character's animal companion stays under
+                // ControlCompanions (with its own per-character toggle row; moves with its rider while ridden).
                 if (!settings.ControlCompanions) { reason = "companion control is off"; return false; }
             }
 
