@@ -366,6 +366,40 @@ namespace ProfileAudit
                   modAsm.GetType("CompanionAI_Pathfinder.GameInterface.PlayerCastItemSlotPatch") != null,
                   "SAFE-01 action-bar follow-up: isolated PlayerOrderPatch records targeted and self-targeted action-bar clicks in CommandTrace without mutating CreatedByPlayer");
 
+            // --- ROADMAP-7A: Victim grapple concentration, swallowed/held ally rescue TargetWorth, Bull Rush grapple break ---
+            var grabTargetCast = Members(typeof(Kingmaker.UnitLogic.FactLogic.ShifterGrabTargetBuff), "OnEventAboutToTrigger")
+                .ToList();
+            var swallowDeath = Members(typeof(Kingmaker.UnitLogic.Parts.UnitPartSwallowWhole), "HandleUnitDeath").ToList();
+            var grappleTick = Members(typeof(Kingmaker.Controllers.Units.UnitGrappleController), "TickForInitiator").ToList();
+            Check(grabTargetCast.Any(m => m.DeclaringType == typeof(Kingmaker.RuleSystem.Rules.RuleCalculateCMB)) &&
+                  grabTargetCast.Any(m => m.DeclaringType == typeof(Kingmaker.RuleSystem.Rules.Abilities.RuleCheckConcentration)) &&
+                  swallowDeath.Any(m => m.Name == "SpitOut") &&
+                  grappleTick.Any(m => m.Name == "get_HasMoved") &&
+                  grappleTick.Any(m => m.Name == "ReleaseGrapple"),
+                  "ROADMAP-7A native: ShifterGrabTargetBuff checks CMB+Concentration on RuleCastSpell, UnitPartSwallowWhole.HandleUnitDeath calls SpitOut, and UnitGrappleController releases grapple on HasMoved");
+
+            Check(Calls(typeof(CombatMath), "CastingConcentrationChance", "GrappleConcentrationChance") &&
+                  Calls(typeof(CombatMath), "TargetWorth", "HeldAllyRescueBonus") &&
+                  !Calls(typeof(CombatMath), "ControlWorth", "HeldAllyRescueBonus") &&
+                  Calls(engine, "ManeuverStrength", "EnemyHoldsPartyAlly") &&
+                  Calls(engine, "ManeuverStrength", "BullRushReleaseStrength"),
+                  "ROADMAP-7A route: CastingConcentrationChance wires GrappleConcentrationChance, TargetWorth (not ControlWorth) adds HeldAllyRescueBonus, and BullRush uses EnemyHoldsPartyAlly");
+
+            float concEasy = VictimGrappleRules.GrappleConcentrationChance(25, 15, 3);
+            float concHard = VictimGrappleRules.GrappleConcentrationChance(10, 25, 5);
+            float swallowBonus = VictimGrappleRules.HeldAllyRescueBonus(40f, swallowed: true, pinned: false, isSummon: false);
+            float pinBonus = VictimGrappleRules.HeldAllyRescueBonus(40f, swallowed: false, pinned: true, isSummon: false);
+            float grabBonus = VictimGrappleRules.HeldAllyRescueBonus(40f, swallowed: false, pinned: false, isSummon: false);
+            float summonSwallow = VictimGrappleRules.HeldAllyRescueBonus(40f, swallowed: true, pinned: false, isSummon: true);
+            Check(Math.Abs(concEasy - 0.90f) < 1e-4f &&
+                  Math.Abs(concHard - 0f) < 1e-4f &&
+                  swallowBonus > pinBonus && pinBonus > grabBonus && grabBonus > 0f &&
+                  Math.Abs(summonSwallow - swallowBonus * ValueModel.SummonFactor) < 1e-4f &&
+                  Math.Abs(VictimGrappleRules.CapRescueBonus(200f, 80f) - 80f) < 1e-4f &&
+                  VictimGrappleRules.BullRushReleaseStrength(true, true, false, 0f) > VictimGrappleRules.BullRushReleaseStrength(true, false, false, 0f) &&
+                  Math.Abs(VictimGrappleRules.BullRushReleaseStrength(false, false, false, 0.2f) - 0.2f) < 1e-4f,
+                  "ROADMAP-7A value: VictimGrappleRules matches exact grapple DC/chance, rescue ordering (swallowed > pinned > grappled, summons 0.5x, capped), and Bull Rush release strength");
+
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
             return lines;

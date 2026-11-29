@@ -20,6 +20,7 @@ using Kingmaker.Enums;
 using Kingmaker.Items;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Mechanics;
@@ -535,6 +536,119 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         private static int DexterityBonus(int score) => (int)Math.Floor((score - 10) / 2.0);
+
+        /// <summary>
+        /// ★ v0.5.0 roadmap (Batch 7A): chance <paramref name="caster"/> passes the grapple concentration check
+        /// imposed by an active ShifterGrabTargetBuff (RuleCastSpell -> RuleCheckConcentration with
+        /// DC = 10 + RuleCalculateCMB(initiator, caster, Grapple) + SpellLevel). Runs for all abilities, not only spells.
+        /// O(1) fast path (returns 1f) when the caster has no UnitPartGrappleTarget.
+        /// </summary>
+        internal static float GrappleConcentrationChance(UnitEntityData caster, AbilityData ability)
+        {
+            try
+            {
+                var held = caster?.Get<UnitPartGrappleTarget>();
+                if (held == null || ability == null) return 1f;
+                var holder = held.Initiator.Value;
+                var holderPart = holder?.Get<UnitPartGrappleInitiator>();
+                if (holder == null || holderPart == null || holderPart.Target != caster || !holder.Descriptor.State.IsConscious)
+                    return 1f;
+                bool hasGrabTargetBuff = false;
+                foreach (var buff in caster.Buffs)
+                {
+                    if (buff?.Blueprint != null && buff.Active && buff.Blueprint.GetComponent<ShifterGrabTargetBuff>() != null)
+                    {
+                        hasGrabTargetBuff = true;
+                        break;
+                    }
+                }
+                if (!hasGrabTargetBuff) return 1f;
+                ManeuverValues(holder, caster, null, GrappleManeuver, out int initiatorCmb, out _);
+                var p = ParamsOf(ability);
+                return VictimGrappleRules.GrappleConcentrationChance(p.Concentration, initiatorCmb, p.SpellLevel);
+            }
+            catch
+            {
+                return 1f;
+            }
+        }
+
+        /// <summary>
+        /// ★ v0.5.0 roadmap (Batch 7A): extra TargetWorth on an enemy that has swallowed (UnitPartSwallowWhole ->
+        /// SpitOut on death) or is grappling/pinning (UnitPartGrappleInitiator -> released on unconsciousness/death)
+        /// conscious party allies. O(1) fast path (0f) when neither part is present.
+        /// </summary>
+        internal static float HeldAllyRescueBonus(UnitEntityData enemy)
+        {
+            if (enemy == null) return 0f;
+            try
+            {
+                var swallow = enemy.Get<UnitPartSwallowWhole>();
+                var hold = enemy.Get<UnitPartGrappleInitiator>();
+                if (swallow == null && hold == null) return 0f;
+
+                float total = 0f;
+                int maxLevel = 1;
+                if (swallow?.SwallowedUnits != null)
+                {
+                    foreach (var unitRef in swallow.SwallowedUnits)
+                    {
+                        var ally = unitRef.Value;
+                        if (ally == null || !ally.IsPlayerFaction || !ally.Descriptor.State.IsConscious) continue;
+                        int lvl = Math.Max(1, ally.Descriptor?.Progression?.CharacterLevel ?? 1);
+                        if (lvl > maxLevel) maxLevel = lvl;
+                        bool summon = ally.Get<UnitPartSummonedMonster>() != null;
+                        total += VictimGrappleRules.HeldAllyRescueBonus(ValueModel.PerRound(lvl), swallowed: true, pinned: false, isSummon: summon);
+                    }
+                }
+                if (hold != null)
+                {
+                    var victim = hold.Target.Value;
+                    var victimPart = victim?.Get<UnitPartGrappleTarget>();
+                    if (victim != null && victimPart != null && victimPart.Initiator == enemy &&
+                        victim.IsPlayerFaction && victim.Descriptor.State.IsConscious)
+                    {
+                        int lvl = Math.Max(1, victim.Descriptor?.Progression?.CharacterLevel ?? 1);
+                        if (lvl > maxLevel) maxLevel = lvl;
+                        bool summon = victim.Get<UnitPartSummonedMonster>() != null;
+                        total += VictimGrappleRules.HeldAllyRescueBonus(ValueModel.PerRound(lvl), swallowed: false, pinned: victimPart.IsPinned, isSummon: summon);
+                    }
+                }
+                return VictimGrappleRules.CapRescueBonus(total, 2f * ValueModel.PerRound(maxLevel));
+            }
+            catch
+            {
+                return 0f;
+            }
+        }
+
+        /// <summary>
+        /// ★ v0.5.0 roadmap (Batch 7A): true when <paramref name="enemy"/> is actively holding a conscious party ally
+        /// in a reciprocal grapple (moving the grappler via Bull Rush releases the hold via HasMoved).
+        /// </summary>
+        internal static bool EnemyHoldsPartyAlly(UnitEntityData enemy, out bool pinned, out bool isSummon)
+        {
+            pinned = false;
+            isSummon = false;
+            if (enemy == null) return false;
+            try
+            {
+                var hold = enemy.Get<UnitPartGrappleInitiator>();
+                if (hold == null) return false;
+                var victim = hold.Target.Value;
+                var victimPart = victim?.Get<UnitPartGrappleTarget>();
+                if (victim == null || victimPart == null || victimPart.Initiator != enemy ||
+                    !victim.IsPlayerFaction || !victim.Descriptor.State.IsConscious)
+                    return false;
+                pinned = victimPart.IsPinned;
+                isSummon = victim.Get<UnitPartSummonedMonster>() != null;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 
     /// <summary>★ G1: the grapple pair a unit is in now, as the game's parts hold it (read only).</summary>

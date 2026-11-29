@@ -67,7 +67,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         return BuffWorth(enemy, ability, mechanics.DirtyTrickSickenedBuff, 0.25f);
                     case CombatManeuver.BullRush:
                         lasting = false;
-                        return EngagesParty(enemy) && !CombatMemory.IsRealTime ? 0.2f : 0f;
+                        // ★ v0.5.0 roadmap (Batch 7A): shoving an enemy grappling a party ally sets HasMoved and
+                        // immediately releases the hold (UnitGrappleController.TickForInitiator) in both modes.
+                        float basePush = EngagesParty(enemy) && !CombatMemory.IsRealTime ? 0.2f : 0f;
+                        return CombatMath.EnemyHoldsPartyAlly(enemy, out bool victimPinned, out bool victimSummon)
+                            ? VictimGrappleRules.BullRushReleaseStrength(true, victimPinned, victimSummon, basePush)
+                            : basePush;
                     case CombatManeuver.SunderArmor:
                         return BuffWorth(enemy, ability, mechanics.SunderArmorBuff, 0.25f);
                     default:
