@@ -1,4 +1,4 @@
-﻿// ★ v0.3.18 (docs/ACTIVE_ABILITY_PLAN.md AA-3, design E1 (b)/(c), E2, E3): attack modes decided with each attack, and
+// ★ v0.3.18 (docs/ACTIVE_ABILITY_PLAN.md AA-3, design E1 (b)/(c), E2, E3): attack modes decided with each attack, and
 // Mobility decided with the move whose attacks of opportunity it changes. Setting: "AI may switch combat modes" (on).
 //
 //   Attack modes (Power Attack, Deadly Aim, Piranha Strike, Combat Expertise, Fighting Defensively): toggles whose buff
@@ -978,9 +978,13 @@ namespace CompanionAI_Pathfinder.Tactics
             if (slot == ActionSlot.Swift && !ctx.HasSwift) return;
             // ★ v0.3.18 (review): only options this turn can still take (the same filter as Decide's usable list): an
             // option refused earlier this turn was "protected" with Mobility, then dropped - half speed for nothing.
+            // ★ v0.5.0 audit (LOGIC-02): also mirror Decide's PolicyBlocks / PointlessAgainstHelpless / SparesTurnedAlly
+            // filters so Mobility is never switched on (halving speed) for a candidate Decide will discard.
             Func<Candidate, bool> takeable = c => c.Value > 0f && c.Slot != ActionSlot.Free && c.Slot != ActionSlot.Swift &&
                                                   Affordable(ctx, c) && !memory.Failed.Contains(c.Key) && !SilentlyFailing(ctx, c) &&
-                                                  !(c.Target != null && ctx.Unreachable.Contains(c.Target.UniqueId));
+                                                  !(c.Target != null && ctx.Unreachable.Contains(c.Target.UniqueId)) &&
+                                                  !PolicyBlocks(ctx, c) && !PointlessAgainstHelpless(ctx, c, false) &&
+                                                  !SparesTurnedAlly(ctx, c);
             float speed = MobilitySpeedFactor(unit);
             var risky = list.Where(c => takeable(c) && c.Risk != null && c.Risk.Attacks > 0 && c.RiskAt.HasValue)
                             .OrderByDescending(c => c.Value).Take(3).ToList();

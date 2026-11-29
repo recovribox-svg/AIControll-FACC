@@ -43,6 +43,44 @@ namespace CompanionAI.Tests
             s.Score(0f, decision: 1);
             Assert.Equal(UnusedReason.ItemBar, s.Reason);
             Assert.Equal(3f, s.Best);
+            Assert.False(s.EverScored);
+        }
+
+        [Fact]
+        public void ItemOnSummonDoesNotOverwriteCompanionReasonInSameDecision()
+        {
+            // ★ v0.5.0 audit (DIAG-01): Bandit Conjurer's Invisibility Bomb checked 9 companions (NoGain) before a
+            // summon at the end of ctx.Allies (ItemOnSummon). The summon skip must not replace NoGain / ItemBar.
+            var s = new UnusedState();
+            s.Record(UnusedReason.NoGain, 0f, decision: 2);
+            s.Record(UnusedReason.ItemOnSummon, 0f, decision: 2);
+            Assert.Equal(UnusedReason.NoGain, s.Reason);
+
+            var s2 = new UnusedState();
+            s2.Record(UnusedReason.ItemBar, 2f, decision: 2);
+            s2.Record(UnusedReason.ItemOnSummon, 0f, decision: 2);
+            Assert.Equal(UnusedReason.ItemBar, s2.Reason);
+
+            // When every target in that decision is a summon, ItemOnSummon still records cleanly.
+            var s3 = new UnusedState();
+            s3.Record(UnusedReason.ItemOnSummon, 0f, decision: 2);
+            Assert.Equal(UnusedReason.ItemOnSummon, s3.Reason);
+        }
+
+        [Fact]
+        public void EarlierPositiveScoreSetsEverScoredAcrossLaterDecisionAndNoteIssuedTracksUse()
+        {
+            var s = new UnusedState();
+            s.Score(127f, decision: 1);
+            s.Record(UnusedReason.NoGain, 0f, decision: 5);
+            s.Record(UnusedReason.ItemOnSummon, 0f, decision: 5);
+            Assert.True(s.EverScored);
+            Assert.Equal(127f, s.Best);
+            Assert.Equal(UnusedReason.NoGain, s.Reason);
+
+            Assert.Equal(0, s.Issued);
+            s.NoteIssued();
+            Assert.Equal(1, s.Issued);
         }
     }
 }

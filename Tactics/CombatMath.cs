@@ -376,6 +376,16 @@ namespace CompanionAI_Pathfinder.Tactics
             ClearEstimateMemo();    // ★ v0.3.70 features review: damage and effect chances read in the state before
         }
 
+        /// <summary>★ v0.5.0 audit (HYG-01): drop all static entity/context/weapon caches at combat boundaries so unloaded scenes are not retained.</summary>
+        internal static void ClearCombatCaches()
+        {
+            ClearAttackCache();
+            DamageContexts.Clear();
+            s_DamageContextFrame = -1;
+            ImmunityComponents.Clear();
+            DeliveryWeapons.Clear();
+        }
+
         // ★ v0.3.25 (test2 logs, performance): an ability's parameters (caster level, DC, spell level, metamagic) for the
         // decision. AbilityData.CalculateParams runs the game's RuleCalculateAbilityParams; every damage estimate, buff
         // appraisal, save and context asked for it again, per target - thousands of rule triggers and several MB of garbage

@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using CompanionAI_Pathfinder;
+using CompanionAI_Pathfinder.Core.TurnBased;
+using CompanionAI_Pathfinder.GameInterface;
+using CompanionAI_Pathfinder.Tactics;
+using Kingmaker.Blueprints;
+using Kingmaker.Designers;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.UnitLogic.Commands.Base;
+
+namespace ProfileAudit
+{
+    /// <summary>
+    /// ★ v0.5.0 audit remediation checks (docs/AUDIT_V050_REMEDIATION.md): verifies native contracts, compiled routes,
+    /// and pure value cases for every finding remediated in the v0.5.0 programme.
+    /// </summary>
+    internal static class AuditV050Check
+    {
+        internal static List<string> Run(IEnumerable<SimpleBlueprint> blueprints, out int failures)
+        {
+            var lines = new List<string>();
+            int failed = 0;
+            void Check(bool valid, string detail)
+            {
+                if (!valid) failed++;
+                lines.Add("AUDIT-V050 " + (valid ? "passed: " : "FAILED: ") + detail);
+            }
+
+            const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+            IEnumerable<MemberInfo> Members(Type owner, string method)
+            {
+                if (owner == null) yield break;
+                string tag = "<" + method + ">";
+                foreach (var m in owner.GetMethods(all).Where(m => m.Name == method || m.Name.Contains(tag)))
+                    foreach (var r in SaveBoostCheck.ReferencedMembers(m)) yield return r;
+                foreach (var nested in owner.GetNestedTypes(all))
+                {
+                    if (nested.Name.StartsWith(tag, StringComparison.Ordinal))
+                    {
+                        foreach (var m in nested.GetMethods(all))
+                            foreach (var r in SaveBoostCheck.ReferencedMembers(m)) yield return r;
+                    }
+                    else if (nested.Name.StartsWith("<>c", StringComparison.Ordinal))
+                    {
+                        foreach (var m in nested.GetMethods(all).Where(m => m.Name.Contains(tag)))
+                            foreach (var r in SaveBoostCheck.ReferencedMembers(m)) yield return r;
+                    }
+                }
+            }
+            bool Calls(Type owner, string method, string name) => Members(owner, method).Any(member => member.Name == name);
+
+            var engine = typeof(TacticalEngine);
+            var rt = typeof(RealTimeController);
+            var tb = typeof(TurnBasedController);
+            var patches = typeof(TurnBasedPatches);
+            var dispatcher = typeof(CommandDispatcher);
+            var trace = typeof(CommandTrace);
+
+            // --- LOGIC-01: Soul Power native AbilityTargetsAround parity + OOC no-progress guard ---
+            var selectMembers = Members(typeof(AbilityTargetsAround), "Select").ToList();
+            Check(selectMembers.Any(m => m.DeclaringType == typeof(GameHelper) && m.Name == "GetTargetsAround") &&
+                  selectMembers.Any(m => m.Name == "get_EyePosition") &&
+                  selectMembers.Any(m => m.Name == "CanTargetFriends"),
+                  "LOGIC-01 native: AbilityTargetsAround.Select uses GameHelper.GetTargetsAround from EyePosition and checks CanTargetFriends");
+            Check(Calls(engine, "ReadSoulHarvest", "GetTargetsAround") &&
+                  Calls(engine, "ReadSoulHarvest", "get_EyePosition") &&
+                  Calls(engine, "ReadSoulHarvest", "PassesCanTargetFriends") &&
+                  Calls(engine, "ReadSoulHarvest", "AreaReaches") &&
+                  Calls(rt, "HarvestMayStart", "MadeProgress") &&
+                  Calls(rt, "HarvestMayStart", "MayRetryAfterNoProgress"),
+                  "LOGIC-01 route: ReadSoulHarvest matches native GetTargetsAround/CanTargetFriends and HarvestMayStart guards no-progress casts");
+            var stalled = new SoulHarvestSnapshot(1, 2, 1, 5, 47);
+            Check(!SoulHarvestRules.MadeProgress(stalled, stalled) &&
+                  !SoulHarvestRules.MayRetryAfterNoProgress(1, stalled, stalled) &&
+                  SoulHarvestRules.MadeProgress(stalled, new SoulHarvestSnapshot(0, 0, 0, 2, 12)),
+                  "LOGIC-01 value: Orvath's zero-progress OOC Soul Power stops at 1 acted cast and resets when burn/souls change");
+
+            // --- LOGIC-02: TurnedAllies excluded from weapons, weapon sets, Mobility, OffenceOf, and Shifter's Fury ---
+            Check(Calls(engine, "AddWeaponCandidates", "TurnedAllies") &&
+                  Calls(engine, "AddWeaponSetCandidate", "TurnedAllies") &&
+                  Calls(engine, "OffenceOf", "TurnedAllies") &&
+                  Calls(engine, "AddShifterFuryCandidates", "TurnedAllies") &&
+                  Calls(engine, "AddMobilityCandidate", "SparesTurnedAlly") &&
+                  Calls(engine, "AddMobilityCandidate", "PolicyBlocks") &&
+                  Calls(engine, "AddMobilityCandidate", "PointlessAgainstHelpless"),
+                  "LOGIC-02 route: TurnedAllies filtered in weapon/weapon-set/OffenceOf/Shifter's Fury builders and AddMobilityCandidate mirrors Decide");
+
+            // --- SAFE-01: Manual player orders (CreatedByPlayer) respected in TB & RT (Author Decision #1) ---
+            Check(typeof(UnitCommand).GetProperty("CreatedByPlayer", all) != null &&
+                  typeof(IUnitCommandActHandler).IsAssignableFrom(trace),
+                  "SAFE-01 native: UnitCommand.CreatedByPlayer exists and CommandTrace subscribes to IUnitCommandActHandler");
+            Check(Calls(dispatcher, "IsPlayerCommand", "get_CreatedByPlayer") &&
+                  Calls(tb, "ProcessTurn", "TurnDecision") &&
+                  Calls(tb, "ProcessTurn", "HasPlayerCommand") &&
+                  Calls(tb, "IsClearableLeftover", "IsClearableLeftover") &&
+                  Calls(rt, "ProcessUnit", "RealTimeShouldStandAside") &&
+                  Calls(rt, "ProcessUnit", "CanDropUnstarted") &&
+                  Calls(rt, "DropUnstartableWhileNauseated", "IsPlayerCommand"),
+                  "SAFE-01 route: TB yields turn and skips leftovers/auto-end on player orders; RT stands aside during and one interval after player orders");
+            Check(PlayerOrderRules.ShouldSkipAutoEnd(false, true) &&
+                  !PlayerOrderRules.IsClearableLeftover(true, false, false, true, false, false, false) &&
+                  PlayerOrderRules.RealTimeShouldStandAside(false, 10.3f, 10.0f, 0.5f) &&
+                  !PlayerOrderRules.RealTimeShouldStandAside(false, 10.6f, 10.0f, 0.5f),
+                  "SAFE-01 value: yielded TB turns never auto-end, player leftovers are preserved, and RT pauses one decision interval");
+
+            // --- SAFE-02: CompleteTurn hang backstops (idle mount + stuck running after Finished, zero Status writes) ---
+            var completeMembers = Members(patches, "CompleteTurn").ToList();
+            Check(Calls(tb, "Wait", "InterruptStuckCommands") &&
+                  completeMembers.Any(m => m.Name == "Decide" && m.DeclaringType == typeof(TurnCompletionRules)) &&
+                  completeMembers.Any(m => m.Name == "IsTurnYieldedToPlayer") &&
+                  completeMembers.Any(m => m.Name == "ForceToEnd") &&
+                  !completeMembers.Any(m => m.Name == "set_Status"),
+                  "SAFE-02 route: Wait interrupts stuck non-player commands and CompleteTurn routes through TurnCompletionRules with zero Status writes");
+            Check(TurnCompletionRules.Decide(true, true, false, true, false, false, 0f, false, false) == TurnCompletionRules.Action.InterruptIdleMount &&
+                  TurnCompletionRules.Decide(true, false, true, false, true, false, 5f, false, false) == TurnCompletionRules.Action.InterruptStuckRunning &&
+                  TurnCompletionRules.Decide(true, true, false, false, true, false, 5f, false, true) == TurnCompletionRules.Action.None,
+                  "SAFE-02 value: idle mount and post-Finished stuck running commands recover while player-yielded turns stay untouched");
+
+            // --- SAFE-03 (straight bugs): Diehard pending-queue check and PreBuffController mode guard ---
+            var pendingMembers = Members(rt, "ProcessPendingUnitsQueue").ToList();
+            Check(pendingMembers.Any(m => m.Name == "get_IsConscious") &&
+                  !pendingMembers.Any(m => m.Name == "get_HPLeft") &&
+                  Calls(typeof(PreBuffController), "Tick", "OutOfCombatModeBlock"),
+                  "SAFE-03 route: ProcessPendingUnitsQueue checks IsConscious (Diehard safe) and PreBuffController.Tick checks OutOfCombatModeBlock");
+
+            // --- MOD-01: Isolated optional attribute patching in Main.Load ---
+            Check(Calls(typeof(Main), "Load", "PatchAttributeClassesIndividually") &&
+                  !Calls(typeof(Main), "Load", "PatchAll") &&
+                  Calls(typeof(Main), "PatchAttributeClassesIndividually", "CreateClassProcessor"),
+                  "MOD-01 route: Main.Load patches each optional attribute patch class individually via CreateClassProcessor");
+
+            // --- DIAG-01: [Faction] back transition + UnusedState companion-reason priority ---
+            var witnessGroup = engine.Assembly.GetType("CompanionAI_Pathfinder.Tactics.UnusedWitness+Group");
+            Check(Calls(engine, "BuildContext", "ObserveFaction") &&
+                  witnessGroup != null && Calls(witnessGroup, "NoteIssued", "NoteIssued"),
+                  "DIAG-01 route: BuildContext logs [Faction] back transitions and UnusedWitness uses UnusedState.NoteIssued");
+
+            // --- HYG-01: Combat-boundary static cache clearing + CellFreeAt fail-closed logging ---
+            Check(Calls(typeof(CombatMemory), "ResetCombat", "ClearCombatCaches") &&
+                  Calls(engine, "CellFreeAt", "FirstThisFight"),
+                  "HYG-01 route: ResetCombat clears CombatMath and TacticalEngine entity caches and CellFreeAt logs failures once per fight");
+
+            failures = failed;
+            lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
+            return lines;
+        }
+    }
+}

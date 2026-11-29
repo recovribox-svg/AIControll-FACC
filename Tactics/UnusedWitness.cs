@@ -83,7 +83,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
             internal void NoteIssued(int index)
             {
-                if (index >= 0) entries[index].State.Issued++;
+                if (index >= 0) entries[index].State.NoteIssued();
             }
 
             internal void Report()
@@ -98,8 +98,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.3.70 features review (log size): an option whose verdict is the one last reported for this unit or
                     // summon kind is counted, not repeated ("Treat Affliction best 0 (summon policy)" every fight, 90 KB of
                     // a 1.1 MB log). Options that competed and lost ("scored, not chosen") are always listed.
+                    // ★ v0.5.0 audit (DIAG-01): options that scored earlier in the fight (EverScored) are also listed so a
+                    // later exclusion does not hide the earlier score or mislabel it as the reason the score was rejected.
                     var reason = entry.State.Reason;
-                    if (group != null && reason != UnusedReason.Scored)
+                    bool scoredEarlier = entry.State.EverScored && reason != UnusedReason.Scored;
+                    if (group != null && reason != UnusedReason.Scored && !scoredEarlier)
                     {
                         string key = group + "|" + entry.Ability.AssetGuid + "|" + (entry.Identity.Item?.AssetGuid.ToString() ?? "") +
                                      "|" + (entry.Identity.Book?.AssetGuid.ToString() ?? "") + (entry.Identity.ForOther ? "|other" : "");
@@ -112,7 +115,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     line.Append(AbilityDiscovery.LogName(entry.Ability));
                     if (entry.Identity.ForOther) line.Append(" to an ally");
                     line.Append(" best ").Append(entry.State.Best.ToString("0.#"))
-                        .Append(" (").Append(Describe(entry.State.Reason, entry.State.Best)).Append(')');
+                        .Append(" (");
+                    if (scoredEarlier)
+                        line.Append("scored earlier, not chosen; last: ");
+                    line.Append(Describe(entry.State.Reason, entry.State.Best)).Append(')');
                 }
                 if (line.Length > 0 || full || itemsFull)
                     Main.Log($"[Unused] {Unit.CharacterName}: {line}{(full ? $" [{MaxEntries}-ability cap]" : "")}" +

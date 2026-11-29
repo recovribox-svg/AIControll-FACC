@@ -1,4 +1,4 @@
-﻿// ★ v0.3.0: Turn-based tactical engine - decides ONE action at a time from the unit's current action economy.
+// ★ v0.3.0: Turn-based tactical engine - decides ONE action at a time from the unit's current action economy.
 //
 // Why step-wise instead of the old whole-turn TurnPlan: the old planner invalidated its own plan whenever the unit
 // moved ("Position changed by 5.1m" → replan → "Retreat - no targets"), and it never considered plain weapon attacks,
@@ -1061,7 +1061,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         Vector3.Distance(unit.Position, other.Position) < 30f)
                     {
                         if (turned) { ctx.TurnedAllies.Add(other); NoteTurnedAlly(ctx, other); ObserveFaction(other, true, ctx.Unit); }
-                        else ctx.DownedAllies.Add(other);
+                        else { ctx.DownedAllies.Add(other); ObserveFaction(other, false, ctx.Unit); }
                     }
                     // ★ v0.3.21 (gaps): a regenerating enemy at 0 HP is only down - it heals and stands up again - until damage
                     // that stops its regeneration (a troll: fire or acid) finishes it (UnitLifeController). It stays a target;
@@ -1089,6 +1089,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 else if (other.IsPlayerFaction || other == unit)
                 {
                     ctx.Allies.Add(other);
+                    // ★ v0.5.0 audit (DIAG-01): report "[Faction] <unit> back" when a previously turned ally returns
+                    // (ObserveFaction returns immediately with zero allocation for allies never observed as turned).
+                    ObserveFaction(other, false, ctx.Unit);
                 }
             }
             if (!ctx.Allies.Contains(unit)) ctx.Allies.Add(unit);
@@ -2888,6 +2891,9 @@ namespace CompanionAI_Pathfinder.Tactics
             var killDisplay = KillDisplayFor(ctx);
             foreach (var enemy in ctx.Enemies)
             {
+                // ★ v0.5.0 audit (LOGIC-02): dominated allies are never struck with weapons (SparesTurnedAlly), so skip
+                // them before pricing attacks, approaches, and attack modes.
+                if (ctx.TurnedAllies.Contains(enemy)) continue;
                 var single = CombatMath.EstimateWeaponAttack(unit, enemy, full: false);
                 // ★ v0.3.14 (test5): no attack against this enemy (the game lists none). It used to end the whole loop as
                 // "cannot attack at all": Seelah ended two full turns with no option at all against two enemies.
@@ -3324,6 +3330,17 @@ namespace CompanionAI_Pathfinder.Tactics
             return best;
         }
 
+        /// <summary>★ v0.5.0 audit (HYG-01): drop retained entity/context caches at combat boundaries.</summary>
+        internal static void ClearCombatCaches()
+        {
+            ReleaseAbilities.Clear();
+            s_Strikes.Clear();
+            s_ChainDamage.Clear();
+            s_ChainDamageFrame = -1;
+            s_ActiveEnemies = null;
+            s_CoupDeGraceAllies = null;
+        }
+
         /// <summary>★ v0.3.18 (test10): the caster's accepted burn and the dead units within the ability's area.</summary>
         private static void BurnSnapshot(UnitEntityData unit, AbilityProfile profile, out int burn, out int deadAround)
         {
@@ -3333,9 +3350,9 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!profile.IsAoE) return;
             try
             {
-                foreach (var other in Game.Instance.State.Units)
-                    if (other != null && other != unit && (other.Descriptor?.State?.IsDead ?? false) &&
-                        Vector3.Distance(other.Position, unit.Position) <= profile.AoERadius + other.Corpulence)
+                // ★ v0.5.0 audit (LOGIC-01): match ReadSoulHarvest's native EyePosition + LoS + targetability check.
+                foreach (var other in Kingmaker.Designers.GameHelper.GetTargetsAround(unit.EyePosition, profile.AoERadius, checkLOS: true, includeDead: true))
+                    if (other != null && other != unit && (other.Descriptor?.State?.IsDead ?? false))
                         deadAround++;
             }
             catch { }

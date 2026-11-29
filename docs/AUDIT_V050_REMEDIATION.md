@@ -1,0 +1,125 @@
+# v0.5.0 Audit Remediation Programme
+
+Living engineering log and plan for acting on [docs/AUDIT_V050.md](AUDIT_V050.md) and [docs/competence/AUDIT_V050_FINDINGS.json](competence/AUDIT_V050_FINDINGS.json), guided by [docs/ANTIGRAVITY_REMEDIATION_PROMPT.md](ANTIGRAVITY_REMEDIATION_PROMPT.md).
+
+- **Programme base commit:** `8dc390c` (`claude/dreamy-pasteur-b9h3rn`, after PR #123)
+- **Target version (`Info.json`):** `0.5.0` (unchanged; release numbers stay with the author)
+- **Toolchain (Linux verification host):** `.NET SDK 10.0.115`, MSBuild `18.0.37+8e0f8ed23`, Roslyn `csc.dll` `5.0.0-2.26529.108 (8e0f8ed2)` (SHA-256 `85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c`), Python `3.12`.
+
+---
+
+## 1. Baseline Verification at `8dc390c`
+
+| Check | Baseline Result at `8dc390c` |
+| --- | --- |
+| `dotnet test tests/CompanionAI.Tests -c Release` | **1,196 passed, 0 failed** (`1` warning `CS0649` on `Tactics/UnusedState.cs:20`) |
+| Python script suites (`BlueprintInventory` / `InvocationLedger` / `ProfileAudit`) | **27 / 21 / 3 passed, 0 failed** |
+| Release build (`CompanionAI_Pathfinder.csproj -c Release`, real game assemblies) | **0 warnings, 0 errors** (`CompanionAI_Pathfinder.dll` SHA-256 `54ad3a3e3b62cfc11555ee0a0d2d18369ddce510d803d1a6107926feb18a578f`) |
+| `SigDump` external member surface | **2,155 external signatures** (`0` diff vs `review2` `ffb3e0b`) |
+| `ProfileAudit` (`44,819` blueprints + `TabletopTweaks-Core.dll` + BubblePrints `2.7.0x_0` supplement) | **Exit 0, 0 check failures** (`V0370-RELEASE-REVIEW` `9/9`; `FUSION-COVERAGE` `14,789` accepted / `705` withheld / `0` errors; `SUMMON-KITS` `165` creatures / `670` pairs) |
+| Native harnesses (`ToggleCosts.Native` / `TomeBurn.Native` / `ToyBoxSpend.Native`) | **98/98**, **14/14**, **10/10 passed** |
+
+---
+
+## 2. Critical Pass Over the v0.5.0 Audit (All 19 Findings)
+
+Every finding from [AUDIT_V050.md](AUDIT_V050.md) was re-verified against `8dc390c`, decompiled `Assembly-CSharp.dll`, and existing unit tests/ProfileAudit checks before writing any code. Corrections to the original audit are recorded explicitly:
+
+| ID | Verdict | Re-verification Notes & Corrections |
+| --- | --- | --- |
+| `PERF-01` | **Corrected** | Defect is real (`Demoralize` `0ctx` up to `108 ms` in 19/34 slow rows; `Aid Another` `115 ms`; `ItemOnSummon` after `PlanApproach`). **Correction:** term-by-term proof of `ScoreAbility` showed `AbilityDisruptBonus` (`Disrupt.cs:344-345`) can *rise* when walking closer during an action cooldown (`ReadySeconds > walk` shortens `FlightSecondsTo`), `DemoralizeUpgrades` (`Martial.cs:351`) checks `HellknightFearsomeness` at `< 3 m`, and `RangedShotValue`/`VitalStrikeValue` (`Martial.cs:146,164`) price `AttackRollProvokeRisk` at current position. Hoisting `ItemOnSummon` is unconditionally safe; pre-approach scoring is only provably invariant when `!profile.IsProjectileArea && burst == null && !profile.IsWeaponAttack && !profile.HealsBurn && !HasCasterAura && !HellknightFearsomeness && !(IsRealTime && DealsDamage && CastingFor != null)`. |
+| `PERF-02` | **Confirmed** | `ValueModel.PoisonDoses` allocates `laterRounds + 1` `float[]` arrays per call; `SnapshotOf` allocates `HashSet`/`List`/LINQ every 0.5 s quiet tick; `IsMountBeingRidden` scans `State.Units` `O(U)` instead of `UnitPartSaddled`. |
+| `LOGIC-01` | **Corrected** | Repeated 10× OOC *Soul Power* loop and missing native `AbilityTargetsAround` gates (`EyePosition`, `checkLOS: true`, `!IsUntargetable`, `Targets`, `!CanTargetFriends`) plus `HarvestMayStart` clearing retries on `IsActed` without checking progress are **confirmed**. **Correction (Claude spot-check):** the original audit's "missing parentheses" claim on line 58 was wrong (`&&` binds tighter than `||`; parenthesising `(!IsInGame || !IsDead)` would have skipped living units). Fix directly uses native `GameHelper.GetTargetsAround(unit.EyePosition, ..., checkLOS: true, includeDead)` + `SoulHarvestRules`. |
+| `LOGIC-02` | **Confirmed** | `ctx.TurnedAllies` leaked into `AddWeaponCandidates`, `AddWeaponSetCandidate` (`Target == null` bypassed `SparesTurnedAlly`), `OffenceOf`, `AddShifterFuryCandidates`, and `AddMobilityCandidate` (which also omitted `PolicyBlocks` and `PointlessAgainstHelpless`). |
+| `LOGIC-03` | **Corrected** | Real issue, **refined to preserve the author's "slots before items" decision** (`docs/SUMMONS_CONSUMABLES_PLAN.md`): keep suppressing an item when an available, affordable, non-withheld spellbook copy is at least as fast and at least as strong (CL/DC); let the item through only when strictly better (higher CL/DC, faster action slot, or spellbook copy withheld by `Progressive`). |
+| `LOGIC-04` | **Confirmed** | `RiskMath.Clamp01` and `ValueModel.Clamp` pass `NaN` through; `RealTimePacing.ShouldWake` misses steep HP loss on still-conscious allies (`TacticalDriver.cs:693` lacks upper clamp); TB `TryPrepare` discards `enterFrom`/`enterTo` (`REVIEW_86_89` R6). |
+| `SUM-01` | **Corrected** | **Author Decision #2:** MC's pet stays under `ControlCompanions` (reject moving it to `ControlMainCharacter`; clarify in UI copy). **Author Decision #3:** keep driving summons of an unconscious summoner until the summoner is finally dead, leaves the party, or turns hostile. Pet-cast summons (`PartyAndPets` / `Master`) and `PotionForOther` using `PotionHealThresholdPercent` (specifically for `UsableItemType.Potion`, not scrolls/wands) are **confirmed**. |
+| `SAFE-01` | **Confirmed** | Verified in `RealTimeController`, `TurnBasedController`, `CompleteTurn`, and `Assembly-CSharp` (`UnitCommand.CreatedByPlayer`, `IUnitCommandActHandler`). **Author Decision #1:** TB yields the remainder of the turn once a player command acts and NEVER force-ends a yielded turn; RT never cancels/replans over a player command and resumes one `DecisionInterval` after it finishes. |
+| `SAFE-02` | **Confirmed** | Both `CompleteTurn` gaps verified: `COMMAND_MAX_WAIT` timed out without interrupting stuck running commands, and an idle unstarted command on `mount` fell through both branches. |
+| `SAFE-03` | **Corrected** | `RealTimeController.ProcessPendingUnitsQueue` (`unit.HPLeft > 0` dropping Diehard units) and `PreBuffController.Tick` (missing cutscene/dialog/pause guard — using a new `OutOfCombatModeBlock()` so manual Pre-Buff still works when `AiRecastsSelfBuffs` is off!) are **confirmed** straight bugs (Batch 1). **Correction (Claude spot-check):** `unit.RiderPart != null` in `CommandDispatcher.cs:537` and `:828` is a documented limitation (`docs/MOVEMENT_AREA_EXITS.md`); moved to Batch 6 with a dedicated design note reading `SaddledUnitController` and `MountPathHandler`. |
+| `MOD-01` | **Confirmed** | Confirmed even cleaner than audited: ALL 4 `[HarmonyPatch]` classes touched by `PatchAll` (`PlayerToggleSlotPatch`, `PlayerToggleItemPatch`, `PetItemsPatch`, `TrapAvoidancePatch`) are optional non-core patches; isolating each via `CreateClassProcessor(type).Patch()` prevents any optional clash from disabling combat AI. |
+| `MOD-02` | **Corrected** | `CodexLib` `NoManual*` (`788704819..788704821`) toggle locks, `Int64` group-weight sum, and `ExecuteToggle` `SummonControl.ShouldDriveForIssue` check are **confirmed** (Batch 6). **Correction:** keep fail-closed single-version MVID pins on `TabletopTweaks-Core`/`TomeOfTheFirebird`/`Psionics` per engineering standards (add clear once-per-session mismatch logging instead of weakening MVID gating). Victim Grapple/SwallowWhole moves to Roadmap Batch 7. |
+| `HYG-01` | **Corrected** | Static entity-cache clearing in `CombatMemory.ResetCombat()` is **confirmed**. **Correction (Claude spot-check):** `HitChanceCalculator.cs:541, 1414` already log `Main.Error` (not silent); `CommandDispatcher.PathEndVerdict` and `RealTimeWalkRefused` (`pathConstraint == null`) intentionally preserve fallbacks (`MOVEMENT_AREA_EXITS.md:43`) — keep their fallback and upgrade logging to once-per-fight `Main.Log` (`LogPathEndError` stays outside `PathEndVerdict` to keep `DiagnosticLogCheck` green). Flip only `TacticalEngine.Spots.CellFreeAt` to fail closed (matching `CellSpot`) with once-per-fight `Main.Log`. |
+| `HYG-02` | **Confirmed** | Incremental pure `*Rules` extractions ride with each batch; 28 dead `GameAPI` methods & dead helpers pruned in Legacy Removal Stage 3; `TacticalEngine.cs` partial split deferred until behaviour fixes stabilize to keep diffs clean. |
+| `LEG-01` | **Confirmed** | All 35 `LEGACY-ONLY` files, `Newtonsoft.Json` unknown-property proof, and the 3 `ProfileAudit` lockstep traps (`V0370FeatureReviewCheck:56`, `SummonControlCheck:77`, `DiagnosticLogCheck:54-58`) verified. **Author Decision #5:** remove the old-engine sentence from `ControlSummonsDesc` in lockstep with `SummonControlCheck:77`. |
+| `UI-01` | **Confirmed** | `EnableDebugLogging` misses `ModSettings.Save()`, slider drags write non-atomically on every drag delta, `GetOrCreateSettings` throws `NRE` on `"id": null`, and `Load()` omits numeric clamps. |
+| `UI-02` | **Confirmed** | Per-pass allocations (`GetPartyMembers`, `Enum.GetValues`), unscaled `PureMage` toggle, hardcoded Korean `PatchStatus`/`DrawErrorUI`, dead serialized `AiStartsToggles`/`AiSwitchesCombatModes`. **Author Decisions #2 & #4:** expose `HealAtHPPercent` and `AvoidFriendlyFire` with exact effect-based labels, and document MC pet control under `ControlCompanions`. |
+| `DIAG-01` | **Corrected** | `BuildContext` missing `ObserveFaction(other, false, ctx.Unit)` is **confirmed**. **Correction on `UnusedState`:** reading `UnusedStateTests.TheLastDecisionsVerdictWins` proved cross-decision last-verdict overwrite is an explicit unit-tested contract. Keep `TheLastDecisionsVerdictWins`, prevent per-target `ItemOnSummon` from overwriting companion reasons (`NoGain`/`ItemBar`/`FriendlyFire`/`NoApproach`) within the same decision, and track `EverScored` so `UnusedWitness.Report` labels earlier positive scores as `(scored earlier, not chosen; last: ...)` instead of misattributing `best 127` to `(item on a summon)`. |
+| `TEST-01` | **Confirmed** | `CS0649` on `UnusedState.Issued` fixed in Batch 1 via `UnusedState.NoteIssued()`; Debug-build `SummonControlCheck:139-141` IL length brittleness fixed in Batch 5; pure `*Rules` extractions added across Batches 1–6. |
+
+---
+
+## 3. Method Changes (Lead-Engineer Deviations & Additions)
+
+1. **Split `SAFE-03` across Batch 1 and Batch 6:** Separated the two unambiguous bugs (`ProcessPendingUnitsQueue` Diehard `HPLeft > 0` check and `PreBuffController.Tick` mode guard via `OutOfCombatModeBlock()`) into Batch 1 while keeping mounted real-time path validation in Batch 6 with a dedicated design note (`SaddledUnitController` + `MountPathHandler`). *Why:* prevents a documented mounted limitation from delaying trivial safety bugfixes.
+2. **Pulled `TEST-01` `CS0649` fix into Batch 1 (`UnusedState.NoteIssued()`):** Since Batch 1 already edits `UnusedState.cs` and `UnusedWitness.cs` for `DIAG-01`, adding `NoteIssued()` brings `dotnet test` to **0 warnings** immediately from PR #1 onward.
+3. **Preserved `UnusedStateTests.TheLastDecisionsVerdictWins` contract (`DIAG-01`):** Rather than breaking an explicit tested invariant by freezing `Reason = Scored` forever across decisions, fixed same-decision `ItemOnSummon` clobbering and added `EverScored` wording in `UnusedWitness.Report`.
+4. **Introduced `OutOfCombatModeBlock()` in `RealTimeController` for `PreBuffController.Tick` (`SAFE-03`):** Calling `QuiverModeBlock()` directly would have blocked manual "Pre-Buff Party" whenever `AiRecastsSelfBuffs == false`; splitting out `OutOfCombatModeBlock()` guards cutscenes/dialogue/pause/loading/combat without coupling manual pre-buff to the post-combat recast switch.
+5. **Kept `review2` test package in `test-builds/` instead of deleting it:** `review2` (`1a48f45f`) was actually played by the author (8-fight audit session), so it is retained as a played historical package and new unplayed remediation packages replace each other cleanly.
+
+---
+
+## 4. Batch Plan & Order
+
+Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h3rn` (stacked in order when prior PRs await review):
+
+1. **Batch 1 — Safety, Correctness & Diagnostics (`antigravity/remediation-batch1-safety`):** `LOGIC-01`, `LOGIC-02`, `SAFE-01` (Author Decision #1), `SAFE-02`, `SAFE-03` (Diehard queue + PreBuff mode block), `MOD-01`, `DIAG-01`, `HYG-01`, `TEST-01` (`CS0649`), plus `AuditV050Check.cs`.
+2. **Batch 2 — Performance (`antigravity/remediation-batch2-perf`):** `PERF-01` (hoisted `ItemOnSummon` + provably-invariant pre-approach scoring), `PERF-02` (`PoisonDoses` scratch buffers, allocation-free `SnapshotOf`, `O(1)` `IsMountBeingRidden`), with before/after measurements.
+3. **Batch 3 — Consumables, Numeric Safety & Summons (`antigravity/remediation-batch3-consumables-summons`):** `LOGIC-03` (refined `BookCopyRules`), `LOGIC-04` (`NaN` guards, RT critical-ally wake, TB `LastAreaCrossing` R6), `SUM-01` (unconscious summoner per Author Decision #3, pet-cast summons, `PotionForOther` threshold).
+4. **Batch 4 — Legacy Real-Time Engine Removal (`antigravity/remediation-batch4-legacy-removal`):** Isolated `LEG-01` deletion of all 35 `LEGACY-ONLY` `.cs` files + mixed-file dead code pruning (`GameAPI` 28 dead methods, etc.) + lockstep updates to `V0370FeatureReviewCheck`, `SummonControlCheck` (Author Decision #5), `DiagnosticLogCheck`, and `SummonRulesTests`, plus legacy `settings.json` load test.
+5. **Batch 5 — Settings, UI & Test Tooling (`antigravity/remediation-batch5-ui-settings`):** `UI-01` (`EnableDebugLogging` save, debounced atomic `Save()`, `GetOrCreateSettings` null guard, numeric clamping on `Load()`), `UI-02` (IMGUI caching, scaled `PureMage`, localized `PatchStatus`/`DrawErrorUI`, expose `HealAtHPPercent` & `AvoidFriendlyFire` per Author Decision #4, clarify MC pet under `ControlCompanions` per Author Decision #2, retire dead migration serialization), `TEST-01` (Debug-safe `SummonControlCheck` IL check).
+6. **Batch 6 — Mod Interop & Mounted RT Movement (`antigravity/remediation-batch6-interop-mounted`):** `MOD-02` (`CodexLib` `788704819..788704821` locks + `Int64` weight sum + `ExecuteToggle` authority guard + MVID mismatch diagnostic), `SAFE-03` mounted RT walk design & implementation (`SaddledUnitController` + `MountPathHandler`).
+7. **Batch 7+ — High-Value Roadmap Features (separate focused PRs, design note before code):** Victim Grapple / Swallow Whole, Death-Trigger Safety, Sightless-Archer Step & Crowd Backoff, Ability-Drain / Negative-Level Cliff & Death Ward / Restoration Triage, Shifter Pounce.
+
+---
+
+## 5. Roadmap Decisions
+
+| # | Roadmap Item | Decision | Trigger / Reason |
+| --- | --- | --- | --- |
+| 1–7, 11 | Audit Remediation Findings (`LOGIC-01..04`, `PERF-01..02`, `SAFE-01..03`, `MOD-01..02`, `SUM-01`, `LEG-01`, `DIAG-01`, `HYG-01`, `UI-01..02`, `TEST-01`) | **Now** | Batches 1–6 above; all verified defects or author-approved improvements. |
+| 8 | Victim Grapple (`UnitPartGrappleTarget`) & Swallow Whole (`UnitPartSwallowWhole`) Break Free | **Now (Batch 7A)** | High mid/late-game impact; clean bounded extension of `TacticalEngine.Grapple.cs` with design note first. |
+| 9 | Death-Trigger / Explode-on-Death Safety (`DEATH_TRIGGER_SAFETY_PROPOSAL.md`) | **Now (Batch 7B)** | High lethality in melee-heavy parties; blueprint-cached `DeathActions` reader verifiable offline via `ProfileAudit` across 44,819 blueprints. |
+| 10 | Tight-crowd companion body-blocking & sightless-archer 5-ft step | **Now (Batch 7C)** | High relevance to 10-companion + summon parties; bounded `<= 8` local sight spots using existing `SpotSearch`. |
+| 12 | Shifter form Pounce credit (`MechanicsFeatureType.Pounce`) | **Now (Batch 7D)** | Small, high-value `BuffParts` + Charge credit for Ulbrig/Shifters; 100% offline testable via `ProfileAudit`. |
+| 14 | Ability damage / negative level lethality cliff & *Death Ward* / *Restoration* triage | **Now (Batch 7D)** | Clean `ValueModel` cliff curve extending v0.3.70 `HalfDrained`; strong unit-test coverage. |
+| 15 | Real-time Coup de Grace interruption discount | **Later** | Trigger: re-evaluate after next RT playtest (`0` CdG loops occurred in `v0.5.0` review2 logs). |
+| 13 | Unread summon-kit (`8`) & item (`15/63/15/8`) tail | **Later** | Trigger: after Batches 1–6 and next playtest; 83% of summon kits and 86–92% of consumables are already read. |
+| 16 | Unholy Nimbus expiry blast & `AbilityShadowSpell` variants | **Later** | Trigger: when Nalfeshnee/Shadow Demon playtest logs show missed casts worth the blueprint-reader complexity. |
+| 17 | Remaining `705 / 15,494` withheld Magic Fusion configs | **Later** | Trigger: `95.45%` already accepted with `0` errors; remaining `4.55%` fail closed safely. |
+| 18 | Reactive reveal for invisible enemies (*See Invisibility* / *Glitterdust*) | **Later** | Trigger: after sightless-archer / crowd movement settles and an invisible-ambush log gives calibration data. |
+| 19 | `BurstWatch` moving-ally velocity projection (`REVIEW_86_89` R7) | **Later** | Trigger: `0` friendly-fire hits occurred across 5 RT fights in `v0.5.0`; only add if a future log shows fast-hasted walk-in hits. |
+| 20 | Combat door opening (`docs/future/DOOR_OPENING.md`) | **Not doing** | Owlcat's native rules forbid door interaction in combat; bypassing it would break game-rule fidelity. |
+| 21 | External danger added to freeing a held ally | **Not doing** | Rejected in `review2` and confirmed unnecessary in `v0.5.0` playtest logs; double-counts `SpotDrop` / CC removal value. |
+
+---
+
+## 6. Batch Log
+
+### Batch 1 — Safety, Correctness & Diagnostics (`antigravity/remediation-batch1-safety`)
+
+- **Findings addressed:** `LOGIC-01` (corrected), `LOGIC-02` (confirmed), `SAFE-01` (confirmed, Author Decision #1), `SAFE-02` (confirmed), `SAFE-03` straight bugs (Diehard pending queue + PreBuff mode block), `MOD-01` (confirmed), `DIAG-01` (corrected), `HYG-01` (corrected), `TEST-01` (`CS0649`).
+- **New pure rule modules (unit-tested in `CompanionAI.Tests`):**
+  - `Tactics/SoulHarvestRules.cs`: `SoulHarvestSnapshot`, `MadeProgress`, `ConditionsImproved`, `MayRetryAfterNoProgress`, `PassesCanTargetFriends`.
+  - `Tactics/PlayerOrderRules.cs`: `TurnDecision`, `ShouldYieldTurn`, `ShouldSkipAutoEnd`, `RealTimeShouldStandAside`, `IsClearableLeftover`, `CanDropUnstarted`.
+  - `Tactics/TurnCompletionRules.cs`: `Decide`, `CanInterruptStuck`.
+- **Verification & Package:** *(Filled in from `verify_suite.sh batch1_safety` below.)*
+
+#### Batch 1 In-Game Replay Checklist
+
+1. **Dark Elementalist post-combat Soul Power (`LOGIC-01`, RT):**
+   - *Scenario:* End a real-time fight with Orvath carrying burn near dead summons behind a wall/corner or untargetable.
+   - *Expected log:* No repeated `[Kinetic] Orvath: out of combat, Soul Power` cast loop; either no cast is issued (blocked corpses excluded by `GameHelper.GetTargetsAround`) or, if a cast completes without changing burn/Overflow/souls, a single `... completed without changing ... - stopped until conditions change or the next fight` line halts further casts.
+   - *Regression:* Multiple consecutive OOC *Soul Power* casts with identical burn/souls.
+2. **Dominated companion (`LOGIC-02` + `DIAG-01`, TB & RT):**
+   - *Scenario:* Fight an enemy casting *Dominate Person*, then dispel/break it.
+   - *Expected log:* Zero weapon attacks, weapon-set switches, Mobility switches, or Shifter's Fury activations aimed at or benchmarked on the dominated ally; `[Faction] <name>[...] turned ...` followed by `[Faction] <name>[...] back ...` once dispelled.
+   - *Regression:* Weapon-set switch or Mobility toggle referencing the dominated ally, or missing `[Faction] ... back`.
+3. **Manual player orders (`SAFE-01`, Author Decision #1, TB & RT):**
+   - *Scenario (TB):* During an AI-controlled companion's turn, manually click a Move or Attack/Spell while actions remain. Verify AI prints `[TBController] <name>: player command acted (...) - yielding rest of turn to player`, does **not** spend remaining actions and does **not** auto-end the turn (`ForceToEnd`), then resumes control automatically on the next round.
+   - *Scenario (RT):* Manually order a companion to walk through a crowded doorway or cast a spell during combat. Verify AI does not cancel it as stuck or replan over it, and resumes one `RealTimeDecisionInterval` after it finishes.
+   - *Regression:* Turn auto-ended while player still has actions, or manual RT walk interrupted by `[RT] ... Stuck command` / `dropping the commands that have not started`.
+4. **Turn completion & mount safety (`SAFE-02`, TB):**
+   - *Scenario:* Run 2–3 TB fights with mounted companions and summons; confirm zero stalled turns and normal `EndTurn` pacing.
+5. **Diagnostics & Pre-Buff safety (`DIAG-01`, `SAFE-03`, `MOD-01`):**
+   - *Scenario:* Check `[Unused]` rows at fight end (never pairing a high `best` score solely with `(item on a summon)` when companions were checked); trigger Pre-Buff Party and open a dialogue/pause to confirm queuing pauses cleanly; confirm all 4 optional patches load in startup log.

@@ -234,7 +234,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // while the form is the turn's main action (HoldFuryForForm).
             var off = OffenceOf(ctx, unit);
             var enemy = off.Enemy;
-            if (enemy?.View == null || off.Weapon == null || unit.View == null ||
+            if (enemy?.View == null || ctx.TurnedAllies.Contains(enemy) || off.Weapon == null || unit.View == null ||
                 !InRangeNow(unit, enemy.Position, UnitAttack.GetApproachRadius(off.Weapon, unit, enemy), true)) return;
             var seen = new HashSet<string>();
             int quoted = 0;

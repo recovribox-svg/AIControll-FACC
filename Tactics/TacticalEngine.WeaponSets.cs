@@ -90,7 +90,9 @@ namespace CompanionAI_Pathfinder.Tactics
             Vector3 eye = unit.EyePosition - unit.Position;
             float altFull = 0f, altNow = 0f;
             UnitEntityData best = null;
-            var enemies = ctx.Enemies.Where(e => !CombatMath.IsDisabled(e))
+            // ★ v0.5.0 audit (LOGIC-02): dominated allies are spared from weapon attacks, so never spend a move action
+            // switching weapon sets for a turned ally (CandidateKind.WeaponSet has Target == null and bypassed SparesTurnedAlly).
+            var enemies = ctx.Enemies.Where(e => !CombatMath.IsDisabled(e) && !ctx.TurnedAllies.Contains(e))
                                      .OrderBy(e => HorizontalDistance(unit.Position, e.Position)).Take(MaxSwitchTargets);
             foreach (var enemy in enemies)
             {

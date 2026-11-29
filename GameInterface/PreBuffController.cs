@@ -283,6 +283,11 @@ namespace CompanionAI_Pathfinder.GameInterface
                 return;
             }
 
+            // ★ v0.5.0 audit (SAFE-03): hold the out-of-combat buff queue during cutscenes, dialogue, or pause so
+            // pre-buff spells are not issued into locked game modes (without gating manual Pre-Buff on AiRecastsSelfBuffs).
+            if (RealTimeController.OutOfCombatModeBlock() != null)
+                return;
+
             // 간격 체크
             if (Time.time - _lastBuffTime < BUFF_INTERVAL)
                 return;

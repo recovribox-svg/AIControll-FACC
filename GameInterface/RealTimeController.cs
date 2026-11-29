@@ -247,6 +247,15 @@ namespace CompanionAI_Pathfinder.GameInterface
             // ★ v0.2.43: IsInExclusiveState는 체크하지 않음 - Commands.Empty 체크가 커버함
             NoteActionState(unitId, unitName, null);
 
+            // ★ v0.5.0 audit (SAFE-01, author decision #1): never cancel, replace, or replan over a player-issued
+            // command in real time (nausea cleanup, BurstWatch, threat replans, stuck checks included); resume one
+            // decision interval after the player's command finishes.
+            bool hasPlayerCommand = CommandDispatcher.HasPlayerCommand(unit);
+            if (hasPlayerCommand) NotePlayerCommandActivity(unit);
+            float lastPlayerAt = unitId != null && _lastPlayerCommandAt.TryGetValue(unitId, out float pa) ? pa : -1f;
+            if (Tactics.PlayerOrderRules.RealTimeShouldStandAside(hasPlayerCommand, currentTime, lastPlayerAt, DecisionInterval))
+                return;
+
             // ★ v0.3.14: nauseated: the game still starts UnitMoveTo, nothing else (UnitCommandController.ShouldStartCommand).
             // It used to count as "cannot act" before the AoE escape below: Orvath stood 26 s in the Stinking Cloud that
             // nauseated him, his queued Gather Power waiting to start (docs/STATUS_AWARE_PLAN.md, F2). Now the escape runs,
@@ -305,7 +314,8 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // ★ burst aim (A3, author-approved): a ground-aimed burst whose landing spot now catches an ally the decision
                 // did not count, or no enemy any more, is cancelled before its cast goes off - nothing is spent before then
                 // (UnitUseAbility.OnAction, UnitCommandController) - and the unit decides again (Tactics.BurstWatch).
-                if (!legacy && Tactics.BurstWatch.ShouldCancel(unit, out var burstCommand, out string burstWhy))
+                if (!legacy && Tactics.BurstWatch.ShouldCancel(unit, out var burstCommand, out string burstWhy) &&
+                    !CommandDispatcher.IsPlayerCommand(burstCommand))
                 {
                     Main.Log($"[Burst] {unitName}: {burstWhy} - deciding again");
                     burstCommand.Interrupt();
@@ -327,7 +337,8 @@ namespace CompanionAI_Pathfinder.GameInterface
                     Main.Log($"[RT] {unitName}: {replanWhy} - dropping the commands that have not started, deciding again");
                     // ★ v0.3.70 features3 review: dropped to decide again, not failed - none of them is barred for the turn.
                     if (!legacy) Tactics.RealTimeTactics.ReconsiderPending(unit);
-                    unit.Commands.InterruptAll(c => c != null && !c.IsStarted && c.IsInterruptible && !c.Cutscene);
+                    unit.Commands.InterruptAll(c => c != null && Tactics.PlayerOrderRules.CanDropUnstarted(
+                        CommandDispatcher.IsPlayerCommand(c), c.IsStarted, c.IsFinished, c.IsInterruptible, c.Cutscene));
                     _lastDecisionTime[unitId] = currentTime;
                     return;
                 }
@@ -342,7 +353,7 @@ namespace CompanionAI_Pathfinder.GameInterface
 
                     foreach (var cmd in rawCommands)
                     {
-                        if (cmd == null || cmd.IsFinished) continue;
+                        if (cmd == null || cmd.IsFinished || CommandDispatcher.IsPlayerCommand(cmd)) continue;
 
                         // ★ v0.2.119: Started=False alone is NOT "stuck". UnitCommandController.ShouldStartCommand
                         // starts UnitMoveTo / melee attacks only once IsUnitCloseEnough() is true, i.e. on arrival,
@@ -385,7 +396,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                         // 명령 강제 취소
                         try
                         {
-                            unit.Commands.InterruptAll();
+                            unit.Commands.InterruptAll(c => c != null && !CommandDispatcher.IsPlayerCommand(c));
                             Main.Verbose($"[RT] {unitName}: Commands interrupted");
                         }
                         catch (Exception cancelEx)
@@ -569,7 +580,9 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // (NextCommandTime, a command still running, cannot act, ridden mount) and the control check, so a queued
                 // unit could be given a new command that replaced the one it was carrying out. Same frame, so ProcessUnit
                 // does not re-enter this queue; over budget it simply queues the unit again.
-                if (unit != null && unit.HPLeft > 0 && (unit.CombatState?.IsInCombat ?? false) &&
+                // ★ v0.5.0 audit (SAFE-03): use IsConscious instead of HPLeft > 0 so conscious Diehard / Orc Ferocity
+                // units are not silently dropped from the pending queue.
+                if (unit != null && (unit.Descriptor?.State?.IsConscious ?? false) && (unit.CombatState?.IsInCombat ?? false) &&
                     CustomBrainPatch.ShouldControlUnit(unit))
                 {
                     try
@@ -584,6 +597,18 @@ namespace CompanionAI_Pathfinder.GameInterface
                 }
             }
 
+        }
+
+        // ★ v0.5.0 audit (SAFE-01): last real-time game timestamp when each unit had an active or just-finished player order.
+        private static readonly Dictionary<string, float> _lastPlayerCommandAt = new Dictionary<string, float>();
+
+        internal static void NotePlayerCommandActivity(UnitEntityData unit)
+        {
+            string id = unit?.UniqueId;
+            if (string.IsNullOrEmpty(id)) return;
+            if (_lastPlayerCommandAt.Count >= 256 && !_lastPlayerCommandAt.ContainsKey(id))
+                _lastPlayerCommandAt.Clear();
+            _lastPlayerCommandAt[id] = Time.time;
         }
 
         #endregion
@@ -854,11 +879,12 @@ namespace CompanionAI_Pathfinder.GameInterface
             {
                 if (unit.Commands.Empty || !unit.IsInCombat) return;
                 var waiting = unit.Commands.Raw.Where(c => c != null && !c.IsFinished).ToList();
-                if (waiting.Count == 0 || waiting.Any(c => c.IsStarted || c is UnitMoveTo)) return;
-                if (!waiting.All(c => c.IsInterruptible && !c.Cutscene)) return;
+                if (waiting.Count == 0 || waiting.Any(c => c.IsStarted || c is UnitMoveTo || CommandDispatcher.IsPlayerCommand(c))) return;
+                if (!waiting.All(c => Tactics.PlayerOrderRules.CanDropUnstarted(
+                    CommandDispatcher.IsPlayerCommand(c), c.IsStarted, c.IsFinished, c.IsInterruptible, c.Cutscene))) return;
                 Main.Log($"[RT] {unit.CharacterName}: nauseated - dropping {string.Join(", ", waiting.Select(c => c.GetType().Name))} " +
                          "(cannot start while nauseated; only walking can)");
-                unit.Commands.InterruptAll();
+                unit.Commands.InterruptAll(c => c != null && !CommandDispatcher.IsPlayerCommand(c));
             }
             catch (Exception ex)
             {
@@ -1455,14 +1481,12 @@ namespace CompanionAI_Pathfinder.GameInterface
         private static bool QuiverPreparationMode() => QuiverModeBlock() == null;
 
         /// <summary>
-        /// ★ v0.3.28 test 7: why quivers cannot be prepared now (null when they can). The test-6 play-test made no quiver
-        /// in 14 fights and logged no reason: every one of these checks returned silently.
+        /// ★ v0.5.0 audit (SAFE-03): mode/pause/loading/combat gate shared by out-of-combat pre-buffing and quiver prep.
         /// </summary>
-        private static string QuiverModeBlock()
+        internal static string OutOfCombatModeBlock()
         {
             var game = Kingmaker.Game.Instance;
             if (!Main.Enabled) return "the mod is switched off";
-            if (!(Settings.ModSettings.Instance?.AiRecastsSelfBuffs ?? false)) return "\"recast self buffs after fights\" is off";
             if (game?.Player == null) return "no game";
             if (game.CurrentMode != Kingmaker.GameModes.GameModeType.Default) return $"game mode {game.CurrentMode}";
             if (game.IsPaused || game.IsFakePause) return "paused";
@@ -1470,6 +1494,16 @@ namespace CompanionAI_Pathfinder.GameInterface
                 (Kingmaker.EntitySystem.Persistence.LoadingProcess.Instance?.IsLoadingInProcess ?? false)) return "loading";
             if (game.Player.IsInCombat) return "the party is in combat";
             return null;
+        }
+
+        /// <summary>
+        /// ★ v0.3.28 test 7: why quivers cannot be prepared now (null when they can). The test-6 play-test made no quiver
+        /// in 14 fights and logged no reason: every one of these checks returned silently.
+        /// </summary>
+        private static string QuiverModeBlock()
+        {
+            if (!(Settings.ModSettings.Instance?.AiRecastsSelfBuffs ?? false)) return "\"recast self buffs after fights\" is off";
+            return OutOfCombatModeBlock();
         }
 
         /// <summary>★ v0.3.28 test 7: (unit, reason) pairs already logged - each reason once a session per unit.</summary>
@@ -1536,10 +1570,13 @@ namespace CompanionAI_Pathfinder.GameInterface
             bool idle = IdleFor(unit, HarvestIdleSeconds);
             if (QuiverModeBlock() != null || QuiverUnitBlock(unit) != null || moving || !idle) return false;
             if (!HarvestMayStart(unit)) return false;
-            var ability = Tactics.TacticalEngine.SoulHarvestToCast(unit);
+            var ability = Tactics.TacticalEngine.SoulHarvestToCast(unit, out var before);
             if (ability == null) return false;
+            if (Harvests.TryGetValue(unit.UniqueId, out var existing) &&
+                !Tactics.SoulHarvestRules.MayRetryAfterNoProgress(existing.NoProgressActed, existing.StalledAt, before))
+                return false;
             var command = IssueOutOfCombatBuff(unit, ability, unit.Descriptor?.CharacterName ?? "Unknown");
-            if (command != null) Harvests[unit.UniqueId] = HarvestTry.Started(Harvests.TryGetValue(unit.UniqueId, out var t) ? t : null, command);
+            if (command != null) Harvests[unit.UniqueId] = HarvestTry.Started(existing, command, ability, before);
             return true;
         }
 
@@ -1549,15 +1586,31 @@ namespace CompanionAI_Pathfinder.GameInterface
         /// issued after fights, 16 ended "Interrupt" without acting and without the unit moving. Orvath is the player's own
         /// character, and the author casts Dispel Magic with him after fights: each cast replaced the harvest, which started
         /// again in the gap before the next one. The 2 s "party standing still" wait did not help, as nobody was walking.
+        /// ★ v0.5.0 audit (LOGIC-01): also track pre-cast (Burn, Overflow, Units, Souls) so an acted cast that changes
+        /// nothing stops automatic retries instead of draining every daily Soul Power use.
         /// </summary>
         private sealed class HarvestTry
         {
             public Kingmaker.UnitLogic.Commands.Base.UnitCommand Command;
+            public AbilityData Ability;
+            public Tactics.SoulHarvestSnapshot Before;
+            public Tactics.SoulHarvestSnapshot StalledAt;
             public int Interrupted;
+            public int NoProgressActed;
             public float RetryAt;
 
-            public static HarvestTry Started(HarvestTry before, Kingmaker.UnitLogic.Commands.Base.UnitCommand command) =>
-                new HarvestTry { Command = command, Interrupted = before?.Interrupted ?? 0, RetryAt = before?.RetryAt ?? 0f };
+            public static HarvestTry Started(HarvestTry before, Kingmaker.UnitLogic.Commands.Base.UnitCommand command,
+                                             AbilityData ability, Tactics.SoulHarvestSnapshot snapshot) =>
+                new HarvestTry
+                {
+                    Command = command,
+                    Ability = ability,
+                    Before = snapshot,
+                    StalledAt = before?.StalledAt ?? default,
+                    Interrupted = before?.Interrupted ?? 0,
+                    NoProgressActed = 0,
+                    RetryAt = before?.RetryAt ?? 0f
+                };
         }
 
         private const int HarvestTries = 5;
@@ -1565,11 +1618,12 @@ namespace CompanionAI_Pathfinder.GameInterface
         private static readonly Dictionary<string, HarvestTry> Harvests = new Dictionary<string, HarvestTry>();
         private static readonly Dictionary<string, float> LastBusyAt = new Dictionary<string, float>();
 
-        /// <summary>A fight started: harvest attempts count again from none.</summary>
+        /// <summary>A fight started: harvest attempts and prior RT player-order timestamps reset.</summary>
         internal static void ClearHarvestTries()
         {
             Harvests.Clear();
             LastBusyAt.Clear();
+            _lastPlayerCommandAt.Clear();
         }
 
         /// <summary>
@@ -1589,7 +1643,25 @@ namespace CompanionAI_Pathfinder.GameInterface
             float now = UnityEngine.Time.time;
             if (t.Command != null && t.Command.IsFinished)
             {
-                if (t.Command.IsActed) { Harvests.Remove(unit.UniqueId); return true; }
+                if (t.Command.IsActed)
+                {
+                    // ★ v0.5.0 audit (LOGIC-01): verify the acted cast actually changed burn, Overflow, or harvestable
+                    // souls before clearing the retry guard. Without this, Orvath cast Soul Power 10 times in a row.
+                    var profile = t.Ability != null ? Tactics.AbilityProfile.Get(t.Ability) : null;
+                    var after = profile != null ? Tactics.TacticalEngine.ReadSoulHarvest(unit, t.Ability, profile).ToSnapshot() : default;
+                    if (profile == null || Tactics.SoulHarvestRules.MadeProgress(t.Before, after))
+                    {
+                        Harvests.Remove(unit.UniqueId);
+                        return true;
+                    }
+                    t.NoProgressActed++;
+                    t.StalledAt = after;
+                    t.Command = null;
+                    Main.Log($"[Kinetic] {unit.CharacterName}: out of combat, {t.Ability.Name} completed without changing " +
+                             $"burn ({after.Burn}), Overflow (+{after.OverflowDamage}), or harvestable souls ({after.Souls} from {after.Units} unit(s)) " +
+                             "- stopped until conditions change or the next fight");
+                    return false;
+                }
                 t.Interrupted++;
                 t.RetryAt = now + 4f * t.Interrupted;
                 t.Command = null;
@@ -1598,6 +1670,13 @@ namespace CompanionAI_Pathfinder.GameInterface
                              "cast (other orders replaced it) - left to the player until the next fight");
             }
             if (t.Command != null) return false;
+            if (t.NoProgressActed >= Tactics.SoulHarvestRules.MaxNoProgressActed)
+            {
+                var profile = t.Ability != null ? Tactics.AbilityProfile.Get(t.Ability) : null;
+                if (profile == null) return false;
+                var current = Tactics.TacticalEngine.ReadSoulHarvest(unit, t.Ability, profile).ToSnapshot();
+                return Tactics.SoulHarvestRules.MayRetryAfterNoProgress(t.NoProgressActed, t.StalledAt, current);
+            }
             return t.Interrupted < HarvestTries && now >= t.RetryAt;
         }
 
