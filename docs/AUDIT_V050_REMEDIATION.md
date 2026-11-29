@@ -309,6 +309,27 @@ Written before implementation on `antigravity/remediation-batch6-interop-mounted
 3. **Mod interop & toggle locks (`MOD-02`, TB & RT):**
    - *Scenario:* Confirm all 8 isolated optional patches log clean installation at startup (`PlayerToggle*`, `PlayerClickWithAbilityPatch`, `PlayerCast*SlotPatch`, `PetItemsPatch`, `TrapAvoidancePatch`). With DarkCodex/CodexLib or updated TTT-Core/Tome/Psionics installed, confirm manual-locked toggles are never flipped and any MVID mismatch prints a single `[Interop]` notice per session.
 
+---
+
+### Roadmap Batch 7A — Design Note (Pre-Implementation: Victim Grapple & Swallow Whole)
+
+Written before implementation on `antigravity/roadmap-7a-victim-grapple-swallow` (stacked on PR #129).
+
+- **Evidence & decompiled native mechanism (`Assembly-CSharp.dll`):**
+  - **No manual Break Free command exists in WotR:** `UnitGrappleController.TickForTarget` and `UnitSwallowWholeController.TickOnUnit` -> `UnitPartSwallowed.TryToBreakFree` run automatic escape attempts every round (`6 s`). A swallowed victim has `UnitCondition.CantMove`, `UnitCondition.CantAct`, and `IsUntargetable` (cannot act at all).
+  - **Exact grapple casting concentration check (`Kingmaker.UnitLogic.FactLogic.ShifterGrabTargetBuff.OnEventAboutToTrigger(RuleCastSpell)`):** triggers on **every** `RuleCastSpell` (spells, wands, and spell-like abilities alike) when the caster holds an active `ShifterGrabTargetBuff` and `UnitPartGrappleTarget`. Computes `DC = 10 + RuleCalculateCMB(initiator, owner, Grapple).Result + ParamsOf(spell).SpellLevel` and triggers `RuleCheckConcentration` (`d20 + Concentration >= DC`, no nat-1/nat-20 auto-result); failure sets `evt.ForceFail = true`. Currently `CombatMath.CastingConcentrationChance` checks only `Entangled` / `SpellCastingIsDifficult` / `SpellCastingIsVeryDifficult` and prices grappled casts at `100%` success.
+  - **Exact ways allies free a held or swallowed teammate:**
+    1. **Swallow Whole (`UnitPartSwallowWhole.HandleUnitDeath`):** calls `SpitOut(all: true)` **only** on death/destruction (stunning/paralyzing a swallower does not free swallowed allies).
+    2. **Grapple (`UnitGrappleController.TickForTarget` & `TickForInitiator`):** drops the hold immediately when `!initiator.Descriptor.State.IsConscious` (killed or unconscious) OR when `initiator.HasMoved` (e.g., **Bull Rush** / Pushing Infusion).
+- **Existing code extended:**
+  - Pure `Tactics/VictimGrappleRules.cs` (linked into `CompanionAI.Tests`): `GrappleConcentrationDc`, `GrappleConcentrationChance`, `RescueWeight`, `HeldAllyRescueBonus`, `CapRescueBonus`, `BullRushReleaseStrength`.
+  - `Tactics/CombatMath.Grapple.cs`: `GrappleConcentrationChance(caster, ability)`, `HeldAllyRescueBonus(enemy)`, `EnemyHoldsPartyAlly(enemy, out pinned, out isSummon)`. `GrappleState.Describe` stays untouched (`GrappleCheck:248`).
+  - `Tactics/CombatMath.cs`: `CastingConcentrationChance` multiplies the `ShifterGrabTargetBuff` check (for all abilities) with the existing difficult-casting spell check; `TargetWorth(enemy)` adds `HeldAllyRescueBonus(enemy)` (not `ControlWorth`, because disabling a swallower does not spit out victims).
+  - `Tactics/TacticalEngine.Martial.cs`: `CombatManeuver.BullRush` returns `VictimGrappleRules.BullRushReleaseStrength` when the enemy is grappling a party ally (in both TB and RT).
+- **Per-decision cost:** Two `O(1)` part lookups (`Get<UnitPartGrappleTarget>()`, `Get<UnitPartSwallowWhole>()`, `Get<UnitPartGrappleInitiator>()`); **zero** extra rule queries or allocations when no unit is grappled or swallowed. When a caster is actively grappled, one `RuleCalculateCMB` per decision/ability (reusing existing `ManeuverValues` & `ParamsOf`).
+- **What it will NOT do:** Does not invent a non-existent Break Free command, does not add external-danger double-counting to CC removal (Roadmap #21 remains Not Doing), does not add new movement policies or alter `GrappleState.Describe`.
+
+
 
 
 
