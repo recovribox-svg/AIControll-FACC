@@ -1,0 +1,83 @@
+{
+  "task": "v0.5.0 audit remediation Batch 1: safety, correctness, diagnostics, and isolated optional patching (LOGIC-01, LOGIC-02, SAFE-01 [Author Decision #1], SAFE-02, SAFE-03 straight bugs, MOD-01, DIAG-01, HYG-01, TEST-01 CS0649)",
+  "date": "2026-11-29",
+  "author": "Antigravity",
+  "branch": "antigravity/remediation-batch1-safety",
+  "base": "8dc390c (claude/dreamy-pasteur-b9h3rn, after PR #123)",
+  "source_commit": "ed29c2d",
+  "source_commit_full": "ed29c2d086ca3dd7238b601967917b3106b26366",
+  "worktree_dirty_at_build": false,
+  "findings_addressed": [
+    "LOGIC-01 (corrected): ReadSoulHarvest now uses native GameHelper.GetTargetsAround(unit.EyePosition, radius, checkLOS: true, includeDead) with Targets, PassesCanTargetFriends, and AreaReaches; HarvestMayStart snapshots (Burn, OverflowDamage, OverflowAttack, Units, Souls) via SoulHarvestRules so zero-progress acted OOC casts halt after 1 try until conditions improve or next fight.",
+    "LOGIC-02 (confirmed): ctx.TurnedAllies filtered at entry in AddWeaponCandidates, AddWeaponSetCandidate, OffenceOf, and AddShifterFuryCandidates; AddMobilityCandidate takeable mirrors Decide with !PolicyBlocks && !PointlessAgainstHelpless && !SparesTurnedAlly.",
+    "SAFE-01 (confirmed, Author Decision #1): CommandDispatcher.IsPlayerCommand/HasPlayerCommand + CommandTrace IUnitCommandActHandler/IUnitCommandEndHandler + PlayerOrderRules. Turn-Based yields the remainder of a unit's turn once a player command acts and TurnBasedPatches.CompleteTurn never auto-ends a yielded turn; player commands are excluded from IsClearableLeftover. Real-Time never interrupts or replans over CreatedByPlayer commands and stands aside for one RealTimeDecisionInterval after player command activity.",
+    "SAFE-02 (confirmed): TurnBasedController.Wait interrupts stuck non-player rider and mount commands on COMMAND_MAX_WAIT; TurnBasedPatches.CompleteTurn routes through TurnCompletionRules.Decide covering idle mount commands and a 5 s post-Finished stuck running backstop with zero writes to TurnController.Status.",
+    "SAFE-03 (partial, straight bugs): RealTimeController.ProcessPendingUnitsQueue uses !unit.Descriptor.State.IsConscious instead of unit.HPLeft <= 0 (Diehard safe); PreBuffController.Tick pauses under RealTimeController.OutOfCombatModeBlock() (cutscene/dialog/pause/loading/combat without coupling to AiRecastsSelfBuffs). Mounted RT walk validation deferred to Batch 6 with design note.",
+    "MOD-01 (confirmed): Main.Load replaces bulk HarmonyInstance.PatchAll(Assembly) with PatchAttributeClassesIndividually() calling CreateClassProcessor(type).Patch() per optional attribute patch class in individual try/catch blocks.",
+    "DIAG-01 (corrected): BuildContext calls ObserveFaction(other, false, ctx.Unit) when a dominated ally returns to ctx.Allies; UnusedState preserves TheLastDecisionsVerdictWins while preventing same-decision ItemOnSummon from overwriting companion reasons and tracks EverScored so UnusedWitness.Report labels earlier positive scores cleanly.",
+    "HYG-01 (corrected): CombatMemory.ResetCombat() clears TacticalEngine and CombatMath static entity caches (ClearAttackCache, DamageContexts, ImmunityComponents, DeliveryWeapons, ReleaseAbilities, s_Strikes, s_ChainDamage); TacticalEngine.Spots.CellFreeAt fails closed with once-per-fight Main.Log; CommandDispatcher path-end/walk-refusal catches keep documented fallbacks and log once per fight at normal level.",
+    "TEST-01 (partial): Added UnusedState.NoteIssued() eliminating CS0649 in CompanionAI.Tests and extracted pure unit-tested SoulHarvestRules, PlayerOrderRules, and TurnCompletionRules."
+  ],
+  "toolchain": {
+    "dotnet_sdk": "10.0.115",
+    "msbuild": "18.0.37+8e0f8ed23",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "os": "Ubuntu 24.04 (linux-x64)",
+    "python": "3.12",
+    "components_sha256": {
+      "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6c441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+      "MSBuild.dll": "c512827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+    },
+    "global_json": null,
+    "compiler_override": false,
+    "sdk_pin_added": false,
+    "effective_release_properties": {
+      "Configuration": "Release",
+      "TargetFramework": "net48",
+      "LangVersion": "latest",
+      "Deterministic": "true",
+      "Optimize": "true",
+      "DebugType": "portable",
+      "AllowUnsafeBlocks": "true",
+      "GenerateAssemblyInfo": "false"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "reproduction_limit": "Compiler, source path, debug metadata and UnityModManager reference bytes affect DLL identity. No cross-environment byte-identity claim. The checked DLL is frozen across later documentation/receipt commits."
+  },
+  "checks": {
+    "build_command": "dotnet build CompanionAI_Pathfinder.csproj -c Release -p:ManagedPath=<private Managed dir> -p:UmmPath=<private UMM dir>",
+    "release_build": "0 warnings, 0 errors (real game assemblies)",
+    "unit_tests": "1205 passed, 0 failed, 0 warnings (dotnet test tests/CompanionAI.Tests -c Release; +9 new tests across AuditV050Batch1Tests and UnusedStateTests)",
+    "script_tests": "27/21/3 OK (BlueprintInventory 27, InvocationLedger 21, ProfileAudit 3)",
+    "profile_audit": "exit 0; 44,819 blueprints + TabletopTweaks-Core + BubblePrints 2.7.0x_0 supplement; AUDIT-V050 13 checks, 0 failures; V0370-RELEASE-REVIEW 9/9; every other report row unchanged vs fresh 8dc390c baseline (outside nanosecond BLOCKLIST microbenchmark timing)",
+    "fusion_matrix": "byte-identical vs 8dc390c baseline (0 diff lines)",
+    "summon_kit_detail": "byte-identical vs 8dc390c baseline (0 diff lines)",
+    "native_harnesses": "ToggleCosts.Native 98/98, TomeBurn.Native 14/14, ToyBoxSpend.Native 10/10 (0 failures)",
+    "external_signatures": "2,158 total vs 2,155 at 8dc390c (+4 added, -1 removed): added Harmony::CreateClassProcessor(Type), PatchClassProcessor::Patch(), AccessTools::GetTypesFromAssembly(Assembly), GameHelper::GetTargetsAround(Vector3,Single,Boolean,Boolean); removed Harmony::PatchAll(Assembly). All 4 added signatures exist in supplied 0Harmony.dll / Assembly-CSharp.dll."
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.zip",
+    "version": "0.5.0",
+    "mvid": "1872d387-64db-4f7d-9acb-ab011d96ff62",
+    "dll_sha256": "326bc628a3f1efebf969904e1f568583d6a90974dd368ae80299a9f95f42dbc2",
+    "dll_size": 1732096,
+    "zip_sha256": "50942aaf3f778161f0cc4de89abf7acad356898e00dec47bd3bda940fa5b6857",
+    "zip_size": 691031,
+    "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+    "note": "review2 (1a48f45f) was played in the v0.5.0 audit session and is preserved."
+  },
+  "not_done": "In-game gameplay of Batch 1 fixes is unplayed. Batches 2-7 follow in stacked draft PRs."
+}

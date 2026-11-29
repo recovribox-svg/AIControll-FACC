@@ -103,7 +103,15 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
   - `Tactics/SoulHarvestRules.cs`: `SoulHarvestSnapshot`, `MadeProgress`, `ConditionsImproved`, `MayRetryAfterNoProgress`, `PassesCanTargetFriends`.
   - `Tactics/PlayerOrderRules.cs`: `TurnDecision`, `ShouldYieldTurn`, `ShouldSkipAutoEnd`, `RealTimeShouldStandAside`, `IsClearableLeftover`, `CanDropUnstarted`.
   - `Tactics/TurnCompletionRules.cs`: `Decide`, `CanInterruptStuck`.
-- **Verification & Package:** *(Filled in from `verify_suite.sh batch1_safety` below.)*
+- **Checked source commit:** `ed29c2d` (`ed29c2d086ca3dd7238b601967917b3106b26366`, clean worktree).
+- **Verification ([receipt](competence/AUDIT_V050_BATCH1_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,205 passed, 0 failed, 0 warnings** (+9 tests; `CS0649` eliminated).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors**.
+  - `ProfileAudit` (`44,819` blueprints + `TabletopTweaks-Core` + `2.7.0x_0` supplement): **exit 0**, `AUDIT-V050` **13 checks, 0 failures**, `V0370-RELEASE-REVIEW` **9/9**; every unrelated report row unchanged; `fusion.json` and `summon_kits.txt` **byte-identical** vs `8dc390c`.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,158 external signatures** (`+4 / -1` vs `8dc390c`: added `Harmony::CreateClassProcessor`, `PatchClassProcessor::Patch`, `AccessTools::GetTypesFromAssembly`, `GameHelper::GetTargetsAround`; removed `Harmony::PatchAll`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.zip` (UMM `0.5.0`, startup MVID `1872d387-64db-4f7d-9acb-ab011d96ff62`, DLL SHA-256 `326bc628…`, ZIP SHA-256 `50942aaf…`, **unplayed**).
 
 #### Batch 1 In-Game Replay Checklist
 

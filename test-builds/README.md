@@ -1,12 +1,33 @@
 # Test builds
 
+## v0.5.0 audit1: safety, manual player orders, Soul Power, dominated allies, isolated patching (29 November 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.sha256)
+ · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/AUDIT_V050_BATCH1_CHECKS.json).
+
+UMM **0.5.0**, checked source `ed29c2d`, startup module `1872d387-64db-4f7d-9acb-ab011d96ff62`, **unplayed**. Batch 1 of
+the v0.5.0 audit remediation programme on top of `8dc390c` (played `review2` is preserved below):
+- Real time (`LOGIC-01`): out-of-combat Soul Power reads targets with native `GameHelper.GetTargetsAround` (LoS, eye
+  position, `CanTargetFriends`) and halts after one zero-progress acted cast instead of draining daily uses.
+- Both modes (`LOGIC-02`, `DIAG-01`): dominated allies are skipped in weapon, weapon-set, Mobility, `OffenceOf`, and
+  Shifter's Fury builders; returning allies log `[Faction] ... back`; `[Unused]` stops attributing earlier positive scores
+  solely to `(item on a summon)`.
+- Both modes (`SAFE-01`, Author Decision #1): manual player orders (`CreatedByPlayer`) are respected — in turn-based
+  mode an acted manual order yields the rest of that unit's turn without auto-ending it (AI resumes next round); in real
+  time manual orders are never cancelled/replanned over and AI pauses one decision interval afterward.
+- Turn-based (`SAFE-02`): `Wait` timeout and `CompleteTurn` recover stuck running and idle mount commands without writing
+  `TurnController.Status` or ending a player-yielded turn.
+- Real time & startup (`SAFE-03` partial, `MOD-01`, `HYG-01`): Diehard units stay in the pending queue (`IsConscious`),
+  Pre-Buff pauses in cutscenes/dialogue/pause, optional `[HarmonyPatch]` classes patch individually, and static combat
+  entity caches clear on `ResetCombat`.
+
 ## v0.5.0 review2: grapples weighed with the holder's turn and its own danger, helpless allies in melee (28 November 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.5.0-dev-review2-ffb3e0b-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-review2-ffb3e0b-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-review2-ffb3e0b-UMM-test.sha256)
  · [Review and replay](../docs/V0370_RELEASE_REVIEW.md).
 
-UMM **0.5.0**, source `ffb3e0b`, startup module `1a48f45f-a51a-4efa-b27e-657806359176`, **unplayed**. It replaces the
-unplayed review1. The v0.3.70 release plus the fixes from its playtest:
+UMM **0.5.0**, source `ffb3e0b`, startup module `1a48f45f-a51a-4efa-b27e-657806359176`, **played** (v0.5.0 audit session,
+8 fights; [audit](../docs/AUDIT_V050.md)). It replaces the unplayed review1. The v0.3.70 release plus the fixes from its playtest:
 - Both modes: right after a grab, the hold is kept while the holder's actions are spent; it is weighed against the
   holder's lost turn once it has one to lose. Wenduag let go of three fresh holds at once.
 - Both modes: a badly hurt holder's hold costs the withdrawal letting go would allow (a hold keeps the holder in place).
