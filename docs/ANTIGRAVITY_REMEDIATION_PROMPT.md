@@ -29,7 +29,7 @@ is a recommendation you may change, skip, reorder or go beyond whenever you judg
 You may also do other work it does not mention, if that serves the mod better. Only three things are fixed:
 - privacy;
 - the review process (no merging, release or `main` changes);
-- existing settings files must keep loading.
+- existing settings files must keep loading and keep the player's choices (see Fixed limits).
 
 Each time you deviate or add something, record it in a "Method changes" list on the remediation page with a short
 reason. Reviewers can then follow your choices; this is not a request for permission.
@@ -101,16 +101,28 @@ welcome; record them.
 
 ## Author decisions on the audit's open questions
 
-> **The author fills this in.** If an answer is blank, decide yourself and record why in the remediation page.
->
-> 1. Turn-based manual orders (`SAFE-01`): **(a)** yield the rest of that unit's turn after a player-issued command acts,
->    or **(b)** only protect player commands and continue afterwards? Answer: `[ ]`
-> 2. The main character's pet or mount: governed by "Control Main Character" or "Control Companions"? Answer: `[ ]`
-> 3. Keep driving a summoner's living summons while the summoner is unconscious (`SUM-01`)? Answer: `[ ]`
-> 4. Show the per-character "Avoid friendly fire" and "Heal at HP %" settings in the UI, or retire the heal threshold?
->    Answer: `[ ]`
-> 5. Remove the legacy-engine sentence from the summon-control description when the engine goes (`LEG-01`)?
->    Answer: `[ ]`
+The author has answered the audit's five open questions (Chapter 7). Treat these answers as decided: they are
+player-facing preferences, not engineering questions.
+
+1. **Turn-based manual orders (`SAFE-01`): option (a).** When a player-issued command acts during a unit's turn, AI
+   Control yields the rest of that unit's turn and takes it back next round.
+   - **The yielded turn must not be force-ended.** Once yielded, the mod's turn-completion backstop
+     (`TurnBasedPatches.CompleteTurn` / `ForceToEnd`) must not end that turn while the player is still giving orders.
+     The game simply waits for the player, as for any unit the player controls.
+   - **Real time:** there are no turns, so never cancel, replace or replan over a player-issued command (stuck checks,
+     threat re-decisions and leftover clean-up included). Resume after it finishes, plus one decision interval.
+2. **The main character's pet: under "Control Companions"**, as now. While it is ridden, it moves with its rider. Make
+   the settings panel say so: the pet follows "Control Companions", has its own row to switch it off, and moves with
+   its rider while ridden.
+3. **Summons of an unconscious summoner: keep driving them**, with the summoner's settings. Stop when the summoner dies
+   for good, leaves the party or turns hostile.
+4. **Show both per-character settings in the UI, and keep "Heal at HP %".**
+   - Label "Heal at HP %" by what it does: it is the healer's own setting. Its heals count only on allies below that
+     value plus 20 percentage points (at least 35 %), so the default 30 means "heals allies below 50 %".
+   - Label "Avoid friendly fire" by what it does: on, any harm to an ally vetoes the cast; off, the harm is weighed
+     against the gain. The rules against killing an ally for good and harming a dominated ally apply either way.
+5. **Remove the legacy-engine sentence** from the summon-control description, in the same commit that removes the
+   engine and updates `SummonControlCheck`.
 
 ## Plan, then implement
 
@@ -248,6 +260,11 @@ Keep it short; the detail is in the remediation page.
 These, with the review process above, are the only fixed rules. Everything else in this document is guidance.
 
 - **Privacy:** never commit game DLLs, decompiled sources, raw logs, saves, blueprint dumps or other private inputs.
-- **Settings compatibility:** existing `settings.json` files must keep loading. Prove it with a test whenever a setting
-  is added, renamed or removed.
+- **Settings compatibility: migrate, don't freeze.**
+  - You may change the settings model freely. Existing `settings.json` files must keep loading and keep the player's
+    choices: per-character roles and ranges, switches, and both ability blocklists.
+  - Removing a key is free, because the JSON reader ignores unknown keys. Renaming or restructuring needs a small
+    migration; the one-time summon-control switch-on (`SummonControlDefaultApplied`) is the existing pattern.
+  - If a choice genuinely cannot carry over, keep a backup of the old file and say so once.
+  - Prove each settings change with a load test on an old file.
 - **No new dependencies:** no runtime LLM and no new third-party dependency.
