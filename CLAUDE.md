@@ -8,9 +8,28 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7B (Death-Trigger Safety — live active-fact
+**Current handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7C (sightless-archer bounded <= 8 spots local
+clear-sight step) implemented on `antigravity/roadmap-7c-sightless-archer` (stacked on PR #131; draft PR into
+development; not played, nothing merged).** Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md),
+`docs/TACTICAL_AI.md` §239, and the [receipt](docs/competence/ROADMAP_7C_CHECKS.json).
+- **Changes (both modes):**
+  - Pure `Tactics/ClearSightStepRules.cs` (`MaxLocalStepSpots = 8`, 7 lateral angles `±45°`/`±90°`/`±135°`/`180°`,
+    `EffectiveStepRadius`, `ShouldSearchLateralStep`, `ComputeStepOffset`, `RequiresFiveFootOnlyGuard`).
+  - `TacticalEngine.FindLocalSightStep` probes at most 7 lateral 5-ft spots when `!inReach && !straightStep && dist <=
+    reach` via native `UnitCommand.IsUnitCloseEnough(needLos: true)`, body clearance, TB `CellFreeAt`, navmesh
+    validity, and area safety; wired into `AddWeaponCandidates` for `FullAttack` (`+5ft(sight)`) and `Move+Attack`.
+  - `PreflightMainCandidates`, `Execute`, and `CommandDispatcher` enforce `fiveFootOnly` + `PathEndVerdict` on TB
+    lateral full-attack sight steps so the Full-Round action is preserved.
+- **Checks** on `f5fcd93`: Release 0 warnings (`1,510,400` bytes); **1,253 unit** (0 warnings) + **27/21/3 script
+  tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **38/38**, Fusion matrix and summon detail byte-identical); harnesses
+  **98/14/10**; `SigDump` **2,126** (`0` added, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.zip`, MVID
+  `f87b3f22-69b8-42f2-ba51-87ddfb1c6058`, UMM 0.5.0 (unplayed; replaces unplayed `audit7b`; played `review2` preserved).
+- **Next:** Roadmap Batch 7D (Ability-Drain Cliff / Restoration & Death Ward Triage + Shifter Form Pounce Credit).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7B (Death-Trigger Safety — live active-fact
 reader, incremental terminal-harm valuation & unavoidable-harm progress fallback; zero new movement policy) implemented
-on `antigravity/roadmap-7b-death-triggers` (stacked on PR #130; draft PR into development; not played, nothing merged).**
+on `antigravity/roadmap-7b-death-triggers` (stacked on PR #130; draft PR #131 into development; not played, nothing merged).**
 Read [docs/DEATH_TRIGGER_SAFETY_PROPOSAL.md](docs/DEATH_TRIGGER_SAFETY_PROPOSAL.md),
 [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §238, and the
 [receipt](docs/competence/ROADMAP_7B_CHECKS.json).

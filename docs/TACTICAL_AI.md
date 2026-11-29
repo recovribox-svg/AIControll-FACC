@@ -8026,6 +8026,31 @@ Draft PR targeting development; unplayed, nothing merged. Strictly valuation & l
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.zip`, MVID
   `99e1eed5-b996-4b87-8b17-a9ede5b862a2`, UMM 0.5.0 (unplayed; replaces unplayed `audit7a`; played `review2` preserved).
 
+## 239. v0.5.0 roadmap Batch 7C: sightless-archer bounded (<= 8 spots) local clear-sight step (29 November 2026, Antigravity)
+
+[Design note, verification and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/ROADMAP_7C_CHECKS.json).
+Branch `antigravity/roadmap-7c-sightless-archer`, stacked on PR #131 (`antigravity/roadmap-7b-death-triggers`).
+Draft PR targeting development; unplayed, nothing merged.
+
+- **Changes (both modes):**
+  - Added pure `Tactics/ClearSightStepRules.cs` (`MaxLocalStepSpots = 8`: 1 forward + 7 lateral angles `±45°`, `±90°`,
+    `±135°`, `180°`; `EffectiveStepRadius`, `ShouldSearchLateralStep`, `ComputeStepOffset`, `RequiresFiveFootOnlyGuard`).
+  - Added `TacticalEngine.FindLocalSightStep` / `BodyBlocksSpot` invoked ONLY when `!inReach && !straightStep && dist <=
+    reach` (zero cost on ordinary in-sight or out-of-range targets). Tests at most 7 lateral offsets via native
+    `UnitCommand.IsUnitCloseEnough(needLos: true)`, body clearance (`SpotRules.Takes`), TB `CellFreeAt`, navmesh
+    validity (`IsPositionValid`), and harmful-area avoidance (`EnteringDanger <= 0`).
+  - Wired `lateralSightStep` into `AddWeaponCandidates` for `FullAttack` (`+5ft(sight)`, `MoveFirst`/`MovePoint`,
+    `ApproachRadius = 0.15 m`) and `Move+Attack` (replacing the 0 m `ApproachPoint == unit.Position` walk into cover).
+  - Enforced `fiveFootOnly` on TB lateral full-attack sight steps in both `PreflightMainCandidates` and `Execute` and
+    validated `PathEndVerdict` on `fiveFootOnly` `UnitMoveTo` commands in `CommandDispatcher.cs`, guaranteeing a TB
+    lateral 5-ft step preserves the Full-Round action and never silently spends a Move action.
+- **Checks** on `f5fcd93`: Release 0 warnings (`1,510,400` bytes); **1,253 unit** (0 warnings; +3 in
+  `Roadmap7cClearSightStepTests`) + **27/21/3 script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **38/38**, Fusion
+  matrix and summon detail byte-identical); harnesses **98/14/10**; `SigDump` **2,126** (`0` added, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.zip`, MVID
+  `f87b3f22-69b8-42f2-ba51-87ddfb1c6058`, UMM 0.5.0 (unplayed; replaces unplayed `audit7b`; played `review2` preserved).
+
+
 
 
 

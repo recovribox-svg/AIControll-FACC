@@ -1,0 +1,65 @@
+{
+  "task": "v0.5.0 roadmap Batch 7C: sightless-archer bounded (<= 8 spots) local clear-sight 5-ft step",
+  "date": "2026-11-29",
+  "author": "Antigravity",
+  "branch": "antigravity/roadmap-7c-sightless-archer",
+  "base": "PR #131 (antigravity/roadmap-7b-death-triggers, checked source bd99830) on ee31585 (claude/dreamy-pasteur-b9h3rn)",
+  "source_commit": "f5fcd93",
+  "source_commit_full": "f5fcd932f0e186870b410981b7a438cb142c1da1",
+  "worktree_dirty_at_build": false,
+  "changes": [
+    "Added pure Tactics/ClearSightStepRules.cs (linked into CompanionAI.Tests): MaxLocalStepSpots = 8 (1 forward probe + 7 lateral angles +/-45, +/-90, +/-135, 180 deg), EffectiveStepRadius (TB FiveFootRange * 0.85, RT min(1.5m, MoveRange * 0.9)), ShouldSearchLateralStep (strictly gated to !inReach && !straightStep && dist <= reach), ComputeStepOffset, and RequiresFiveFootOnlyGuard.",
+    "Added TacticalEngine.FindLocalSightStep and BodyBlocksSpot in Tactics/TacticalEngine.cs using exact native UnitCommand.IsUnitCloseEnough(needLos: true), SpotRules.Takes body clearance, TB CellFreeAt, AoeDangerAnalyzer.IsPositionValid, and EnteringDanger <= 0.",
+    "Wired lateralSightStep into AddWeaponCandidates for both FullAttack (+5ft(sight) with MoveFirst/MovePoint/ApproachRadius=0.15m) and Move+Attack (replacing 0 m ApproachPoint == unit.Position walk into cover).",
+    "Wired ClearSightStepRules.RequiresFiveFootOnlyGuard into both TacticalEngine.ApproachValidation.cs (PreflightMainCandidates) and TacticalEngine.cs (Execute MoveFirst), and extended CommandDispatcher.cs PathEndVerdict to validate fiveFootOnly UnitMoveTo destinations so TB lateral full-attack steps never accidentally consume a Move action."
+  ],
+  "toolchain": {
+    "dotnet_sdk": "10.0.115",
+    "msbuild": "18.0.37+8e0f8ed23",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "os": "Ubuntu 24.04 (linux-x64)",
+    "python": "3.12",
+    "components_sha256": {
+      "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6b441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+      "MSBuild.dll": "c52d827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b9c7482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "reproduction_limit": "Compiler, source path, debug metadata and UnityModManager reference bytes affect DLL identity. No cross-environment byte-identity claim. The checked DLL is frozen across later documentation/receipt commits."
+  },
+  "checks": {
+    "build_command": "dotnet build CompanionAI_Pathfinder.csproj -c Release -p:ManagedPath=<private Managed dir> -p:UmmPath=<private UMM dir>",
+    "release_build": "0 warnings, 0 errors (real game assemblies; 1,510,400 bytes)",
+    "unit_tests": "1253 passed, 0 failed, 0 warnings (+3 tests in Roadmap7cClearSightStepTests)",
+    "script_tests": "27/21/3 OK",
+    "profile_audit": "exit 0; AUDIT-V050 38 checks, 0 failures (+2 ROADMAP-7C compiled route and pure rule checks); every unrelated report row unchanged",
+    "fusion_matrix": "byte-identical vs Batch 7B and 8dc390c (0 diff lines)",
+    "summon_kit_detail": "byte-identical vs Batch 7B and 8dc390c (0 diff lines)",
+    "native_harnesses": "ToggleCosts.Native 98/98, TomeBurn.Native 14/14, ToyBoxSpend.Native 10/10 (0 failures)",
+    "external_signatures": "2,126 total vs 2,126 in Batch 7B (0 added, 0 removed)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.zip",
+    "version": "0.5.0",
+    "mvid": "f87b3f22-69b8-42f2-ba51-87ddfb1c6058",
+    "dll_sha256": "03700513e27077c54cfefa7ab06bcb4f945c87320d62258ccfacee1d0909189e",
+    "dll_size": 1510400,
+    "zip_sha256": "963d054085f3eac062fb4fa260f3e4330ef63f24c151e38d93bb729026eb16af",
+    "zip_size": 614655,
+    "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+    "replaces": "v0.5.0 audit7b (bd99830, unplayed)"
+  },
+  "not_done": "In-game TB/RT replay of a sightless archer stepping laterally 5 ft around a pillar/corner and firing a full attack is unplayed."
+}

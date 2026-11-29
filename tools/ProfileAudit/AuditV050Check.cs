@@ -492,6 +492,26 @@ namespace ProfileAudit
                   DeathTriggerRules.SelectProgressFallback(false, fallbackSample, 0.5f) == 1,
                   "ROADMAP-7B value: nonlethal chip unpenalized, pending lethal hits reduce marginal risk, party-cast Enemy blasts spared, immune allies zero harm, and last-enemy progress fallback picks least-harmful finish only when no safer action exists");
 
+            // --- ROADMAP-7C: Sightless-archer bounded (<= 8 spots) local clear-sight step ---
+            Check(Calls(engine, "AddWeaponCandidates", "FindLocalSightStep") &&
+                  Calls(engine, "AddWeaponCandidates", "ShouldSearchLateralStep") &&
+                  Calls(engine, "FindLocalSightStep", "IsUnitCloseEnough") &&
+                  Calls(engine, "FindLocalSightStep", "CellFreeAt") &&
+                  Calls(engine, "PreflightMainCandidates", "RequiresFiveFootOnlyGuard") &&
+                  Calls(engine, "Execute", "RequiresFiveFootOnlyGuard"),
+                  "ROADMAP-7C route: AddWeaponCandidates wires bounded FindLocalSightStep and both PreflightMainCandidates and Execute enforce fiveFootOnly on TB lateral full-attack sight steps");
+
+            ClearSightStepRules.ComputeStepOffset(1f, 0f, 90f, 1.5f, out float csDx, out float csDz);
+            Check(ClearSightStepRules.LateralAnglesDeg.Length + 1 == ClearSightStepRules.MaxLocalStepSpots &&
+                  ClearSightStepRules.MaxLocalStepSpots <= 8 &&
+                  Math.Abs(csDx) < 1e-4f && Math.Abs(csDz - 1.5f) < 1e-4f &&
+                  ClearSightStepRules.ShouldSearchLateralStep(false, false, 8f, 13.8f, 1.275f) &&
+                  !ClearSightStepRules.ShouldSearchLateralStep(true, false, 8f, 13.8f, 1.275f) &&
+                  !ClearSightStepRules.ShouldSearchLateralStep(false, false, 15f, 13.8f, 1.275f) &&
+                  ClearSightStepRules.RequiresFiveFootOnlyGuard(false, true, true, true, false) &&
+                  !ClearSightStepRules.RequiresFiveFootOnlyGuard(false, true, true, true, true),
+                  "ROADMAP-7C value: ClearSightStepRules caps at 8 local spots, activates only when in-range yet sight-blocked, and guards TB 5-ft full-attack steps");
+
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
             return lines;

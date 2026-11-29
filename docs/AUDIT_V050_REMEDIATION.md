@@ -394,6 +394,47 @@ Written before implementation on `antigravity/roadmap-7b-death-triggers` (stacke
    - *Scenario:* Test with a companion carrying *Protection from Energy (Electricity)* (or immunity) beside an Electro Risen Follower, and test finishing the encounter when ONLY one or two Risen Followers remain next to the party with no heals/buffs left.
    - *Expected log:* Immune ally incurs `0` blast harm; when no safer useful action remains, `[DeathTrigger] ... no safer action left; proceeding with least-harmful finish ...` finishes the fight cleanly (picking single-blast over double-blast first) with zero `Wait` deadlocks.
 
+---
+
+### Roadmap Batch 7C — Design Note (Pre-Implementation: Sightless-Archer Local Clear-Sight 5-ft Step)
+
+Written before implementation on `antigravity/roadmap-7c-sightless-archer` (stacked on PR #131). Authorized under lead-engineer mandate in `docs/ANTIGRAVITY_REMEDIATION_PROMPT.md` ("crowd body-blocking and the archer in range without sight").
+
+- **Evidence & native mechanism (`Assembly-CSharp.dll`, `Tactics/TacticalEngine.cs`, `GameInterface/CommandDispatcher.cs`):**
+  - When a ranged attacker (or melee reach attacker) is already within weapon reach (`dist <= reach`) of an enemy behind a pillar/corner (`!InRangeNow(unit, enemy.Position, reach, needLos: true)`):
+    1. `StepGivesReach` (`TacticalEngine.cs:2816`) probes ONLY along the straight vector `enemy.Position - unit.Position` (`0°`), which runs straight into the obstacle — withholding `FullAttack+5ft` even when a 5-foot lateral step clears line of sight.
+    2. `ApproachPoint(unit, target, range)` (`TacticalEngine.cs:2318`) clamps `Math.Min(away.magnitude, range * 0.9f)` and returns `unit.Position` when `dist <= range * 0.9f`, so `Move+Attack` walks straight into cover or gets rejected (`path ends without sight`), falling back to `FindSightSpot` (`80`-spot advance) which spends the Move action without attacking.
+  - Native `CommandDispatcher.Run` (`CommandDispatcher.cs:1059`) already selects `TurnController.MovementLimit.FiveFootStep` automatically for any `UnitMoveTo` whose path length `<= turn.GetRemainingFiveFootStepRange(unit)`, and `CommandDispatcher.CanPrepare` / `Run` already enforce `fiveFootOnly` (`pathLength <= GetRemainingFiveFootStepRange(unit) + 0.05f`), preserving the Full-Round action in TB so the unit fires its full attack on the very next tick of the same turn.
+- **Existing code extended:**
+  - Pure `Tactics/ClearSightStepRules.cs` (linked into `CompanionAI.Tests`): defines `MaxLocalStepSpots = 8`, the 7 lateral offset angles (`±45°`, `±90°`, `±135°`, `180°` — at most `8` total spots including the existing `0°` straight probe), `ShouldSearchLateralStep`, `EffectiveStepRadius`, `ComputeStepOffset`, and `RequiresFiveFootOnlyGuard`.
+  - `Tactics/TacticalEngine.cs`:
+    - `FindLocalSightStep(TacticalContext ctx, UnitEntityData enemy, float reach, float stepRadius)`: invoked ONLY when `!inReach && !straightStep && dist <= reach && !ctx.NoMovementLeft` with a usable 5-ft step (`TB`: `ctx.CanFiveFoot ? ctx.FiveFootRange * 0.85f : 0f`; `RT`: `ctx.HasMove ? Math.Min(1.5f, ctx.MoveRange * 0.9f) : 0f`). Tests at most 7 lateral spots via exact `UnitCommand.IsUnitCloseEnough(..., needLos: true)`, body clearance (`SpotRules.Takes`), TB `CellFreeAt`, navmesh validity (`IsPositionValid`), and area safety (`EnteringDanger <= 0`), picking the lowest-risk spot nearest the enemy.
+    - `AddWeaponCandidates`: when `sightStep.HasValue`, emits the `FullAttack` candidate (`+5ft(sight)`) and/or `Move+Attack` candidate (`+step(sight)`) with `MoveFirst = true`, `MovePoint = sightStep.Value`, `ApproachRadius = 0.15f`, `CheckPath = true`, and `FullAttackApproach = true` (on full attacks).
+    - `TacticalEngine.ApproachValidation.cs` (`PreflightMainCandidates`) & `TacticalEngine.Execute`: pass `fiveFootOnly: ClearSightStepRules.RequiresFiveFootOnlyGuard(...)` (`true` in TB when `c.MoveFirst && c.FullAttack && c.FullAttackApproach`), so a lateral 5-ft full-attack step can NEVER accidentally consume a full Move action if the navmesh path around a corner exceeds `FiveFootRange`.
+    - `CommandDispatcher.cs`: when `fiveFootOnly` is true on a `UnitMoveTo`, also validates `PathEndVerdict` so the step reaches `sightStep` rather than stopping early behind cover.
+- **Per-decision cost:** **Zero** when `inReach` is true, when `dist > reach`, or when straight `StepGivesReach` already succeeds. Only when an enemy is strictly inside weapon reach yet blocked by LoS does it test at most **7** lateral spots (vs `80` in `FindSightSpot`), with zero `ABPath` queries until the candidate wins `SelectedApproachFilter` preflight.
+- **What it will NOT do:** Does not touch straight forward steps, melee crowd `FreeSideWalk` (`SpotRules`), `FindSightSpot` long advances, general retreat/commitment policies, or Pure Mage weapon restrictions.
+
+### Roadmap Batch 7C — Sightless-Archer Local Clear-Sight Step (`antigravity/roadmap-7c-sightless-archer`, stacked on PR #131)
+
+- **Checked source commit:** `f5fcd93` (`f5fcd932f0e186870b410981b7a438cb142c1da1`, clean worktree).
+- **Verification ([receipt](competence/ROADMAP_7C_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,253 passed, 0 failed, 0 warnings** (+3 tests in `Roadmap7cClearSightStepTests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,510,400` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **38 checks, 0 failures** (+2 `ROADMAP-7C` route/value checks); `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,126 external signatures** (`0` added, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.zip`, MVID `f87b3f22-69b8-42f2-ba51-87ddfb1c6058`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit7b`; played `review2` preserved).
+
+#### Batch 7C In-Game Replay Checklist
+
+1. **Archer in range behind pillar/corner (TB & RT):**
+   - *Scenario:* Place an archer (e.g., Lann or Aeiluvetar) within weapon range of an enemy behind a doorway/pillar so line of sight is blocked straight ahead, with a clear line of sight one 5-ft step sideways.
+   - *Expected log:* In TB, chooses `FullAttack(...)->...+5ft(sight)` (`Approach: ...` via `FiveFootStep`), keeps the Full-Round action, and fires the full attack immediately on the next tick of the same turn (refusing if the navmesh detour exceeds 5 ft). In RT, sidesteps 1.5 m around the corner instead of walking straight into cover.
+
+
+
 
 
 
