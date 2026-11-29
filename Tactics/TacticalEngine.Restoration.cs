@@ -97,17 +97,10 @@ namespace CompanionAI_Pathfinder.Tactics
             var stats = statClass == "Physical" ? PhysicalAttributes
                       : statClass == "Mental" ? MentalAttributes
                       : AllAttributes;
-
+            // ★ v0.5.0 review (Claude): as ContextActionHealStatDamage.RunAction does, one action heals either drain
+            // (HealDrain) or damage, never both, and Dice / FullHealOneStat heal only the stat with the most of it (the
+            // first such stat in StatTypeHelper.Attributes order), not the stat whose restoration would be worth most.
             bool healDrain = act.HealDrain;
-            float diceAvg = 0f;
-            if (healType == "Dice")
-            {
-                var p = CombatMath.ParamsOf(ability);
-                int cl = Math.Max(1, p?.CasterLevel ?? 1);
-                var execCtx = CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(ally));
-                diceAvg = CombatMath.EvaluateDice(act.Value, execCtx, cl, maximize: false, empower: false);
-                if (!(diceAvg > 0f)) diceAvg = 2.5f;
-            }
 
             if (healType == "HealAllDamage")
             {
@@ -116,26 +109,34 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var attr = ally.Stats.GetStat(stats[i]) as ModifiableValueAttributeStat;
                     if (attr == null || !attr.Enabled) continue;
-                    int healable = Math.Max(0, attr.Damage) + (healDrain ? Math.Max(0, attr.Drain) : 0);
+                    int healable = healDrain ? Math.Max(0, attr.Drain) : Math.Max(0, attr.Damage);
                     if (healable <= 0) continue;
                     sum += DrainAndPounceRules.StatRestorationValue(Math.Max(0, attr.ModifiedValue), healable, healable, allyWorth);
                 }
                 return Math.Min(allyWorth * 1.25f, sum);
             }
 
-            // Dice or FullHealOneStat heals the most urgent single affected stat.
-            float best = 0f;
+            ModifiableValueAttributeStat chosen = null;
+            int most = 0;
             for (int i = 0; i < stats.Length; i++)
             {
                 var attr = ally.Stats.GetStat(stats[i]) as ModifiableValueAttributeStat;
                 if (attr == null || !attr.Enabled) continue;
-                int healable = Math.Max(0, attr.Damage) + (healDrain ? Math.Max(0, attr.Drain) : 0);
-                if (healable <= 0) continue;
-                float pts = healType == "FullHealOneStat" ? healable : diceAvg;
-                float val = DrainAndPounceRules.StatRestorationValue(Math.Max(0, attr.ModifiedValue), healable, pts, allyWorth);
-                if (val > best) best = val;
+                int healable = healDrain ? Math.Max(0, attr.Drain) : Math.Max(0, attr.Damage);
+                if (healable > most) { chosen = attr; most = healable; }
             }
-            return best;
+            if (chosen == null) return 0f;
+
+            float pts = most;
+            if (healType == "Dice")
+            {
+                var p = CombatMath.ParamsOf(ability);
+                int cl = Math.Max(1, p?.CasterLevel ?? 1);
+                var execCtx = CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(ally));
+                pts = CombatMath.EvaluateDice(act.Value, execCtx, cl, maximize: false, empower: false);
+                if (!(pts > 0f)) pts = 2.5f;
+            }
+            return DrainAndPounceRules.StatRestorationValue(Math.Max(0, chosen.ModifiedValue), most, pts, allyWorth);
         }
     }
 }
