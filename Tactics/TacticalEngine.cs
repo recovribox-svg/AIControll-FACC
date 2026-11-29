@@ -6156,15 +6156,23 @@ namespace CompanionAI_Pathfinder.Tactics
             // any option in place (a weak cantrip, Demoralize) no longer considered closing on a more important enemy
             // farther than a move; with it, the walk competes on the same scale (0.3.19 turn-based log, fight 3: the
             // refused walks were 13-16 m, and their double moves had put the units in reach for the next round).
-            if (ctx.TooFar.Count > 0 && !ctx.Permissions.MovementOnly && ctx.PureMageWeapon)
+            AddTooFarAdvances(ctx, list, rangedStyle, advanced);
+        }
+
+        /// <summary>
+        /// ★ v0.3.20 (test3): an advance on each enemy a walk-then-act could not reach in one move this turn, worth a share of
+        /// the refused option (TurnMemory.TooFar). ★ v0.5.50 review: shared with the idle-advance recovery, which runs in the
+        /// same decision as the preflight refusal that notes the target; a turn-based turn ended there before.
+        /// </summary>
+        private static void AddTooFarAdvances(TacticalContext ctx, List<Candidate> list, bool rangedStyle, HashSet<string> skip)
+        {
+            if (ctx.TooFar.Count == 0 || ctx.Permissions.MovementOnly || !ctx.PureMageWeapon) return;
+            foreach (var enemy in ctx.Enemies)
             {
-                foreach (var enemy in ctx.Enemies)
-                {
-                    if (!ctx.TooFar.TryGetValue(enemy.UniqueId, out float refused) || ctx.Unreachable.Contains(enemy.UniqueId) ||
-                        advanced.Contains(enemy.UniqueId)) continue;
-                    var est = CombatMath.EstimateWeaponAttack(unit, enemy, false);
-                    if (est != null) AddAdvanceCandidate(ctx, list, enemy, est, rangedStyle, refused);
-                }
+                if (!ctx.TooFar.TryGetValue(enemy.UniqueId, out float refused) || ctx.Unreachable.Contains(enemy.UniqueId) ||
+                    (skip != null && skip.Contains(enemy.UniqueId))) continue;
+                var est = CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, false);
+                if (est != null) AddAdvanceCandidate(ctx, list, enemy, est, rangedStyle, refused);
             }
         }
 

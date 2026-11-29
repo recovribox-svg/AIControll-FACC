@@ -145,6 +145,12 @@ namespace CompanionAI_Pathfinder.Tactics
             bool rangedStyle = ctx.HasRangedWeapon || ctx.Settings.RangePreference == RangePreference.Ranged ||
                                ctx.Settings.Role == AIRole.Support;
             AddClosingCandidates(ctx, advances, rangedStyle);
+            // ★ v0.5.50 review (review4 log, turn-based fight 2): this decision's preflight refused the walk-then-act on a
+            // target as longer than one move (TurnMemory.TooFar) - the advance on it is worth a share of that refused option,
+            // as the next decision would offer. Seelah, Camellia and the Bandit ended full turns idle against 7-11 enemies.
+            // Bounded by the preflight's own three checks; one advance per target, the better of the two kept.
+            AddTooFarAdvances(ctx, advances, rangedStyle, null);
+            advances = advances.GroupBy(c => c.Key).Select(g => g.OrderByDescending(c => c.Value).First()).ToList();
             RepriceRealPaths(ctx, advances, memory);
             // A plain move spends nothing before issue; keep the ordinary gates and dispatcher route/hazard checks.
             // Do not re-run all movement generation, main preparation, marks, spells or the entire decision.

@@ -362,6 +362,11 @@ namespace ProfileAudit
                   !Calls(typeof(TacticalEngine), "ExecuteShifterFury", "ShouldDriveForIssue") &&
                   !runInfusionMembers.Any(m => m.Name == "ShouldDriveForIssue"),
                   "MOD-02 review3: toggle/infusion/Fury issue checks gate only ordinary summons (party members are no longer refused as unlinked summons)");
+            // ★ v0.5.50 review: the idle-advance recovery offers the refused walk-then-act's advance (TurnMemory.TooFar) in
+            // the same decision that refused it; the ordinary next-decision route keeps using the same helper.
+            Check(Calls(typeof(TacticalEngine), "IdleAdvanceCandidates", "AddTooFarAdvances") &&
+                  Calls(typeof(TacticalEngine), "AddMovementCandidates", "AddTooFarAdvances"),
+                  "v0.5.50 review: idle-advance recovery and the ordinary movement candidates share the refused-target advance (TooFar)");
 
             // --- SAFE-03 mounted RT walks + SAFE-01 action-bar click follow-up (Claude ee31585) ---
             var rtWalkMembers = Members(typeof(CommandDispatcher), "RealTimeWalkRefused").ToList();
