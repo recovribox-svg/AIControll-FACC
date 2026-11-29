@@ -8,7 +8,31 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7D (ability-drain cliff, Restoration & Death
+**Current handover (29 November 2026, Claude): PRs #128–#133 (Batches 5 and 6, roadmap 7A–7D) reviewed and merged into
+development, plus one review fix.** The merged tree equals the checked stack head `145cf7a`; the fix is `e76f913`. Not played.
+- **Reviewed against the decompiled game:**
+  - Mounted real-time walks use the mount's stopping distance, as `SaddledUnitController.TickDelegateRiderToMount` does.
+  - The action-bar order patch only marks commands run from the player's click handlers.
+  - The grapple concentration DC matches `ShifterGrabTargetBuff` (10 + holder's CMB + spell level).
+  - Shoving a holder releases its grapple (`UnitGrappleController.TickForInitiator`, `HasMoved`).
+  - The death-trigger reader only reads; its fallback acts only when no other action clears the bar.
+  - The settings changes keep old files loading (the retired toggle keys are still read for migration).
+- **Fix (both modes):** a Restoration-type action heals either drain or damage, never both, on the stat with the most of it
+  (`ContextActionHealStatDamage.RunAction`). The scoring had added both and picked the stat worth most.
+- **Limits noted:**
+  - The CodexLib lock values were not checked against CodexLib (no CodexLib file supplied). A wrong value only never matches.
+  - The Pounce credit and the death-trigger dispel risk are fixed fractions, not game rules.
+  - A full-attack sight step's walk is now also held to its end spot.
+- **Checks** on `e76f913`:
+  - Release 0 warnings; 1,257 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, `AUDIT-V050` 41/41. Every other change is an intended reading: Death Ward's immunity, and
+    Restoration spells now read as `restore`. Fusion matrix identical; summon detail changes only by those readings.
+  - Harnesses 98/14/10. 22 external members added, 1 removed (`GUILayout.Toggle`), all compiled against the supplied assemblies.
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-review3-e76f913-UMM-test.zip`, MVID
+  `5569b276-dd11-441d-84e7-18459af36c4c`, UMM 0.5.0. It replaces the unplayed audit7d.
+- **Next:** the author plays review3, using the replay in the remediation page.
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7D (ability-drain cliff, Restoration & Death
 Ward triage + Shifter form Pounce credit) implemented on `antigravity/roadmap-7d-drain-cliff-shifter-pounce` (stacked on
 PR #132; draft PR into development; not played, nothing merged). Completes the full planned v0.5.0 remediation +
 Roadmap 7A–7D stack (PRs #128–#133 on `ee31585`).** Read

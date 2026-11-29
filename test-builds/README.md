@@ -1,11 +1,16 @@
 # Test builds
 
-## v0.5.0 audit7d: Batches 1–6 + Roadmap 7A–7D (Ability-Drain Cliff, Restoration/Death Ward & Shifter Pounce) (29 November 2026)
+## v0.5.0 review3: PRs #128–#133 merged (Batches 5, 6 and Roadmap 7A–7D) plus Claude's Restoration fix (29 November 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit7d-8eae1fe-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit7d-8eae1fe-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit7d-8eae1fe-UMM-test.sha256)
+[UMM ZIP](AI-Control-FACC-v0.5.0-dev-review3-e76f913-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-review3-e76f913-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-review3-e76f913-UMM-test.sha256)
  · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/ROADMAP_7D_CHECKS.json).
 
-UMM **0.5.0**, checked source `8eae1fe`, startup module `3bccc0aa-f0e1-40f1-8463-4105b4fc0ca8`, **unplayed**. Cumulative
+Built from development `e76f913`: the merged PR #133 head (`145cf7a`) plus one review fix. Restoration-type spells now
+heal drain or damage as the game does (never both from one action) and are valued on the stat the game picks
+(`ContextActionHealStatDamage`). Startup module `5569b276-dd11-441d-84e7-18459af36c4c`, **unplayed**; it replaces the
+unplayed `audit7d`. The rest of this section describes the merged batches.
+
+UMM **0.5.0**. Cumulative
 Batches 1–6 (all 19 v0.5.0 audit findings) plus Roadmap Batches 7A–7D (replaces unplayed `audit7c`; played `review2` is
 preserved below):
 - Batches 1–4 (PRs #124–#127, merged in `d74b057`): OOC Soul Power (`LOGIC-01`), dominated allies (`LOGIC-02`), manual

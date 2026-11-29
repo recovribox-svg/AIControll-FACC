@@ -1,0 +1,27 @@
+{
+  "build_label": "v0.5.0-dev-review3",
+  "kind": "development-test",
+  "version": "0.5.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "e76f913",
+  "source_commit_full": "e76f913bc76ed0a222c61d50065ea0561351e1d7",
+  "base_commit": "ee31585",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "5569b276-dd11-441d-84e7-18459af36c4c",
+    "sha256": "1f8d23b678aa81724bd7bff149c05fb656bddd557d5ad4ecc847054a20a48a02",
+    "size": 1516544
+  },
+  "archive": "AI-Control-FACC-v0.5.0-dev-review3-e76f913-UMM-test.zip",
+  "zip_sha256": "a9cad28b94490308a7b552d81626b21279409fb15d1d665ddb170b74ff95829d",
+  "zip_size": 619673,
+  "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+  "checks_receipt": "docs/competence/ROADMAP_7D_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "replaces": "v0.5.0 audit7d (8eae1fe, unplayed)"
+}
