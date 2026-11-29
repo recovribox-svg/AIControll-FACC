@@ -1355,23 +1355,13 @@ namespace CompanionAI_Pathfinder.GameInterface
         /// </summary>
         private bool IsMountBeingRidden(UnitEntityData unit)
         {
+            // ★ v0.5.0 audit (PERF-02): read native UnitPartSaddled.Rider in O(1) instead of scanning State.Units O(U)
+            // on every pet tick (matches SummonControl.cs:145).
             try
             {
-                // 모든 아군 유닛을 순회하며 이 유닛을 타고 있는지 확인
-                foreach (var other in Kingmaker.Game.Instance.State.Units)
-                {
-                    if (other == null || other == unit) continue;
-
-                    var riderPart = other.Get<Kingmaker.UnitLogic.Parts.UnitPartRider>();
-                    if (riderPart != null && riderPart.SaddledUnit == unit)
-                    {
-                        // other가 unit을 타고 있음
-                        return true;
-                    }
-                }
+                return unit?.Get<Kingmaker.UnitLogic.Parts.UnitPartSaddled>()?.Rider != null;
             }
-            catch { }
-            return false;
+            catch { return false; }
         }
 
         #endregion

@@ -3708,6 +3708,12 @@ namespace CompanionAI_Pathfinder.Tactics
             bool? abilityNeedsLos = null;
             Candidate best = null, bestViable = null, bestBoss = null;
             float? arcaneChance = null;
+            // ★ v0.5.0 audit (PERF-01): hoist per-ability invariants above the target loop so pre-approach pruning can
+            // reject sub-threshold items and zero-gain abilities before PlanApproach / 16-ring SpotSearch.
+            float itemBar = ability.SourceItem == null && !spentMaterial ? 0f
+                : spentMaterial || IsSpentItem(ability) ? MinSpentItemValue : QuickBar(slot, ability);
+            bool hasCasterAura = profile.Auras.Count > 0;
+            bool hasFearsomeness = profile.Intimidation != null && (ctx.Unit.Descriptor?.State?.Features?.HellknightFearsomeness ?? false);
             foreach (var target in targets.Distinct())
             {
                 if (onlyTarget != null && target != onlyTarget) continue;
@@ -3716,6 +3722,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     unused?.Record(witness, IsSummon(target) ? UnusedReason.ItemOnSummon : UnusedReason.NoTarget);
                     continue;
                 }
+                // ★ v0.3.18 (test10) + v0.5.0 audit (PERF-01): no consumables on a summon - checked before PlanBurst
+                // and PlanApproach so wasted 16-ring SpotSearch never runs for a rejected summon target.
+                if (ability.SourceItem != null && target != ctx.Unit && !ctx.Unit.IsEnemy(target) && IsSummon(target))
+                { unused?.Record(witness, UnusedReason.ItemOnSummon); continue; }
                 // Native factory uses a weapon only for an enemy. Helpful held touches retain normal ally delivery.
                 if (nativeWeaponCharge && ctx.Unit.IsEnemy(target)) continue;
                 bool guardedTouch = PureMagePolicy.IsActive(ctx.Settings) && SpellDelivery.IsPhysicalTouch(ability);
@@ -3751,6 +3761,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 Approach approach = null;
                 float walkFactor = 1f;
                 float castRange = 0f;   // ★ v0.3.70 P1: a teleport to the casting spot must end within it
+                bool preScored = false;
+                float value = 0f;
+                string why = null;
+                string infusionNote = null;
+                IReadOnlyCollection<UnitEntityData> geometryRecipients = null;
+                float? geometryChance = null;
                 if (target != ctx.Unit && !summonPoint.HasValue)
                 {
                     float range;
@@ -3789,6 +3805,39 @@ namespace CompanionAI_Pathfinder.Tactics
                             controlAims?.Record(target, null, "outside native range/LoS; no affordable approach");
                             continue;
                         }
+                        // ★ v0.5.0 audit (PERF-01): when ScoreAbility is provably invariant to castOrigin and walk time,
+                        // score once before PlanApproach / 16-ring SpotSearch. Zero-gain, immune, friendly-fire-vetoed, and
+                        // sub-itemBar targets (e.g. Demoralize on shaken/immune targets, Aid Another) skip approach search
+                        // completely; positive targets reuse this exact score below with no second ScoreAbility call.
+                        bool rtDisruptPossible = CombatMemory.IsRealTime && profile.DealsDamage &&
+                            (profile.IsAoE || profile.Chain != null || CastingFor(ctx, target) != null);
+                        if (ApproachPruningRules.CanScoreBeforeApproach(
+                                profile.IsProjectileArea, burst != null, profile.IsWeaponAttack,
+                                profile.HealsBurn, hasCasterAura, hasFearsomeness, rtDisruptPossible))
+                        {
+                            ctx.ScoredInfusionHits = IsOwnBlast(ctx.Unit.Get<Kingmaker.UnitLogic.Class.Kineticist.UnitPartKineticist>(), ability)
+                                ? new List<InfusionHit>() : null;
+                            ctx.Burst = null;
+                            using (AbilityProfile.AimedAt(wrapper))
+                                value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, ctx.Unit.Position,
+                                    out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null);
+                            if (ApproachPruningRules.ShouldSkipApproach(value, itemDelivery, itemBar))
+                            {
+                                if (value <= 0f)
+                                {
+                                    unused?.Record(witness, ctx.FriendlyFireVeto || ctx.FriendlyFireNote != null ? UnusedReason.FriendlyFire :
+                                        !profile.HasDetectableEffect ? UnusedReason.Unread : UnusedReason.NoGain, value);
+                                    controlAims?.Record(target, value, why, geometryRecipients, true);
+                                }
+                                else
+                                {
+                                    unused?.Record(witness, UnusedReason.ItemBar, value * itemDelivery);
+                                    controlAims?.Record(target, value * itemDelivery, "below item threshold before risks", geometryRecipients, true);
+                                }
+                                continue;
+                            }
+                            preScored = true;
+                        }
                         needsMove = true;
                         // ★ v0.3.13: walking up to cast can provoke too.
                         // ★ v0.3.17: around a harmful area when the straight approach walks into it (PlanApproach).
@@ -3804,25 +3853,19 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (burst != null && needsMove && burst.RealTime)
                     burst.Walk = BurstRules.WalkSeconds(ctx.Distance(target), burst.Range, ctx.Unit.CurrentSpeedMps);
 
-                // ★ v0.3.18 (test10): no consumables on a summon - temporary, and worth half (Orvath used a Cure Light
-                // Wounds item on his Dretch).
-                if (ability.SourceItem != null && target != ctx.Unit && !ctx.Unit.IsEnemy(target) && IsSummon(target))
-                { unused?.Record(witness, UnusedReason.ItemOnSummon); continue; }
-                float value;
-                string why;
-                string infusionNote;
-                IReadOnlyCollection<UnitEntityData> geometryRecipients;
-                float? geometryChance;
-                ctx.ScoredInfusionHits = IsOwnBlast(ctx.Unit.Get<Kingmaker.UnitLogic.Class.Kineticist.UnitPartKineticist>(), ability)
-                    ? new List<InfusionHit>() : null;
-                ctx.Burst = burst;   // ★ burst aim: the forecast reads it (BurstFor); one ScoreAbility call only
-                try
+                if (!preScored)
                 {
-                    using (AbilityProfile.AimedAt(wrapper))   // ★ v0.3.18 (test10): conditions see the real main target
-                        value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, approach?.Point ?? ctx.Unit.Position,
-                            out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null);
+                    ctx.ScoredInfusionHits = IsOwnBlast(ctx.Unit.Get<Kingmaker.UnitLogic.Class.Kineticist.UnitPartKineticist>(), ability)
+                        ? new List<InfusionHit>() : null;
+                    ctx.Burst = burst;   // ★ burst aim: the forecast reads it (BurstFor); one ScoreAbility call only
+                    try
+                    {
+                        using (AbilityProfile.AimedAt(wrapper))   // ★ v0.3.18 (test10): conditions see the real main target
+                            value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, approach?.Point ?? ctx.Unit.Position,
+                                out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null);
+                    }
+                    finally { ctx.Burst = null; }
                 }
-                finally { ctx.Burst = null; }
                 string friendlyFire = ctx.FriendlyFireNote;
                 string turnedNote = null;
                 // ★ v0.3.28 test 12: a cone that catches allies, cast from where the caster stands, is also tried turned past
@@ -3959,8 +4002,6 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v0.3.23 (bombs task): and one spent as the material component (spentMaterial, above).
                 // ★ v0.3.25 (test1 logs): heals too - a front-liner about to drop clears it by the drop-chance part of its heal,
                 // which is not discounted (above); a top-up in an easy fight does not.
-                float itemBar = ability.SourceItem == null && !spentMaterial ? 0f
-                    : spentMaterial || IsSpentItem(ability) ? MinSpentItemValue : QuickBar(slot, ability);
                 if (value < itemBar)
                 {
                     unused?.Record(witness, UnusedReason.ItemBar, value);
@@ -5115,7 +5156,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     // Shatter Confidence, Trickster) on a successful check (p already holds the check's chance).
                     if (profile.Intimidation != null && buffs.Contains(profile.Intimidation.Buff))
                         enemyValue += p * CombatMath.ControlWorth(enemy) * repeat *
-                                      DemoralizeUpgrades(ctx, ability, profile.Intimidation, enemy, strength / repeat, rounds);
+                                      DemoralizeUpgrades(ctx, ability, profile.Intimidation, enemy, castOrigin, strength / repeat, rounds);
                     // ★ v0.3.9: an enemy that already cannot act (asleep, paralysed, stunned) gains little from more
                     // control: Orvath stunned (Grasp Heart) the Mite Scout he had just put to sleep.
                     // ★ v0.3.18 (review): x0.4 on top of Threat's own x0.25 for a disabled enemy - 0.1 of its worth, as

@@ -348,23 +348,39 @@ namespace CompanionAI_Pathfinder.Tactics
         /// has been saved against fewer than <paramref name="savesToEnd"/> times - a failed save (chance
         /// <paramref name="fail"/>) deals it again, a passed one counts towards the end.
         /// </summary>
+        private static float[] s_PoisonOn = new float[8];
+        private static float[] s_PoisonNext = new float[8];
+
         public static float PoisonDoses(float fail, int laterRounds, int savesToEnd)
         {
             float f = Clamp(fail, 0f, 1f);
             int saves = Math.Max(1, savesToEnd);
-            var on = new float[saves];   // chance of 0 .. saves-1 passed saves so far (still poisoned)
+            // ★ v0.5.0 audit (PERF-02): reuse static scratch buffers (single-threaded decision loop, matching
+            // RiskMath.FullAttackDropChance) so scoring a poison allocates 0 bytes instead of laterRounds + 1 arrays.
+            if (s_PoisonOn.Length < saves)
+            {
+                s_PoisonOn = new float[saves];
+                s_PoisonNext = new float[saves];
+            }
+            float[] on = s_PoisonOn, next = s_PoisonNext;
+            Array.Clear(on, 0, saves);
             on[0] = 1f;
             float doses = 1f;
             for (int t = 0; t < laterRounds; t++)
             {
-                var next = new float[saves];
+                Array.Clear(next, 0, saves);
                 for (int k = 0; k < saves; k++)
                 {
-                    doses += on[k] * f;
-                    next[k] += on[k] * f;
-                    if (k + 1 < saves) next[k + 1] += on[k] * (1f - f);
+                    float p = on[k];
+                    if (p <= 0f) continue;
+                    float hit = p * f;
+                    doses += hit;
+                    next[k] += hit;
+                    if (k + 1 < saves) next[k + 1] += p * (1f - f);
                 }
+                var swap = on;
                 on = next;
+                next = swap;
             }
             return doses;
         }

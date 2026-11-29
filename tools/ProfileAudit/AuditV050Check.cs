@@ -144,6 +144,41 @@ namespace ProfileAudit
                   Calls(engine, "CellFreeAt", "FirstThisFight"),
                   "HYG-01 route: ResetCombat clears CombatMath and TacticalEngine entity caches and CellFreeAt logs failures once per fight");
 
+            // --- PERF-01: Hoisted ItemOnSummon + provably-invariant pre-approach scoring + castOrigin DemoralizeUpgrades ---
+            var evalMembers = Members(engine, "EvaluateAbility").ToList();
+            int summonIdx = evalMembers.FindIndex(m => m.Name == "IsSummon");
+            int pruneIdx = evalMembers.FindIndex(m => m.Name == "CanScoreBeforeApproach");
+            int approachIdx = evalMembers.FindIndex(m => m.Name == "PlanApproach");
+            Check(summonIdx >= 0 && pruneIdx >= 0 && approachIdx >= 0 &&
+                  summonIdx < approachIdx && pruneIdx < approachIdx &&
+                  evalMembers.Any(m => m.Name == "ShouldSkipApproach") &&
+                  Calls(engine, "DemoralizeUpgrades", "MechanicsDistance") &&
+                  !Calls(engine, "DemoralizeUpgrades", "DistanceTo"),
+                  "PERF-01 route: EvaluateAbility hoists ItemOnSummon and invariant pre-approach scoring ahead of PlanApproach; DemoralizeUpgrades uses castOrigin");
+            Check(ApproachPruningRules.CanScoreBeforeApproach(false, false, false, false, false, false, false) &&
+                  !ApproachPruningRules.CanScoreBeforeApproach(false, false, false, false, false, true, false) &&
+                  !ApproachPruningRules.CanScoreBeforeApproach(false, false, false, false, false, false, true) &&
+                  ApproachPruningRules.ShouldSkipApproach(0f, 1f, 0f) &&
+                  ApproachPruningRules.ShouldSkipApproach(4f, 1f, 5f) &&
+                  !ApproachPruningRules.ShouldSkipApproach(6f, 1f, 5f),
+                  "PERF-01 value: ApproachPruningRules admits position-invariant abilities, excludes Fearsomeness/RT-disrupt, and skips non-positive/sub-itemBar approaches");
+
+            // --- PERF-02: Allocation-free PoisonDoses & SnapshotOf, O(1) IsMountBeingRidden ---
+            var snapshotMembers = Members(typeof(RealTimeTactics), "SnapshotOf").ToList();
+            var riddenMembers = Members(rt, "IsMountBeingRidden").ToList();
+            Check(snapshotMembers.Any(m => m.Name == "CountInsideDanger") &&
+                  !snapshotMembers.Any(m => m.Name == "AreasAround") &&
+                  riddenMembers.Any(m => m.Name == "get_Rider") &&
+                  !riddenMembers.Any(m => m.Name == "get_Units"),
+                  "PERF-02 route: SnapshotOf uses allocation-free CountInsideDanger and IsMountBeingRidden checks UnitPartSaddled.Rider in O(1)");
+            ValueModel.PoisonDoses(0.65f, 6, 2);
+            long allocBefore = GC.GetAllocatedBytesForCurrentThread();
+            float doseSink = 0f;
+            for (int i = 0; i < 10000; i++) doseSink += ValueModel.PoisonDoses(0.65f, 6, 2);
+            long doseAlloc = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
+            Check(doseAlloc == 0 && Math.Abs(ValueModel.PoisonDoses(0.5f, 4, 2) - 2.625f) < 1e-4f && doseSink > 10000f,
+                  $"PERF-02 value/alloc: ValueModel.PoisonDoses 10000 warm calls allocated {doseAlloc} bytes");
+
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
             return lines;

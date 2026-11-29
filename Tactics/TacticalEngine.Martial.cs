@@ -338,7 +338,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// Negative when the greater buff replaces Shaken on a target immune to it.
         /// </summary>
         private static float DemoralizeUpgrades(TacticalContext ctx, AbilityData ability, Demoralize action, UnitEntityData enemy,
-                                                float shaken, float rounds)
+                                                Vector3 castOrigin, float shaken, float rounds)
         {
             var caster = ctx.Unit;
             float share = 0f;
@@ -348,7 +348,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 var greater = action.GreaterBuff;
                 bool greaterWorks = greater != null && !enemy.Buffs.HasFact(greater) && !CombatMath.BuffImmune(enemy, greater, ability);
                 float greaterShare = greaterWorks ? AbilityProfile.ControlShareOf(greater) : 0f;
-                if (features.HellknightFearsomeness && caster.DistanceTo(enemy.Position) < 3f && greater != null)
+                // ★ v0.5.0 audit (PERF-01): measure Hellknight Fearsomeness's 3 m check from castOrigin (matching
+                // UnitEntityData.DistanceTo via GeometryUtils.MechanicsDistance) rather than pre-walk caster.Position.
+                if (features.HellknightFearsomeness && Owlcat.Runtime.Core.Utils.GeometryUtils.MechanicsDistance(castOrigin, enemy.Position) < 3f && greater != null)
                 {
                     // The greater buff instead of Shaken, for the whole duration.
                     share += (greaterShare - shaken) * rounds;
