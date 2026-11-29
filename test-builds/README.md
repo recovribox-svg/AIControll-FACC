@@ -1,13 +1,13 @@
 # Test builds
 
-## v0.5.0 audit7b: Batches 1–6 + Roadmap 7A & 7B (Death-Trigger Safety) (29 November 2026)
+## v0.5.0 audit7c: Batches 1–6 + Roadmap 7A–7C (Sightless-Archer Clear-Sight Step) (29 November 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.sha256)
- · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/ROADMAP_7B_CHECKS.json).
+[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.sha256)
+ · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/ROADMAP_7C_CHECKS.json).
 
-UMM **0.5.0**, checked source `bd99830`, startup module `99e1eed5-b996-4b87-8b17-a9ede5b862a2`, **unplayed**. Cumulative
-Batches 1–6 (all 19 v0.5.0 audit findings) plus Roadmap Batches 7A & 7B (replaces unplayed `audit7a`; played `review2`
-is preserved below):
+UMM **0.5.0**, checked source `f5fcd93`, startup module `f87b3f22-69b8-42f2-ba51-87ddfb1c6058`, **unplayed**. Cumulative
+Batches 1–6 (all 19 v0.5.0 audit findings) plus Roadmap Batches 7A–7C (replaces unplayed `audit7b`; played `review2` is
+preserved below):
 - Batches 1–4 (PRs #124–#127, merged in `d74b057`): OOC Soul Power (`LOGIC-01`), dominated allies (`LOGIC-02`), manual
   player orders (`SAFE-01`), TB completion backstops (`SAFE-02`), Diehard queue & Pre-Buff mode guard (`SAFE-03`
   partial), isolated optional patching (`MOD-01`), diagnostics (`DIAG-01`), cache clearing & fail-closed `CellFreeAt`
@@ -26,11 +26,12 @@ is preserved below):
   CMB + spell level`) in `CastingConcentrationChance`, swallowed/pinned/grappled party ally rescue priority on enemy
   `TargetWorth` (`UnitPartSwallowWhole.HandleUnitDeath -> SpitOut`), and Bull Rush grapple release valuation in both TB
   and RT (`UnitGrappleController.TickForInitiator` `HasMoved`).
-- Roadmap Batch 7B (both modes): read-only live active-fact `DeathActions` / `ContextActionCastSpell` reader (reusing
-  `AbilityProfile`, `ParamsOf`, `EstimateAbilityDamage`, `EffectChance`, `DispelTakes`; explicitly distinguishing
-  damage-only, incomplete dispel/non-damage, and unknown actions), incremental terminal-harm valuation in `DamageValue` /
-  `CoupDeGraceValue` / `KillApplies` (sparing nonlethal chip and uncrowded ranged finishes), and unavoidable-harm
+- Roadmap Batch 7B (PR #131, both modes): read-only live active-fact `DeathActions` / `ContextActionCastSpell` reader,
+  incremental terminal-harm valuation in `DamageValue` / `CoupDeGraceValue` / `KillApplies`, and unavoidable-harm
   encounter-progress fallback preventing `Wait` deadlocks (zero new movement policies).
+- Roadmap Batch 7C (both modes): bounded (`<= 8` local spots) clear-sight 5-ft sidestep (`FindLocalSightStep`) when an
+  attacker is in weapon reach yet blocked by cover, enforcing `fiveFootOnly` + `PathEndVerdict` in TB so lateral
+  full-attack steps preserve the Full-Round action.
 
 ## v0.5.0 review2: grapples weighed with the holder's turn and its own danger, helpless allies in melee (28 November 2026)
 

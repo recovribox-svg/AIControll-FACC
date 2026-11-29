@@ -415,6 +415,25 @@ Written before implementation on `antigravity/roadmap-7c-sightless-archer` (stac
 - **Per-decision cost:** **Zero** when `inReach` is true, when `dist > reach`, or when straight `StepGivesReach` already succeeds. Only when an enemy is strictly inside weapon reach yet blocked by LoS does it test at most **7** lateral spots (vs `80` in `FindSightSpot`), with zero `ABPath` queries until the candidate wins `SelectedApproachFilter` preflight.
 - **What it will NOT do:** Does not touch straight forward steps, melee crowd `FreeSideWalk` (`SpotRules`), `FindSightSpot` long advances, general retreat/commitment policies, or Pure Mage weapon restrictions.
 
+### Roadmap Batch 7C — Sightless-Archer Local Clear-Sight Step (`antigravity/roadmap-7c-sightless-archer`, stacked on PR #131)
+
+- **Checked source commit:** `f5fcd93` (`f5fcd932f0e186870b410981b7a438cb142c1da1`, clean worktree).
+- **Verification ([receipt](competence/ROADMAP_7C_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,253 passed, 0 failed, 0 warnings** (+3 tests in `Roadmap7cClearSightStepTests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,510,400` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **38 checks, 0 failures** (+2 `ROADMAP-7C` route/value checks); `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,126 external signatures** (`0` added, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.zip`, MVID `f87b3f22-69b8-42f2-ba51-87ddfb1c6058`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit7b`; played `review2` preserved).
+
+#### Batch 7C In-Game Replay Checklist
+
+1. **Archer in range behind pillar/corner (TB & RT):**
+   - *Scenario:* Place an archer (e.g., Lann or Aeiluvetar) within weapon range of an enemy behind a doorway/pillar so line of sight is blocked straight ahead, with a clear line of sight one 5-ft step sideways.
+   - *Expected log:* In TB, chooses `FullAttack(...)->...+5ft(sight)` (`Approach: ...` via `FiveFootStep`), keeps the Full-Round action, and fires the full attack immediately on the next tick of the same turn (refusing if the navmesh detour exceeds 5 ft). In RT, sidesteps 1.5 m around the corner instead of walking straight into cover.
+
+
 
 
 
