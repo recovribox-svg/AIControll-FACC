@@ -2163,110 +2163,19 @@ namespace CompanionAI_Pathfinder.Analysis
         /// ★ v0.2.101: 전투에서 사용하면 안 되는 능력인지 확인 (공유 메서드)
         /// SituationAnalyzer와 UnifiedDecisionEngine 모두에서 사용
         /// 버프 효과 분석 (AppliesFatigue 등)을 활용하여 정확한 감지
-        /// ★ v0.2.110: HasVariants 체크 추가 - 부모 능력(키네티시스트 블라스트 등) 제외
+        /// ★ v0.2.110 / v0.5.0 audit (LEG-01 Stage 3): parent abilities with variants (kineticist blasts, elemental
+        /// choices) are not directly castable; the legacy valuedByEffect == false branch was removed with the old engine.
         /// </summary>
-        /// <remarks>★ v0.3.18 (AA-4): <paramref name="valuedByEffect"/> - the caller (the tactical engine and its coverage
-        /// report) values Demoralize and touch debuffs by what they do (the Intimidate check, the buff's conditions); only
-        /// the legacy real-time engine still needs the rules that hide them.</remarks>
-        public static bool IsBlacklistedForCombat(AbilityData ability, bool valuedByEffect = false)
+        public static bool IsBlacklistedForCombat(AbilityData ability, bool valuedByEffect = true)
         {
             if (ability?.Blueprint == null) return false;
 
             try
             {
-                var bp = ability.Blueprint;
-                var descriptor = bp.SpellDescriptor;
-
-                // ★ v0.2.110: 부모 능력 체크 (하위 메뉴가 있는 능력)
-                // 키네티시스트 블라스트, 원소 공격 등은 부모 능력이며 직접 시전 불가
-                // 게임 API: IsSuitableForAutoUse도 HasVariants를 체크함
-                if (bp.HasVariants)
+                if (ability.Blueprint.HasVariants)
                 {
                     ReportBlacklisted(false, $"[AbilityClassifier] BLACKLISTED: {ability.Name} (Parent ability with variants - not directly castable)");
                     return true;
-                }
-
-                // 1. Demoralize 액션 포함 능력 블랙리스트 (AI가 제대로 사용 못함)
-                var runAction = bp.GetComponent<AbilityEffectRunAction>();
-                if (valuedByEffect) return false;
-                if (runAction?.Actions?.Actions != null)
-                {
-                    foreach (var action in runAction.Actions.Actions)
-                    {
-                        if (action is Demoralize)
-                        {
-                            ReportBlacklisted(false, $"[AbilityClassifier] BLACKLISTED: {ability.Name} (Demoralize action)");
-                            return true;
-                        }
-                    }
-                }
-
-                // ★ v0.2.107: 터치 스펠 체크 (SpellLevel과 무관)
-                // 피로의 손길 같은 능력이 SpellLevel 0이 아닐 수 있음 (위치 헥스 등)
-                bool isTouch = bp.GetComponent<AbilityDeliverTouch>() != null ||
-                               bp.GetComponent<AbilityEffectStickyTouch>() != null;
-                bool canTargetEnemy = bp.CanTargetEnemies;
-
-                // ★ v0.3.18 (AA-1): a touch spell's damage is usually in its sticky delivery ability, which the run action
-                // of the spell itself does not contain; the ability profile reads it (and damage the game can preview).
-                bool profileDamage = false;
-                if (isTouch && canTargetEnemy)
-                {
-                    try { profileDamage = CompanionAI_Pathfinder.Tactics.AbilityProfile.Get(ability)?.DealsDamage ?? false; } catch { }
-                }
-
-                if (isTouch && canTargetEnemy)
-                {
-                    // 데미지와 Fatigue 디버프 분석
-                    bool hasDamage = profileDamage;
-                    bool appliesFatigueDebuff = false;
-
-                    if (runAction?.Actions?.Actions != null)
-                    {
-                        AnalyzeActionsForDebuffs(runAction.Actions.Actions, ref hasDamage, ref appliesFatigueDebuff, 0);
-                    }
-
-                    // ★ v0.2.107: Fatigue 디버프만 적용하는 터치 스펠 = 무쓸모 (SpellLevel 무관)
-                    if (appliesFatigueDebuff && !hasDamage)
-                    {
-                        ReportBlacklisted(true, $"[AbilityClassifier] BLACKLISTED: {ability.Name} (Fatigue-only touch spell, SpellLevel={ability.SpellLevel})");
-                        return true;
-                    }
-
-                    // SpellDescriptor.Fatigue가 있는 터치 스펠 = 무쓸모
-                    if ((descriptor & SpellDescriptor.Fatigue) != 0 && !hasDamage)
-                    {
-                        ReportBlacklisted(true, $"[AbilityClassifier] BLACKLISTED: {ability.Name} (Fatigue descriptor touch spell)");
-                        return true;
-                    }
-                }
-
-                // 2. 캔트립(0레벨) 전용 블랙리스트
-                // ★ v0.3.18 (AA-1): a cantrip by its spell list level. AbilityData.SpellLevel falls back to a level from
-                // the caster level for abilities without a spellbook, so a level-1 character's class touch power counted
-                // as a "cantrip" and, its damage being in the sticky delivery, was blacklisted.
-                bool cantrip = false;
-                try { cantrip = ability.Spellbook != null && ability.Spellbook.GetSpellLevel(ability) == 0; } catch { }
-                if (cantrip)
-                {
-                    // 적에게 사용하는 터치 캔트립 + 데미지 없음 = 무쓸모
-                    if (canTargetEnemy && isTouch)
-                    {
-                        bool hasDamage = profileDamage;
-                        bool appliesFatigueDebuff = false;
-                        if (runAction?.Actions?.Actions != null)
-                        {
-                            AnalyzeActionsForDebuffs(runAction.Actions.Actions, ref hasDamage, ref appliesFatigueDebuff, 0);
-                        }
-                        if (!hasDamage)
-                        {
-                            ReportBlacklisted(true, $"[AbilityClassifier] BLACKLISTED: {ability.Name} (Enemy-targeting touch cantrip with no damage)");
-                            return true;
-                        }
-                    }
-
-                    // ★ v0.3.18 (AA-1): the "Daze cantrip - low HD limit" rule is gone: Daze's descriptor has no Daze flag,
-                    // so it never matched, and the Hit Dice limit is read per target now (AbilityProfile conditions).
                 }
 
                 return false;
@@ -2275,66 +2184,6 @@ namespace CompanionAI_Pathfinder.Analysis
             {
                 Main.Verbose($"[AbilityClassifier] IsBlacklistedForCombat error: {ex.Message}");
                 return false;
-            }
-        }
-
-        /// <summary>
-        /// ★ v0.2.103: 액션 트리를 재귀적으로 분석하여 데미지와 Fatigue 디버프 감지
-        /// Touch of Fatigue처럼 적에게 Fatigue 디버프만 적용하는 능력 감지용
-        /// </summary>
-        private static void AnalyzeActionsForDebuffs(GameAction[] actions, ref bool hasDamage, ref bool appliesFatigueDebuff, int depth)
-        {
-            if (actions == null || depth > 10) return;
-
-            foreach (var action in actions)
-            {
-                if (action == null) continue;
-
-                // 데미지 액션 체크
-                if (action is ContextActionDealDamage)
-                {
-                    hasDamage = true;
-                }
-
-                // 버프/디버프 적용 체크
-                if (action is ContextActionApplyBuff applyBuff && applyBuff.Buff != null)
-                {
-                    try
-                    {
-                        // 버프가 Fatigue/Exhausted 조건을 적용하는지 직접 체크
-                        var addCondition = applyBuff.Buff.GetComponent<AddCondition>();
-                        if (addCondition != null)
-                        {
-                            if (addCondition.Condition == UnitCondition.Fatigued ||
-                                addCondition.Condition == UnitCondition.Exhausted)
-                            {
-                                appliesFatigueDebuff = true;
-                                Main.Verbose($"[AbilityClassifier] Found Fatigue debuff in buff: {applyBuff.Buff.name}");
-                            }
-                        }
-                    }
-                    catch { }
-                }
-
-                // 재귀: Conditional
-                if (action is Conditional conditional)
-                {
-                    AnalyzeActionsForDebuffs(conditional.IfTrue?.Actions, ref hasDamage, ref appliesFatigueDebuff, depth + 1);
-                    AnalyzeActionsForDebuffs(conditional.IfFalse?.Actions, ref hasDamage, ref appliesFatigueDebuff, depth + 1);
-                }
-
-                // 재귀: ContextActionSavingThrow (내성 굴림 후 효과)
-                if (action is ContextActionSavingThrow savingThrow)
-                {
-                    AnalyzeActionsForDebuffs(savingThrow.Actions?.Actions, ref hasDamage, ref appliesFatigueDebuff, depth + 1);
-                }
-
-                // 재귀: ContextActionConditionalSaved
-                if (action is ContextActionConditionalSaved conditionalSaved)
-                {
-                    AnalyzeActionsForDebuffs(conditionalSaved.Failed?.Actions, ref hasDamage, ref appliesFatigueDebuff, depth + 1);
-                    AnalyzeActionsForDebuffs(conditionalSaved.Succeed?.Actions, ref hasDamage, ref appliesFatigueDebuff, depth + 1);
-                }
             }
         }
 

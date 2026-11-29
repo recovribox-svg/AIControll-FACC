@@ -7,10 +7,10 @@ namespace CompanionAI.Tests
 {
     public class SummonRulesTests
     {
-        /// <summary>A linked summon of an AI-driven companion, in a real-time fight on the current engine.</summary>
+        /// <summary>A linked summon of an AI-driven companion, in a real-time fight.</summary>
         private static SummonFacts Driven() => new SummonFacts
         {
-            FeatureOn = true, ModEnabled = true, TurnBased = false, ModeOn = true, LegacyRealTime = false,
+            FeatureOn = true, ModEnabled = true, TurnBased = false, ModeOn = true,
             TurnBridgeBound = true, DirectlyControllable = false, ArmyBattle = false,
             InCombat = true, InGame = true, HasBodyAndBrain = true, PlayerFaction = true, Conscious = true,
             HasSummoner = true, SummonerInParty = true, SummonerActive = true,
@@ -37,17 +37,12 @@ namespace CompanionAI.Tests
         }
 
         [Fact]
-        public void The_mode_switches_and_the_old_real_time_engine_keep_the_games_ai()
+        public void The_mode_switches_keep_the_games_ai()
         {
             var rt = Driven(); rt.ModeOn = false;
             Assert.Equal("real-time mode is off", SummonRules.Refusal(rt));
             var tb = Driven(); tb.TurnBased = true; tb.ModeOn = false;
             Assert.Equal("turn-based mode is off", SummonRules.Refusal(tb));
-            var legacy = Driven(); legacy.LegacyRealTime = true;
-            Assert.Contains("old real-time engine", SummonRules.Refusal(legacy));
-            // The old engine is a real-time choice: turn-based combat still uses the tactical engine.
-            var legacyTurnBased = Driven(); legacyTurnBased.LegacyRealTime = true; legacyTurnBased.TurnBased = true;
-            Assert.Null(SummonRules.Refusal(legacyTurnBased));
         }
 
         [Fact]

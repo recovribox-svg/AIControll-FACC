@@ -7845,5 +7845,37 @@ PR into development; unplayed, nothing merged.
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit3-b8f1f98-UMM-test.zip`, MVID
   `de6d7aee-a419-4208-bfb3-38722b2845c1`, UMM 0.5.0 (unplayed; replaces unplayed `audit2`; played `review2` preserved).
 
+## 234. v0.5.0 audit remediation Batch 4: retired legacy real-time engine removal (29 November 2026, Antigravity)
+
+[Remediation plan and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/AUDIT_V050_BATCH4_CHECKS.json). Branch
+`antigravity/remediation-batch4-legacy-removal`, stacked on PR #126 (`antigravity/remediation-batch3-consumables-summons`).
+Isolated removal PR targeting development; unplayed, nothing merged.
+
+- **Retired legacy real-time engine deleted (`LEG-01`, Stages 1–3, Author Decision #5):**
+  - Removed all **35 `LEGACY-ONLY` `.cs` files** (`Scoring/**`, `Planning/MovementPlanner.cs`, `GameInterface/MovementAPI.cs`,
+    `Core/DecisionEngine/**`, `Core/{CombatDataCache,FailedAbilityTracker,PlannedAction,TeamBlackboard,TurnPlan,TurnState}.cs`,
+    `Analysis/{BattlefieldInfluenceMap,CombatRulesAnalyzer,CrowdControlAnalyzer,LineOfSightChecker,Situation,SituationAnalyzer,TargetAnalyzer,TargetImmunityChecker,TargetScorer}.cs`,
+    `Abstraction/{IAbilityData,IGameUnit,PathfinderAbilityAdapter,PathfinderUnitAdapter}.cs`) — net **-19,478 lines**.
+  - Removed `ModSettings.RealTimeLegacyEngine`, its EN/KR strings, its UI checkbox, `SummonFacts.LegacyRealTime`, and
+    all legacy branches/helpers from `RealTimeController`, `CustomBrainPatch`, `SummonControl`, `TacticalEngine.AcceptSwitch`,
+    and `ICombatState`/`PathfinderCombatStateAdapter`. Real-time combat now dispatches directly to `Tactics.RealTimeTactics.Act`.
+  - **Author Decision #5 + lockstep updates:** removed the old-real-time-engine caveat from `ControlSummonsDesc` (EN & KR)
+    and updated `SummonControlCheck`, `V0370FeatureReviewCheck`, `DiagnosticLogCheck`, and `SummonRulesTests` in the same commit.
+  - **Stage 3 MIXED cleanup:** pruned 28 dead methods from `GameAPI.cs` (keeping `IsCommandQueueEmpty`, `HasPendingCommands`,
+    `IsReadyForNextAction`, `HasRunningCommand`), unused factories from `ExecutionResult.cs`, `DangerAnalysis`/`AnalyzeUnit`/
+    `LastReport`/`GetAllDangerousEffects` from `AoeDangerAnalyzer.cs`, legacy instance methods from `BattlefieldGrid.cs`
+    (keeping static `CellAt`), `WouldBeEffective`/`IsMageArmorEffective`/`IsShieldSpellEffective` from `BuffStackingAnalyzer.cs`,
+    dead `valuedByEffect == false` tail + `AnalyzeActionsForDebuffs` from `AbilityClassifier.cs`, and dead weapon/save/energy
+    methods from `HitChanceCalculator.cs`.
+  - **Settings compatibility:** proved in `AuditV050Check` that a legacy `settings.json` containing
+    `"RealTimeLegacyEngine": true` loads cleanly without error and preserves all other global and per-character choices.
+- **Checks** on `5e90f27`: Release 0 warnings (DLL shrank **-14.9%**, `1,736,192` -> `1,477,632` bytes); **1,214 unit**
+  (0 warnings; +1 in `AuditV050Batch4Tests`) + **27/21/3 script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **24/24**,
+  `DIAGNOSTIC-LOG` **19/19**, `V0370-FEATURE-REVIEW` **11/11**, Fusion matrix and summon detail **byte-identical**);
+  harnesses **98/14/10**; `SigDump` **2,111** (`-47` net vs `2,158`; `0` external game/Unity/UMM signatures added).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit4-5e90f27-UMM-test.zip`, MVID
+  `2b7cee70-2b27-4140-bcb1-975bc20f8526`, UMM 0.5.0 (unplayed; replaces unplayed `audit3`; played `review2` preserved).
+
+
 
 

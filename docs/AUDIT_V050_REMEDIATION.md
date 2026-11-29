@@ -197,4 +197,35 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
    - *Scenario:* With `PotionHealThresholdPercent` distinct from `HealAtHPPercent + 20` (e.g., potion threshold 60%, heal threshold 20%), check when a companion feeds a healing potion to an ally.
    - *Expected log:* Healing potions (self or other) use `PotionHealThresholdPercent`; healing scrolls/wands continue using `HealAtHPPercent + 20%` (min 35%).
 
+---
+
+### Batch 4 — Retired Legacy Real-Time Engine Removal (`antigravity/remediation-batch4-legacy-removal`, stacked on PR #126)
+
+- **Findings addressed:** `LEG-01` (confirmed, Stages 1–3, Author Decision #5; isolated removal PR).
+- **Changes (Real-Time + shared cleanup):**
+  - Deleted all **35 `LEGACY-ONLY` `.cs` files** (`Scoring/**`, `Planning/MovementPlanner.cs`, `GameInterface/MovementAPI.cs`, `Core/DecisionEngine/**`, `Core/{CombatDataCache,FailedAbilityTracker,PlannedAction,TeamBlackboard,TurnPlan,TurnState}.cs`, `Analysis/{BattlefieldInfluenceMap,CombatRulesAnalyzer,CrowdControlAnalyzer,LineOfSightChecker,Situation,SituationAnalyzer,TargetAnalyzer,TargetImmunityChecker,TargetScorer}.cs`, `Abstraction/{IAbilityData,IGameUnit,PathfinderAbilityAdapter,PathfinderUnitAdapter}.cs`) — net **-19,478 lines**.
+  - Removed `ModSettings.RealTimeLegacyEngine`, its localization keys, UI checkbox, `SummonFacts.LegacyRealTime`, unused `ICombatState.CurrentTurnUnit`, and all legacy branches/helpers from `RealTimeController`, `CustomBrainPatch`, `SummonControl`, and `TacticalEngine.AcceptSwitch`. Real-time combat dispatches directly to `Tactics.RealTimeTactics.Act`.
+  - **Author Decision #5 + lockstep updates:** removed the old-real-time-engine caveat from `ControlSummonsDesc` (EN & KR) and updated `SummonControlCheck.cs`, `V0370FeatureReviewCheck.cs`, `DiagnosticLogCheck.cs`, and `SummonRulesTests.cs` in the same commit.
+  - **Stage 3 MIXED cleanup:** pruned 28 dead methods from `GameAPI.cs`, unused factories from `ExecutionResult.cs`, `DangerAnalysis`/`AnalyzeUnit`/`LastReport`/`GetAllDangerousEffects` from `AoeDangerAnalyzer.cs`, legacy instance methods from `BattlefieldGrid.cs` (retaining static `CellAt`), `WouldBeEffective`/`IsMageArmorEffective`/`IsShieldSpellEffective` from `BuffStackingAnalyzer.cs`, dead `valuedByEffect == false` tail + `AnalyzeActionsForDebuffs` from `AbilityClassifier.cs`, and dead weapon/save/energy methods from `HitChanceCalculator.cs`.
+  - **Settings migration safety:** verified in `AuditV050Check` that a legacy `settings.json` containing `"RealTimeLegacyEngine": true` loads cleanly without throwing and preserves all other global and per-character settings.
+- **Checked source commit:** `5e90f27` (`5e90f27599d3c23bab97369bf13eb7b19b9cc6ed`, clean worktree).
+- **Verification ([receipt](competence/AUDIT_V050_BATCH4_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,214 passed, 0 failed, 0 warnings** (+1 test in `AuditV050Batch4Tests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (DLL size `-14.9%`, `1,736,192` -> `1,477,632` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **24 checks, 0 failures** (+3 `LEG-01` checks), `DIAGNOSTIC-LOG` **19/19**, `V0370-FEATURE-REVIEW` **11/11**, `SUMMON-CONTROL` 0 failures; `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: **98/14/10**, 0 failures.
+  - `SigDump`: **2,111 external signatures** (`-47` net vs `2,158`; `0` external game/Unity/UMM signatures added).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit4-5e90f27-UMM-test.zip`, MVID `2b7cee70-2b27-4140-bcb1-975bc20f8526`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit3`; played `review2` preserved).
+
+#### Batch 4 In-Game Replay Checklist (Stage 4 Smoke)
+
+1. **Legacy `settings.json` upgrade (`LEG-01`, Startup & UI):**
+   - *Scenario:* Start the game with an existing `settings.json` that still contains `"RealTimeLegacyEngine": true` (or `false`). Open Ctrl+F10.
+   - *Expected:* Settings load cleanly with zero exceptions, existing global and per-character settings are intact, the old-engine checkbox is gone, and `ControlSummonsDesc` (EN & KR) no longer mentions the old real-time engine.
+2. **Real-Time & Turn-Based smoke fights (`LEG-01`, RT & TB):**
+   - *Scenario:* Run 2 RT fights (including summons, AoEs, and post-combat permanent buffs) and 1 TB fight.
+   - *Expected:* Normal unified tactical decisions in both modes, zero `MissingMethodException`/`TypeLoadException` errors, and normal combat start/end cleanup.
+
+
 

@@ -119,7 +119,6 @@ namespace CompanionAI_Pathfinder.GameInterface
             f.ArmyBattle = Kingmaker.Armies.TacticalCombat.TacticalCombatHelper.IsActive;
             f.TurnBased = CombatController.IsInTurnBasedCombat();
             f.ModeOn = f.TurnBased ? settings.EnableInTurnBased : settings.EnableInRealTime;
-            f.LegacyRealTime = settings.RealTimeLegacyEngine;
             f.TurnBridgeBound = TurnBridgeBound;
             f.DirectlyControllable = unit.IsDirectlyControllable;
 
@@ -130,7 +129,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             // Excluded actors need no active-fact/owner scan. Preserve the pure rule's refusal order with the
             // cheap preceding fields filled above; these guards also cover the common enemy-summon path.
             if (f.ArmyBattle || !f.InCombat || !f.ModeOn || !f.InGame || !f.HasBodyAndBrain || !f.PlayerFaction ||
-                (!f.TurnBased && f.LegacyRealTime) || (f.TurnBased && !f.DirectlyControllable && !f.TurnBridgeBound)) return f;
+                (f.TurnBased && !f.DirectlyControllable && !f.TurnBridgeBound)) return f;
             var unitState = unit.Descriptor?.State;
             f.Conscious = unitState?.IsConscious ?? false;
             f.FinallyDead = unitState?.IsFinallyDead ?? true;

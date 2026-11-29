@@ -10,7 +10,6 @@ using TurnBased.Controllers;
 using CompanionAI_Pathfinder.Abstraction;
 using CompanionAI_Pathfinder.Core;
 using CompanionAI_Pathfinder.Core.TurnBased;
-using CompanionAI_Pathfinder.Core.DecisionEngine;
 using CompanionAI_Pathfinder.Settings;
 
 namespace CompanionAI_Pathfinder.GameInterface
@@ -515,8 +514,6 @@ namespace CompanionAI_Pathfinder.GameInterface
         {
             Main.Log("★★★ Party combat started ★★★");
             TurnBasedController.Instance.ResetAll();
-            FailedAbilityTracker.Instance.ClearAll();
-            CombatPhaseDetector.ResetCombatTracking();
             // ★ v0.3.15: a touch charge carried into the fight (from a loaded save or the last fight) - diagnostics.
             Tactics.CastOutcome.ReportHeldCharges();
             // ★ v0.3.17: diagnostics are per fight
@@ -561,8 +558,6 @@ namespace CompanionAI_Pathfinder.GameInterface
             Tactics.BurstWatch.ReportFight();   // ★ burst follow-up A-P1: watch counts for the fight
             Tactics.TimelineObserver.ReportFight();   // ★ evidence (docs/R_ITEMS_PLAN.md): timing, breaks and flanks
             Tactics.EnemyThreat.Clear();
-            // ★ v0.3.17: analysis caches of this fight's units (they are per frame now; this only frees them)
-            CompanionAI_Pathfinder.Analysis.CombatRulesAnalyzer.ClearCache();
             // ★ v0.3.18 (review): AI-started toggles the game keeps on out of combat (Mobility) go off first.
             Tactics.CombatMemory.SwitchOffAiToggles();
             // ★ summon control: the fight's summons are gone or leave with it - their pacing entries, any unit still
@@ -573,23 +568,11 @@ namespace CompanionAI_Pathfinder.GameInterface
             // ★ v0.2.113: TurnBasedController 상태 초기화
             TurnBasedController.Instance.ResetAll();
 
-            // ★ v0.2.23: Clear pending action tracker
-            PendingActionTracker.Instance.Clear();
-
             // ★ v0.3.14: damage observations are about this fight's enemies
             Tactics.DamageObserver.Clear();
             // ★ v0.3.15: silent failures and observed saves are about this fight
             Tactics.CastOutcome.Clear();
             Tactics.SaveObserver.Clear();
-
-            // ★ v0.3.14: failures are about this fight's positions and targets; ClearAll was never called, so a
-            // blacklist lasted 5 minutes into the next fight.
-            FailedAbilityTracker.Instance.ClearAll();
-
-            // ★ v0.3.14: the real-time round clock restarts with each fight. It only reset when a decision happened out
-            // of combat, which never happens (out of combat no decision is made), so the second and third real-time
-            // fights started in "Midgame".
-            CombatPhaseDetector.ResetCombatTracking();
 
             // v0.2.2: 전투 종료 후 영구 버프 자동 적용
             try

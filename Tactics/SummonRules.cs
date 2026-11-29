@@ -18,7 +18,6 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool ModEnabled;         // Main.Enabled
         public bool TurnBased;          // the fight is turn-based now
         public bool ModeOn;             // "Enable in Turn-Based Mode" / "Enable in Real-Time Mode" for the current mode
-        public bool LegacyRealTime;     // "Real time: use the old decision engine"
         public bool TurnBridgeBound;    // both turn-based patches of the bridge are bound (TurnController.Prepare + Tick)
         public bool DirectlyControllable; // another mod made it clickable (ToyBox): the companion path drives it
         public bool ArmyBattle;
@@ -63,7 +62,6 @@ namespace CompanionAI_Pathfinder.Tactics
             if (f.ArmyBattle) return "army battle";
             if (!f.InCombat) return "not in combat";
             if (!f.ModeOn) return f.TurnBased ? "turn-based mode is off" : "real-time mode is off";
-            if (!f.TurnBased && f.LegacyRealTime) return "the old real-time engine is selected (it does not drive summons)";
             if (f.TurnBased && !f.DirectlyControllable && !f.TurnBridgeBound) return "the turn-based summon bridge is not bound";
 
             if (!f.InGame || !f.HasBodyAndBrain) return "not a usable actor";

@@ -38,19 +38,6 @@ namespace CompanionAI_Pathfinder.Analysis
         #region Data Classes
 
         /// <summary>
-        /// 유닛의 AoE 위험 분석 결과
-        /// </summary>
-        public class DangerAnalysis
-        {
-            public UnitEntityData Unit { get; set; }
-            public bool IsInDanger { get; set; }
-            public float TotalDangerLevel { get; set; }  // 0.0 ~ 1.0+
-            public List<DangerousEffect> DangerousEffects { get; } = new();
-            public Vector3? SuggestedEscapePosition { get; set; }
-            public bool ShouldEscape => TotalDangerLevel >= DANGER_THRESHOLD_ESCAPE;
-        }
-
-        /// <summary>
         /// 개별 위험 효과 정보
         /// </summary>
         public class DangerousEffect
@@ -72,62 +59,6 @@ namespace CompanionAI_Pathfinder.Analysis
 
         #region Public Methods
 
-        /// <summary>
-        /// 유닛의 현재 AoE 위험 상황 분석
-        /// </summary>
-        public static DangerAnalysis AnalyzeUnit(UnitEntityData unit)
-        {
-            var result = new DangerAnalysis { Unit = unit };
-
-            if (unit == null || !unit.IsInGame)
-                return result;
-
-            try
-            {
-                // ★ v0.3.14 (test5): the same live areas and the same exit as the tactical engine's "Leave <area>"
-                // (InsideDanger / FindExit). Two separate rules disagreed: an ended Stinking Cloud still listed Seelah as
-                // inside (438 "ShouldEscape" lines in one fight, no escape possible), and near a live cloud's edge the old
-                // centre-distance test found no better spot while the game still counted her inside (she fell from 100 %
-                // to 9 % HP in it).
-                var inside = InsideDanger(unit);
-                foreach (var aoe in inside.Areas)
-                {
-                    var danger = EvaluateEffectDanger(unit, aoe, quiet: true);
-                    if (danger == null || danger.DangerLevel <= 0f) continue;
-                    result.DangerousEffects.Add(danger);
-                    result.TotalDangerLevel += danger.DangerLevel;
-                }
-
-                result.IsInDanger = result.DangerousEffects.Count > 0;
-
-                if (result.ShouldEscape)
-                    result.SuggestedEscapePosition = FindExit(unit, inside, ESCAPE_MAX_DISTANCE, null, out _);
-
-                // ★ v0.3.17: the line is only built when it can be logged (real time asks every half second).
-                if (result.IsInDanger && (result.ShouldEscape || Main.VerboseOn))
-                {
-                    // ★ v0.3.14: normal level only when it changes (848 identical lines for Seelah in one session).
-                    string line = $"[AoeDanger] {unit.CharacterName}: Danger={result.TotalDangerLevel:F2}, " +
-                                  $"Effects={result.DangerousEffects.Count} ({string.Join(", ", result.DangerousEffects.Select(d => d.Name))}), " +
-                                  $"ShouldEscape={result.ShouldEscape}" +
-                                  (result.ShouldEscape && !result.SuggestedEscapePosition.HasValue ? " - no way out found" : "");
-                    if (result.ShouldEscape && (!LastReport.TryGetValue(unit.UniqueId, out var last) || last != line))
-                        Main.Log(line);
-                    else
-                        Main.Verbose(line);
-                    LastReport[unit.UniqueId] = line;
-                }
-                else LastReport.Remove(unit.UniqueId);
-            }
-            catch (Exception ex)
-            {
-                Main.Error($"[AoeDanger] Error analyzing {unit?.CharacterName}: {ex.Message}");
-            }
-
-            return result;
-        }
-
-        private static readonly Dictionary<string, string> LastReport = new Dictionary<string, string>();
 
         /// <summary>
         /// 특정 위치가 위험 지역인지 확인 (이동 계획용)
@@ -586,33 +517,6 @@ namespace CompanionAI_Pathfinder.Analysis
             }
             catch { }
             return count;
-        }
-
-        /// <summary>
-        /// 모든 위험 지역 효과 목록 반환 (디버그/UI용)
-        /// </summary>
-        public static List<AreaEffectEntityData> GetAllDangerousEffects(UnitEntityData forUnit)
-        {
-            var result = new List<AreaEffectEntityData>();
-
-            try
-            {
-                var areaEffects = Game.Instance?.State?.AreaEffects;
-                if (areaEffects == null)
-                    return result;
-
-                foreach (var aoe in areaEffects)
-                {
-                    if (aoe == null || !aoe.IsInGame)
-                        continue;
-
-                    if (IsEffectHarmfulToUnit(forUnit, aoe))
-                        result.Add(aoe);
-                }
-            }
-            catch { }
-
-            return result;
         }
 
         #endregion

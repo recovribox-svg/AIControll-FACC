@@ -141,47 +141,6 @@ namespace CompanionAI_Pathfinder.Analysis
             }
         }
 
-        /// <summary>
-        /// 버프가 대상에게 효과적인지 간단 체크
-        /// ★ v0.2.69: 특수 케이스 (Mage Armor, Shield) 통합
-        /// </summary>
-        public static bool WouldBeEffective(BlueprintBuff buff, UnitEntityData target)
-        {
-            if (buff == null || target == null)
-                return true;
-
-            // ★ v0.2.69: 특수 케이스 먼저 체크
-            string buffName = buff.Name?.ToLowerInvariant() ?? "";
-            string bpName = buff.name?.ToLowerInvariant() ?? "";
-
-            // Mage Armor 체크 (Armor 보너스 - 갑옷 착용 시 무효)
-            if (buffName.Contains("mage armor") || buffName.Contains("마법사 갑옷") ||
-                bpName.Contains("magearmor"))
-            {
-                if (!IsMageArmorEffective(target))
-                {
-                    Main.Verbose($"[BuffStackingAnalyzer] Mage Armor ineffective on {target.CharacterName}: wearing armor");
-                    return false;
-                }
-            }
-
-            // Shield 스펠 체크 (Shield 보너스 - 방패 착용 시 무효)
-            // Shield 스펠 이름: "Shield", "쉴드", "방패" (방어 버프)
-            if ((buffName.Contains("shield") && !buffName.Contains("faith")) ||
-                buffName.Contains("쉴드") ||
-                bpName.Contains("shieldbuff"))
-            {
-                if (!IsShieldSpellEffective(target))
-                {
-                    Main.Verbose($"[BuffStackingAnalyzer] Shield spell ineffective on {target.CharacterName}: has shield equipped");
-                    return false;
-                }
-            }
-
-            // 일반 스태킹 분석
-            var result = Analyze(buff, target);
-            return result.IsEffective;
-        }
 
         #endregion
 
@@ -463,67 +422,6 @@ namespace CompanionAI_Pathfinder.Analysis
             catch
             {
                 return false;
-            }
-        }
-
-        /// <summary>
-        /// 특수 케이스: Mage Armor는 갑옷 착용 시 무효
-        /// ★ v0.2.69: 실제 갑옷의 AC 보너스도 비교
-        /// </summary>
-        public static bool IsMageArmorEffective(UnitEntityData target)
-        {
-            try
-            {
-                var armor = target?.Body?.Armor?.MaybeArmor;
-                if (armor == null) return true;
-
-                var blueprint = armor.Blueprint;
-                if (blueprint == null) return true;
-
-                // 실제 갑옷(Light/Medium/Heavy)이면 Mage Armor 무효
-                // Bracers of Armor, Robes 등은 갑옷이 아님
-                var profGroup = blueprint.ProficiencyGroup;
-                if (profGroup == Kingmaker.Blueprints.Items.Armors.ArmorProficiencyGroup.Light ||
-                    profGroup == Kingmaker.Blueprints.Items.Armors.ArmorProficiencyGroup.Medium ||
-                    profGroup == Kingmaker.Blueprints.Items.Armors.ArmorProficiencyGroup.Heavy)
-                {
-                    // 갑옷의 AC 보너스가 있으면 Mage Armor (+4) 무효
-                    // Mage Armor = +4 Armor bonus
-                    int armorAC = blueprint.ArmorBonus;
-                    if (armorAC >= 4) // Mage Armor는 +4
-                        return false;
-
-                    // 갑옷 AC가 Mage Armor보다 낮아도 스택 안됨
-                    // 패스파인더에서 Armor 보너스는 스택하지 않음
-                    return false;
-                }
-
-                return true; // 로브/브레이서 등은 Mage Armor와 호환
-            }
-            catch
-            {
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// 특수 케이스: Shield 스펠은 방패 착용 시 무효
-        /// ★ v0.2.69: 방패의 Shield 보너스와 비교
-        /// </summary>
-        public static bool IsShieldSpellEffective(UnitEntityData target)
-        {
-            try
-            {
-                var shield = target?.Body?.SecondaryHand?.MaybeShield;
-                if (shield == null) return true;
-
-                // 방패가 있으면 Shield 스펠 (+4 Shield) 무효
-                // Shield 보너스는 스택하지 않음
-                return false;
-            }
-            catch
-            {
-                return true;
             }
         }
 

@@ -1,0 +1,66 @@
+{
+  "task": "v0.5.0 audit remediation Batch 4: isolated removal of retired legacy real-time engine (LEG-01 Stages 1-3, Author Decision #5)",
+  "date": "2026-11-29",
+  "author": "Antigravity",
+  "branch": "antigravity/remediation-batch4-legacy-removal",
+  "base": "PR #126 (antigravity/remediation-batch3-consumables-summons, checked source b8f1f98) on 8dc390c (claude/dreamy-pasteur-b9h3rn)",
+  "source_commit": "5e90f27",
+  "source_commit_full": "5e90f27599d3c23bab97369bf13eb7b19b9cc6ed",
+  "worktree_dirty_at_build": false,
+  "findings_addressed": [
+    "LEG-01 (confirmed, Author Decision #5): Executed Stages 1-3 in an isolated PR. Deleted all 35 LEGACY-ONLY .cs files (Scoring/**, Planning/MovementPlanner.cs, GameInterface/MovementAPI.cs, Core/DecisionEngine/**, Core/{CombatDataCache,FailedAbilityTracker,PlannedAction,TeamBlackboard,TurnPlan,TurnState}.cs, Analysis/{BattlefieldInfluenceMap,CombatRulesAnalyzer,CrowdControlAnalyzer,LineOfSightChecker,Situation,SituationAnalyzer,TargetAnalyzer,TargetImmunityChecker,TargetScorer}.cs, Abstraction/{IAbilityData,IGameUnit,PathfinderAbilityAdapter,PathfinderUnitAdapter}.cs) — net -19,478 lines.",
+    "Removed RealTimeLegacyEngine setting, localization keys, UI checkbox, SummonFacts.LegacyRealTime, and RealTimeController legacy branches/ExecuteAIDecision/TeamBlackboard/cooldown helpers; real-time now dispatches directly to Tactics.RealTimeTactics.Act. Removed unused IGameUnit CurrentTurnUnit from ICombatState/PathfinderCombatStateAdapter and 5 legacy combat start/end resets from CustomBrainPatch.",
+    "Author Decision #5 + lockstep updates in the same commit: removed the old real-time engine caveat from ControlSummonsDesc (EN & KR) and updated tools/ProfileAudit/SummonControlCheck.cs, V0370FeatureReviewCheck.cs, DiagnosticLogCheck.cs, and tests/CompanionAI.Tests/SummonRulesTests.cs.",
+    "Stage 3 MIXED cleanup: pruned 28 dead methods from GameInterface/GameAPI.cs (keeping IsCommandQueueEmpty, HasPendingCommands, IsReadyForNextAction, HasRunningCommand), unused factories from Core/ExecutionResult.cs, DangerAnalysis/AnalyzeUnit/LastReport/GetAllDangerousEffects from Analysis/AoeDangerAnalyzer.cs, legacy instance methods from Analysis/BattlefieldGrid.cs (keeping static CellAt), WouldBeEffective/IsMageArmorEffective/IsShieldSpellEffective from Analysis/BuffStackingAnalyzer.cs, valuedByEffect==false tail & AnalyzeActionsForDebuffs from Analysis/AbilityClassifier.cs, and dead weapon/save/energy methods from Analysis/HitChanceCalculator.cs.",
+    "Settings compatibility proved in AuditV050Check: deserializing a legacy settings.json with RealTimeLegacyEngine=true succeeds without error and preserves all other global and per-character settings."
+  ],
+  "toolchain": {
+    "dotnet_sdk": "10.0.115",
+    "msbuild": "18.0.37+8e0f8ed23",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "os": "Ubuntu 24.04 (linux-x64)",
+    "python": "3.12",
+    "components_sha256": {
+      "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6b441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+      "MSBuild.dll": "c52d827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b9c7482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "reproduction_limit": "Compiler, source path, debug metadata and UnityModManager reference bytes affect DLL identity. No cross-environment byte-identity claim. The checked DLL is frozen across later documentation/receipt commits."
+  },
+  "checks": {
+    "build_command": "dotnet build CompanionAI_Pathfinder.csproj -c Release -p:ManagedPath=<private Managed dir> -p:UmmPath=<private UMM dir>",
+    "release_build": "0 warnings, 0 errors (real game assemblies; DLL shrank from 1,736,192 to 1,477,632 bytes, -14.9%)",
+    "unit_tests": "1214 passed, 0 failed, 0 warnings (+1 test in AuditV050Batch4Tests; SummonRulesTests updated in lockstep)",
+    "script_tests": "27/21/3 OK",
+    "profile_audit": "exit 0; AUDIT-V050 24 checks, 0 failures (+3 LEG-01 checks including legacy settings.json deserialization); DIAGNOSTIC-LOG 19/19 (lockstep after HitChanceCalculator pruning); V0370-FEATURE-REVIEW 11/11; SUMMON-CONTROL 0 failures; every unrelated report row unchanged",
+    "fusion_matrix": "byte-identical vs Batch 3 and 8dc390c (0 diff lines)",
+    "summon_kit_detail": "byte-identical vs Batch 3 and 8dc390c (0 diff lines)",
+    "native_harnesses": "ToggleCosts.Native 98/98, TomeBurn.Native 14/14, ToyBoxSpend.Native 10/10 (0 failures)",
+    "external_signatures": "2,111 total vs 2,158 in Batch 3 (-47 net; 0 external game/Unity/UMM signatures added; 24 Roslyn anonymous-type renumberings inside CompanionAI_Pathfinder.dll)."
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-audit4-5e90f27-UMM-test.zip",
+    "version": "0.5.0",
+    "mvid": "2b7cee70-2b27-4140-bcb1-975bc20f8526",
+    "dll_sha256": "b5dbe49132534801f6b806964117ee7f2ec3f9fcabadb28ee8e521f8e7442329",
+    "dll_size": 1477632,
+    "zip_sha256": "8a9c4b879927361008e359d1bebd313d5e0649f122ec0057944acaef74b4e889",
+    "zip_size": 601982,
+    "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+    "replaces": "v0.5.0 audit3 (b8f1f98, unplayed)"
+  },
+  "not_done": "In-game real-time and turn-based smoke replay (Stage 4) is unplayed. Batches 5-7 follow in stacked draft PRs."
+}

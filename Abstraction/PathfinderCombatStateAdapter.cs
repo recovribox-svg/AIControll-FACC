@@ -26,16 +26,6 @@ namespace CompanionAI_Pathfinder.Abstraction
         public bool IsRealTime => CurrentMode == CombatMode.RealTime;
 
         // === 턴 정보 ===
-        public IGameUnit CurrentTurnUnit
-        {
-            get
-            {
-                var combatController = Game.Instance?.TurnBasedCombatController;
-                var turnUnit = combatController?.CurrentTurn?.Rider;
-                return turnUnit != null ? new PathfinderUnitAdapter(turnUnit) : null;
-            }
-        }
-
         public int CurrentRound
         {
             get
