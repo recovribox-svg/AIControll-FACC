@@ -254,7 +254,12 @@
     "summary": "EnableDebugLogging checkbox omits ModSettings.Save(), HorizontalSlider drags synchronously rewrite settings.json non-atomically on every mouse-move delta, GetOrCreateSettings throws NullReferenceException if JSON maps a character key to null, and Load() does not clamp numeric thresholds.",
     "fix": "Save EnableDebugLogging on toggle, debounce slider saves until MouseUp/OnSaveGUI using atomic .tmp -> replace writes, guard settings == null in GetOrCreateSettings, and clamp numeric fields during ModSettings.Load().",
     "effort": "S",
-    "verification": "Unit tests for ModSettings null-entry, numeric clamping, and atomic save round-trip."
+    "verification": "Unit tests for ModSettings null-entry, numeric clamping, and atomic save round-trip.",
+    "status": "fixed",
+    "verdict": "confirmed",
+    "batch": 5,
+    "source_commit": "06f4f7f",
+    "pr": 128
   },
   {
     "id": "UI-02",
@@ -266,7 +271,12 @@
     "summary": "GetPartyMembers() and Enum.GetValues allocate on every IMGUI pass while open, PureMage uses unscaled raw GUILayout.Toggle, Main.PatchStatus/DrawErrorUI hardcode Korean text, dead AiStartsToggles/AiSwitchesCombatModes re-serialize on every Save(), and live per-character AvoidFriendlyFire & HealAtHPPercent have no UI controls.",
     "fix": "Cache GetPartyMembers() per frame/0.25 s and static-cache Enum arrays, use DrawCheckbox for PureMage, localize PatchStatus/DrawErrorUI, stop serializing retired migration booleans, and expose AvoidFriendlyFire & HealAtHPPercent per author decision.",
     "effort": "S",
-    "verification": "V0370FeatureReviewCheck UI scale audit plus UMM panel check in English/Korean at 1.0x and 1.5x scale."
+    "verification": "V0370FeatureReviewCheck UI scale audit plus UMM panel check in English/Korean at 1.0x and 1.5x scale.",
+    "status": "fixed",
+    "verdict": "confirmed",
+    "batch": 5,
+    "source_commit": "06f4f7f",
+    "pr": 128
   },
   {
     "id": "DIAG-01",
@@ -296,10 +306,10 @@
     "fix": "Extract pure runtime rule structs into CompanionAI.Tests, make SummonControlCheck's ShouldDriveForIssue IL check ignore Debug nop/return-local padding while verifying ldc.i4.1 + ReadAuthority, and eliminate CS0649 on UnusedState.Issued.",
     "effort": "M",
     "verification": "dotnet test with 0 warnings plus ProfileAudit passing against both Debug and Release builds.",
-    "status": "deferred",
+    "status": "fixed",
     "verdict": "confirmed",
-    "batch": "1 (partial), 5",
-    "source_commit": "ed29c2d",
-    "pr": 124
+    "batch": "1, 5",
+    "source_commit": "06f4f7f",
+    "pr": 128
   }
 ]

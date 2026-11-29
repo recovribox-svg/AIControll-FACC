@@ -18,6 +18,26 @@ namespace CompanionAI_Pathfinder.UI
         private static CharacterSettings _editingSettings = null;
         private static Vector2 _scrollPosition = Vector2.zero;
 
+        // ★ v0.5.0 audit (UI-01, UI-02): static enum arrays, short-TTL party cache (refreshed on Layout only so IMGUI
+        // Layout/Repaint row counts always match), and debounced slider writes flushed on MouseUp/KeyUp/OnSaveGUI.
+        private static readonly Language[] AllLanguages = (Language[])Enum.GetValues(typeof(Language));
+        private static readonly AIRole[] AllRoles = (AIRole[])Enum.GetValues(typeof(AIRole));
+        private static readonly RangePreference[] AllRanges = (RangePreference[])Enum.GetValues(typeof(RangePreference));
+        private static readonly SpellResourcePolicy[] AllSpellPolicies = (SpellResourcePolicy[])Enum.GetValues(typeof(SpellResourcePolicy));
+        private static List<CharacterInfo> _cachedParty;
+        private static float _partyCacheTime = -10f;
+        private const float PARTY_CACHE_TTL = 0.25f;
+        private static bool _sliderDirty;
+
+        internal static void FlushPendingSave(bool saveAlways = false)
+        {
+            if (saveAlways || _sliderDirty)
+            {
+                _sliderDirty = false;
+                ModSettings.Save();
+            }
+        }
+
         private static GUIStyle _headerStyle;
         private static GUIStyle _boldLabelStyle;
         private static GUIStyle _boxStyle;
@@ -64,10 +84,17 @@ namespace CompanionAI_Pathfinder.UI
 
                 GUILayout.EndVertical();
                 GUILayout.EndScrollView();
+
+                if (_sliderDirty && GUIUtility.hotControl == 0 && Event.current != null &&
+                    (Event.current.type == EventType.Used || Event.current.type == EventType.Repaint ||
+                     Event.current.type == EventType.MouseUp || Event.current.type == EventType.KeyUp))
+                {
+                    FlushPendingSave();
+                }
             }
             catch (Exception ex)
             {
-                GUILayout.Label($"<color=#FF0000>UI Error: {ex.Message}</color>");
+                GUILayout.Label($"<color=#FF0000>{string.Format(L("UIError"), ex.Message)}</color>");
             }
         }
 
@@ -161,7 +188,7 @@ namespace CompanionAI_Pathfinder.UI
             GUILayout.BeginHorizontal();
             GUILayout.Label($"<b>{L("Language")}:</b>", _boldLabelStyle, UiScale.W(80));
 
-            foreach (Language lang in Enum.GetValues(typeof(Language)))
+            foreach (Language lang in AllLanguages)
             {
                 bool isSelected = ModSettings.Instance.UILanguage == lang;
                 string langName = lang == Language.English ? "English" : "한국어";
@@ -179,7 +206,11 @@ namespace CompanionAI_Pathfinder.UI
             UiScale.Space(5);
 
             // Debug Logging
-            ModSettings.Instance.EnableDebugLogging = DrawCheckbox(ModSettings.Instance.EnableDebugLogging, L("EnableDebugLogging"));
+            // ★ v0.5.0 audit (UI-01): persist EnableDebugLogging toggle immediately like every other checkbox.
+            bool prevDebug = ModSettings.Instance.EnableDebugLogging;
+            ModSettings.Instance.EnableDebugLogging = DrawCheckbox(prevDebug, L("EnableDebugLogging"));
+            if (prevDebug != ModSettings.Instance.EnableDebugLogging)
+                ModSettings.Save();
 
             GUILayout.EndVertical();
         }
@@ -297,7 +328,10 @@ namespace CompanionAI_Pathfinder.UI
             if (GameInterface.ModInterop.WrathTacticsActive)
                 GUILayout.Label($"<color=#FFD700>{UiScale.Size(12)}{L("WrathTacticsDetected")}</size></color>", _descriptionStyle);
 
-            // 변경시 저장
+            // 변경시 저장 (sliders debounce until MouseUp/KeyUp/OnSaveGUI)
+            if (Math.Abs(prevInterval - ModSettings.Instance.RealTimeDecisionInterval) > 0.01f)
+                _sliderDirty = true;
+
             if (prevBossBypass != ModSettings.Instance.ProgressiveBossBypass ||
                 prevToggles != ModSettings.Instance.AiManagesToggles ||
                 prevRespect != ModSettings.Instance.RespectPlayerToggles ||
@@ -305,9 +339,9 @@ namespace CompanionAI_Pathfinder.UI
                 prevTrapSteer != ModSettings.Instance.SteerPlayerWalksAroundTraps ||
                 prevWrathFirst != ModSettings.Instance.WrathTacticsFirst ||
                 prevTurnBased != ModSettings.Instance.EnableInTurnBased ||
-                prevRealTime != ModSettings.Instance.EnableInRealTime ||
-                Math.Abs(prevInterval - ModSettings.Instance.RealTimeDecisionInterval) > 0.01f)
+                prevRealTime != ModSettings.Instance.EnableInRealTime)
             {
+                _sliderDirty = false;
                 ModSettings.Save();
             }
 
@@ -345,13 +379,17 @@ namespace CompanionAI_Pathfinder.UI
                 int threshold = Mathf.RoundToInt(GUILayout.HorizontalSlider(settings.PotionHealThresholdPercent, 10f, 90f, UiScale.W(150)));
                 GUILayout.Label($"<color=#00FF00>{threshold}%</color>", UiScale.W(50));
                 GUILayout.EndHorizontal();
-                if (threshold != settings.PotionHealThresholdPercent) { settings.PotionHealThresholdPercent = threshold; changed = true; }
+                if (threshold != settings.PotionHealThresholdPercent)
+                {
+                    settings.PotionHealThresholdPercent = threshold;
+                    _sliderDirty = true;
+                }
             }
             // ★ v0.3.13
             v = DrawCheckbox(settings.PetsUseItems, L("PetsUseItems")); changed |= v != settings.PetsUseItems; settings.PetsUseItems = v;
             GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("PetsUseItemsDesc")}</size></color>", _descriptionStyle);
 
-            if (changed) ModSettings.Save();
+            if (changed) { _sliderDirty = false; ModSettings.Save(); }
             GUILayout.EndVertical();
         }
 
@@ -500,6 +538,42 @@ namespace CompanionAI_Pathfinder.UI
             UiScale.Space(5);
             DrawSpellPolicySelection();
             UiScale.Space(5);
+            DrawCharacterSafetyAndHealSettings();
+            UiScale.Space(5);
+        }
+
+        /// <summary>
+        /// ★ v0.5.0 audit (UI-02, Author Decision #4): expose per-character HealAtHPPercent and AvoidFriendlyFire
+        /// labeled by their exact gameplay effect.
+        /// </summary>
+        private static void DrawCharacterSafetyAndHealSettings()
+        {
+            // Per-character heal threshold (spells/abilities/scrolls/wands: value + 20%p, min 35%)
+            int currentHeal = SettingsSanitizer.ClampHealAtHpPercent(_editingSettings.HealAtHPPercent);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"<b>{L("HealAtHPPercent")}:</b>", _boldLabelStyle, UiScale.W(240));
+            int nextHeal = Mathf.RoundToInt(GUILayout.HorizontalSlider(
+                currentHeal, SettingsSanitizer.MinHealAtHpPercent, SettingsSanitizer.MaxHealAtHpPercent, UiScale.W(150)));
+            GUILayout.Label($"<color=#00FF00>{string.Format(L("HealAtHPPercentValue"), nextHeal, SettingsSanitizer.EffectiveHealSpellThresholdPercent(nextHeal))}</color>", _descriptionStyle);
+            GUILayout.EndHorizontal();
+            if (nextHeal != _editingSettings.HealAtHPPercent)
+            {
+                _editingSettings.HealAtHPPercent = nextHeal;
+                _sliderDirty = true;
+            }
+            GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("HealAtHPPercentDesc")}</size></color>", _descriptionStyle);
+            UiScale.Space(5);
+
+            // Per-character AvoidFriendlyFire
+            bool prevAvoid = _editingSettings.AvoidFriendlyFire;
+            bool nextAvoid = DrawCheckbox(prevAvoid, L("AvoidFriendlyFire"));
+            if (nextAvoid != prevAvoid)
+            {
+                _editingSettings.AvoidFriendlyFire = nextAvoid;
+                _sliderDirty = false;
+                ModSettings.Save();
+            }
+            GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("AvoidFriendlyFireDesc")}</size></color>", _descriptionStyle);
         }
 
         /// <summary>★ v0.3.7: per-character spell-resource policy (Standard / Progressive).</summary>
@@ -510,7 +584,7 @@ namespace CompanionAI_Pathfinder.UI
             UiScale.Space(5);
 
             GUILayout.BeginHorizontal();
-            foreach (SpellResourcePolicy policy in Enum.GetValues(typeof(SpellResourcePolicy)))
+            foreach (SpellResourcePolicy policy in AllSpellPolicies)
             {
                 bool isSelected = _editingSettings.SpellPolicy == policy;
                 string name = Localization.GetSpellPolicyName(policy);
@@ -534,7 +608,7 @@ namespace CompanionAI_Pathfinder.UI
             UiScale.Space(5);
 
             GUILayout.BeginHorizontal();
-            foreach (AIRole role in Enum.GetValues(typeof(AIRole)))
+            foreach (AIRole role in AllRoles)
             {
                 string roleColor = GetRoleColor(role);
                 bool isSelected = _editingSettings.Role == role;
@@ -559,7 +633,7 @@ namespace CompanionAI_Pathfinder.UI
             UiScale.Space(5);
 
             GUILayout.BeginHorizontal();
-            foreach (RangePreference range in Enum.GetValues(typeof(RangePreference)))
+            foreach (RangePreference range in AllRanges)
             {
                 string rangeColor = GetRangeColor(range);
                 bool isSelected = _editingSettings.RangePreference == range;
@@ -577,7 +651,8 @@ namespace CompanionAI_Pathfinder.UI
             GUILayout.Label($"<color=#D8D8D8><i>{Localization.GetRangeDescription(_editingSettings.RangePreference)}</i></color>", _descriptionStyle);
             if (_editingSettings.RangePreference == RangePreference.Ranged)
             {
-                bool pureMage = GUILayout.Toggle(_editingSettings.PureMage, L("PureMage"));
+                // ★ v0.5.0 audit (UI-02): use scaled DrawCheckbox instead of raw unscaled GUILayout.Toggle.
+                bool pureMage = DrawCheckbox(_editingSettings.PureMage, L("PureMage"));
                 if (pureMage != _editingSettings.PureMage)
                 {
                     _editingSettings.PureMage = pureMage;
@@ -589,12 +664,28 @@ namespace CompanionAI_Pathfinder.UI
 
         private static List<CharacterInfo> GetPartyMembers()
         {
+            // ★ v0.5.0 audit (UI-02): reuse party list for 0.25 s and only refresh on Layout so Layout/Repaint passes match.
+            float now = Time.realtimeSinceStartup;
+            bool isLayout = Event.current == null || Event.current.type == EventType.Layout;
+            if (_cachedParty != null && (!isLayout || now - _partyCacheTime < PARTY_CACHE_TTL))
+                return _cachedParty;
+
             try
             {
-                if (Game.Instance?.Player == null) return new List<CharacterInfo>();
+                if (Game.Instance?.Player == null)
+                {
+                    _cachedParty = new List<CharacterInfo>();
+                    _partyCacheTime = now;
+                    return _cachedParty;
+                }
 
                 var partyMembers = Game.Instance.Player.PartyCharacters;
-                if (partyMembers == null || partyMembers.Count == 0) return new List<CharacterInfo>();
+                if (partyMembers == null || partyMembers.Count == 0)
+                {
+                    _cachedParty = new List<CharacterInfo>();
+                    _partyCacheTime = now;
+                    return _cachedParty;
+                }
 
                 var result = new List<CharacterInfo>();
                 var addedIds = new HashSet<string>();
@@ -651,9 +742,16 @@ namespace CompanionAI_Pathfinder.UI
                     catch { /* 펫 조회 실패 무시 */ }
                 }
 
-                return result;
+                _cachedParty = result;
+                _partyCacheTime = now;
+                return _cachedParty;
             }
-            catch { return new List<CharacterInfo>(); }
+            catch
+            {
+                _cachedParty = new List<CharacterInfo>();
+                _partyCacheTime = now;
+                return _cachedParty;
+            }
         }
 
         private class CharacterInfo

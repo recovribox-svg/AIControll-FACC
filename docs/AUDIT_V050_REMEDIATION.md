@@ -227,5 +227,36 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
    - *Scenario:* Run 2 RT fights (including summons, AoEs, and post-combat permanent buffs) and 1 TB fight.
    - *Expected:* Normal unified tactical decisions in both modes, zero `MissingMethodException`/`TypeLoadException` errors, and normal combat start/end cleanup.
 
+---
+
+### Batch 5 — Settings, UI & Test Tooling (`antigravity/remediation-batch5-ui-settings`, based on `ee31585`)
+
+- **Findings addressed:** `UI-01` (confirmed), `UI-02` (confirmed, Author Decisions #2 & #4), `TEST-01` (confirmed; completes the `CS0649` fix from Batch 1).
+- **New pure rule module:** `Settings/SettingsSanitizer.cs` (`ClampDecisionInterval`, `ClampPotionHealThreshold`, `ClampHealAtHpPercent`, `EffectiveHealSpellThresholdPercent`, `WriteAtomicText`), linked into `CompanionAI.Tests`.
+- **Changes (Settings, UI & Verification Tooling):**
+  - `UI-01`: Added `ModSettings.Sanitize()` (clamps `RealTimeDecisionInterval` `[0.2, 2.0]` with NaN/Inf guard, `PotionHealThresholdPercent` `[10, 90]`, every character's `HealAtHPPercent` `[5, 80]`, drops null `CharacterSettings` rows, and calls `NormalizeBlocklists()`); called `Sanitize()` in `ModSettings.Load()`; guarded null `CharacterSettings` and null entries in `GetOrCreateSettings`; switched `ModSettings.Save()` to atomic `.tmp` + flush-to-disk + `File.Replace`/`Move`; persisted `EnableDebugLogging` immediately on toggle; debounced slider writes until `GUIUtility.hotControl == 0` after release (`Used`/`Repaint`/`MouseUp`/`KeyUp`) or `Main.OnSaveGUI` (`MainUI.FlushPendingSave`).
+  - `UI-02`: Static-cached all enum arrays in `MainUI` (zero per-frame `Enum.GetValues`); cached `GetPartyMembers()` for `0.25 s` refreshed only on `EventType.Layout` so IMGUI Layout/Repaint row counts always match; replaced unscaled raw `GUILayout.Toggle` on `PureMage` with scaled `DrawCheckbox`; localized `Main.PatchStatus` and UI error text (`133/133` keys verified for EN & KR via `Localization.HasAllLanguages`); suppressed re-serialization of retired `AiStartsToggles`/`AiSwitchesCombatModes` via `ShouldSerialize*` while preserving v0.3.19 `Load` migration; exposed per-character `HealAtHPPercent` (labeled by exact `value + 20%p`, min `35%`, default `30 = below 50% HP`, plus Pure Mage critical touch-heal note) and `AvoidFriendlyFire` (labeled by veto vs weighed harm and unconditional permanent-death/dominated-ally rules) per **Author Decision #4**; clarified main character's animal companion under `ControlCompanions` in EN/KR UI copy and `README.md` per **Author Decision #2**.
+  - `TEST-01`: Replaced Release-only 9-byte IL assertion in `tools/ProfileAudit/SummonControlCheck.cs` with `CallsFreshTrueReadAuthority` IL instruction walker that accepts Debug `nop`/local-slot padding while verifying literal `ldc.i4.1` (`fresh = true`) to `SummonControl.ReadAuthority`.
+- **Checked source commit:** `06f4f7f` (`06f4f7fe9d82533a350d16c5fc4c7fc20f5053f6`, clean worktree, directly off `ee31585` after PRs #124–#127 merged).
+- **Verification ([receipt](competence/AUDIT_V050_BATCH5_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,237 passed, 0 failed, 0 warnings** (+23 tests in `AuditV050Batch5Tests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,484,800` bytes).
+  - **Debug build + full `ProfileAudit` (`TEST-01` proof):** `CompanionAI_Pathfinder.csproj -c Debug` **0 warnings, 0 errors** -> `ProfileAudit` exited **0** (`SUMMON-CONTROL` **71/71**, `AUDIT-V050` **26/26**).
+  - `ProfileAudit` (Release): **exit 0**, `AUDIT-V050` **26 checks, 0 failures** (+2 `UI-01`/`UI-02` checks), `SUMMON-CONTROL` **71/71**, `V0370-FEATURE-REVIEW` **11/11** (`0` fixed UI sizes left); `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: **98/14/10**, 0 failures.
+  - `SigDump`: **2,111 external signatures** (`+1` `UnityEngine.GUIUtility::get_hotControl()`, `-1` unstyled `GUILayout::Toggle(bool, string, GUILayoutOption[])`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit5-06f4f7f-UMM-test.zip`, MVID `33293fd1-05a3-4bca-bb22-f3b4d7d9b7c6`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit4`; played `review2` preserved).
+
+#### Batch 5 In-Game Replay Checklist
+
+1. **UMM panel in English & Korean at 1.0x and 1.5x scale (`UI-02`, Author Decisions #2 & #4):**
+   - *Scenario:* Open Ctrl+F10, switch between English and 한국어, test at 1.0x and 1.5x UMM UI scale, and select a party member.
+   - *Expected:* Patch Status updates cleanly between `OK` and `성공`; `Pure Mage` checkbox scales properly; `Control Main Character` / `Control Companions` clearly describe animal companion ownership and riding; each character shows `Heal Spells & Scrolls Threshold` (showing `{0}% (heals allies below {1}% HP)`) and `Avoid Friendly Fire` with exact effect descriptions; zero IMGUI Layout/Repaint console errors when party/pets change.
+2. **Slider persistence, Debug logging & settings.json cleanliness (`UI-01`):**
+   - *Scenario:* Toggle `Enable Debug Logging`, drag `Real-Time Decision Interval`, `Drink healing potions below HP %`, and `Heal Spells & Scrolls Threshold`, then close Ctrl+F10 and inspect `settings.json`.
+   - *Expected:* Values persist after closing/reloading; no `.tmp` file remains; retired `AiStartsToggles`/`AiSwitchesCombatModes` keys are absent from the saved file; smooth slider dragging without disk-write stutters.
+
+
 
 
