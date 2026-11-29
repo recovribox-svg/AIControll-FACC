@@ -126,8 +126,8 @@ Open with **Ctrl+F10**. The defaults suit most players.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Control Companions | On | The AI fights for your companions. |
-| Control Main Character | Off | The AI also fights for your main character. |
+| Control Companions | On | The AI fights for your companions and party animal companions (including the main character's pet when unmounted; each pet has its own toggle row below and moves with its rider while ridden). |
+| Control Main Character | Off | The AI also fights for your main character (the main character's animal companion follows *Control Companions*). |
 | Control Summoned Creatures | On | In combat, the AI also decides for creatures summoned by the characters it controls (not pets, swarms or a summon's own summons). They use their own abilities, their summoner's blocklist, friendly-fire rule and spell policy, and never the party's items. |
 | Enable in Turn-Based / Real-Time Mode | On / On | Choose the combat modes the AI runs in. |
 | Per character: AI on/off | On | Switch the AI off for single characters in *Party Members*. |
@@ -140,6 +140,8 @@ Open with **Ctrl+F10**. The defaults suit most players.
 | Range: Mixed / Melee / Ranged | Where the character prefers to fight. Ranged remains usable by noncasters and does not itself forbid weapon attacks. |
 | Pure Mage (under Ranged) | Optional, off by default. Disables ordinary physical attacks in favor of spells/cantrips; supported exceptions and existing safety checks apply. Mixed/Melee suspend the setting. |
 | Spell Use: Conservative / Standard / Aggressive | Controls offensive spell-slot spending. Conservative was previously labelled Progressive. Cantrips, buffs, heals and items retain their own policies. |
+| Heal Spells & Scrolls Threshold | Default 30 (range 5–80). Heals allies below this value + 20 percentage points (minimum 35%; default 30 heals allies below 50% HP) with spells, abilities, scrolls, and wands, and sets Pure Mage's critical touch-heal threshold. Healing potions use the global potion threshold. |
+| Avoid Friendly Fire | Default On. On: any harm to an ally vetoes the cast. Off: ally harm is weighed against tactical gain. Permanent-death and dominated-ally protections apply either way. |
 | Suggest from build (button) | Sets role and range from the character's weapons, feats and spellcasting. Characters seen for the first time get this automatically; *Suggest roles for the whole party* does it for everyone. Saved choices change only when you press a button. |
 | Abilities AI must not use | See [below](#abilities-ai-must-not-use). |
 

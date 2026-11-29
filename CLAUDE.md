@@ -8,7 +8,36 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Claude): Antigravity's audit remediation batches 1–4 (PRs #124–#127) reviewed
+**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 5 (settings safety, UI polish, Author
+Decisions #2/#4, Debug-safe IL verification) implemented on `antigravity/remediation-batch5-ui-settings` (based directly
+on `ee31585` after PRs #124–#127 merged; draft PR into development; not played, nothing merged).** Read
+[docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §235, and the
+[receipt](docs/competence/AUDIT_V050_BATCH5_CHECKS.json).
+- **Changes (`UI-01`, `UI-02`, `TEST-01`, Author Decisions #2 & #4):**
+  - Pure `Settings/SettingsSanitizer.cs` (linked into `CompanionAI.Tests`): numeric clamps (`DecisionInterval`,
+    `PotionHealThreshold`, `HealAtHPPercent`), `EffectiveHealSpellThresholdPercent`, and atomic `WriteAtomicText`.
+  - `ModSettings.Sanitize()` runs on `Load()` (clamps numbers, drops null character rows, normalizes blocklists);
+    `GetOrCreateSettings` guards nulls; `Save()` writes atomically; `EnableDebugLogging` saves on toggle; slider drags
+    debounce until `GUIUtility.hotControl == 0` after release or `Main.OnSaveGUI` (`MainUI.FlushPendingSave`).
+  - Static enum caches and 0.25 s `EventType.Layout`-gated `GetPartyMembers()` cache in `MainUI`; scaled `DrawCheckbox`
+    for `PureMage`; localized `Main.PatchStatus` and UI errors (`133/133` EN/KR keys); `ShouldSerialize*` omits retired
+    `AiStartsToggles`/`AiSwitchesCombatModes` while keeping v0.3.19 migration.
+  - Exposed per-character `HealAtHPPercent` (`Heal Spells & Scrolls Threshold`) and `AvoidFriendlyFire` with exact
+    effect-based EN/KR labels (Author Decision #4), and clarified MC's animal companion under `ControlCompanions`
+    (Author Decision #2).
+  - Replaced Release-only 9-byte IL check in `tools/ProfileAudit/SummonControlCheck.cs` with `CallsFreshTrueReadAuthority`
+    supporting both Debug and Release IL.
+- **Checks** on `06f4f7f`: Release 0 warnings (`1,484,800` bytes); Debug build 0 warnings + full `ProfileAudit` on Debug
+  DLL exited **0** (`SUMMON-CONTROL` **71/71**, `AUDIT-V050` **26/26**); **1,237 unit** (0 warnings) + **27/21/3 script
+  tests**; Release `ProfileAudit` exit 0 (`AUDIT-V050` **26/26**, `V0370-FEATURE-REVIEW` **11/11**, Fusion matrix and
+  summon detail byte-identical); harnesses **98/14/10**; `SigDump` **2,111** (`+1` `GUIUtility::get_hotControl()`, `-1`
+  unstyled `GUILayout::Toggle`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit5-06f4f7f-UMM-test.zip`, MVID
+  `33293fd1-05a3-4bca-bb22-f3b4d7d9b7c6`, UMM 0.5.0 (unplayed; replaces unplayed `audit4`; played `review2` preserved).
+- **Next:** Stacked Batch 6 (`MOD-02` toggle locks/weight sum/authority/MVID diagnostic + `SAFE-03` mounted RT walk
+  validation + Claude's `ee31585` action-bar `SAFE-01` cast follow-up).
+
+**Earlier handover (29 November 2026, Claude): Antigravity's audit remediation batches 1–4 (PRs #124–#127) reviewed
 and merged into development at the author's request.** Development `d74b057`; its tree equals the checked stack head
 `96c9b60`. Not played. Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md) and `docs/TACTICAL_AI.md`
 §231–§234; Antigravity's batch handovers follow below.

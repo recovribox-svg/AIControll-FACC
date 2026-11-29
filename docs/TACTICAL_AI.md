@@ -7876,6 +7876,45 @@ Isolated removal PR targeting development; unplayed, nothing merged.
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit4-5e90f27-UMM-test.zip`, MVID
   `2b7cee70-2b27-4140-bcb1-975bc20f8526`, UMM 0.5.0 (unplayed; replaces unplayed `audit3`; played `review2` preserved).
 
+## 235. v0.5.0 audit remediation Batch 5: settings safety, UI polish & Debug-safe IL verification (29 November 2026, Antigravity)
+
+[Remediation plan and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/AUDIT_V050_BATCH5_CHECKS.json). Branch
+`antigravity/remediation-batch5-ui-settings`, based directly on `ee31585` (`claude/dreamy-pasteur-b9h3rn` after PRs #124–#127 merged).
+Draft PR targeting development; unplayed, nothing merged.
+
+- **Settings safety (`UI-01`, both modes):**
+  - Added pure `Settings/SettingsSanitizer.cs` (linked into `CompanionAI.Tests`) for numeric clamping
+    (`RealTimeDecisionInterval` `[0.2, 2.0]` with NaN/Inf guard, `PotionHealThresholdPercent` `[10, 90]`,
+    `HealAtHPPercent` `[5, 80]`), effective heal spell threshold (`value + 20%p`, min `35%`, max `100%`), and atomic
+    `.tmp` -> flush-to-disk -> `File.Replace`/`Move` writes (`WriteAtomicText`).
+  - Added `ModSettings.Sanitize()` called on `Load()` (clamps numbers, strips null `CharacterSettings` rows, runs
+    `NormalizeBlocklists()`), guarded `GetOrCreateSettings` against null dictionary/entries, switched `ModSettings.Save()`
+    to `WriteAtomicText`, persisted `EnableDebugLogging` immediately on toggle, and debounced slider saves until
+    `GUIUtility.hotControl == 0` after release (`Used`/`Repaint`/`MouseUp`/`KeyUp`) or `Main.OnSaveGUI`
+    (`MainUI.FlushPendingSave`).
+- **UI polish & Author Decisions #2 and #4 (`UI-02`):**
+  - Static-cached enum arrays in `MainUI` (zero per-frame `Enum.GetValues`); cached `GetPartyMembers()` for `0.25 s`
+    with refresh gated to `EventType.Layout` so IMGUI Layout and Repaint passes always see identical row counts.
+  - Replaced unscaled `PureMage` `GUILayout.Toggle` with scaled `DrawCheckbox`; localized `Main.PatchStatus` and UI
+    error text (`133/133` keys verified for EN & KR via `Localization.HasAllLanguages`); stopped re-serializing retired
+    `AiStartsToggles`/`AiSwitchesCombatModes` via `ShouldSerialize*` while keeping v0.3.19 `Load` migration intact.
+  - Exposed per-character `HealAtHPPercent` (`Heal Spells & Scrolls Threshold`) and `AvoidFriendlyFire` with effect-based
+    EN/KR labels (**Author Decision #4**), and clarified MC's animal companion under `ControlCompanions` (**Author
+    Decision #2**) in UI copy and `README.md`.
+- **Debug-safe IL verification (`TEST-01`):**
+  - Replaced the Release-only 9-byte IL assertion in `tools/ProfileAudit/SummonControlCheck.cs` with an IL opcode walker
+    (`CallsFreshTrueReadAuthority`) tolerating Debug `nop`/local-slot padding while verifying literal `ldc.i4.1`
+    (`fresh = true`) to `SummonControl.ReadAuthority`.
+- **Checks** on `06f4f7f`: Release 0 warnings (`1,484,800` bytes); Debug build 0 warnings + full `ProfileAudit` on Debug
+  DLL exited **0** (`SUMMON-CONTROL` **71/71**, `AUDIT-V050` **26/26**); **1,237 unit** (0 warnings; +23 in
+  `AuditV050Batch5Tests`) + **27/21/3 script tests**; Release `ProfileAudit` exit 0 (`AUDIT-V050` **26/26**,
+  `SUMMON-CONTROL` **71/71**, `V0370-FEATURE-REVIEW` **11/11**, Fusion matrix and summon detail byte-identical);
+  harnesses **98/14/10**; `SigDump` **2,111** (`+1` `UnityEngine.GUIUtility::get_hotControl()`, `-1` unstyled
+  `GUILayout::Toggle`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit5-06f4f7f-UMM-test.zip`, MVID
+  `33293fd1-05a3-4bca-bb22-f3b4d7d9b7c6`, UMM 0.5.0 (unplayed; replaces unplayed `audit4`; played `review2` preserved).
+
+
 
 
 
