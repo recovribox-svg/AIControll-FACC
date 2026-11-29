@@ -8,7 +8,34 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 4 (isolated legacy real-time engine
+**Current handover (29 November 2026, Claude): Antigravity's audit remediation batches 1–4 (PRs #124–#127) reviewed
+and merged into development at the author's request.** Development `d74b057`; its tree equals the checked stack head
+`96c9b60`. Not played. Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md) and `docs/TACTICAL_AI.md`
+§231–§234; Antigravity's batch handovers follow below.
+- **Review, against the decompiled game:**
+  - Soul Power now selects corpses exactly as native `AbilityTargetsAround.Select` does.
+  - The game sets `CreatedByPlayer` only in its click handlers, so AI commands can never count as a player's.
+  - The pre-approach score is reused only when `ScoreAbility` cannot depend on the cast origin (cones, lines, bursts,
+    real-time disruption and Fearsomeness are excluded). The `PoisonDoses` and pacing-snapshot rewrites give the same
+    values.
+  - The legacy removal leaves every live branch unchanged.
+- **Limits noted:**
+  - A spell the player casts from the action bar may not carry `CreatedByPlayer`, so it may not count as a manual order.
+  - The UI parts of author decisions #2 and #4 are batch 5.
+  - Old settings files are proven to load by the ProfileAudit `LEG-01` check, not by a unit test.
+- **Checks** on `96c9b60`:
+  - Release 0 warnings; 1,214 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: `AUDIT-V050` 24/24; `DIAGNOSTIC-LOG` 19 (three legacy-method checks went with their methods).
+    Every other line, the Fusion matrix and the summon detail are identical to review2.
+  - Harnesses 98/14/10. External members added: Harmony's per-class patching, `GameHelper.GetTargetsAround`,
+    `UnitEntityData.Master`; 73 legacy references removed.
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit4-5e90f27-UMM-test.zip`, MVID
+  `2b7cee70-2b27-4140-bcb1-975bc20f8526` (code equal to development). Its hashes match its identity file.
+- **Next:**
+  - The author plays audit4, using the replay in the remediation page.
+  - Antigravity continues with batch 5 (UI and settings).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 4 (isolated legacy real-time engine
 removal, `LEG-01`) implemented on `antigravity/remediation-batch4-legacy-removal` (stacked on PR #126; draft PR into
 development; not played, nothing merged).** Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md),
 `docs/TACTICAL_AI.md` §234, and the [receipt](docs/competence/AUDIT_V050_BATCH4_CHECKS.json).
