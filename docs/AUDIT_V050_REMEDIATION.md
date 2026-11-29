@@ -78,12 +78,12 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
 
 | # | Roadmap Item | Decision | Trigger / Reason |
 | --- | --- | --- | --- |
-| 1–7, 11 | Audit Remediation Findings (`LOGIC-01..04`, `PERF-01..02`, `SAFE-01..03`, `MOD-01..02`, `SUM-01`, `LEG-01`, `DIAG-01`, `HYG-01`, `UI-01..02`, `TEST-01`) | **Now** | Batches 1–6 above; all verified defects or author-approved improvements. |
-| 8 | Victim Grapple (`UnitPartGrappleTarget`) & Swallow Whole (`UnitPartSwallowWhole`) Break Free | **Now (Batch 7A)** | High mid/late-game impact; clean bounded extension of `TacticalEngine.Grapple.cs` with design note first. |
-| 9 | Death-Trigger / Explode-on-Death Safety (`DEATH_TRIGGER_SAFETY_PROPOSAL.md`) | **Now (Batch 7B)** | High lethality in melee-heavy parties; blueprint-cached `DeathActions` reader verifiable offline via `ProfileAudit` across 44,819 blueprints. |
-| 10 | Tight-crowd companion body-blocking & sightless-archer 5-ft step | **Now (Batch 7C)** | High relevance to 10-companion + summon parties; bounded `<= 8` local sight spots using existing `SpotSearch`. |
-| 12 | Shifter form Pounce credit (`MechanicsFeatureType.Pounce`) | **Now (Batch 7D)** | Small, high-value `BuffParts` + Charge credit for Ulbrig/Shifters; 100% offline testable via `ProfileAudit`. |
-| 14 | Ability damage / negative level lethality cliff & *Death Ward* / *Restoration* triage | **Now (Batch 7D)** | Clean `ValueModel` cliff curve extending v0.3.70 `HalfDrained`; strong unit-test coverage. |
+| 1–7, 11 | Audit Remediation Findings (`LOGIC-01..04`, `PERF-01..02`, `SAFE-01..03`, `MOD-01..02`, `SUM-01`, `LEG-01`, `DIAG-01`, `HYG-01`, `UI-01..02`, `TEST-01`) | **Done (Batches 1–6)** | PRs #124–#127 merged in `d74b057`; PRs #128–#129 open draft; all 19 audit findings + `ee31585` `SAFE-01` follow-up complete. |
+| 8 | Victim Grapple (`UnitPartGrappleTarget`) & Swallow Whole (`UnitPartSwallowWhole`) Break Free | **Done (Batch 7A)** | PR #130 (`83912c9`): grapple casting concentration, swallowed/pinned/grappled ally rescue `TargetWorth`, Bull Rush release. |
+| 9 | Death-Trigger / Explode-on-Death Safety (`DEATH_TRIGGER_SAFETY_PROPOSAL.md`) | **Done (Batch 7B)** | PR #131 (`bd99830`): read-only live active-fact reader, incremental terminal-harm valuation, progress fallback (no movement policy). |
+| 10 | Tight-crowd companion body-blocking & sightless-archer 5-ft step | **Done (Batch 7C)** | PR #132 (`f5fcd93`): bounded `<= 8` local clear-sight step (`FindLocalSightStep`) + TB `fiveFootOnly` / `PathEndVerdict` guard. |
+| 12 | Shifter form Pounce credit (`MechanicsFeatureType.Pounce`) | **Done (Batch 7D)** | PR #133 (`8eae1fe`): `ShifterFormProjection.GrantsPounce` (buff + `Polymorph.Facts`, zero GUIDs) + `ShifterPounceCredit`. |
+| 14 | Ability damage / negative level lethality cliff & *Death Ward* / *Restoration* triage | **Done (Batch 7D)** | PR #133 (`8eae1fe`): `CriticallyStatDrained` -> `BadlyHurt`, `RestorationRelief`, `EnergyDrainImmunity` in `BuffParts` + `TypedProtectionPerRound`. |
 | 15 | Real-time Coup de Grace interruption discount | **Later** | Trigger: re-evaluate after next RT playtest (`0` CdG loops occurred in `v0.5.0` review2 logs). |
 | 13 | Unread summon-kit (`8`) & item (`15/63/15/8`) tail | **Later** | Trigger: after Batches 1–6 and next playtest; 83% of summon kits and 86–92% of consumables are already read. |
 | 16 | Unholy Nimbus expiry blast & `AbilityShadowSpell` variants | **Later** | Trigger: when Nalfeshnee/Shadow Demon playtest logs show missed casts worth the blueprint-reader complexity. |
@@ -432,6 +432,49 @@ Written before implementation on `antigravity/roadmap-7c-sightless-archer` (stac
 1. **Archer in range behind pillar/corner (TB & RT):**
    - *Scenario:* Place an archer (e.g., Lann or Aeiluvetar) within weapon range of an enemy behind a doorway/pillar so line of sight is blocked straight ahead, with a clear line of sight one 5-ft step sideways.
    - *Expected log:* In TB, chooses `FullAttack(...)->...+5ft(sight)` (`Approach: ...` via `FiveFootStep`), keeps the Full-Round action, and fires the full attack immediately on the next tick of the same turn (refusing if the navmesh detour exceeds 5 ft). In RT, sidesteps 1.5 m around the corner instead of walking straight into cover.
+
+---
+
+### Roadmap Batch 7D — Design Note (Pre-Implementation: Ability-Drain Cliff, Restoration & Death Ward Triage + Shifter Form Pounce Credit)
+
+Written before implementation on `antigravity/roadmap-7d-drain-cliff-shifter-pounce` (stacked on PR #132).
+
+- **Evidence & decompiled native mechanism (`Assembly-CSharp.dll`, `44,819` blueprints):**
+  - **Ability-score lethality cliff (`ModifiableValueAttributeStat`):** any enabled ability score reduced to `<= 0` via `Damage + Drain` marks the unit for instant death (`UnitState.MarkedForDeath`) even at 100% HP. Currently `TacticalEngine.BadlyHurt` checks `HpPct` and `ValueModel.HalfDrained(ctx.Level, ctx.Drained)` (negative levels), omitting ability-score drain cliffs.
+  - **Restoration triage (`ContextActionHealStatDamage`, `ContextActionHealEnergyDrain`):** `Restoration` (`Level4`), `RestorationLesser` (`Level2`), `RestorationGreater` (`Level7`), `KiRestoration`, and `KineticRestorationAbility` use `ContextActionHealStatDamage` (`m_HealType`: `Dice`/`FullHealOneStat`/`HealAllDamage`, `m_StatClass`: `Any`/`Physical`/`Mental`, `HealDrain`, `Value`) and `ContextActionHealEnergyDrain` (`TemporaryNegativeLevelsHeal`, `PermanentNegativeLevelsHeal`: `None`/`One`/`All`). Neither action is currently read by `AbilityProfile` or valued by `ScoreAbility` (Restoration currently earns only fatigue/exhaustion cleanse value).
+  - **Death Ward (`AddImmunityToEnergyDrain`):** `DeathWardBuff` (`DeathWard` / `DeathWardCast`) currently reports `unread: AddImmunityToEnergyDrain` in `ProfileAudit`, earning zero protection value against energy-draining enemies (Spectres, Wights, Vampires, Nabassu, *Enervation*).
+  - **Shifter Form Pounce (`AddMechanicsFeature { Feature: Pounce }`):** all 7 `ShifterWildShapeGriffon*Buff9/14` grant `AddMechanicsFeature(Pounce)` directly on the buff, and `ShifterWildShapeTigerBuff8/15` grant `Units/Monsters/Leopard/Pounce.jbp` inside `Polymorph.Facts`. `AppraiseShifterForm` currently leaves `Pounce` uncredited.
+- **Existing code extended:**
+  - Pure `Tactics/DrainAndPounceRules.cs` (linked into `CompanionAI.Tests`): `IsCriticallyStatDrained`, `StatRestorationValue`, `NegativeLevelRestorationValue`, `EnergyDrainRestoredCount`, and `ShifterPounceCredit`.
+  - `Tactics/CombatMath.Drain.cs`: `IsCriticallyStatDrained(unit, out worstStat, out worstScore, out worstLoss)` and `OnHitEnergyDrainHp(attacker, victim)` (reusing `OnHitAffliction` + `ValueModel.EnergyDrainEquivalent`).
+  - `Tactics/AbilityProfile.cs`: records `StatDamageHeals` (`ContextActionHealStatDamage`) and `EnergyDrainHeals` (`ContextActionHealEnergyDrain`) on `EffectSubject.Target`.
+  - `Tactics/TacticalEngine.cs`: extends `BadlyHurt` with `ctx.CriticallyStatDrained` (computed once in `BuildContext` and shown in status summary); adds `RestorationRelief` inside the existing friendly cleanse block in `ScoreAbility` (also setting `outsideItemRestraint` so *Scroll of Restoration* / *Lesser Restoration* saves critically drained allies).
+  - `Analysis/BuffParts.cs` + `Tactics/TacticalEngine.Buffs.cs` + `Tactics/TacticalEngine.TypedProtection.cs`: adds `BuffPartKind.EnergyDrainImmunity` for `AddImmunityToEnergyDrain` (moving `DeathWard` out of `unread`) and credits it in `TypedProtectionPerRound` against active energy-drain enemy casts (`OnlyEnergyDrain`) and on-hit energy-drain attackers (`OnHitEnergyDrainHp`) when `!CombatMath.EnergyDrainImmune(ally)`.
+  - `Tactics/ShifterFormProjection.cs` + `Tactics/TacticalEngine.Shifter.cs`: adds `GrantsPounce(BlueprintBuff buff, Polymorph form)` (inspecting `buff.GetComponents<AddMechanicsFeature>()` and `form.Facts` with zero GUID hardcoding) and credits `DrainAndPounceRules.ShifterPounceCredit` in `AppraiseShifterForm` when `!ally.State.Features.Pounce` and the form is melee with multiple natural attacks.
+- **Per-decision cost:** One 6-stat read in `BuildContext` (`IsCriticallyStatDrained`); `RestorationRelief` runs only on abilities carrying `StatDamageHeals` / `EnergyDrainHeals`; `EnergyDrainImmunity` runs inside the existing `TypedProtectionPerRound` (`<= 8` enemies) only when a buff grants `AddImmunityToEnergyDrain`; `GrantsPounce` inspects blueprint metadata once per appraised form.
+- **What it will NOT do:** No new movement or retreat policy (reuses existing `BadlyHurt` caution/withdraw path), no GUID hardcoding for Pounce or Restoration, no crediting Death Ward when no enemy in the fight drains levels or when the ally is already immune, and no crediting Pounce when the caster already has Pounce or the form is ranged.
+
+### Roadmap Batch 7D — Ability-Drain Cliff, Restoration & Death Ward Triage + Shifter Form Pounce (`antigravity/roadmap-7d-drain-cliff-shifter-pounce`, stacked on PR #132)
+
+- **Checked source commit:** `8eae1fe` (`8eae1fef3cad44e1e9765e3555a5888d418f507b`, clean worktree).
+- **Verification ([receipt](competence/ROADMAP_7D_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,257 passed, 0 failed, 0 warnings** (+4 tests in `Roadmap7dDrainAndPounceTests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,516,544` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **41 checks, 0 failures** (+3 `ROADMAP-7D` checks verifying real `Restoration`/`Lesser`/`Greater`, `DeathWardBuff`, and `ShifterWildShapeGriffon*`/`Tiger8` fixtures, compiled routes, and pure rules); `abilities: 4,808, errors: 0` (`valued` **3,184 -> 3,185**, `GUESSED` **306 -> 305** via `WitchHexRegenerativeSinewRestorationAbility`, `DeathWard`/`DeathWardCast` gain `EnergyDrainImmunity` and drop `unread: AddImmunityToEnergyDrain`, zero unexplained rows); `fusion.json` **byte-identical** (`0` diff lines); `summon_kits.txt` shows 11 expected upgrade rows (`guessed` **33 -> 32**, `read with a guessed part` **29 -> 30**).
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,133 external signatures** (`+7` verified `Assembly-CSharp.dll` members, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7d-8eae1fe-UMM-test.zip`, MVID `3bccc0aa-f0e1-40f1-8463-4105b4fc0ca8`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit7c`; played `review2` preserved).
+
+#### Batch 7D In-Game Replay Checklist
+
+1. **Shadow / Spectre ability-score cliff & Restoration triage (TB & RT):**
+   - *Scenario:* Fight Shadows or Wights/Spectres with a party carrying *Lesser Restoration* / *Restoration* (spell or scroll) and *Death Ward*.
+   - *Expected log:* When a companion's STR (or any enabled attribute) drops to `<= 4` (or half+ lost) even at high HP, `[Tactics]` logs `stat-drained` and `BadlyHurt` offers defensive caution/withdrawal; healers prioritize `Restoration` / `Lesser Restoration` (`restore` reason) on the critically drained ally and never cast it on healthy allies; *Death Ward* earns `EnergyDrainImmunity` protection credit against Spectres/Wights/*Enervation* and `0` drain credit when no enemy drains or the ally is already immune.
+2. **Shifter / Ulbrig Pounce form appraisal (TB & RT):**
+   - *Scenario:* Start combat with a level 9+ Griffonheart Shifter (Ulbrig) or Tiger Shifter who does not already have Pounce outside form, at > reach distance from enemies.
+   - *Expected log:* `[Shifter]` / form appraisal includes `+Pounce ...` credit on Griffon 9/14 and Tiger forms (and omits it if the character already has Pounce or uses base level-4 Griffon).
+
 
 
 

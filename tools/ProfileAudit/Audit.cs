@@ -315,6 +315,7 @@ namespace ProfileAudit
                     if (buffs.Count > 0) BuffVerdict(bp, p, buffs, modelled, guessed, parts);
                 }
                 if ((allies || self) && p.RemovesAnything) modelled.Add("cleanse");
+                if ((allies || self) && p.RestoresStatsOrLevels) modelled.Add("restore");
                 if (p.Extensions.Count > 0) modelled.Add("extends");
             }
             if (p.Summons) modelled.Add("summon");

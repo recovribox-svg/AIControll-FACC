@@ -100,11 +100,20 @@ namespace CompanionAI_Pathfinder.Tactics
             float risk = def.Incoming + CombatMath.AttachedDamageOf(ctx, ally).NextRisk;
             float hpCost = Math.Min(1f, Math.Max(0f, RiskMath.RoundDropChance(def.Hp - quote.Projection.HpLoss, risk) -
                 RiskMath.RoundDropChance(def.Hp, risk)) * rounds) * def.Worth;
+            // ★ v0.5.0 roadmap (Batch 7D): credit native AddMechanicsFeature(Pounce) granted by the form (Griffon 9/14,
+            // Tiger via Polymorph.Facts) when the caster lacks Pounce and the melee form has multiple natural attacks.
+            int naturalAttacks = form.AdditionalLimbs.Count() + form.SecondaryAdditionalLimbs.Count();
+            bool grantsPounce = ShifterFormProjection.GrantsPounce(buff, form);
+            bool hasPounce = ally.Descriptor?.State?.Features?.Pounce ?? false;
+            float pounceGain = DrainAndPounceRules.ShifterPounceCredit(
+                quote.Damage.Value, naturalAttacks, grantsPounce, hasPounce, ranged,
+                ctx.Distance(enemy), baseline.Reach, ctx.Enemies.Count);
             result.Rounds = rounds;
-            result.Value = (damageGain * attackRounds + protection - hpCost) * RoleWeight(ctx, "buff");
+            result.Value = (damageGain * attackRounds + pounceGain + protection - hpCost) * RoleWeight(ctx, "buff");
             result.Detail = $"form attacks {baseline.ExpectedDamage:0.#}->{quote.Damage.Value:0.#} dmg/rd vs {enemy.CharacterName} for " +
-                $"{attackRounds:0.#} rd{(takesTurnAttack ? " from next round" : "")}, AC {ac:+0;-0;0} for {rounds:0.#} rd; " +
-                "core natural attacks only; extra form facts uncredited";
+                $"{attackRounds:0.#} rd{(takesTurnAttack ? " from next round" : "")}, AC {ac:+0;-0;0} for {rounds:0.#} rd" +
+                (pounceGain > 0f ? $", +Pounce {pounceGain:0.#}" : "") +
+                "; core natural attacks only; extra form facts uncredited";
             return FinishFormAppraisal(ctx, ability, ally, result);
         }
 

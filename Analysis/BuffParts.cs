@@ -101,7 +101,8 @@ namespace CompanionAI_Pathfinder.Analysis
         SavesAgainstAbility,
         ConditionImmunity,
         GrappleImmunity,
-        MovementDescriptorImmunity
+        MovementDescriptorImmunity,
+        EnergyDrainImmunity
     }
 
     public sealed class BuffPart
@@ -675,6 +676,9 @@ namespace CompanionAI_Pathfinder.Analysis
                         break;
                     case AddEnergyImmunity energyImmune2:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.EnergyResist, Owner = owner, EnergyType = energyImmune2.Type, EnergyImmunity = true, EnergyImmunityRespectsSuppression = true });
+                        break;
+                    case AddImmunityToEnergyDrain _:
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.EnergyDrainImmunity, Owner = owner, Fixed = 1 });
                         break;
                     // ★ v0.3.21 (verification audit): a weapon enchantment the buff keeps on the weapon in hand (Divine Weapon
                     // Bond, Arcane Pool, Sacred Weapon: BuffEnchantWornItem / BuffEnchantAnyWeapon) - the enchantment's parts.

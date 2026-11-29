@@ -8050,6 +8050,39 @@ Draft PR targeting development; unplayed, nothing merged.
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7c-f5fcd93-UMM-test.zip`, MVID
   `f87b3f22-69b8-42f2-ba51-87ddfb1c6058`, UMM 0.5.0 (unplayed; replaces unplayed `audit7b`; played `review2` preserved).
 
+## 240. v0.5.0 roadmap Batch 7D: ability-drain cliff, Restoration & Death Ward triage + Shifter form Pounce (29 November 2026, Antigravity)
+
+[Design note, verification and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/ROADMAP_7D_CHECKS.json).
+Branch `antigravity/roadmap-7d-drain-cliff-shifter-pounce`, stacked on PR #132 (`antigravity/roadmap-7c-sightless-archer`).
+Draft PR targeting development; unplayed, nothing merged.
+
+- **Changes (both modes):**
+  - Added pure `Tactics/DrainAndPounceRules.cs` (`CriticalStatScoreCliff = 4`, `IsCriticallyStatDrained`,
+    `StatRestorationValue`, `EnergyDrainRestoredCount`, `NegativeLevelRestorationValue`, `ShifterPounceCredit`).
+  - Extended `CombatMath.Drain.cs` with `IsCriticallyStatDrained` (inspecting enabled `ModifiableValueAttributeStat`
+    `Damage + Drain` against instant-death cliff `<= 4` or half+ lost) and `OnHitEnergyDrainHp` (reusing
+    `HasHitAfflictions`, `OnHitAffliction`, `WeaponAttackEstimate.LineHits`, and `ValueModel.EnergyDrainEquivalent`).
+  - Wired `TacticalContext.CriticallyStatDrained` in `BuildContext`, `LogDecision`, and `BadlyHurt` so stat-drained
+    units engage defensive caution and withdrawal at high HP just like `ValueModel.HalfDrained` for negative levels.
+  - Extended `AbilityProfile` to read `ContextActionHealStatDamage` and `ContextActionHealEnergyDrain` (with
+    `m_Guards`, `RestoresStatsOrLevels`, `HasDetectableEffect`, `HasTargetEffects`, `AnyTargetEffectApplies`) and added
+    `Tactics/TacticalEngine.Restoration.cs` (`RestorationRelief`, `ScoreStatDamageHeal`) wired into `ScoreAbility`
+    (with `verifiable` protection so healthy targets never trigger fallback casting).
+  - Added `BuffPartKind.EnergyDrainImmunity` in `Analysis/BuffParts.cs` for `AddImmunityToEnergyDrain` (moving
+    `DeathWard` / `DeathWardCast` out of `unread`) and priced it in `TypedProtectionPerRound` against energy-drain
+    casts (`OnlyEnergyDrain`) and on-hit energy-drain attackers (`OnHitEnergyDrainHp`, bounded to 8 active enemies, zero
+    credit when already immune or when no enemy drains).
+  - Added `ShifterFormProjection.GrantsPounce(BlueprintBuff, Polymorph)` (reading buff `AddMechanicsFeature(Pounce)`
+    and `Polymorph.Facts` with zero GUID hardcoding) and credited `ShifterPounceCredit` in `AppraiseShifterForm` for
+    melee multi-attack forms when the caster lacks Pounce.
+- **Checks** on `8eae1fe`: Release 0 warnings (`1,516,544` bytes); **1,257 unit** (0 warnings; +4 in
+  `Roadmap7dDrainAndPounceTests`) + **27/21/3 script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **41/41**, `abilities`
+  `4,808` errors `0`, `valued` **3,184 -> 3,185**, `GUESSED` **306 -> 305**, `DeathWard`/`DeathWardCast` cleanly model
+  `EnergyDrainImmunity`, Fusion matrix byte-identical, summon detail 11 expected upgrade rows); harnesses **98/14/10**;
+  `SigDump` **2,133** (`+7` verified `Assembly-CSharp.dll` members, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7d-8eae1fe-UMM-test.zip`, MVID
+  `3bccc0aa-f0e1-40f1-8463-4105b4fc0ca8`, UMM 0.5.0 (unplayed; replaces unplayed `audit7c`; played `review2` preserved).
+
 
 
 

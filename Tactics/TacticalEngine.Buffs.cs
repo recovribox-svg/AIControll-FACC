@@ -338,6 +338,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     case BuffPartKind.ConditionImmunity:
                     case BuffPartKind.GrappleImmunity:
                     case BuffPartKind.MovementDescriptorImmunity:
+                    case BuffPartKind.EnergyDrainImmunity:
                         if (amount > 0f) (protections ?? (protections = new List<(BuffPart, float)>())).Add((p, amount));
                         break;
                     case BuffPartKind.OnHitBuff:

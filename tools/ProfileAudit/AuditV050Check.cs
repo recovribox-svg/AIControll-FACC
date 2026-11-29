@@ -512,6 +512,52 @@ namespace ProfileAudit
                   !ClearSightStepRules.RequiresFiveFootOnlyGuard(false, true, true, true, true),
                   "ROADMAP-7C value: ClearSightStepRules caps at 8 local spots, activates only when in-range yet sight-blocked, and guards TB 5-ft full-attack steps");
 
+            // --- ROADMAP-7D: Ability-drain cliff, Restoration & Death Ward triage + Shifter form Pounce ---
+            var restBp = bpByGuid.TryGetValue("f2115ac1148256b4ba20788f7e966830", out var rBp) ? rBp as Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility : null;
+            var restLesserBp = bpByGuid.TryGetValue("e84fc922ccf952943b5240293669b171", out var rlBp) ? rlBp as Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility : null;
+            var restGreaterBp = bpByGuid.TryGetValue("fafd77c6bfa85c04ba31fdc1c962c914", out var rgBp) ? rgBp as Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility : null;
+            var deathWardBuff = bpByGuid.TryGetValue("b0253e57a75b621428c1b89de5a937d1", out var dwBp) ? dwBp as Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff : null;
+            var griffonBase = bpByGuid.TryGetValue("e76d475eb1f1470e9950a5fee99ddb40", out var g0Bp) ? g0Bp as Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff : null;
+            var griffon9 = bpByGuid.TryGetValue("3a7511f1b8a94b11bbb21245e150c0b6", out var g9Bp) ? g9Bp as Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff : null;
+            var griffon14 = bpByGuid.TryGetValue("821fa7f586ca44238a0894115824035c", out var g14Bp) ? g14Bp as Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff : null;
+            var tiger8 = bpByGuid.TryGetValue("defa946808514ab0a1023192fa13ede3", out var t8Bp) ? t8Bp as Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff : null;
+
+            var restProf = restBp != null ? AbilityProfile.Get(restBp) : null;
+            var restLesserProf = restLesserBp != null ? AbilityProfile.Get(restLesserBp) : null;
+            var restGreaterProf = restGreaterBp != null ? AbilityProfile.Get(restGreaterBp) : null;
+            var deathWardParts = deathWardBuff != null ? BuffPartsReader.Read(deathWardBuff) : null;
+
+            Check(restProf != null && restProf.StatDamageHeals.Count == 2 && restProf.EnergyDrainHeals.Count == 1 && restProf.RestoresStatsOrLevels &&
+                  restLesserProf != null && restLesserProf.StatDamageHeals.Count == 1 && restLesserProf.EnergyDrainHeals.Count == 0 && restLesserProf.RestoresStatsOrLevels &&
+                  restGreaterProf != null && restGreaterProf.StatDamageHeals.Count == 2 && restGreaterProf.EnergyDrainHeals.Count == 1 && restGreaterProf.RestoresStatsOrLevels &&
+                  deathWardParts != null && deathWardParts.Parts.Any(p => p.Kind == BuffPartKind.EnergyDrainImmunity) && !deathWardParts.Unread.Contains("AddImmunityToEnergyDrain") &&
+                  griffonBase != null && !ShifterFormProjection.GrantsPounce(griffonBase, griffonBase.GetComponent<Kingmaker.UnitLogic.Buffs.Polymorph>()) &&
+                  griffon9 != null && ShifterFormProjection.GrantsPounce(griffon9, griffon9.GetComponent<Kingmaker.UnitLogic.Buffs.Polymorph>()) &&
+                  griffon14 != null && ShifterFormProjection.GrantsPounce(griffon14, griffon14.GetComponent<Kingmaker.UnitLogic.Buffs.Polymorph>()) &&
+                  tiger8 != null && ShifterFormProjection.GrantsPounce(tiger8, tiger8.GetComponent<Kingmaker.UnitLogic.Buffs.Polymorph>()),
+                  "ROADMAP-7D fixtures: Restoration/Lesser/Greater stat & level heals parsed, DeathWardBuff models EnergyDrainImmunity without unread AddImmunityToEnergyDrain, and Shifter Pounce detects Griffon9/14 + Tiger8 (not base Griffon)");
+
+            Check(Calls(engine, "BuildContext", "IsCriticallyStatDrained") &&
+                  Members(engine, "BadlyHurt").Any(m => m.Name == "CriticallyStatDrained") &&
+                  Calls(engine, "ScoreAbility", "RestorationRelief") &&
+                  Calls(engine, "TypedProtectionPerRound", "OnHitEnergyDrainHp") &&
+                  Calls(engine, "TypedProtectionPerRound", "OnlyEnergyDrain") &&
+                  Calls(engine, "AppraiseShifterForm", "GrantsPounce") &&
+                  Calls(engine, "AppraiseShifterForm", "ShifterPounceCredit"),
+                  "ROADMAP-7D route: CriticallyStatDrained feeds BadlyHurt, RestorationRelief wired in ScoreAbility, EnergyDrainImmunity priced in TypedProtectionPerRound, and Shifter Pounce wired in AppraiseShifterForm");
+
+            Check(DrainAndPounceRules.IsCriticallyStatDrained(3, 5) &&
+                  !DrainAndPounceRules.IsCriticallyStatDrained(3, 0) &&
+                  !DrainAndPounceRules.IsCriticallyStatDrained(12, 2) &&
+                  DrainAndPounceRules.StatRestorationValue(3, 5, 2.5f, 100f) > DrainAndPounceRules.StatRestorationValue(12, 5, 2.5f, 100f) &&
+                  DrainAndPounceRules.EnergyDrainRestoredCount(3, 2, 1) == 3 &&
+                  DrainAndPounceRules.EnergyDrainRestoredCount(3, 0, 1) == 1 &&
+                  DrainAndPounceRules.NegativeLevelRestorationValue(6, 4, 4f, 100f) > DrainAndPounceRules.NegativeLevelRestorationValue(10, 1, 1f, 100f) &&
+                  DrainAndPounceRules.ShifterPounceCredit(60f, 4, true, false, false, 8f, 2f, 2) > 0f &&
+                  DrainAndPounceRules.ShifterPounceCredit(60f, 4, true, true, false, 8f, 2f, 2) == 0f &&
+                  DrainAndPounceRules.ShifterPounceCredit(60f, 4, true, false, true, 8f, 2f, 2) == 0f,
+                  "ROADMAP-7D value: stat-drain cliff, negative-level restoration triage, and melee Shifter Pounce credit monotonic and guarded");
+
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
             return lines;

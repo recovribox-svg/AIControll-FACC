@@ -132,5 +132,78 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             return 0f;
         }
+
+        private static readonly StatType[] DrainableAttributes =
+        {
+            StatType.Strength, StatType.Dexterity, StatType.Constitution,
+            StatType.Intelligence, StatType.Wisdom, StatType.Charisma
+        };
+
+        /// <summary>
+        /// ★ v0.5.0 roadmap (Batch 7D): true when any enabled attribute score has suffered ability damage/drain and
+        /// stands at the lethality cliff (&lt;= 4) or half+ lost (UnitState.MarkedForDeath kills at score &lt;= 0).
+        /// </summary>
+        internal static bool IsCriticallyStatDrained(UnitEntityData unit, out StatType worstStat, out int worstScore, out int worstLoss)
+        {
+            worstStat = StatType.Unknown;
+            worstScore = int.MaxValue;
+            worstLoss = 0;
+            if (unit?.Stats == null) return false;
+            bool critical = false;
+            try
+            {
+                for (int i = 0; i < DrainableAttributes.Length; i++)
+                {
+                    var statType = DrainableAttributes[i];
+                    var attr = unit.Stats.GetStat(statType) as ModifiableValueAttributeStat;
+                    if (attr == null || !attr.Enabled) continue;
+                    int loss = Math.Max(0, attr.Damage) + Math.Max(0, attr.Drain);
+                    if (loss <= 0) continue;
+                    int score = Math.Max(0, attr.ModifiedValue);
+                    if (DrainAndPounceRules.IsCriticallyStatDrained(score, loss) &&
+                        (!critical || score < worstScore))
+                    {
+                        critical = true;
+                        worstStat = statType;
+                        worstScore = score;
+                        worstLoss = loss;
+                    }
+                }
+            }
+            catch { }
+            return critical;
+        }
+
+        /// <summary>
+        /// ★ v0.5.0 roadmap (Batch 7D): expected per-round negative-level HP equivalent from <paramref name="attacker"/>'s
+        /// weapon hits on <paramref name="victim"/> (for Death Ward / EnergyDrainImmunity protection pricing).
+        /// Returns 0 when <paramref name="victim"/> is already immune to energy drain.
+        /// </summary>
+        internal static float OnHitEnergyDrainHp(UnitEntityData attacker, UnitEntityData victim)
+        {
+            if (attacker == null || victim == null || EnergyDrainImmune(victim) || !HasHitAfflictions(attacker)) return 0f;
+            try
+            {
+                var aff = OnHitAffliction(attacker, victim);
+                if (aff == null || !(aff.NegativeLevels > 0f)) return 0f;
+                var est = EstimateWeaponAttack(attacker, victim, full: true);
+                if (est == null) return 0f;
+                float hits = 0f;
+                if (est.LineHits != null && est.LineHits.Length > 0)
+                {
+                    for (int i = 0; i < est.LineHits.Length; i++) hits += est.LineHits[i];
+                }
+                else
+                {
+                    hits = est.FirstHitChance;
+                }
+                if (!(hits > 0f)) return 0f;
+                return ValueModel.EnergyDrainEquivalent(aff.NegativeLevels * hits, LevelsBeforeDrainDeath(victim), Math.Max(1f, victim.HPLeft));
+            }
+            catch
+            {
+                return 0f;
+            }
+        }
     }
 }
