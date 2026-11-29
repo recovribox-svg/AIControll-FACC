@@ -8,9 +8,32 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 6 (mod interop, mounted RT walk
+**Current handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7A (victim grapple concentration, Swallow Whole
+& grapple ally rescue TargetWorth, Bull Rush grapple release) implemented on `antigravity/roadmap-7a-victim-grapple-swallow`
+(stacked on PR #129; draft PR into development; not played, nothing merged).** Read
+[docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §237, and the
+[receipt](docs/competence/ROADMAP_7A_CHECKS.json).
+- **Changes (both modes):**
+  - Pure `Tactics/VictimGrappleRules.cs` (`GrappleConcentrationDc`, `GrappleConcentrationChance`, `RescueWeight`,
+    `HeldAllyRescueBonus`, `CapRescueBonus`, `BullRushReleaseStrength`) linked into `CompanionAI.Tests`.
+  - `CombatMath.CastingConcentrationChance` now multiplies native `ShifterGrabTargetBuff` grapple concentration
+    (`DC = 10 + initiator CMB + spell level`, all abilities) with difficult-casting spell checks.
+  - `CombatMath.TargetWorth` (not `ControlWorth`) adds `HeldAllyRescueBonus` for conscious party allies swallowed
+    (`UnitPartSwallowWhole.HandleUnitDeath -> SpitOut`) or grappled/pinned (`UnitPartGrappleInitiator`).
+  - `TacticalEngine.Martial.cs` `CombatManeuver.BullRush` values shoving a grappler holding a party ally in both TB and
+    RT (`UnitGrappleController.TickForInitiator` releases on `HasMoved`). `GrappleState.Describe` untouched.
+- **Checks** on `83912c9`: Release 0 warnings (`1,492,480` bytes); **1,244 unit** (0 warnings) + **27/21/3 script
+  tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **32/32**, `GRAPPLE` & `V0370-RELEASE-REVIEW` 0 failures, Fusion matrix
+  and summon detail byte-identical); harnesses **98/14/10**; `SigDump` **2,114** (`+1` added:
+  `UnitPartSwallowWhole::SwallowedUnits`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7a-83912c9-UMM-test.zip`, MVID
+  `0c0c416d-a9bc-4fed-b4b7-9c211ccbb261`, UMM 0.5.0 (unplayed; replaces unplayed `audit6`; played `review2` preserved).
+- **Next:** Roadmap Batch 7B (Death-Trigger Safety — live active-fact reader & incremental terminal-harm valuation
+  without unapproved movement policies).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 6 (mod interop, mounted RT walk
 validation, action-bar SAFE-01 follow-up) implemented on `antigravity/remediation-batch6-interop-mounted` (stacked on
-PR #128; draft PR into development; not played, nothing merged). Completes all 19 v0.5.0 audit findings.** Read
+PR #128; draft PR #129 into development; not played, nothing merged). Completes all 19 v0.5.0 audit findings.** Read
 [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §236, and the
 [receipt](docs/competence/AUDIT_V050_BATCH6_CHECKS.json).
 - **Changes (`MOD-02`, `SAFE-03`, and Claude's `ee31585` `SAFE-01` action-bar cast follow-up):**

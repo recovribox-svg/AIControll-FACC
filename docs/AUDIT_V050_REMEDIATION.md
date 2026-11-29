@@ -329,6 +329,28 @@ Written before implementation on `antigravity/roadmap-7a-victim-grapple-swallow`
 - **Per-decision cost:** Two `O(1)` part lookups (`Get<UnitPartGrappleTarget>()`, `Get<UnitPartSwallowWhole>()`, `Get<UnitPartGrappleInitiator>()`); **zero** extra rule queries or allocations when no unit is grappled or swallowed. When a caster is actively grappled, one `RuleCalculateCMB` per decision/ability (reusing existing `ManeuverValues` & `ParamsOf`).
 - **What it will NOT do:** Does not invent a non-existent Break Free command, does not add external-danger double-counting to CC removal (Roadmap #21 remains Not Doing), does not add new movement policies or alter `GrappleState.Describe`.
 
+### Roadmap Batch 7A — Victim Grapple & Swallow Whole (`antigravity/roadmap-7a-victim-grapple-swallow`, stacked on PR #129)
+
+- **Checked source commit:** `83912c9` (`83912c9d8a9c84cdcef53068039dc09abcc15e8b`, clean worktree).
+- **Verification ([receipt](competence/ROADMAP_7A_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,244 passed, 0 failed, 0 warnings** (+4 tests in `Roadmap7aVictimGrappleTests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,492,480` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **32 checks, 0 failures** (+3 `ROADMAP-7A` native/route/value checks), `GRAPPLE` & `V0370-RELEASE-REVIEW` **0 failures**; `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,114 external signatures** (`+1` added: `UnitPartSwallowWhole::SwallowedUnits`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7a-83912c9-UMM-test.zip`, MVID `0c0c416d-a9bc-4fed-b4b7-9c211ccbb261`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit6`; played `review2` preserved).
+
+#### Batch 7A In-Game Replay Checklist
+
+1. **Grappled caster concentration (`ShifterGrabTargetBuff`, TB & RT):**
+   - *Scenario:* Let a grappling monster (e.g., Grabber, Mimic, Giant Spider/Smilodon with Grab) grapple a party spellcaster.
+   - *Expected:* High-level spells facing near-impossible concentration DCs (`10 + enemy CMB + spell level`) drop sharply in value instead of burning slots at `100%` expected hit; spells with realistic concentration pass rates or light/one-handed attacks compete naturally.
+2. **Swallowed / pinned ally rescue focus (`UnitPartSwallowWhole` / `UnitPartGrappleInitiator`, TB & RT):**
+   - *Scenario:* Fight a swallowing monster (e.g., Giant Frog, Bulette, Purple Worm, Retriever) alongside another enemy; let it swallow or pin a companion.
+   - *Expected:* Party damage dealers switch focus onto the monster holding/swallowing the ally (including if it is stunned/disabled, since `SpitOut` runs only on death) rather than dispersing onto unencumbered enemies; companions with Bull Rush / Pushing Infusion prioritize shoving a grappler holding a teammate in both TB and RT.
+
+
 
 
 
