@@ -8,7 +8,28 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Claude): PRs #128–#133 (Batches 5 and 6, roadmap 7A–7D) reviewed and merged into
+**Current handover (29 November 2026, Claude): review3 playtest reviewed and fixed on development (`15d698e`). Not
+played.** Read [docs/REVIEW3_PLAYTEST.md](docs/REVIEW3_PLAYTEST.md), `docs/TACTICAL_AI.md` §241 and the
+[receipt](docs/competence/REVIEW3_PLAYTEST_CHECKS.json).
+- **Log:** review3 module `5569b276`, 8 fights (TB 1–3 and 8, RT 4–7), 592 commands each with an end row; no AI Control
+  exception. Seen working: Greater Restoration on drained Orvath, Death Ward, sideways sight steps.
+- **Fixes:**
+  1. Turn-based, author request: a player order for a character AI Control drives is not run.
+     - `TurnBasedPlayerOrderPatch` is a prefix on `UnitCommands.Run`; the game's simulated cursor clicks pass.
+     - The SAFE-01 yield-the-turn rule is removed. A player command already running is still waited for.
+     - Real time is unchanged.
+  2. Both modes, Batch 6 regression: every party toggle start was refused as "not linked to a summoner" (100 rows).
+     `SummonControl.AllowsIssue` gates ordinary summons only, as `CommandDispatcher.Run` does.
+- **Checks** on `15d698e`:
+  - Release 0 warnings; 1,258 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, `AUDIT-V050` 42/42. The new check fails on review3's code. Fusion matrix and summon detail
+    byte-identical.
+  - Harnesses 98/14/10; one external member added (`HarmonyPriority`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.zip`, MVID
+  `7326c355-7004-4d81-83d9-86775afffeae`, UMM 0.5.0. The played review3 package is kept.
+- **Next:** the author plays review4 (replay in the review page).
+
+**Earlier handover (29 November 2026, Claude): PRs #128–#133 (Batches 5 and 6, roadmap 7A–7D) reviewed and merged into
 development, plus one review fix.** The merged tree equals the checked stack head `145cf7a`; the fix is `e76f913`. Not played.
 - **Reviewed against the decompiled game:**
   - Mounted real-time walks use the mount's stopping distance, as `SaddledUnitController.TickDelegateRiderToMount` does.

@@ -1,5 +1,17 @@
 # Test builds
 
+## v0.5.0 review4: turn-based player orders ignored for AI-driven characters; party toggles start again (29 November 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.sha256)
+ · [Review and replay](../docs/REVIEW3_PLAYTEST.md) · [Checks](../docs/competence/REVIEW3_PLAYTEST_CHECKS.json).
+
+UMM **0.5.0**, checked source `15d698e`, startup module `7326c355-7004-4d81-83d9-86775afffeae`, **unplayed**. Review3 (below)
+plus two fixes from its playtest:
+- Turn-based (author request): a player's click or action-bar order for a character AI Control drives is ignored. The
+  turn is no longer yielded to the player. Real time is unchanged.
+- Both modes: party toggles (Inspired Rage, songs, Guarded Stance, Griffon Aspect, infusions) start again. Batch 6 had
+  refused them all as "not linked to a summoner".
+
 ## v0.5.0 review3: PRs #128–#133 merged (Batches 5, 6 and Roadmap 7A–7D) plus Claude's Restoration fix (29 November 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.5.0-dev-review3-e76f913-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-review3-e76f913-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-review3-e76f913-UMM-test.sha256)
@@ -7,8 +19,8 @@
 
 Built from development `e76f913`: the merged PR #133 head (`145cf7a`) plus one review fix. Restoration-type spells now
 heal drain or damage as the game does (never both from one action) and are valued on the stat the game picks
-(`ContextActionHealStatDamage`). Startup module `5569b276-dd11-441d-84e7-18459af36c4c`, **unplayed**; it replaces the
-unplayed `audit7d`. The rest of this section describes the merged batches.
+(`ContextActionHealStatDamage`). Startup module `5569b276-dd11-441d-84e7-18459af36c4c`, **played** (8 fights, reviewed in
+[REVIEW3_PLAYTEST.md](../docs/REVIEW3_PLAYTEST.md)); it replaced the unplayed `audit7d`. The rest of this section describes the merged batches.
 
 UMM **0.5.0**. Cumulative
 Batches 1–6 (all 19 v0.5.0 audit findings) plus Roadmap Batches 7A–7D (replaces unplayed `audit7c`; played `review2` is

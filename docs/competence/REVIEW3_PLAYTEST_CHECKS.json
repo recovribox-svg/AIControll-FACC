@@ -1,0 +1,43 @@
+{
+  "review": "v0.5.0 review3 playtest (author request: TB player orders ignored for AI-driven characters) + Batch 6 toggle regression",
+  "date": "2026-11-29",
+  "reviewer": "Claude",
+  "inputs": {
+    "played_build": "review3 e76f913",
+    "played_module": "5569b276-dd11-441d-84e7-18459af36c4c",
+    "Log.txt_sha256": "50a1ada4453dd7b22a41c1a0355b8bdfd6925b0897eb9ed638578dbba0e88fb8",
+    "combatLog.txt_sha256": "1ef96c2f69a40f03e8cf3cc2414bcabdae0537c5eb5bcc33c392bb28b68b5411",
+    "fights": 8,
+    "turn_based_fights": [
+      1,
+      2,
+      3,
+      8
+    ],
+    "real_time_fights": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "commands_issued": 592,
+    "commands_ended": 592,
+    "ai_control_exceptions": 0,
+    "toggle_refusals_not_linked_to_summoner": 100
+  },
+  "checked_source": "15d698e",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1258 passed",
+    "script_tests": "27/21/3 passed",
+    "profileaudit": "exit 0; AUDIT-V050 42/42 (new: MOD-02 review3); the only other changed lines are the SAFE-01/SAFE-02 descriptions; Fusion matrix and summon detail byte-identical to e76f913",
+    "native_harnesses": "98/14/10",
+    "sigdump": "2134 (+1 HarmonyPriority ctor, 0 removed)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.zip",
+    "mvid": "7326c355-7004-4d81-83d9-86775afffeae",
+    "zip_sha256": "a6ae5bab87bac0e89fb524c051a003b21fff13754dffc6d208115405ebebf312",
+    "gameplay": "unplayed"
+  }
+}

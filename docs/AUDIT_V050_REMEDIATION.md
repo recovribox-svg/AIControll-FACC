@@ -126,6 +126,7 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
    - *Regression:* Weapon-set switch or Mobility toggle referencing the dominated ally, or missing `[Faction] ... back`.
 3. **Manual player orders (`SAFE-01`, Author Decision #1, TB & RT):**
    - *Scenario (TB):* During an AI-controlled companion's turn, manually click a Move or Attack/Spell while actions remain. Verify AI prints `[TBController] <name>: player command acted (...) - yielding rest of turn to player`, does **not** spend remaining actions and does **not** auto-end the turn (`ForceToEnd`), then resumes control automatically on the next round.
+     *Superseded 29 November 2026 (review3, author request): turn-based, a player order for an AI-driven character is now ignored; see [REVIEW3_PLAYTEST.md](REVIEW3_PLAYTEST.md).*
    - *Scenario (RT):* Manually order a companion to walk through a crowded doorway or cast a spell during combat. Verify AI does not cancel it as stuck or replan over it, and resumes one `RealTimeDecisionInterval` after it finishes.
    - *Regression:* Turn auto-ended while player still has actions, or manual RT walk interrupted by `[RT] ... Stuck command` / `dropping the commands that have not started`.
 4. **Turn completion & mount safety (`SAFE-02`, TB):**
@@ -306,6 +307,7 @@ Written before implementation on `antigravity/remediation-batch6-interop-mounted
 2. **Manual action-bar spells, abilities & quick-slot items (`SAFE-01` follow-up, TB & RT):**
    - *Scenario (TB):* During a companion's turn, click a self-targeted buff/potion on the action bar OR cast a targeted spell via the action bar.
    - *Expected log:* `[TBController] <name>: player command acted (...) - yielding rest of turn to player`, remaining actions are left to the player, and turn is never force-ended; in RT, AI stands aside during the cast and resumes one `RealTimeDecisionInterval` after it ends.
+     *Superseded 29 November 2026 (review3, author request): turn-based, a player order for an AI-driven character is now ignored; see [REVIEW3_PLAYTEST.md](REVIEW3_PLAYTEST.md).*
 3. **Mod interop & toggle locks (`MOD-02`, TB & RT):**
    - *Scenario:* Confirm all 8 isolated optional patches log clean installation at startup (`PlayerToggle*`, `PlayerClickWithAbilityPatch`, `PlayerCast*SlotPatch`, `PetItemsPatch`, `TrapAvoidancePatch`). With DarkCodex/CodexLib or updated TTT-Core/Tome/Psionics installed, confirm manual-locked toggles are never flipped and any MVID mismatch prints a single `[Interop]` notice per session.
 

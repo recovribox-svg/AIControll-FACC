@@ -1,0 +1,27 @@
+{
+  "build_label": "v0.5.0-dev-review4",
+  "kind": "development-test",
+  "version": "0.5.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "15d698e",
+  "source_commit_full": "15d698ec35c736f25792f91947d3c1f4dd9a1f90",
+  "base_commit": "b8b8068",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "7326c355-7004-4d81-83d9-86775afffeae",
+    "sha256": "32364b30bbb0ce46f9decaf36291f2a15b5ef763b9145f69023e11bf340f3e93",
+    "size": 1516544
+  },
+  "archive": "AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.zip",
+  "zip_sha256": "a6ae5bab87bac0e89fb524c051a003b21fff13754dffc6d208115405ebebf312",
+  "zip_size": 619731,
+  "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+  "checks_receipt": "docs/competence/REVIEW3_PLAYTEST_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "replaces": "none (review3 e76f913 is played and kept)"
+}

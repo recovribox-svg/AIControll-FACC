@@ -8091,3 +8091,15 @@ Draft PR targeting development; unplayed, nothing merged.
 
 
 
+
+## 241. v0.5.0 review3 playtest: turn-based player orders ignored for AI-driven characters, party toggles restored (29 November 2026, Claude)
+
+Read [docs/REVIEW3_PLAYTEST.md](REVIEW3_PLAYTEST.md) and the [receipt](competence/REVIEW3_PLAYTEST_CHECKS.json).
+
+- **Author request (turn-based):** a player order for a character AI Control drives is not run.
+  - `GameInterface/PlayerOrderPatch.cs`: `TurnBasedPlayerOrderPatch`, a prefix on `UnitCommands.Run`.
+  - `PlayerOrderRules.IgnoreInTurnBased` and `CustomBrainPatch.DrivesInTurnBased` decide.
+  - The game's simulated clicks pass, and real time keeps the SAFE-01 rule.
+  - The yield-the-rest-of-the-turn rule is removed. A player command that was already running is still waited for.
+- **Both modes (Batch 6 regression):** the toggle, infusion and Shifter's Fury routes called the summon-control
+  authority for every unit and refused every party toggle. `SummonControl.AllowsIssue` gates ordinary summons only.
