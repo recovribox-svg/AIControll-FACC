@@ -81,7 +81,8 @@
     "status": "fixed",
     "verdict": "corrected",
     "batch": 3,
-    "source_commit": "b8f1f98"
+    "source_commit": "b8f1f98",
+    "pr": 126
   },
   {
     "id": "LOGIC-04",
@@ -97,7 +98,8 @@
     "status": "fixed",
     "verdict": "corrected",
     "batch": 3,
-    "source_commit": "b8f1f98"
+    "source_commit": "b8f1f98",
+    "pr": 126
   },
   {
     "id": "SUM-01",
@@ -113,7 +115,8 @@
     "status": "fixed",
     "verdict": "corrected",
     "batch": 3,
-    "source_commit": "b8f1f98"
+    "source_commit": "b8f1f98",
+    "pr": 126
   },
   {
     "id": "SAFE-01",
