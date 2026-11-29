@@ -373,6 +373,28 @@ Written before implementation on `antigravity/roadmap-7b-death-triggers` (stacke
 - **Per-decision cost:** One `O(facts)` blueprint-cache lookup per evaluated living enemy, returning a static empty array on 99%+ of facts. Zero AoE/damage quotes when no enemy carries an active `DeathActions` fact; when present, one quote per `(enemy, decision)` reused across all candidates.
 - **What it will NOT do:** No new separation/escape/retreat/corpse-hazard movement policy, no command cancellation or commitment rewrite, no world scan, no rule rolls or resource spending, no cross-fight entity retention, and no claiming a damage-only quote is complete when dispel or unknown actions are present.
 
+### Roadmap Batch 7B — Death-Trigger Safety (`antigravity/roadmap-7b-death-triggers`, stacked on PR #130)
+
+- **Checked source commit:** `bd99830` (`bd9983089c5522fe727156bdd24a714d5d783b85`, clean worktree).
+- **Verification ([receipt](competence/ROADMAP_7B_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,250 passed, 0 failed, 0 warnings** (+6 tests in `Roadmap7bDeathTriggerTests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,507,840` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **36 checks, 0 failures** (+4 `ROADMAP-7B` checks: native IL on `DeathActions`/`ContextActionCastSpell`, real Risen Follower `Electro`/`Slashing`/`Dispel` + `ArchpriestBoss_ZombieStandardVar3` fixtures, compiled routes, and pure progress policy); `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,126 external signatures** (`+12` verified `Assembly-CSharp.dll` members, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.zip`, MVID `99e1eed5-b996-4b87-8b17-a9ede5b862a2`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit7a`; played `review2` preserved).
+
+#### Batch 7B In-Game Replay Checklist
+
+1. **Risen Follower at range vs with melee ally inside 10 ft (TB & RT):**
+   - *Scenario:* Spawn a Risen Follower (`ArchpriestBoss_ZombieStandardVar3` or Electro/Slashing/Dispel variants) alongside a normal enemy.
+   - *Expected log:* When no ally is inside 10 ft, ranged attacks finish the Risen Follower at full value (`0` penalty). When melee allies stand inside 10 ft, lethal attacks log `[DeathTrigger] ... avoided ... in favor of ...` and party members prefer another target, heal, or protection buff (`Protection from Energy`) over detonating the bomb on hurt teammates; nonlethal chip (`kill == 0`) stays unpenalized.
+2. **Damage-immune ally & last explosive enemy progress guarantee (TB & RT):**
+   - *Scenario:* Test with a companion carrying *Protection from Energy (Electricity)* (or immunity) beside an Electro Risen Follower, and test finishing the encounter when ONLY one or two Risen Followers remain next to the party with no heals/buffs left.
+   - *Expected log:* Immune ally incurs `0` blast harm; when no safer useful action remains, `[DeathTrigger] ... no safer action left; proceeding with least-harmful finish ...` finishes the fight cleanly (picking single-blast over double-blast first) with zero `Wait` deadlocks.
+
+
 
 
 

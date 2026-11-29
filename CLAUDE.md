@@ -8,9 +8,37 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7A (victim grapple concentration, Swallow Whole
+**Current handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7B (Death-Trigger Safety — live active-fact
+reader, incremental terminal-harm valuation & unavoidable-harm progress fallback; zero new movement policy) implemented
+on `antigravity/roadmap-7b-death-triggers` (stacked on PR #130; draft PR into development; not played, nothing merged).**
+Read [docs/DEATH_TRIGGER_SAFETY_PROPOSAL.md](docs/DEATH_TRIGGER_SAFETY_PROPOSAL.md),
+[docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §238, and the
+[receipt](docs/competence/ROADMAP_7B_CHECKS.json).
+- **Changes (both modes):**
+  - Pure `Tactics/DeathTriggerRules.cs` linked into `CompanionAI.Tests` (`ShouldTrigger`, `AffectsPartyAlly`,
+    `CombineStatus`, `AllyBlastHarm`, `DispelBlastRisk`, `IncrementalKillRisk`, `ApplyTerminalHarm`,
+    `SelectProgressFallback`).
+  - `Tactics/TacticalEngine.DeathTriggers.cs`: blueprint-only metadata cache (`BlueprintDeathCache`, zero entity
+    retention) + decision-local lazy quotes (`ConditionalWeakTable<TacticalContext, DeathTriggerDecision>` +
+    stack-scoped `DeathTriggerScope`) inspecting live active facts (`enemy.Facts.List`, never static `BlueprintUnit`
+    grants), reusing `AbilityProfile`, `ParamsOf`, `EstimateAbilityDamage`, `EffectChance`, and `DispelTakes`.
+    Explicitly flags dispel/non-damage payloads as `DamageAndNonDamage` and unread actions as `Unknown`.
+  - Signed incremental terminal harm wired into `DamageValue`, `CoupDeGraceValue`, and `KillApplies` (nonlethal chip
+    unpenalized; multi-hit/multi-packet attacks count one blast; marginal attribution over in-flight ally lethal
+    attacks); `DeathTriggerProgressFallback` runs ONLY when `chosen == null` so combat never deadlocks in `Wait`;
+    bounded once-per-fight `[DeathTrigger]` diagnostics.
+- **Checks** on `bd99830`: Release 0 warnings (`1,507,840` bytes); **1,250 unit** (0 warnings) + **27/21/3 script
+  tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **36/36**, real Risen Follower `Electro`/`Slashing`/`Dispel`/`Var3`
+  fixtures verified, Fusion matrix and summon detail byte-identical); harnesses **98/14/10**; `SigDump` **2,126**
+  (`+12` verified `Assembly-CSharp.dll` members, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.zip`, MVID
+  `99e1eed5-b996-4b87-8b17-a9ede5b862a2`, UMM 0.5.0 (unplayed; replaces unplayed `audit7a`; played `review2` preserved).
+- **Next:** Roadmap Batch 7C (Sightless-Archer Local Clear-Sight Step) & Batch 7D (Ability-Drain Cliff / Restoration &
+  Death Ward Triage + Shifter Form Pounce Credit).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7A (victim grapple concentration, Swallow Whole
 & grapple ally rescue TargetWorth, Bull Rush grapple release) implemented on `antigravity/roadmap-7a-victim-grapple-swallow`
-(stacked on PR #129; draft PR into development; not played, nothing merged).** Read
+(stacked on PR #129; draft PR #130 into development; not played, nothing merged).** Read
 [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §237, and the
 [receipt](docs/competence/ROADMAP_7A_CHECKS.json).
 - **Changes (both modes):**

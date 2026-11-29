@@ -1,0 +1,66 @@
+{
+  "task": "v0.5.0 roadmap Batch 7B: Death-Trigger Safety (live active-fact reader, incremental terminal-harm valuation, and unavoidable-harm encounter-progress fallback)",
+  "date": "2026-11-29",
+  "author": "Antigravity",
+  "branch": "antigravity/roadmap-7b-death-triggers",
+  "base": "PR #130 (antigravity/roadmap-7a-victim-grapple-swallow, checked source 83912c9) on ee31585 (claude/dreamy-pasteur-b9h3rn)",
+  "source_commit": "bd99830",
+  "source_commit_full": "bd9983089c5522fe727156bdd24a714d5d783b85",
+  "worktree_dirty_at_build": false,
+  "changes": [
+    "Added pure Tactics/DeathTriggerRules.cs (linked into CompanionAI.Tests): TriggerKind (OnUnitDeath / OnUnitLifeStateDeathOnly / OnUnitLifeStateWithUnconscious), PayloadStatus (None / DamageOnly / DamageAndNonDamage / Unknown), BlastRecipientSide, ShouldTrigger (exact native DeathActions gates), AffectsPartyAlly (distinguishing enemy death bombs from party-cast debuffs via resolved source caster), AllyBlastHarm (conscious + downed + summon weights + combined drop risk), DispelBlastRisk, IncrementalKillRisk (marginal attribution over in-flight ally lethal attacks), ApplyTerminalHarm (signed), and SelectProgressFallback (unavoidable-harm last-enemy progress guarantee).",
+    "Added Tactics/TacticalEngine.DeathTriggers.cs: blueprint-only metadata cache (BlueprintDeathCache, zero entity retention), decision-local lazy enemy quotes (ConditionalWeakTable<TacticalContext, DeathTriggerDecision> + stack-scoped s_DeathCtx cleared on Decide exit and ClearCombatCaches) reading live active facts (enemy.Facts.List where fact.Active && !fact.IsDisposed && fact is IFactContextOwner).",
+    "Reuses AbilityProfile.Get, CombatMath.ParamsOf, CombatMath.EstimateAbilityDamage, CombatMath.EffectChance, and TacticalEngine.DispelTakes with zero rule rolls, zero RunAction calls, zero resource spending, and zero new movement policies. Accumulates per-ally damage across multiple active death triggers on one enemy before pricing drop risk; explicitly marks dispel/non-damage payloads as DamageAndNonDamage (incomplete) and unread actions as Unknown.",
+    "Wired signed incremental terminal harm into TacticalEngine.DamageValue, CoupDeGraceValue, and KillApplies, preserving nonlethal chip (kill == 0 -> 0 penalty), single-blast attribution on multi-hit/multi-packet attacks, and honest mixed-target AoE sums.",
+    "Wired DeathTriggerProgressFallback (invoked ONLY when Decide has no safer useful action, selecting the lowest-harm affordable suppressed attack through PreflightMainCandidates) and once-per-fight bounded [DeathTrigger] diagnostics."
+  ],
+  "toolchain": {
+    "dotnet_sdk": "10.0.115",
+    "msbuild": "18.0.37+8e0f8ed23",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "os": "Ubuntu 24.04 (linux-x64)",
+    "python": "3.12",
+    "components_sha256": {
+      "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6b441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+      "MSBuild.dll": "c52d827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b9c7482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "reproduction_limit": "Compiler, source path, debug metadata and UnityModManager reference bytes affect DLL identity. No cross-environment byte-identity claim. The checked DLL is frozen across later documentation/receipt commits."
+  },
+  "checks": {
+    "build_command": "dotnet build CompanionAI_Pathfinder.csproj -c Release -p:ManagedPath=<private Managed dir> -p:UmmPath=<private UMM dir>",
+    "release_build": "0 warnings, 0 errors (real game assemblies; 1,507,840 bytes)",
+    "unit_tests": "1250 passed, 0 failed, 0 warnings (+6 tests in Roadmap7bDeathTriggerTests)",
+    "script_tests": "27/21/3 OK",
+    "profile_audit": "exit 0; AUDIT-V050 36 checks, 0 failures (+4 ROADMAP-7B native IL, Risen Follower Electro/Slashing/Dispel + Var3 fixtures, compiled route, and value checks); every unrelated report row unchanged",
+    "fusion_matrix": "byte-identical vs Batch 7A and 8dc390c (0 diff lines)",
+    "summon_kit_detail": "byte-identical vs Batch 7A and 8dc390c (0 diff lines)",
+    "native_harnesses": "ToggleCosts.Native 98/98, TomeBurn.Native 14/14, ToyBoxSpend.Native 10/10 (0 failures; TomeBurn re-run on the exact frozen DLL cleared a transient offline GC/JIT BUFF-CONTEXT flake)",
+    "external_signatures": "2,126 total vs 2,114 in Batch 7A (+12 verified Assembly-CSharp.dll DeathActions/ContextActionCastSpell/AbilityData/EntityFact/UnitAttack/UnitState members; 0 removed)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.zip",
+    "version": "0.5.0",
+    "mvid": "99e1eed5-b996-4b87-8b17-a9ede5b862a2",
+    "dll_sha256": "ff127aca7be59588c7da1b588f47b6020b2de4c0ef253c385e58039346a28915",
+    "dll_size": 1507840,
+    "zip_sha256": "584965ec523d19e430b6b4d903146a9fef8565fe8c28e82e2289a2e9f03e8858",
+    "zip_size": 613430,
+    "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+    "replaces": "v0.5.0 audit7a (83912c9, unplayed)"
+  },
+  "not_done": "In-game TB/RT replay against Risen Followers (at range, with melee inside 10 ft, double-blast Var3, damage-immune ally, and last explosive enemy finishing without Wait stalls) is unplayed."
+}

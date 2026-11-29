@@ -1,0 +1,27 @@
+{
+  "build_label": "audit7b",
+  "kind": "development-test",
+  "version": "0.5.0",
+  "source_branch": "antigravity/roadmap-7b-death-triggers",
+  "source_commit": "bd99830",
+  "source_commit_full": "bd9983089c5522fe727156bdd24a714d5d783b85",
+  "base_commit": "PR #130 (antigravity/roadmap-7a-victim-grapple-swallow, checked source 83912c9) on ee31585 (claude/dreamy-pasteur-b9h3rn)",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "99e1eed5-b996-4b87-8b17-a9ede5b862a2",
+    "sha256": "ff127aca7be59588c7da1b588f47b6020b2de4c0ef253c385e58039346a28915",
+    "size": 1507840
+  },
+  "archive": "AI-Control-FACC-v0.5.0-dev-audit7b-bd99830-UMM-test.zip",
+  "zip_sha256": "584965ec523d19e430b6b4d903146a9fef8565fe8c28e82e2289a2e9f03e8858",
+  "zip_size": 613430,
+  "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+  "checks_receipt": "docs/competence/ROADMAP_7B_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "replaces": "v0.5.0 audit7a (83912c9, unplayed)"
+}
