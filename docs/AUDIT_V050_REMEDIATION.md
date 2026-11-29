@@ -282,6 +282,34 @@ Written before implementation on `antigravity/remediation-batch6-interop-mounted
 - **Evidence (decompiled `Assembly-CSharp.dll`):** Ground moves (`ClickGroundHandler`) and enemy clicks (`ClickUnitHandler`) set `CreatedByPlayer = true`, but `ClickWithSelectedAbilityHandler.CreateCommand` (targeted spells/abilities/items) and `MechanicActionBarSlot{Spell,Ability,Item}.OnClick` (self-targeted casts) run `UnitCommands.Run(UnitUseAbility.CreateCastCommand(...))` without setting `CreatedByPlayer`.
 - **Implementation:** `CommandTrace` implements `IUnitRunCommandHandler` and stores player-clicked commands in a read-only `ConditionalWeakTable<UnitCommand, object>` (never mutating native `UnitCommand.CreatedByPlayer`), fed by isolated optional patches in `GameInterface/PlayerOrderPatch.cs` (`ClickWithSelectedAbilityHandler.CreateCommand` postfix + `MechanicActionBarSlot{Spell,Ability,Item}.OnClick` prefix/finalizer scope). `CommandDispatcher.IsPlayerCommand` checks `CreatedByPlayer || RiderCommand.CreatedByPlayer || CommandTrace.IsPlayerClickCommand(command)`.
 
+### Batch 6 — Mod Interop, Mounted RT Walks & Action-Bar Manual Orders (`antigravity/remediation-batch6-interop-mounted`, stacked on PR #128)
+
+- **Findings addressed:** `MOD-02` (corrected), `SAFE-03` (corrected; completes Batch 1), plus `SAFE-01` action-bar cast follow-up from Claude's `ee31585` handover.
+- **New pure rule modules (linked into `CompanionAI.Tests`):**
+  - `Tactics/ToggleLockRules.cs` (`NoManualOn`, `NoManualOff`, `NoManualAny`, `CanSwitchOn`, `CanSwitchOff`, `CanSwitch`, `FitsGroupWeight` in `Int64`).
+  - `Tactics/MountedWalkRules.cs` (`EffectiveApproachRadius` matching `SaddledUnitController.TickDelegateRiderToMount`).
+- **Checked source commit:** `b5f5d25` (`b5f5d257f2519148c6ca6eb8629831344fedfe23`, clean worktree).
+- **Verification ([receipt](competence/AUDIT_V050_BATCH6_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,240 passed, 0 failed, 0 warnings** (+3 tests in `AuditV050Batch6Tests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,490,432` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **29 checks, 0 failures** (+3 new checks), `COVERAGE8-REVIEW` & `AREA-EXIT` **0 failures**; `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,113 external signatures** (`+2` added: `HarmonyFinalizer::.ctor()`, `UnitAttack::get_HasRangedAttack()`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.zip`, MVID `1e8cd778-a5d9-4ed9-99bf-9c0450877690`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit5`; played `review2` preserved).
+
+#### Batch 6 In-Game Replay Checklist
+
+1. **Mounted real-time walks near Grease / Web / Blade Barrier (`SAFE-03`, RT):**
+   - *Scenario:* In Real-Time mode, place a mounted companion (e.g., Seelah on horse, or a rider with a glaive/fauchard reach weapon) across a harmful AoE (*Grease*, *Stinking Cloud*, *Blade Barrier*) from an enemy; also test when the rider has *Feather Step* / *Wings* but the mount does not.
+   - *Expected log:* Mounted walks through harmful areas affecting either the rider or the mount are refused (`the path walks into ...` / `... (mount)`) and the rider detours or picks another option instead of riding straight through the hazard; TB mounted movement (`MountPathHandler`) continues normally.
+2. **Manual action-bar spells, abilities & quick-slot items (`SAFE-01` follow-up, TB & RT):**
+   - *Scenario (TB):* During a companion's turn, click a self-targeted buff/potion on the action bar OR cast a targeted spell via the action bar.
+   - *Expected log:* `[TBController] <name>: player command acted (...) - yielding rest of turn to player`, remaining actions are left to the player, and turn is never force-ended; in RT, AI stands aside during the cast and resumes one `RealTimeDecisionInterval` after it ends.
+3. **Mod interop & toggle locks (`MOD-02`, TB & RT):**
+   - *Scenario:* Confirm all 8 isolated optional patches log clean installation at startup (`PlayerToggle*`, `PlayerClickWithAbilityPatch`, `PlayerCast*SlotPatch`, `PetItemsPatch`, `TrapAvoidancePatch`). With DarkCodex/CodexLib or updated TTT-Core/Tome/Psionics installed, confirm manual-locked toggles are never flipped and any MVID mismatch prints a single `[Interop]` notice per session.
+
+
 
 
 

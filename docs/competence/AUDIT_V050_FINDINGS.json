@@ -163,11 +163,10 @@
     "fix": "Evaluate RealTimeWalkRefused using unit.GetSaddledUnit() ?? unit instead of skipping RiderPart != null, replace unit.HPLeft <= 0 with !unit.Descriptor.State.IsConscious, and guard PreBuffController.Tick with RealTimeController.QuiverModeBlock().",
     "effort": "S",
     "verification": "ProfileAudit check on RealTimeWalkRefused/ProcessPendingUnitsQueue plus mounted RT Grease/Blade Barrier playtest.",
-    "status": "corrected",
+    "status": "fixed",
     "verdict": "corrected",
-    "batch": "1 (partial), 6",
-    "source_commit": "ed29c2d",
-    "pr": 124
+    "batch": "1, 6",
+    "source_commit": "b5f5d25"
   },
   {
     "id": "MOD-01",
@@ -196,7 +195,11 @@
     "summary": "CodexLib (DarkCodex) encodes WeightInGroup 788704819..788704821 (NoManualOn/Off/Any) on action-bar clicks, which AI Control bypasses via direct toggle.IsOn writes (and risks int overflow summing WeightInGroup); ExecuteToggle skips SummonControl.ShouldDriveForIssue; single-version MVID pins break on harmless mod rebuilds; and victim grapple/swallow-whole Break Free is not yet modeled.",
     "fix": "Honor WeightInGroup 788704819..788704821 in toggle start/stop rules and sum weights in Int64; check SummonControl.ShouldDriveForIssue in ExecuteToggle; adopt structural IL/field hashes alongside MVIDs; schedule VictimGrappleRules in Phase 2.",
     "effort": "M",
-    "verification": "ToggleCosts.Native / CompanionAI.Tests cases for CodexLib sentinel weights plus ProfileAudit check on ExecuteToggle."
+    "verification": "ToggleCosts.Native / CompanionAI.Tests cases for CodexLib sentinel weights plus ProfileAudit check on ExecuteToggle.",
+    "status": "fixed",
+    "verdict": "corrected",
+    "batch": 6,
+    "source_commit": "b5f5d25"
   },
   {
     "id": "HYG-01",
@@ -225,7 +228,10 @@
     "summary": "TacticalEngine.cs concentrates 6,610 lines (1,301-line ScoreAbility), 28/31 methods in GameAPI.cs and helpers in CustomBrainPatch/TrapAvoidancePatch are dead, ExpectedCount raises live ICalculateSummonUnitsCount EventBus during scoring, and five runtime state rules remain coupled to Kingmaker types.",
     "fix": "Delete dead GameAPI/helper methods, cache ExpectedCount per decision, split TacticalEngine.cs into Scoring/Evaluate/Movement/Execute partials, and extract CommandOutcomeRules, PathBudgetRules, MovementBudgetRules, ConsumablePolicy, and TurnWaitRules for unit testing.",
     "effort": "M",
-    "verification": "SigDump verification, 0-warning Release build, and new unit tests in CompanionAI.Tests."
+    "verification": "SigDump verification, 0-warning Release build, and new unit tests in CompanionAI.Tests.",
+    "status": "deferred",
+    "verdict": "confirmed",
+    "batch": "1-6 (partial: 28 dead GameAPI methods pruned in Batch 4 + 8 pure rule modules extracted; TacticalEngine.cs partial split deferred until behaviour fixes settle)"
   },
   {
     "id": "LEG-01",
