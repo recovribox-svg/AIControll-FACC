@@ -347,7 +347,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // end left Seelah, Albedo and Camellia next to their target with the attack force-finished unstarted.
                 // ★ S2: a walk to a free side of a crowded target is held to its spot the same way - a path that cannot get
                 // to that cell ends on another, and the action priced from the spot would not follow.
-                if (!(command is UnitMoveTo) || oneMoveWalk)
+                if (!(command is UnitMoveTo) || oneMoveWalk || fiveFootOnly)
                 {
                     var end = PathEndVerdict(unit, command, out float shortBy, out var witness);
                     if (end != Tactics.SpotRules.PathEnd.InReach)

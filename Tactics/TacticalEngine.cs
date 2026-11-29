@@ -2836,6 +2836,77 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v0.5.0 roadmap (Batch 7C): bounded (&lt;= 7 lateral angles, 8 total spots including StepGivesReach) local
+        /// clear-sight sidestep when the unit is already within weapon reach of <paramref name="enemy"/> yet blocked
+        /// by cover (!inReach). Uses native IsUnitCloseEnough(needLos: true), body clearance, TB cell occupancy,
+        /// navmesh walkability, and harmful-area avoidance.
+        /// </summary>
+        private static Vector3? FindLocalSightStep(TacticalContext ctx, UnitEntityData enemy, float reach, float stepRadius)
+        {
+            var unit = ctx.Unit;
+            try
+            {
+                Vector3 dir = enemy.Position - unit.Position;
+                dir.y = 0f;
+                if (dir.sqrMagnitude < 1e-4f) return null;
+                dir.Normalize();
+
+                Vector3 eye = unit.EyePosition - unit.Position;
+                float body = unit.Corpulence;
+                bool realTime = CombatMemory.IsRealTime;
+                Vector3? best = null;
+                float bestCost = float.MaxValue;
+                float bestDist = float.MaxValue;
+
+                var angles = ClearSightStepRules.LateralAnglesDeg;
+                for (int i = 0; i < angles.Length; i++)
+                {
+                    ClearSightStepRules.ComputeStepOffset(dir.x, dir.z, angles[i], stepRadius, out float dx, out float dz);
+                    var spot = new Vector3(unit.Position.x + dx, unit.Position.y, unit.Position.z + dz);
+                    if (!UnitCommand.IsUnitCloseEnough(enemy.Position, spot, spot + eye, reach, true, 0f)) continue;
+                    if (!realTime && !CellFreeAt(spot)) continue;
+                    if (BodyBlocksSpot(ctx, unit, body, spot)) continue;
+                    if (AoeDangerAnalyzer.EnteringDanger(unit, unit.Position, spot, out _) > 0f) continue;
+                    if (!AoeDangerAnalyzer.IsPositionValid(unit.Position, spot)) continue;
+
+                    float riskCost = realTime ? (MoveRisk(ctx, spot)?.Cost ?? 0f) : 0f;
+                    float enemyDist = Vector3.Distance(spot, enemy.Position);
+                    if (riskCost < bestCost - 0.1f || (Math.Abs(riskCost - bestCost) <= 0.1f && enemyDist < bestDist))
+                    {
+                        bestCost = riskCost;
+                        bestDist = enemyDist;
+                        best = spot;
+                    }
+                }
+                return best;
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[Tactics] local sight step {unit.CharacterName}->{enemy.CharacterName}: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static bool BodyBlocksSpot(TacticalContext ctx, UnitEntityData self, float bodyRadius, Vector3 spot)
+        {
+            for (int i = 0; i < ctx.Allies.Count; i++)
+            {
+                var u = ctx.Allies[i];
+                if (u == null || u == self) continue;
+                if (Math.Abs(u.Position.y - spot.y) > SpotRules.SameFloor) continue;
+                if (SpotRules.Takes(u.Position.x, u.Position.z, u.Corpulence, spot.x, spot.z, bodyRadius)) return true;
+            }
+            for (int i = 0; i < ctx.Enemies.Count; i++)
+            {
+                var u = ctx.Enemies[i];
+                if (u == null || u == self) continue;
+                if (Math.Abs(u.Position.y - spot.y) > SpotRules.SameFloor) continue;
+                if (SpotRules.Takes(u.Position.x, u.Position.z, u.Corpulence, spot.x, spot.z, bodyRadius)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// ★ v0.3.19 (test8): someone conscious in the party has a heal it can use now on an ally - a spell, class ability or
         /// belt item (scroll, wand). ★ v0.3.19 (test9): one that heals one of <paramref name="downed"/> (per target: Inflict
         /// Light Wounds heals only undead, AbilityProfile.AppliesTo), aimed at an ally or a burst that reaches allies
@@ -2935,9 +3006,16 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v0.3.19 (test7): and a step towards the target must give the reach and line of sight - the game walks
                 // the attack's approach towards it. Lann's target was in range but out of sight: the game's path was 3.7 m
                 // and the dispatcher refused four "+5ft" full attacks in two rounds (0.3.19-test6 turn-based log).
-                bool fiveFootReach = !inReach && ctx.CanFiveFoot &&
-                                     dist <= reach + ctx.FiveFootRange * 0.85f &&
-                                     StepGivesReach(unit, enemy, reach, ctx.FiveFootRange * 0.85f);
+                bool straightStep = !inReach && ctx.CanFiveFoot &&
+                                    dist <= reach + ctx.FiveFootRange * 0.85f &&
+                                    StepGivesReach(unit, enemy, reach, ctx.FiveFootRange * 0.85f);
+                // ★ v0.5.0 roadmap (Batch 7C): when the target is already in weapon reach but blocked by cover (!inReach)
+                // and a straight step failed, probe at most 7 lateral 5-ft spots (<= 8 total) to clear line of sight.
+                float sightStepRadius = ClearSightStepRules.EffectiveStepRadius(
+                    CombatMemory.IsRealTime, ctx.CanFiveFoot, ctx.FiveFootRange, ctx.HasMove, ctx.MoveRange, ctx.NoMovementLeft);
+                Vector3? lateralSightStep = ClearSightStepRules.ShouldSearchLateralStep(inReach, straightStep, dist, reach, sightStepRadius)
+                    ? FindLocalSightStep(ctx, enemy, reach, sightStepRadius) : null;
+                bool fiveFootReach = straightStep || lateralSightStep.HasValue;
 
                 float weight = AttackWeight(ctx, enemy, single.IsRanged);
 
@@ -2960,16 +3038,21 @@ namespace CompanionAI_Pathfinder.Tactics
                         float fullDeathHarm = s_LastDeathHarm;
                         float fullValue = (fullDmg + fullCarnage) * weight * (fiveFootReach ? 0.95f : 1f) * WakeFactor(enemy, full.ExpectedDamage);
                         // ★ cast disruption (real time): its first attacks may break the enemy's cast (TacticalEngine.Disrupt.cs).
-                        fullValue += WeaponDisruptBonus(ctx, enemy, full, true,
-                            fiveFootReach ? BurstRules.WalkSeconds(dist, reach, unit.CurrentSpeedMps) : 0f, out string fullDisruptTag);
+                        float fullStepDist = lateralSightStep.HasValue ? Vector3.Distance(unit.Position, lateralSightStep.Value) : Math.Max(0f, dist - reach);
+                        float fullWalkSec = fiveFootReach ? (lateralSightStep.HasValue
+                            ? BurstRules.WalkSeconds(fullStepDist, 0f, unit.CurrentSpeedMps)
+                            : BurstRules.WalkSeconds(dist, reach, unit.CurrentSpeedMps)) : 0f;
+                        fullValue += WeaponDisruptBonus(ctx, enemy, full, true, fullWalkSec, out string fullDisruptTag);
                         // ★ sneak attack (slice D2): as the target's second engager it is flanked for the other one too.
                         fullValue += FlankPartnerBonus(enemy, full, out string fullFlankTag) * weight;
-                        // After a 5-foot step the unit shoots from about 1.5 m nearer its target; priced where it stands.
-                        var provoke = shotProvokes ? AttackRollProvokeRisk(ctx, unit.Position, full.Attacks) : null;
+                        // After a 5-foot step the unit shoots from about 1.5 m nearer its target; priced where it stands (or at sight step).
+                        Vector3 fullOrigin = lateralSightStep ?? unit.Position;
+                        var provoke = shotProvokes ? AttackRollProvokeRisk(ctx, fullOrigin, full.Attacks) : null;
                         if (provoke != null) fullValue = fullValue * (1f - provoke.StopChance) - provoke.Cost;
                         // ★ v0.3.18 (review): the 5-foot step is a move like any other - into Grease or Entangle it costs
                         // what MoveRisk says (no attacks of opportunity: the step provokes none).
-                        var stepRisk = fiveFootReach ? MoveRisk(ctx, ApproachPoint(unit, enemy, reach)) : null;
+                        Vector3 stepTarget = lateralSightStep ?? ApproachPoint(unit, enemy, reach);
+                        var stepRisk = fiveFootReach ? MoveRisk(ctx, stepTarget) : null;
                         if (stepRisk != null) fullValue = fullValue * (1f - stepRisk.StopChance) - stepRisk.Cost;
                         float fullModeFactor = weight * (fiveFootReach ? 0.95f : 1f) * WakeFactor(enemy, full.ExpectedDamage) *
                                                (1f - (provoke?.StopChance ?? 0f)) * (1f - (stepRisk?.StopChance ?? 0f));
@@ -2982,13 +3065,16 @@ namespace CompanionAI_Pathfinder.Tactics
                             Target = enemy,
                             FullAttack = true,
                             FullAttackApproach = fiveFootReach,
+                            MoveFirst = lateralSightStep.HasValue,
+                            MovePoint = lateralSightStep,
+                            ApproachRadius = lateralSightStep.HasValue ? ClearSightStepRules.SightStepArrivalRadius : 0f,
                             Value = fullValue,
                             DeathHarm = fullDeathScaled,
                             PreDeathValue = fullDeathScaled > 0f ? fullValue + fullDeathScaled : 0f,
                             ModeFactor = fullModeFactor,
-                            DisruptWalkSeconds = fiveFootReach ? BurstRules.WalkSeconds(dist, reach, unit.CurrentSpeedMps) : 0f,
+                            DisruptWalkSeconds = fullWalkSec,
                             DisruptFactor = (1f - (provoke?.StopChance ?? 0f)) * (1f - (stepRisk?.StopChance ?? 0f)),
-                            Label = $"FullAttack({full.Attacks})->{enemy.CharacterName}{(fiveFootReach ? "+5ft" : "")}{ProvokeTag(provoke)}{stepRisk?.Tag}{fullCarnageTag}{fullDisruptTag}{fullFlankTag}",
+                            Label = $"FullAttack({full.Attacks})->{enemy.CharacterName}{(lateralSightStep.HasValue ? "+5ft(sight)" : fiveFootReach ? "+5ft" : "")}{ProvokeTag(provoke)}{stepRisk?.Tag}{fullCarnageTag}{fullDisruptTag}{fullFlankTag}",
                             Key = $"full:{enemy.UniqueId}",
                             CheckPath = fiveFootReach && stepRisk?.Area == null
                         });
@@ -3040,7 +3126,17 @@ namespace CompanionAI_Pathfinder.Tactics
                     string label = $"Move+Attack->{enemy.CharacterName}{moveDisruptTag}{moveFlankTag}";
                     // ★ v0.3.13: walking out of an enemy's reach provokes (melee and ranged alike).
                     // ★ v0.3.17: around a harmful area when the straight approach walks into it (PlanApproach).
-                    var approach = PlanApproach(ctx, enemy, reach);
+                    // ★ v0.5.0 roadmap (Batch 7C): when already in range yet blocked by cover, step to lateralSightStep
+                    // instead of letting ApproachPoint clamp to unit.Position (0 m walk into cover).
+                    var approach = lateralSightStep.HasValue
+                        ? new Approach
+                        {
+                            Point = lateralSightStep.Value,
+                            Risk = MoveRisk(ctx, lateralSightStep.Value),
+                            Around = "to clear sight",
+                            Arrival = ClearSightStepRules.SightStepArrivalRadius
+                        }
+                        : PlanApproach(ctx, enemy, reach);
                     // ★ v0.3.29 test 4 (author-approved): real time, no free side of it to stand on - another enemy or action.
                     if (SkipNoFreeSide(ctx, enemy, approach)) continue;
                     // ★ v0.3.23 (Carnage task): a kill there fires the Display around the spot the attack is made from.
@@ -6635,7 +6731,10 @@ namespace CompanionAI_Pathfinder.Tactics
             if (c.MoveFirst && c.MovePoint.HasValue)
             {
                 var walk = new UnitMoveTo(c.MovePoint.Value, c.ApproachRadius > 0f ? c.ApproachRadius : 0.3f);
+                bool fiveFootOnly = ClearSightStepRules.RequiresFiveFootOnlyGuard(
+                    false, c.MoveFirst, c.FullAttack, c.FullAttackApproach, CombatMemory.IsRealTime);
                 if (CommandDispatcher.Run(unit, walk, $"Approach: {c.Label}", out failure, avoidAreas: true,
+                                          fiveFootOnly: fiveFootOnly,
                                           pathAttackers: c.CountPathAttackers, pricedAttacks: PricedAttacks(c),
                                           oneMoveWalk: OneMoveWalk(c)))
                 {

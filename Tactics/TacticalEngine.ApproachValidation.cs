@@ -72,7 +72,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         var command = ApproachCommand(ctx, c, out bool avoidAreas);
                         var counter = c.RiskAt.HasValue ? RealPathCounter(ctx, c) : c.CountPathAttackers;
                         bool ready = CommandDispatcher.CanPrepare(ctx.Unit, command, out string failure,
-                            avoidAreas: avoidAreas, fiveFootOnly: IsFiveFootStepKey(c.Key) && !CombatMemory.IsRealTime,
+                            avoidAreas: avoidAreas,
+                            fiveFootOnly: ClearSightStepRules.RequiresFiveFootOnlyGuard(
+                                IsFiveFootStepKey(c.Key), c.MoveFirst, c.FullAttack, c.FullAttackApproach, CombatMemory.IsRealTime),
                             pathAttackers: counter, pricedAttacks: PricedAttacks(c), pathConstraint: c.PathConstraint,
                             oneMoveWalk: OneMoveWalk(c));
                         if (!ready) failures[c] = failure ?? "approach unavailable";
