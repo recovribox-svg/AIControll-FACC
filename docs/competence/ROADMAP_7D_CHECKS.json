@@ -1,0 +1,67 @@
+{
+  "task": "v0.5.0 roadmap Batch 7D: ability-drain cliff, Restoration & Death Ward triage + Shifter form Pounce credit",
+  "date": "2026-11-29",
+  "author": "Antigravity",
+  "branch": "antigravity/roadmap-7d-drain-cliff-shifter-pounce",
+  "base": "PR #132 (antigravity/roadmap-7c-sightless-archer, checked source f5fcd93) on ee31585 (claude/dreamy-pasteur-b9h3rn)",
+  "source_commit": "8eae1fe",
+  "source_commit_full": "8eae1fef3cad44e1e9765e3555a5888d418f507b",
+  "worktree_dirty_at_build": false,
+  "changes": [
+    "Added pure Tactics/DrainAndPounceRules.cs (linked into CompanionAI.Tests): CriticalStatScoreCliff = 4, IsCriticallyStatDrained, StatRestorationValue, EnergyDrainRestoredCount, NegativeLevelRestorationValue, and ShifterPounceCredit.",
+    "Extended Tactics/CombatMath.Drain.cs with IsCriticallyStatDrained (inspecting enabled ModifiableValueAttributeStat Damage + Drain against score <= 4 or half+ lost) and OnHitEnergyDrainHp (reusing HasHitAfflictions, OnHitAffliction, EstimateWeaponAttack.LineHits, and ValueModel.EnergyDrainEquivalent).",
+    "Wired TacticalContext.CriticallyStatDrained in Tactics/TacticalEngine.cs (BuildContext, LogDecision status tag, and BadlyHurt) so critically stat-drained units trigger defensive caution and withdrawal even at high HP.",
+    "Extended Tactics/AbilityProfile.cs to read ContextActionHealStatDamage and ContextActionHealEnergyDrain (with ActionGuards, RestoresStatsOrLevels, HasDetectableEffect, HasTargetEffects, AnyTargetEffectApplies) and added Tactics/TacticalEngine.Restoration.cs (RestorationRelief / ScoreStatDamageHeal) wired into ScoreAbility (with verifiable guard so healthy targets never trigger fallback casting).",
+    "Added BuffPartKind.EnergyDrainImmunity in Analysis/BuffParts.cs for AddImmunityToEnergyDrain (moving DeathWard/DeathWardCast out of unread) and priced it in Tactics/TacticalEngine.TypedProtection.cs against active energy-drain casts (OnlyEnergyDrain) and on-hit energy-drain attackers (OnHitEnergyDrainHp, bounded to 8 active enemies, zero credit when already immune or when no enemy drains).",
+    "Added ShifterFormProjection.GrantsPounce (reading buff AddMechanicsFeature(Pounce) and Polymorph.Facts with zero GUID hardcoding) and wired DrainAndPounceRules.ShifterPounceCredit into Tactics/TacticalEngine.Shifter.cs (AppraiseShifterForm) for melee multi-attack forms when the caster does not already have Pounce."
+  ],
+  "toolchain": {
+    "dotnet_sdk": "10.0.115",
+    "msbuild": "18.0.37+8e0f8ed23",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "os": "Ubuntu 24.04 (linux-x64)",
+    "python": "3.12",
+    "components_sha256": {
+      "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6b441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+      "MSBuild.dll": "c52d827f84165d845c706449940319b1649586199fc9be9e75e7dc8000"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b9c7482ec2bf66cb97e0a6715a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "reproduction_limit": "Compiler, source path, debug metadata and UnityModManager reference bytes affect DLL identity. No cross-environment byte-identity claim. The checked DLL is frozen across later documentation/receipt commits."
+  },
+  "checks": {
+    "build_command": "dotnet build CompanionAI_Pathfinder.csproj -c Release -p:ManagedPath=<private Managed dir> -p:UmmPath=<private UMM dir>",
+    "release_build": "0 warnings, 0 errors (real game assemblies; 1,516,544 bytes)",
+    "unit_tests": "1257 passed, 0 failed, 0 warnings (+4 tests in Roadmap7dDrainAndPounceTests)",
+    "script_tests": "27/21/3 OK",
+    "profile_audit": "exit 0; AUDIT-V050 41 checks, 0 failures (+3 ROADMAP-7D fixture/route/value checks); abilities 4,808 (errors 0): valued 3,184 -> 3,185 (+1), GUESSED 306 -> 305 (-1: WitchHexRegenerativeSinewRestorationAbility upgraded from marker guess to restore); DeathWard/DeathWardCast gain EnergyDrainImmunity and drop unread AddImmunityToEnergyDrain; Restoration/Heal abilities gain modelled restore tag; zero unexplained report rows",
+    "fusion_matrix": "byte-identical vs Batch 7C and 8dc390c (0 diff lines)",
+    "summon_kit_detail": "11 expected upgrade rows (all creatures guessed 33 -> 32, read with a guessed part 29 -> 30: DLC6_AslynnChild WitchHexRegenerativeSinewRestorationAbility upgraded; Mutasafen DeathWardCast gains EnergyDrainImmunity without unread AddImmunityToEnergyDrain; Deva/Hamadryad/SilverDragon/ShadowMonkClone Heal/KiRestoration gain restore)",
+    "native_harnesses": "ToggleCosts.Native 98/98, TomeBurn.Native 14/14, ToyBoxSpend.Native 10/10 (0 failures)",
+    "external_signatures": "2,133 total vs 2,126 in Batch 7C (+7 verified Assembly-CSharp.dll members: ContextActionHealStatDamage::Value, ContextActionHealStatDamage::HealDrain, ContextActionHealEnergyDrain::TemporaryNegativeLevelsHeal, ContextActionHealEnergyDrain::PermanentNegativeLevelsHeal, Polymorph::get_Facts, ModifiableValueAttributeStat::get_Damage, ModifiableValueAttributeStat::get_Drain; 0 removed)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-audit7d-8eae1fe-UMM-test.zip",
+    "version": "0.5.0",
+    "mvid": "3bccc0aa-f0e1-40f1-8463-4105b4fc0ca8",
+    "dll_sha256": "61f695df50a4466455ceb3463d5fc8b14543268baa31d9a21e19d519d08273a8",
+    "dll_size": 1516544,
+    "zip_sha256": "5e59d315634fb78fd13c614a810f9e5145531cb4d313c614a7f3c1a3575bc8ab",
+    "zip_size": 618075,
+    "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+    "replaces": "v0.5.0 audit7c (f5fcd93, unplayed)"
+  },
+  "not_done": "In-game TB/RT replay of Shadow/Spectre ability/level drain triage (withdrawal at stat cliff, Restoration/Lesser Restoration, Death Ward) and Griffon/Tiger Shifter Pounce form appraisal is unplayed."
+}

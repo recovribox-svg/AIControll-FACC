@@ -8,8 +8,34 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7C (sightless-archer bounded <= 8 spots local
-clear-sight step) implemented on `antigravity/roadmap-7c-sightless-archer` (stacked on PR #131; draft PR into
+**Current handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7D (ability-drain cliff, Restoration & Death
+Ward triage + Shifter form Pounce credit) implemented on `antigravity/roadmap-7d-drain-cliff-shifter-pounce` (stacked on
+PR #132; draft PR into development; not played, nothing merged). Completes the full planned v0.5.0 remediation +
+Roadmap 7A–7D stack (PRs #128–#133 on `ee31585`).** Read
+[docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §240, and the
+[receipt](docs/competence/ROADMAP_7D_CHECKS.json).
+- **Changes (both modes):**
+  - Pure `Tactics/DrainAndPounceRules.cs` (`CriticalStatScoreCliff = 4`, `IsCriticallyStatDrained`,
+    `StatRestorationValue`, `EnergyDrainRestoredCount`, `NegativeLevelRestorationValue`, `ShifterPounceCredit`).
+  - `CombatMath.Drain.cs` (`IsCriticallyStatDrained`, `OnHitEnergyDrainHp`) + `TacticalContext.CriticallyStatDrained`
+    wired into `BuildContext`, `LogDecision`, and `BadlyHurt`.
+  - `AbilityProfile` reads `ContextActionHealStatDamage` and `ContextActionHealEnergyDrain` (`RestoresStatsOrLevels`);
+    `TacticalEngine.Restoration.cs` (`RestorationRelief`) wired into `ScoreAbility` with `verifiable` fallback guard.
+  - `BuffPartKind.EnergyDrainImmunity` in `Analysis/BuffParts.cs` moves `DeathWard` / `DeathWardCast` out of `unread`
+    and prices `AddImmunityToEnergyDrain` in `TypedProtectionPerRound` against drain casts and on-hit drainers.
+  - `ShifterFormProjection.GrantsPounce` (buff `AddMechanicsFeature(Pounce)` + `Polymorph.Facts`, zero GUID hardcoding)
+    credits `ShifterPounceCredit` in `AppraiseShifterForm` for melee multi-attack forms when the caster lacks Pounce.
+- **Checks** on `8eae1fe`: Release 0 warnings (`1,516,544` bytes); **1,257 unit** (0 warnings) + **27/21/3 script
+  tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **41/41**, `valued` **3,184 -> 3,185**, `GUESSED` **306 -> 305**,
+  `DeathWard` cleanly models `EnergyDrainImmunity`, Fusion matrix byte-identical, summon detail 11 expected upgrade
+  rows); harnesses **98/14/10**; `SigDump` **2,133** (`+7` verified `Assembly-CSharp.dll` members, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7d-8eae1fe-UMM-test.zip`, MVID
+  `3bccc0aa-f0e1-40f1-8463-4105b4fc0ca8`, UMM 0.5.0 (unplayed; replaces unplayed `audit7c`; played `review2` preserved).
+- **Next:** Claude reviews & integrates stacked Draft PRs **#128 -> #129 -> #130 -> #131 -> #132 -> #133** into
+  `claude/dreamy-pasteur-b9h3rn`; author playtests cumulative `audit7d` (`3bccc0aa`).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 roadmap Batch 7C (sightless-archer bounded <= 8 spots local
+clear-sight step) implemented on `antigravity/roadmap-7c-sightless-archer` (stacked on PR #131; draft PR #132 into
 development; not played, nothing merged).** Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md),
 `docs/TACTICAL_AI.md` §239, and the [receipt](docs/competence/ROADMAP_7C_CHECKS.json).
 - **Changes (both modes):**
