@@ -241,7 +241,8 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": 4,
-    "source_commit": "5e90f27"
+    "source_commit": "5e90f27",
+    "pr": 127
   },
   {
     "id": "UI-01",
