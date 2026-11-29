@@ -8,7 +8,24 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (28 November 2026, Claude): v0.3.70 release playtest reviewed and fixed; PR #122 merged into
+**Current handover (29 November 2026, Claude): Antigravity's v0.5.0 audit merged (PR #123); remediation handed to
+Antigravity.**
+- **Audit:**
+  - Files: [docs/AUDIT_V050.md](docs/AUDIT_V050.md) and the
+    [findings](docs/competence/AUDIT_V050_FINDINGS.json): 19 findings, the legacy-engine removal plan and a scored
+    roadmap.
+  - Sources: the review2 playtest (8 fights, no AI Control exception) and a static review. Documentation only.
+- **Claude's review:** agreed, except four points to re-verify before fixing:
+  - `LOGIC-01`'s operator-precedence diagnosis does not hold; the repeated Soul Power casts are real.
+  - `SAFE-03` is a documented mounted limit.
+  - `PERF-01` needs its upper bound proven term by term.
+  - `LOGIC-03` must keep the author's "slots before items" intent.
+- **Next:** Antigravity follows [docs/ANTIGRAVITY_REMEDIATION_PROMPT.md](docs/ANTIGRAVITY_REMEDIATION_PROMPT.md).
+  - The author has given it authority over code changes and over the backlog.
+  - Each change is a draft PR into development; Claude reviews and integrates.
+  - Nothing has been implemented yet. The review2 package below is still the play package.
+
+**Earlier handover (28 November 2026, Claude): v0.3.70 release playtest reviewed and fixed; PR #122 merged into
 development at the author's request. Not played. Next build numbered 0.5.0 (author request).** Read
 [docs/V0370_RELEASE_REVIEW.md](docs/V0370_RELEASE_REVIEW.md), `docs/TACTICAL_AI.md` §230 and the
 [receipt](docs/competence/V0370_RELEASE_REVIEW_CHECKS.json).

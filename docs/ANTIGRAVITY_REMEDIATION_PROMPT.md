@@ -36,12 +36,11 @@ reason. Reviewers can then follow your choices; this is not a request for permis
 
 ## Inputs
 
-- **The audit**, on branch `antigravity/audit-v050` (draft PR #123):
+- **The audit**, merged into development with PR #123 (29 November 2026):
   - `docs/AUDIT_V050.md`;
   - `docs/competence/AUDIT_V050_FINDINGS.json`: 19 findings (`PERF-01`…`TEST-01`), the legacy removal plan (Chapter 4)
     and the scored roadmap (Chapter 5).
-- **Branch base:** if PR #123 is merged, branch from the current remote `claude/dreamy-pasteur-b9h3rn`. If not, stack your
-  first branch on `antigravity/audit-v050` and say so in the PR.
+- **Branch base:** branch from the current remote `claude/dreamy-pasteur-b9h3rn`. It holds the audit and this prompt.
 - **Project rules:**
   - `CLAUDE.md`: the current handover, Architecture and Development Guidelines;
   - `AGENTS.md` and `CONTRIBUTING.md`, including the Verification section and build-receipt rules;
