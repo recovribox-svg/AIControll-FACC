@@ -1583,18 +1583,24 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             try
             {
-                if (caster == null || ability?.Blueprint == null || !ability.Blueprint.IsSpell) return 1f;
-                if (ability.SourceItem != null && ability.SourceItemUsableBlueprint == null) return 1f;
+                if (caster == null || ability?.Blueprint == null) return 1f;
+                // ★ v0.5.0 roadmap (Batch 7A): ShifterGrabTargetBuff.OnEventAboutToTrigger(RuleCastSpell) enforces a
+                // concentration check (DC = 10 + initiator CMB + spell level) on EVERY ability cast while grappled,
+                // independent of UnitUseAbility's difficult-casting spell check below.
+                float grappleChance = GrappleConcentrationChance(caster, ability);
+                if (grappleChance <= 0f) return 0f;
+                if (!ability.Blueprint.IsSpell) return grappleChance;
+                if (ability.SourceItem != null && ability.SourceItemUsableBlueprint == null) return grappleChance;
                 if (ability.SourceItemUsableBlueprint != null &&
-                    ability.SourceItemUsableBlueprint.Type == Kingmaker.Blueprints.Items.Equipment.UsableItemType.Wand) return 1f;
+                    ability.SourceItemUsableBlueprint.Type == Kingmaker.Blueprints.Items.Equipment.UsableItemType.Wand) return grappleChance;
                 var state = caster.Descriptor.State;
                 bool veryDifficult = state.HasCondition(UnitCondition.SpellCastingIsVeryDifficult);
                 if (!veryDifficult && !state.HasCondition(UnitCondition.Entangled) && !state.HasCondition(UnitCondition.SpellCastingIsDifficult))
-                    return 1f;
+                    return grappleChance;
                 var p = ParamsOf(ability);
                 int dc = 15 + p.SpellLevel + (veryDifficult ? p.SpellLevel : 0);
                 int need = dc - p.Concentration;                       // d20 result needed
-                return Mathf.Clamp01((21f - need) / 20f);
+                return grappleChance * Mathf.Clamp01((21f - need) / 20f);
             }
             catch
             {
@@ -2578,7 +2584,11 @@ namespace CompanionAI_Pathfinder.Tactics
         public static float TargetWorth(UnitEntityData enemy)
         {
             float threat = ControlWorth(enemy);
-            return OnlyDisabledEnemiesLeft && IsDisabled(enemy) ? threat * 4f : threat;
+            if (OnlyDisabledEnemiesLeft && IsDisabled(enemy)) threat *= 4f;
+            // ★ v0.5.0 roadmap (Batch 7A): killing an enemy that has swallowed (UnitPartSwallowWhole.HandleUnitDeath
+            // -> SpitOut) or is grappling/pinning a conscious party ally immediately frees that ally. Added only to
+            // TargetWorth (damage/kills), not ControlWorth (disabling a monster does not spit out swallowed allies).
+            return threat + HeldAllyRescueBonus(enemy);
         }
 
         /// <summary>

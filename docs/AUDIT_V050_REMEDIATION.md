@@ -309,6 +309,49 @@ Written before implementation on `antigravity/remediation-batch6-interop-mounted
 3. **Mod interop & toggle locks (`MOD-02`, TB & RT):**
    - *Scenario:* Confirm all 8 isolated optional patches log clean installation at startup (`PlayerToggle*`, `PlayerClickWithAbilityPatch`, `PlayerCast*SlotPatch`, `PetItemsPatch`, `TrapAvoidancePatch`). With DarkCodex/CodexLib or updated TTT-Core/Tome/Psionics installed, confirm manual-locked toggles are never flipped and any MVID mismatch prints a single `[Interop]` notice per session.
 
+---
+
+### Roadmap Batch 7A — Design Note (Pre-Implementation: Victim Grapple & Swallow Whole)
+
+Written before implementation on `antigravity/roadmap-7a-victim-grapple-swallow` (stacked on PR #129).
+
+- **Evidence & decompiled native mechanism (`Assembly-CSharp.dll`):**
+  - **No manual Break Free command exists in WotR:** `UnitGrappleController.TickForTarget` and `UnitSwallowWholeController.TickOnUnit` -> `UnitPartSwallowed.TryToBreakFree` run automatic escape attempts every round (`6 s`). A swallowed victim has `UnitCondition.CantMove`, `UnitCondition.CantAct`, and `IsUntargetable` (cannot act at all).
+  - **Exact grapple casting concentration check (`Kingmaker.UnitLogic.FactLogic.ShifterGrabTargetBuff.OnEventAboutToTrigger(RuleCastSpell)`):** triggers on **every** `RuleCastSpell` (spells, wands, and spell-like abilities alike) when the caster holds an active `ShifterGrabTargetBuff` and `UnitPartGrappleTarget`. Computes `DC = 10 + RuleCalculateCMB(initiator, owner, Grapple).Result + ParamsOf(spell).SpellLevel` and triggers `RuleCheckConcentration` (`d20 + Concentration >= DC`, no nat-1/nat-20 auto-result); failure sets `evt.ForceFail = true`. Currently `CombatMath.CastingConcentrationChance` checks only `Entangled` / `SpellCastingIsDifficult` / `SpellCastingIsVeryDifficult` and prices grappled casts at `100%` success.
+  - **Exact ways allies free a held or swallowed teammate:**
+    1. **Swallow Whole (`UnitPartSwallowWhole.HandleUnitDeath`):** calls `SpitOut(all: true)` **only** on death/destruction (stunning/paralyzing a swallower does not free swallowed allies).
+    2. **Grapple (`UnitGrappleController.TickForTarget` & `TickForInitiator`):** drops the hold immediately when `!initiator.Descriptor.State.IsConscious` (killed or unconscious) OR when `initiator.HasMoved` (e.g., **Bull Rush** / Pushing Infusion).
+- **Existing code extended:**
+  - Pure `Tactics/VictimGrappleRules.cs` (linked into `CompanionAI.Tests`): `GrappleConcentrationDc`, `GrappleConcentrationChance`, `RescueWeight`, `HeldAllyRescueBonus`, `CapRescueBonus`, `BullRushReleaseStrength`.
+  - `Tactics/CombatMath.Grapple.cs`: `GrappleConcentrationChance(caster, ability)`, `HeldAllyRescueBonus(enemy)`, `EnemyHoldsPartyAlly(enemy, out pinned, out isSummon)`. `GrappleState.Describe` stays untouched (`GrappleCheck:248`).
+  - `Tactics/CombatMath.cs`: `CastingConcentrationChance` multiplies the `ShifterGrabTargetBuff` check (for all abilities) with the existing difficult-casting spell check; `TargetWorth(enemy)` adds `HeldAllyRescueBonus(enemy)` (not `ControlWorth`, because disabling a swallower does not spit out victims).
+  - `Tactics/TacticalEngine.Martial.cs`: `CombatManeuver.BullRush` returns `VictimGrappleRules.BullRushReleaseStrength` when the enemy is grappling a party ally (in both TB and RT).
+- **Per-decision cost:** Two `O(1)` part lookups (`Get<UnitPartGrappleTarget>()`, `Get<UnitPartSwallowWhole>()`, `Get<UnitPartGrappleInitiator>()`); **zero** extra rule queries or allocations when no unit is grappled or swallowed. When a caster is actively grappled, one `RuleCalculateCMB` per decision/ability (reusing existing `ManeuverValues` & `ParamsOf`).
+- **What it will NOT do:** Does not invent a non-existent Break Free command, does not add external-danger double-counting to CC removal (Roadmap #21 remains Not Doing), does not add new movement policies or alter `GrappleState.Describe`.
+
+### Roadmap Batch 7A — Victim Grapple & Swallow Whole (`antigravity/roadmap-7a-victim-grapple-swallow`, stacked on PR #129)
+
+- **Checked source commit:** `83912c9` (`83912c9d8a9c84cdcef53068039dc09abcc15e8b`, clean worktree).
+- **Verification ([receipt](competence/ROADMAP_7A_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,244 passed, 0 failed, 0 warnings** (+4 tests in `Roadmap7aVictimGrappleTests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,492,480` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **32 checks, 0 failures** (+3 `ROADMAP-7A` native/route/value checks), `GRAPPLE` & `V0370-RELEASE-REVIEW` **0 failures**; `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,114 external signatures** (`+1` added: `UnitPartSwallowWhole::SwallowedUnits`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7a-83912c9-UMM-test.zip`, MVID `0c0c416d-a9bc-4fed-b4b7-9c211ccbb261`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit6`; played `review2` preserved).
+
+#### Batch 7A In-Game Replay Checklist
+
+1. **Grappled caster concentration (`ShifterGrabTargetBuff`, TB & RT):**
+   - *Scenario:* Let a grappling monster (e.g., Grabber, Mimic, Giant Spider/Smilodon with Grab) grapple a party spellcaster.
+   - *Expected:* High-level spells facing near-impossible concentration DCs (`10 + enemy CMB + spell level`) drop sharply in value instead of burning slots at `100%` expected hit; spells with realistic concentration pass rates or light/one-handed attacks compete naturally.
+2. **Swallowed / pinned ally rescue focus (`UnitPartSwallowWhole` / `UnitPartGrappleInitiator`, TB & RT):**
+   - *Scenario:* Fight a swallowing monster (e.g., Giant Frog, Bulette, Purple Worm, Retriever) alongside another enemy; let it swallow or pin a companion.
+   - *Expected:* Party damage dealers switch focus onto the monster holding/swallowing the ally (including if it is stunned/disabled, since `SpitOut` runs only on death) rather than dispersing onto unencumbered enemies; companions with Bull Rush / Pushing Infusion prioritize shoving a grappler holding a teammate in both TB and RT.
+
+
+
 
 
 

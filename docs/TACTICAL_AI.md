@@ -7951,6 +7951,40 @@ Draft PR targeting development; unplayed, nothing merged. Completes all 19 findi
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.zip`, MVID
   `1e8cd778-a5d9-4ed9-99bf-9c0450877690`, UMM 0.5.0 (unplayed; replaces unplayed `audit5`; played `review2` preserved).
 
+## 237. v0.5.0 roadmap Batch 7A: victim grapple concentration, Swallow Whole rescue & Bull Rush release (29 November 2026, Antigravity)
+
+[Design note, verification and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/ROADMAP_7A_CHECKS.json).
+Branch `antigravity/roadmap-7a-victim-grapple-swallow`, stacked on PR #129 (`antigravity/remediation-batch6-interop-mounted`).
+Draft PR targeting development; unplayed, nothing merged.
+
+- **Decompiled native rules (`Assembly-CSharp.dll`):**
+  - WotR has no manual Break Free command: `UnitGrappleController.TickForTarget` and `UnitPartSwallowed.TryToBreakFree`
+    attempt escapes automatically every round (`6 s`), while swallowed victims carry `CantMove`, `CantAct`, and
+    `IsUntargetable`.
+  - `ShifterGrabTargetBuff.OnEventAboutToTrigger(RuleCastSpell)` triggers `RuleCheckConcentration` (`DC = 10 +
+    RuleCalculateCMB(initiator, owner, Grapple).Result + ParamsOf(spell).SpellLevel`, no nat-1/nat-20 auto-result,
+    `evt.ForceFail = true` on failure) on **every** cast while grappled (spells, wands, SLAs alike).
+  - `UnitPartSwallowWhole.HandleUnitDeath` calls `SpitOut(all: true)` only on death/destruction (not stun/paralysis);
+    `UnitGrappleController.TickForInitiator` releases a grapple immediately when `HasMoved` becomes true.
+- **Changes (both modes):**
+  - Added pure `Tactics/VictimGrappleRules.cs` (`GrappleConcentrationDc`, `GrappleConcentrationChance`, `RescueWeight`,
+    `HeldAllyRescueBonus`, `CapRescueBonus`, `BullRushReleaseStrength`).
+  - Wired `CombatMath.GrappleConcentrationChance` into `CombatMath.CastingConcentrationChance` for all abilities,
+    combined multiplicatively with difficult-casting spell checks.
+  - Added `CombatMath.HeldAllyRescueBonus(enemy)` to `CombatMath.TargetWorth` (swallowed `1.0x` > pinned `0.75x` >
+    grappled `0.40x` of the held ally's per-round worth, halved for summons, capped per enemy) and left `ControlWorth`
+    unchanged so damage/kills prioritize freeing swallowed or held teammates. `GrappleState.Describe` is untouched
+    (`GrappleCheck:248`).
+  - Wired `CombatMath.EnemyHoldsPartyAlly` + `VictimGrappleRules.BullRushReleaseStrength` into
+    `TacticalEngine.Martial.cs` `CombatManeuver.BullRush` so shoving a grappler is valued in both TB and RT.
+- **Checks** on `83912c9`: Release 0 warnings (`1,492,480` bytes); **1,244 unit** (0 warnings; +4 in
+  `Roadmap7aVictimGrappleTests`) + **27/21/3 script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **32/32**, `GRAPPLE`
+  & `V0370-RELEASE-REVIEW` 0 failures, Fusion matrix and summon detail byte-identical); harnesses **98/14/10**;
+  `SigDump` **2,114** (`+1` added: `UnitPartSwallowWhole::SwallowedUnits`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit7a-83912c9-UMM-test.zip`, MVID
+  `0c0c416d-a9bc-4fed-b4b7-9c211ccbb261`, UMM 0.5.0 (unplayed; replaces unplayed `audit6`; played `review2` preserved).
+
+
 
 
 
