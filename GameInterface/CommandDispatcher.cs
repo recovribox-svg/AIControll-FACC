@@ -44,7 +44,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             failure = null;
             if (unit == null || !unit.IsInCombat) { failure = "infusion transition is combat-only"; return false; }
             // ★ v0.5.0 audit (MOD-02): enforce fresh summon/companion authority and CodexLib manual-lock sentinels on toggle dispatch.
-            if (!SummonControl.ShouldDriveForIssue(unit, out string summonRefusal))
+            if (!SummonControl.AllowsIssue(unit, out string summonRefusal))
             { failure = summonRefusal ?? "unit is no longer driven by AI Control"; return false; }
             if (!(Settings.ModSettings.Instance?.AiManagesToggles ?? true))
             { failure = "AI toggle management is off"; return false; }

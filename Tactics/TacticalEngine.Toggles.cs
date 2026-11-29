@@ -883,7 +883,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var toggle = c.Toggle;
             if (toggle == null) { failure = "no toggle"; return false; }
             // ★ v0.5.0 audit (MOD-02): re-check fresh summon/companion authority and CodexLib manual-lock sentinels right at issue.
-            if (!GameInterface.SummonControl.ShouldDriveForIssue(unit, out string summonRefusal))
+            if (!GameInterface.SummonControl.AllowsIssue(unit, out string summonRefusal))
             { failure = summonRefusal ?? "unit is no longer driven by AI Control"; return false; }
             // ★ v0.3.19 (test6): an infusion switched off (TacticalEngine.Kinetic.cs) - at once, as the action bar does.
             if (c.ToggleOff)

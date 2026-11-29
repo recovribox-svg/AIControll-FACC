@@ -82,6 +82,18 @@ namespace CompanionAI_Pathfinder.GameInterface
         internal static bool ShouldDriveForIssue(UnitEntityData unit, out string reason)
             => ReadAuthority(unit, out reason, fresh: true);
 
+        /// <summary>
+        /// ★ v0.5.0 review3: the issue-time check for any unit's own action route (toggles, infusions, Shifter's Fury). An
+        /// ordinary summon must still be driven (a fresh read); a party member, pet or other unit passes here, as in
+        /// CommandDispatcher.Run - its control was decided by the driver that called it. Batch 6 called
+        /// ShouldDriveForIssue for every unit, and every companion was refused as "not linked to a summoner".
+        /// </summary>
+        internal static bool AllowsIssue(UnitEntityData unit, out string reason)
+        {
+            reason = null;
+            return !IsOrdinarySummon(unit) || ShouldDriveForIssue(unit, out reason);
+        }
+
         private static bool ReadAuthority(UnitEntityData unit, out string reason, bool fresh)
         {
             reason = "no unit";

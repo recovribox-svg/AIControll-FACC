@@ -136,6 +136,13 @@ namespace CompanionAI_Pathfinder.GameInterface
         public static bool ShouldControlUnit(UnitEntityData unit) => ShouldControlUnit(unit, out _);
 
         /// <summary>
+        /// ★ v0.5.0 review3: AI Control decides this unit's turn-based turns (the same gates as
+        /// TurnBasedPatches.TurnControllerTick_Postfix: the unit is controlled and turn-based control is on).
+        /// </summary>
+        public static bool DrivesInTurnBased(UnitEntityData unit) =>
+            (ModSettings.Instance?.EnableInTurnBased ?? true) && ShouldControlUnit(unit);
+
+        /// <summary>
         /// ★ v0.3.14: the same check with the reason for a refusal (logged for party members at turn start: Seelah's
         /// turn was refused with no reason in the log, and a directly controllable unit the mod refuses waits for the
         /// player, which looks like a frozen turn).
@@ -395,14 +402,13 @@ namespace CompanionAI_Pathfinder.GameInterface
                 s_FinishedLastTick = now;
             }
 
-            // ★ v0.5.0 audit (SAFE-01, SAFE-02): shared pure state machine — skips yielded player turns, clears idle
+            // ★ v0.5.0 audit (SAFE-01, SAFE-02): shared pure state machine — waits for a running player command, clears idle
             // rider or mount commands, and enforces a bounded backstop on stuck running commands before ForceToEnd.
             var action = Tactics.TurnCompletionRules.Decide(
                 canEnd, riderEmpty, riderRunning,
                 mount != null, mountEmpty, mountRunning,
                 s_FinishedWaited,
-                CommandDispatcher.HasPlayerCommand(rider),
-                Tactics.CombatMemory.IsTurnYieldedToPlayer(rider));
+                CommandDispatcher.HasPlayerCommand(rider));
 
             switch (action)
             {

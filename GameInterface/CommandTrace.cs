@@ -92,61 +92,34 @@ namespace CompanionAI_Pathfinder.GameInterface
         }
 
         /// <summary>
-        /// ★ v0.5.0 audit (SAFE-01, author decision #1): when a player-issued command acts during a unit's turn-based
-        /// turn, yield the rest of that turn to the player; in real time, refresh the post-order grace window.
+        /// ★ v0.5.0 audit (SAFE-01, author decision #1): in real time a player-issued command that acts or ends refreshes
+        /// the post-order grace window. ★ review3 (author request): turn-based, such an order is not run for a character
+        /// AI Control drives (TurnBasedPlayerOrderPatch), so nothing is yielded here.
         /// </summary>
-        public void HandleUnitCommandDidAct(UnitCommand command)
+        public void HandleUnitCommandDidAct(UnitCommand command) => NoteRealTimePlayerOrder(command);
+
+        /// <summary>True while a player action-bar click (spell, ability, item slot) is running its OnClick.</summary>
+        internal static bool InPlayerClickScope => _playerClickDepth > 0;
+
+        private static void NoteRealTimePlayerOrder(UnitCommand command)
         {
-            if (!Main.Enabled || !CommandDispatcher.IsPlayerCommand(command)) return;
+            if (!Main.Enabled || command == null || CombatController.IsInTurnBasedCombat() ||
+                !CommandDispatcher.IsPlayerCommand(command)) return;
             try
             {
                 var unit = command.RiderCommand?.Executor ?? command.Executor;
-                if (unit == null) return;
-                if (CombatController.IsInTurnBasedCombat())
-                {
-                    bool isCurrent = Game.Instance?.TurnBasedCombatController?.CurrentTurn?.Rider == unit;
-                    if (Tactics.PlayerOrderRules.ShouldYieldTurn(true, isCurrent, acted: true))
-                        Tactics.CombatMemory.YieldTurnToPlayer(unit, command);
-                }
-                else
-                {
-                    RealTimeController.NotePlayerCommandActivity(unit);
-                }
+                if (unit != null) RealTimeController.NotePlayerCommandActivity(unit);
             }
             catch (Exception ex)
             {
-                Main.Verbose($"[Cmd] player-command act trace error: {ex.Message}");
+                Main.Verbose($"[Cmd] player-command trace error: {ex.Message}");
             }
         }
 
         public void HandleUnitCommandDidEnd(UnitCommand command)
         {
             if (command == null) return;
-
-            if (Main.Enabled && CommandDispatcher.IsPlayerCommand(command))
-            {
-                try
-                {
-                    var unit = command.RiderCommand?.Executor ?? command.Executor;
-                    if (unit != null)
-                    {
-                        if (CombatController.IsInTurnBasedCombat())
-                        {
-                            bool isCurrent = Game.Instance?.TurnBasedCombatController?.CurrentTurn?.Rider == unit;
-                            if (Tactics.PlayerOrderRules.ShouldYieldTurn(true, isCurrent, command.IsActed))
-                                Tactics.CombatMemory.YieldTurnToPlayer(unit, command);
-                        }
-                        else
-                        {
-                            RealTimeController.NotePlayerCommandActivity(unit);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Main.Verbose($"[Cmd] player-command end trace error: {ex.Message}");
-                }
-            }
+            NoteRealTimePlayerOrder(command);
 
             if (!Tracked.TryGetValue(command, out var entry)) return;
             Tracked.Remove(command);

@@ -53,15 +53,13 @@ namespace CompanionAI_Pathfinder.Core.TurnBased
             {
                 CombatMemory.Sync();
                 var memory = CombatMemory.ForTurn(unit);
-                // ★ v0.5.0 audit (SAFE-01, author decision #1): never interfere with a player-issued command, and once a
-                // player command acts during this unit's turn, yield the rest of the turn (do not return EndTurn so
-                // CompleteTurn never force-ends it; AI resumes next round).
-                var playerAction = PlayerOrderRules.TurnDecision(CommandDispatcher.HasPlayerCommand(unit), memory.YieldedToPlayer);
-                if (playerAction != PlayerOrderRules.TurnAction.Proceed)
+                // ★ v0.5.0 audit (SAFE-01): never interfere with a player command that is still running (one issued
+                // before the fight went turn-based or before AI Control took the character). ★ review3 (author): a new
+                // player order for this character is not run at all (TurnBasedPlayerOrderPatch), so no turn is yielded.
+                if (PlayerOrderRules.TurnDecision(CommandDispatcher.HasPlayerCommand(unit)) != PlayerOrderRules.TurnAction.Proceed)
                 {
                     memory.Waiting = false;
-                    return ExecutionResult.Waiting(playerAction == PlayerOrderRules.TurnAction.YieldedToPlayer
-                        ? "Yielded to player" : "Player command active");
+                    return ExecutionResult.Waiting("Player command active");
                 }
                 if (memory.Finished) return ExecutionResult.EndTurn("Turn finished");
 

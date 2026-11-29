@@ -3,9 +3,11 @@ using System;
 namespace CompanionAI_Pathfinder.Tactics
 {
     /// <summary>
-    /// ★ v0.5.0 audit (SAFE-01, author decision #1): pure rules governing manual player orders (UnitCommand.CreatedByPlayer).
-    /// Turn-based: once a player-issued command acts during a unit's turn, AI Control yields the rest of that turn
-    /// (never force-ending it) and resumes next round; while a player command is active, AI waits without interfering.
+    /// ★ v0.5.0 audit (SAFE-01, author decision #1): pure rules governing manual player orders (UnitCommand.CreatedByPlayer,
+    /// or a command run from the player's action-bar / selected-ability click).
+    /// ★ v0.5.0 review3 (author request): turn-based, a player order for a character AI Control drives is not run at all
+    /// (<see cref="IgnoreInTurnBased"/>); the earlier "yield the rest of the turn" rule is gone. A player command that was
+    /// already running (issued before the fight went turn-based or before AI Control took the character) is waited for.
     /// Real time: never cancel, replace, or replan over a player-issued command; resume one decision interval after it ends.
     /// </summary>
     public static class PlayerOrderRules
@@ -13,25 +15,23 @@ namespace CompanionAI_Pathfinder.Tactics
         public enum TurnAction
         {
             Proceed,
-            WaitForPlayerCommand,
-            YieldedToPlayer
+            WaitForPlayerCommand
         }
 
         /// <summary>What the turn-based driver should do on a tick for the current unit.</summary>
-        public static TurnAction TurnDecision(bool hasActivePlayerCommand, bool yieldedThisTurn)
-        {
-            if (yieldedThisTurn) return TurnAction.YieldedToPlayer;
-            if (hasActivePlayerCommand) return TurnAction.WaitForPlayerCommand;
-            return TurnAction.Proceed;
-        }
+        public static TurnAction TurnDecision(bool hasActivePlayerCommand) =>
+            hasActivePlayerCommand ? TurnAction.WaitForPlayerCommand : TurnAction.Proceed;
 
-        /// <summary>True when a player command acting on the current turn's rider should yield the remainder of that turn.</summary>
-        public static bool ShouldYieldTurn(bool isPlayerCommand, bool isCurrentTurnRider, bool acted) =>
-            isPlayerCommand && isCurrentTurnRider && acted;
+        /// <summary>True when CompleteTurn / ForceToEnd must stand aside while a player command still runs.</summary>
+        public static bool ShouldSkipAutoEnd(bool hasActivePlayerCommand) => hasActivePlayerCommand;
 
-        /// <summary>True when CompleteTurn / ForceToEnd must stand aside so the game waits for the player.</summary>
-        public static bool ShouldSkipAutoEnd(bool hasActivePlayerCommand, bool yieldedThisTurn) =>
-            hasActivePlayerCommand || yieldedThisTurn;
+        /// <summary>
+        /// ★ v0.5.0 review3 (author request): turn-based, a player order for a unit AI Control drives this turn is dropped
+        /// before the game runs it. The game's own simulated clicks (the turn-based cursor's path and action preview,
+        /// PointerController.SimulatingClick) are never dropped: they run in a temporary command set and order nothing.
+        /// </summary>
+        public static bool IgnoreInTurnBased(bool turnBased, bool simulatingClick, bool isPlayerOrder, bool aiDrivesUnit) =>
+            turnBased && !simulatingClick && isPlayerOrder && aiDrivesUnit;
 
         /// <summary>
         /// True in real time when AI Control must stand aside for an active player command or its post-completion grace

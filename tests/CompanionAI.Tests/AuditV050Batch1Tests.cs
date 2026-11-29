@@ -49,21 +49,26 @@ namespace CompanionAI.Tests
         // --- SAFE-01: PlayerOrderRules (Author Decision #1) ---
 
         [Fact]
-        public void TurnBasedYieldsRestOfTurnOncePlayerCommandActsAndSkipsAutoEnd()
+        public void TurnBasedWaitsOnlyForARunningPlayerCommand()
         {
-            Assert.Equal(PlayerOrderRules.TurnAction.Proceed, PlayerOrderRules.TurnDecision(false, false));
-            Assert.Equal(PlayerOrderRules.TurnAction.WaitForPlayerCommand, PlayerOrderRules.TurnDecision(true, false));
-            Assert.Equal(PlayerOrderRules.TurnAction.YieldedToPlayer, PlayerOrderRules.TurnDecision(false, true));
-            Assert.Equal(PlayerOrderRules.TurnAction.YieldedToPlayer, PlayerOrderRules.TurnDecision(true, true));
+            Assert.Equal(PlayerOrderRules.TurnAction.Proceed, PlayerOrderRules.TurnDecision(false));
+            Assert.Equal(PlayerOrderRules.TurnAction.WaitForPlayerCommand, PlayerOrderRules.TurnDecision(true));
+            Assert.False(PlayerOrderRules.ShouldSkipAutoEnd(false));
+            Assert.True(PlayerOrderRules.ShouldSkipAutoEnd(true));
+        }
 
-            Assert.True(PlayerOrderRules.ShouldYieldTurn(isPlayerCommand: true, isCurrentTurnRider: true, acted: true));
-            Assert.False(PlayerOrderRules.ShouldYieldTurn(isPlayerCommand: true, isCurrentTurnRider: true, acted: false));
-            Assert.False(PlayerOrderRules.ShouldYieldTurn(isPlayerCommand: true, isCurrentTurnRider: false, acted: true));
-            Assert.False(PlayerOrderRules.ShouldYieldTurn(isPlayerCommand: false, isCurrentTurnRider: true, acted: true));
-
-            Assert.False(PlayerOrderRules.ShouldSkipAutoEnd(false, false));
-            Assert.True(PlayerOrderRules.ShouldSkipAutoEnd(true, false));
-            Assert.True(PlayerOrderRules.ShouldSkipAutoEnd(false, true));
+        // ★ v0.5.0 review3 (author request): turn-based, a player order for an AI-driven character is not run.
+        [Fact]
+        public void TurnBasedIgnoresRealPlayerOrdersForAiDrivenUnitsOnly()
+        {
+            Assert.True(PlayerOrderRules.IgnoreInTurnBased(turnBased: true, simulatingClick: false, isPlayerOrder: true, aiDrivesUnit: true));
+            // The game's simulated cursor clicks (TB path preview) are never dropped.
+            Assert.False(PlayerOrderRules.IgnoreInTurnBased(turnBased: true, simulatingClick: true, isPlayerOrder: true, aiDrivesUnit: true));
+            // Real time keeps the SAFE-01 stand-aside rule instead.
+            Assert.False(PlayerOrderRules.IgnoreInTurnBased(turnBased: false, simulatingClick: false, isPlayerOrder: true, aiDrivesUnit: true));
+            // A character whose AI is off takes the player's orders; AI and game commands are never dropped.
+            Assert.False(PlayerOrderRules.IgnoreInTurnBased(turnBased: true, simulatingClick: false, isPlayerOrder: true, aiDrivesUnit: false));
+            Assert.False(PlayerOrderRules.IgnoreInTurnBased(turnBased: true, simulatingClick: false, isPlayerOrder: false, aiDrivesUnit: true));
         }
 
         [Fact]
@@ -94,40 +99,36 @@ namespace CompanionAI.Tests
         // --- SAFE-02: TurnCompletionRules ---
 
         [Fact]
-        public void CompleteTurnClearsIdleMountAndStuckRunningCommandsWithoutEndingPlayerYieldedTurns()
+        public void CompleteTurnClearsIdleMountAndStuckRunningCommandsWithoutEndingOverARunningPlayerCommand()
         {
             // Normal completion when rider and mount queues are empty.
             Assert.Equal(TurnCompletionRules.Action.Complete,
                 TurnCompletionRules.Decide(true, riderEmpty: true, riderRunning: false,
                     mountPresent: true, mountEmpty: true, mountRunning: false,
-                    finishedWaitSeconds: 0f, hasPlayerCommand: false, yieldedToPlayer: false));
+                    finishedWaitSeconds: 0f, hasPlayerCommand: false));
 
-            // Yielded player turn or active player command MUST NEVER auto-end or interrupt.
-            Assert.Equal(TurnCompletionRules.Action.None,
-                TurnCompletionRules.Decide(true, riderEmpty: true, riderRunning: false,
-                    mountPresent: false, mountEmpty: true, mountRunning: false,
-                    finishedWaitSeconds: 10f, hasPlayerCommand: false, yieldedToPlayer: true));
+            // An active player command MUST NEVER auto-end or interrupt.
             Assert.Equal(TurnCompletionRules.Action.None,
                 TurnCompletionRules.Decide(true, riderEmpty: false, riderRunning: false,
                     mountPresent: false, mountEmpty: true, mountRunning: false,
-                    finishedWaitSeconds: 10f, hasPlayerCommand: true, yieldedToPlayer: false));
+                    finishedWaitSeconds: 10f, hasPlayerCommand: true));
 
             // Gap B (SAFE-02): rider queue empty while mount holds an idle unstarted command -> InterruptIdleMount.
             Assert.Equal(TurnCompletionRules.Action.InterruptIdleMount,
                 TurnCompletionRules.Decide(true, riderEmpty: true, riderRunning: false,
                     mountPresent: true, mountEmpty: false, mountRunning: false,
-                    finishedWaitSeconds: 0.2f, hasPlayerCommand: false, yieldedToPlayer: false));
+                    finishedWaitSeconds: 0.2f, hasPlayerCommand: false));
 
             // Gap A (SAFE-02): stuck running command after Finished waits up to 5 s, then interrupts.
             Assert.Equal(TurnCompletionRules.Action.None,
                 TurnCompletionRules.Decide(true, riderEmpty: false, riderRunning: true,
                     mountPresent: false, mountEmpty: true, mountRunning: false,
-                    finishedWaitSeconds: 2.0f, hasPlayerCommand: false, yieldedToPlayer: false));
+                    finishedWaitSeconds: 2.0f, hasPlayerCommand: false));
             Assert.Equal(TurnCompletionRules.Action.InterruptStuckRunning,
                 TurnCompletionRules.Decide(true, riderEmpty: false, riderRunning: true,
                     mountPresent: false, mountEmpty: true, mountRunning: false,
                     finishedWaitSeconds: TurnCompletionRules.MaxFinishedCommandWaitSeconds,
-                    hasPlayerCommand: false, yieldedToPlayer: false));
+                    hasPlayerCommand: false));
 
             // Stuck interrupt helper never touches player or cutscene commands.
             Assert.False(TurnCompletionRules.CanInterruptStuck(isPlayerCommand: true, cutscene: false, isInterruptible: true));

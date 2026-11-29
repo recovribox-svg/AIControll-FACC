@@ -296,7 +296,7 @@ namespace CompanionAI_Pathfinder.Tactics
             failure = null;
             var toggle = candidate.Toggle;
             if (!ValidFuryChoice(unit, toggle, out var data)) { failure = "native Fury choice changed before activation"; return false; }
-            if (!GameInterface.SummonControl.ShouldDriveForIssue(unit, out string summonRefusal)) { failure = summonRefusal ?? "unit is no longer driven by AI Control"; return false; }
+            if (!GameInterface.SummonControl.AllowsIssue(unit, out string summonRefusal)) { failure = summonRefusal ?? "unit is no longer driven by AI Control"; return false; }
             if (!ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup)) { failure = "toggle is locked against manual activation"; return false; }
             // Record before entering a native setter that can partially succeed/throw. The original selection is
             // known to be all-off; failed immediate activations are rolled back and cannot be retried this round.

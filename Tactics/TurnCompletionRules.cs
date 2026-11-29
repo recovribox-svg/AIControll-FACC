@@ -5,7 +5,7 @@ namespace CompanionAI_Pathfinder.Tactics
     /// <summary>
     /// ★ v0.5.0 audit (SAFE-02): pure turn-completion state machine for TurnBasedPatches.CompleteTurn and
     /// TurnBasedController.Wait timeouts. Closes the two turn-hang gaps (stuck running command after COMMAND_MAX_WAIT
-    /// and idle unstarted command on a mount) while respecting yielded player turns (SAFE-01) and never writing
+    /// and idle unstarted command on a mount) while waiting for a running player command (SAFE-01) and never writing
     /// TurnController.Status.
     /// </summary>
     public static class TurnCompletionRules
@@ -24,10 +24,10 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public static Action Decide(bool canEnd, bool riderEmpty, bool riderRunning,
                                     bool mountPresent, bool mountEmpty, bool mountRunning,
-                                    float finishedWaitSeconds, bool hasPlayerCommand, bool yieldedToPlayer)
+                                    float finishedWaitSeconds, bool hasPlayerCommand)
         {
             if (!canEnd) return Action.None;
-            if (PlayerOrderRules.ShouldSkipAutoEnd(hasPlayerCommand, yieldedToPlayer)) return Action.None;
+            if (PlayerOrderRules.ShouldSkipAutoEnd(hasPlayerCommand)) return Action.None;
 
             bool noMountCommands = !mountPresent || mountEmpty;
             if (riderEmpty && noMountCommands) return Action.Complete;

@@ -98,30 +98,37 @@ namespace ProfileAudit
                   "SAFE-01 native: UnitCommand.CreatedByPlayer exists and CommandTrace subscribes to IUnitCommandActHandler");
             Check(Calls(dispatcher, "IsPlayerCommand", "get_CreatedByPlayer") &&
                   Calls(tb, "ProcessTurn", "TurnDecision") &&
+                  Calls(typeof(TurnBasedPlayerOrderPatch), "Prefix", "IgnoreInTurnBased") &&
+                  Calls(typeof(TurnBasedPlayerOrderPatch), "Prefix", "DrivesInTurnBased") &&
+                  Calls(typeof(TurnBasedPlayerOrderPatch), "Prefix", "get_InPlayerClickScope") &&
                   Calls(tb, "ProcessTurn", "HasPlayerCommand") &&
                   Calls(tb, "IsClearableLeftover", "IsClearableLeftover") &&
                   Calls(rt, "ProcessUnit", "RealTimeShouldStandAside") &&
                   Calls(rt, "ProcessUnit", "CanDropUnstarted") &&
                   Calls(rt, "DropUnstartableWhileNauseated", "IsPlayerCommand"),
-                  "SAFE-01 route: TB yields turn and skips leftovers/auto-end on player orders; RT stands aside during and one interval after player orders");
-            Check(PlayerOrderRules.ShouldSkipAutoEnd(false, true) &&
+                  "SAFE-01 route (review3): TB drops player orders for AI-driven units at UnitCommands.Run and skips leftovers/auto-end while a player command runs; RT stands aside during and one interval after player orders");
+            Check(PlayerOrderRules.ShouldSkipAutoEnd(true) && !PlayerOrderRules.ShouldSkipAutoEnd(false) &&
+                  PlayerOrderRules.IgnoreInTurnBased(true, false, true, true) &&
+                  !PlayerOrderRules.IgnoreInTurnBased(true, true, true, true) &&
+                  !PlayerOrderRules.IgnoreInTurnBased(false, false, true, true) &&
+                  !PlayerOrderRules.IgnoreInTurnBased(true, false, true, false) &&
                   !PlayerOrderRules.IsClearableLeftover(true, false, false, true, false, false, false) &&
                   PlayerOrderRules.RealTimeShouldStandAside(false, 10.3f, 10.0f, 0.5f) &&
                   !PlayerOrderRules.RealTimeShouldStandAside(false, 10.6f, 10.0f, 0.5f),
-                  "SAFE-01 value: yielded TB turns never auto-end, player leftovers are preserved, and RT pauses one decision interval");
+                  "SAFE-01 value (review3): TB ignores real (not simulated) player orders only for AI-driven units, never auto-ends over a running one, keeps player leftovers, and RT pauses one decision interval");
 
             // --- SAFE-02: CompleteTurn hang backstops (idle mount + stuck running after Finished, zero Status writes) ---
             var completeMembers = Members(patches, "CompleteTurn").ToList();
             Check(Calls(tb, "Wait", "InterruptStuckCommands") &&
                   completeMembers.Any(m => m.Name == "Decide" && m.DeclaringType == typeof(TurnCompletionRules)) &&
-                  completeMembers.Any(m => m.Name == "IsTurnYieldedToPlayer") &&
+                  completeMembers.Any(m => m.Name == "HasPlayerCommand") &&
                   completeMembers.Any(m => m.Name == "ForceToEnd") &&
                   !completeMembers.Any(m => m.Name == "set_Status"),
                   "SAFE-02 route: Wait interrupts stuck non-player commands and CompleteTurn routes through TurnCompletionRules with zero Status writes");
-            Check(TurnCompletionRules.Decide(true, true, false, true, false, false, 0f, false, false) == TurnCompletionRules.Action.InterruptIdleMount &&
-                  TurnCompletionRules.Decide(true, false, true, false, true, false, 5f, false, false) == TurnCompletionRules.Action.InterruptStuckRunning &&
-                  TurnCompletionRules.Decide(true, true, false, false, true, false, 5f, false, true) == TurnCompletionRules.Action.None,
-                  "SAFE-02 value: idle mount and post-Finished stuck running commands recover while player-yielded turns stay untouched");
+            Check(TurnCompletionRules.Decide(true, true, false, true, false, false, 0f, false) == TurnCompletionRules.Action.InterruptIdleMount &&
+                  TurnCompletionRules.Decide(true, false, true, false, true, false, 5f, false) == TurnCompletionRules.Action.InterruptStuckRunning &&
+                  TurnCompletionRules.Decide(true, true, false, false, true, false, 5f, true) == TurnCompletionRules.Action.None,
+                  "SAFE-02 value: idle mount and post-Finished stuck running commands recover while a running player command is left alone");
 
             // --- SAFE-03 (straight bugs): Diehard pending-queue check and PreBuffController mode guard ---
             var pendingMembers = Members(rt, "ProcessPendingUnitsQueue").ToList();
@@ -329,7 +336,7 @@ namespace ProfileAudit
             var runInfusionMembers = runInfusion != null ? SaveBoostCheck.ReferencedMembers(runInfusion).ToList() : new List<MemberInfo>();
             Check(Calls(typeof(TacticalEngine), "AddToggleCandidates", "FitsGroupWeight") &&
                   Calls(typeof(TacticalEngine), "StopIfPointless", "CanSwitchOff") &&
-                  Calls(typeof(TacticalEngine), "ExecuteToggle", "ShouldDriveForIssue") &&
+                  Calls(typeof(TacticalEngine), "ExecuteToggle", "AllowsIssue") &&
                   Calls(typeof(TacticalEngine), "ExecuteToggle", "CanSwitchOn") &&
                   Calls(typeof(TacticalEngine), "ExecuteToggle", "CanSwitchOff") &&
                   Calls(typeof(TacticalEngine), "ApplyModes", "CanSwitch") &&
@@ -340,13 +347,21 @@ namespace ProfileAudit
                   Calls(typeof(TacticalEngine), "Reaccept", "CanSwitchOn") &&
                   Calls(typeof(TacticalEngine), "AddInfusionChoice", "FitsGroupWeight") &&
                   Calls(typeof(TacticalEngine), "RestoreEndedToggles", "CanSwitchOn") &&
-                  Calls(typeof(TacticalEngine), "ExecuteShifterFury", "ShouldDriveForIssue") &&
+                  Calls(typeof(TacticalEngine), "ExecuteShifterFury", "AllowsIssue") &&
                   Calls(typeof(CombatMemory), "SwitchOffAiToggles", "CanSwitch") &&
-                  runInfusionMembers.Any(m => m.Name == "ShouldDriveForIssue") &&
+                  runInfusionMembers.Any(m => m.Name == "AllowsIssue") &&
                   runInfusionMembers.Any(m => m.Name == "CanSwitchOn") &&
                   Calls(typeof(TacticalEngine), "ReadToggleSpendPatches", "NoteToggleMvidMismatch") &&
                   !ToggleLockRules.FitsGroupWeight((long)ToggleLockRules.NoManualOff * 2L, ToggleLockRules.NoManualOff, 1),
                   "MOD-02 interop/authority: CodexLib lock rules + Int64 weight sum wired across all toggle sites, ExecuteToggle/infusion/Fury enforce fresh SummonControl authority, and MVID mismatch notices added");
+            // ★ v0.5.0 review3: the review3 playtest refused all 100 party toggle starts ("not linked to a summoner"):
+            // the issue-time authority check applies to ordinary summons only, as in CommandDispatcher.Run.
+            Check(Calls(typeof(SummonControl), "AllowsIssue", "IsOrdinarySummon") &&
+                  Calls(typeof(SummonControl), "AllowsIssue", "ShouldDriveForIssue") &&
+                  !Calls(typeof(TacticalEngine), "ExecuteToggle", "ShouldDriveForIssue") &&
+                  !Calls(typeof(TacticalEngine), "ExecuteShifterFury", "ShouldDriveForIssue") &&
+                  !runInfusionMembers.Any(m => m.Name == "ShouldDriveForIssue"),
+                  "MOD-02 review3: toggle/infusion/Fury issue checks gate only ordinary summons (party members are no longer refused as unlinked summons)");
 
             // --- SAFE-03 mounted RT walks + SAFE-01 action-bar click follow-up (Claude ee31585) ---
             var rtWalkMembers = Members(typeof(CommandDispatcher), "RealTimeWalkRefused").ToList();
