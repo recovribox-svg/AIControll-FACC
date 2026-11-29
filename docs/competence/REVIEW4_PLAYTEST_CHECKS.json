@@ -1,0 +1,41 @@
+{
+  "review": "v0.5.0 review4 playtest + v0.5.50 stable release",
+  "date": "2026-11-29",
+  "reviewer": "Claude",
+  "inputs": {
+    "played_build": "review4 15d698e",
+    "played_module": "7326c355-7004-4d81-83d9-86775afffeae",
+    "Log.txt_sha256": "4e2ded4afc799e93d4cb97b0463bfb6f16bad92d493c4c5f484f57ace4e2f17f",
+    "combatLog.txt_sha256": "a298b051af102e044ad0638a931ab9b9cbfda33c4658061d2241fe7d2885f465",
+    "fights": 4,
+    "turn_based_fights": [
+      1,
+      2
+    ],
+    "real_time_fights": [
+      3,
+      4
+    ],
+    "commands_issued": 234,
+    "commands_ended": 234,
+    "ai_control_exceptions": 0,
+    "party_deaths": 0,
+    "toggle_refusals_not_linked_to_summoner": 0
+  },
+  "checked_source": "e35e087 (fix d7696b8 + Info.json 0.5.50)",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1258 passed",
+    "script_tests": "27/21/3 passed",
+    "profileaudit": "exit 0; AUDIT-V050 43/43 (new: v0.5.50 review TooFar check); Fusion matrix and summon detail byte-identical to review4",
+    "native_harnesses": "98/14/10; BUFF-CONTEXT allocation line read 4608 bytes in 1 of 18 runs of identical code and 0 bytes in the other 17, including 3 reruns (offline-host runtime allocation, not the code under test)",
+    "sigdump": "2134, unchanged from review4"
+  },
+  "release": {
+    "zip": "release/CompanionAI_Pathfinder_v0.5.50.zip",
+    "mvid": "0668f979-6c09-4af6-9a67-a529ca6107d8",
+    "zip_sha256": "86c047a1b000253e5e8d9843a94fd6b9d4c263c0c451710402a925d11cd67513",
+    "dll_sha256": "23045ad4475dd270cabc4c86960835e7756261d4fbd0e81a075c0ace9ea12a92",
+    "gameplay": "the TooFar correction is unplayed"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "build_label": "v0.5.50 stable",
+  "kind": "stable-release-package",
+  "version": "0.5.50",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "e35e08718fc0b61cccf23f0a565101c56744b4d4",
+  "integration_commit": "e35e08718fc0b61cccf23f0a565101c56744b4d4",
+  "integration_note": "Development after PRs #122-#133, the review3/review4 playtest fixes and Info.json 0.5.50. The DLL was built from this commit and is the one checked.",
+  "previous_release": "0.3.70",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "0668f979-6c09-4af6-9a67-a529ca6107d8",
+    "sha256": "23045ad4475dd270cabc4c86960835e7756261d4fbd0e81a075c0ace9ea12a92",
+    "size": 1517056
+  },
+  "manifest_sha256": "406a0cb70bb6233d504636d18fc2eae233c9159f20470be79e87606ca4376bec",
+  "zip_sha256": "86c047a1b000253e5e8d9843a94fd6b9d4c263c0c451710402a925d11cd67513",
+  "zip_size": 619876,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/REVIEW4_PLAYTEST_CHECKS.json",
+  "gameplay_status": "The last played build is review4 (source 15d698e, module 7326c355: 2 turn-based and 2 real-time fights, no AI Control exception). This release adds one correction on top of it (the idle-advance recovery offers the refused walk-then-act's advance); it is not yet played.",
+  "scope": "Stable v0.5.50 requested by the author. Everything since v0.3.70: grapple weighing, the v0.5.0 audit remediation (batches 1-6), legacy real-time engine removal, roadmap 7A-7D, turn-based player orders ignored for AI-driven characters, and playtest corrections. See release/CHANGELOG_v0.5.50.md.",
+  "release": true,
+  "public_release_published": false
+}

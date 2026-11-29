@@ -5,7 +5,8 @@
 [UMM ZIP](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.sha256)
  · [Review and replay](../docs/REVIEW3_PLAYTEST.md) · [Checks](../docs/competence/REVIEW3_PLAYTEST_CHECKS.json).
 
-UMM **0.5.0**, checked source `15d698e`, startup module `7326c355-7004-4d81-83d9-86775afffeae`, **unplayed**. Review3 (below)
+UMM **0.5.0**, checked source `15d698e`, startup module `7326c355-7004-4d81-83d9-86775afffeae`, **played** (4 fights,
+[REVIEW4_PLAYTEST.md](../docs/REVIEW4_PLAYTEST.md)); its successor is the stable [v0.5.50](../release/README.md). Review3 (below)
 plus two fixes from its playtest:
 - Turn-based (author request): a player's click or action-bar order for a character AI Control drives is ignored. The
   turn is no longer yielded to the player. Real time is unchanged.

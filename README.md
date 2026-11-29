@@ -9,14 +9,14 @@ replaces your companions' combat AI with a tactical one. Each companion estimate
 supported attacks, spells, abilities, items and movement, then chooses among them. It works in **turn-based** and
 **real-time** combat.
 
-**Current repository package: v0.3.70** —
-[download ZIP](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.3.70.zip) ·
-[identity](release/CompanionAI_Pathfinder_v0.3.70.identity.json) ·
-[checksums](release/CompanionAI_Pathfinder_v0.3.70.sha256) ·
-[release notes](release/CHANGELOG_v0.3.70.md)
+**Current repository package: v0.5.50** —
+[download ZIP](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.5.50.zip) ·
+[identity](release/CompanionAI_Pathfinder_v0.5.50.identity.json) ·
+[checksums](release/CompanionAI_Pathfinder_v0.5.50.sha256) ·
+[release notes](release/CHANGELOG_v0.5.50.md)
 
-Most of v0.3.70 was played in development builds. The two corrections from the last playtest passed automated
-verification but have not been played yet. [Validation results](docs/competence/INTEGRATION_106_121_CHECKS.json)
+Most of v0.5.50 was played in development builds. The one correction from the last playtest passed automated
+verification but has not been played yet. [Validation results](docs/competence/REVIEW4_PLAYTEST_CHECKS.json)
 record the checks and their limits.
 Published tags and release assets are listed separately under [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
 
@@ -25,7 +25,7 @@ Published tags and release assets are listed separately under [GitHub Releases](
 ## Contents
 
 - [What it does](#what-it-does)
-- [What's new in v0.3.70](#whats-new-in-v0370)
+- [What's new in v0.5.50](#whats-new-in-v0550)
 - [Install](#install)
 - [Settings](#settings)
 - [Abilities AI must not use](#abilities-ai-must-not-use)
@@ -83,21 +83,18 @@ spending; *Aggressive* makes offensive spell slots more attractive. Target defen
 
 ---
 
-## What's new in v0.3.70
+## What's new in v0.5.50
 
-- **Potions and scrolls** are valued by what they do; a companion can hand an adjacent ally a quick-slot potion.
-- **Summons** are driven by AI Control by default and use their own abilities. Each summon spell is priced by its
-  creatures against these enemies.
-- **Teleports and leaps** (Dimension Door, Shadow Walk, demon teleports) reach enemies, escape danger and reach a
-  casting spot.
-- **Mixed range** characters switch between their melee and ranged weapon sets; ranged characters reposition with
-  movement they have left (turn-based).
-- **Spell bans** such as Inspired Rage's cost each recipient its spells; summons and companions decline a rage that
-  costs more than it gives.
-- **Settings:** the panel follows Unity Mod Manager's UI scale, and *Suggest from build* sets roles and ranges.
-- **Faster decisions** in large fights.
+- **Your orders:** in turn-based combat, a character AI Control drives ignores your clicks and action-bar orders; switch
+  its AI off to command it. In real time the AI still stands aside while your order runs.
+- **Grapples and swallowing:** holders weigh their own danger; casting while grappled pays the game's concentration
+  check; an enemy holding or swallowing an ally is a better target, and Bull Rush frees a grappled ally.
+- **Enemies that explode on death** are no longer killed carelessly next to the party.
+- **Drain:** an ability score near its killing point counts as badly hurt; Restoration and Death Ward are valued.
+- **Archers** step sideways to see a target behind cover; **Shifter forms** with Pounce are credited for it.
+- **Settings:** heal threshold and friendly fire per character; safer saving. The old real-time engine is removed.
 
-Full list and known limitations: [release notes](release/CHANGELOG_v0.3.70.md). The release archive includes a build
+Full list and known limitations: [release notes](release/CHANGELOG_v0.5.50.md). The release archive includes a build
 identity and checksum. Packaging and automated checks do not establish that every supported mechanic has been
 exercised in game.
 
@@ -106,7 +103,7 @@ exercised in game.
 ## Install
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) for the game (the mod requires version 0.27.0 or newer).
-2. Download [CompanionAI_Pathfinder_v0.3.70.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.3.70.zip).
+2. Download [CompanionAI_Pathfinder_v0.5.50.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.5.50.zip).
 3. **Fully exit the game.** In Unity Mod Manager, open the *Mods* tab and drag the ZIP onto the window.
    - Or extract it to `<game>\Mods\CompanionAI_Pathfinder\`.
 4. Start the game and press **Ctrl+F10** to open the settings.
@@ -130,7 +127,7 @@ Open with **Ctrl+F10**. The defaults suit most players.
 | Control Main Character | Off | The AI also fights for your main character (the main character's animal companion follows *Control Companions*). |
 | Control Summoned Creatures | On | In combat, the AI also decides for creatures summoned by the characters it controls (not pets, swarms or a summon's own summons). They use their own abilities, their summoner's blocklist, friendly-fire rule and spell policy, and never the party's items. |
 | Enable in Turn-Based / Real-Time Mode | On / On | Choose the combat modes the AI runs in. |
-| Per character: AI on/off | On | Switch the AI off for single characters in *Party Members*. |
+| Per character: AI on/off | On | Switch the AI off for single characters in *Party Members*. In turn-based combat a character whose AI is on ignores your orders. |
 
 ### Per character (click a name in *Party Members*)
 
@@ -215,7 +212,7 @@ What it does **not** change:
 2. Send `Log.txt` from the affected session:
    - where: `<game>\Wrath_Data\Managed\UnityModManager\Log.txt`, or the *Logs* tab in Unity Mod Manager;
    - its first lines identify your version, for example
-     `[Build] v0.3.70 module=670ef6c7-58c0-4bc5-ba40-add2fcb55ba7`.
+     `[Build] v0.5.50 module=0668f979-6c09-4af6-9a67-a529ca6107d8`.
 3. If you have an exported `combatLog.txt`, include the matching session's file to help compare decisions with
    actual outcomes. Keep different builds/sessions clearly labelled.
 4. Debug logging is not needed unless asked for. When requested, enable it before reproducing the issue and retain
@@ -231,10 +228,10 @@ Selected actions are logged with candidate values; quiet real-time waits may be 
 
 ## Versions and test builds
 
-- **Repository packages:** [release folder](release/README.md), including v0.3.50–v0.3.60 and current v0.3.70,
+- **Repository packages:** [release folder](release/README.md), including v0.3.50–v0.3.70 and current v0.5.50,
   with identities, checksums and validation limits. Updating `main` does not create a GitHub Release.
 - **Published releases:** [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
-- **Release notes:** [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
+- **Release notes:** [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
   [v0.3.26](release/CHANGELOG_v0.3.26.md) · [v0.3.25](release/CHANGELOG_v0.3.25.md) ·
   [older](release/).
 - **Test builds:** development builds for play-testing, in [test-builds](test-builds/README.md). They are not releases.

@@ -8,7 +8,27 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Claude): review3 playtest reviewed and fixed on development (`15d698e`). Not
+**Current handover (29 November 2026, Claude): review4 playtest reviewed; stable v0.5.50 released to the repository at the
+author's request; `main` brought to development.** Read [docs/REVIEW4_PLAYTEST.md](docs/REVIEW4_PLAYTEST.md),
+`docs/TACTICAL_AI.md` §242, the [receipt](docs/competence/REVIEW4_PLAYTEST_CHECKS.json) and the
+[release notes](release/CHANGELOG_v0.5.50.md).
+- **Log:** review4 module `7326c355`, 4 fights (TB 1–2, RT 3–4), 234 commands each with an end row; no AI Control exception,
+  no party death. Party toggles start again; the slowest decision fell to 679 ms.
+- **Fix (both modes):** the idle-advance recovery offers the advance on a target whose walk-then-act its own decision's
+  preflight refused as longer than one move (`AddTooFarAdvances`, shared with the ordinary movement candidates).
+  Seelah, Camellia and the Bandit ended full turns idle in turn-based fight 2.
+- **Checks** on the release revision `e35e087`:
+  - Release 0 warnings; 1,258 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, `AUDIT-V050` 43/43; Fusion matrix and summon detail byte-identical.
+  - Harnesses 98/14/10. The `BUFF-CONTEXT` allocation line failed in 1 of 18 runs of identical code (4,608 bytes, 0 in the
+    rest); this is offline-host noise.
+  - SigDump unchanged.
+- **Release:** `release/CompanionAI_Pathfinder_v0.5.50.zip`, MVID `0668f979-6c09-4af6-9a67-a529ca6107d8`, ZIP SHA-256
+  `86c047a1…`. `Info.json` 0.5.50.
+- **Author action:** create tag `v0.5.50` on `main` and the GitHub release (instructions in `release/README.md`).
+- **Next:** the author plays v0.5.50. The turn-based "player order ignored" rule and the advance fix are not yet seen in play.
+
+**Earlier handover (29 November 2026, Claude): review3 playtest reviewed and fixed on development (`15d698e`). Not
 played.** Read [docs/REVIEW3_PLAYTEST.md](docs/REVIEW3_PLAYTEST.md), `docs/TACTICAL_AI.md` §241 and the
 [receipt](docs/competence/REVIEW3_PLAYTEST_CHECKS.json).
 - **Log:** review3 module `5569b276`, 8 fights (TB 1–3 and 8, RT 4–7), 592 commands each with an end row; no AI Control

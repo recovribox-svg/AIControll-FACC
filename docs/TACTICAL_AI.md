@@ -8103,3 +8103,13 @@ Read [docs/REVIEW3_PLAYTEST.md](REVIEW3_PLAYTEST.md) and the [receipt](competenc
   - The yield-the-rest-of-the-turn rule is removed. A player command that was already running is still waited for.
 - **Both modes (Batch 6 regression):** the toggle, infusion and Shifter's Fury routes called the summon-control
   authority for every unit and refused every party toggle. `SummonControl.AllowsIssue` gates ordinary summons only.
+
+## 242. v0.5.0 review4 playtest and stable v0.5.50 (29 November 2026, Claude)
+
+Read [docs/REVIEW4_PLAYTEST.md](REVIEW4_PLAYTEST.md) and the [receipt](competence/REVIEW4_PLAYTEST_CHECKS.json).
+
+- **Both modes:** the idle-advance recovery offers the advance on a target whose walk-then-act this decision's preflight
+  refused as longer than one move (`TurnMemory.TooFar`, `AddTooFarAdvances`). Before, a turn-based turn ended there,
+  and the advance meant for the next decision never came.
+- **Release:** `Info.json` 0.5.50, `release/CompanionAI_Pathfinder_v0.5.50.zip`, `main` brought to the release revision.
+
