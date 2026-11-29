@@ -7780,3 +7780,33 @@ logs: four turn-based and five real-time fights, no AI Control exception. Next b
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.zip`, MVID
   `1872d387-64db-4f7d-9acb-ab011d96ff62`, UMM 0.5.0 (unplayed; played `review2` preserved).
 
+## 232. v0.5.0 audit remediation Batch 2: pre-approach pruning and hot-path allocation cleanup (29 November 2026, Antigravity)
+
+[Remediation plan and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/AUDIT_V050_BATCH2_CHECKS.json). Branch
+`antigravity/remediation-batch2-perf`, stacked on PR #124 (`antigravity/remediation-batch1-safety`). Draft PR into
+development; unplayed, nothing merged.
+
+- **Pre-approach scoring & `ItemOnSummon` hoist (`PERF-01`, both modes, behavior-preserving):**
+  - `TacticalEngine.EvaluateAbility` now hoists `ItemOnSummon` and `itemBar` above `PlanBurst` and `PlanApproach`.
+  - Term-by-term inspection of `ScoreAbility` identified all seven terms that can depend on `castOrigin` or walk time:
+    projectile areas, ground-led bursts, weapon-attack abilities, burn healers (`ReadSoulHarvest`), caster auras,
+    Hellknight Fearsomeness (`< 3 m`), and real-time cast disruption (`AbilityDisruptBonus` on casting enemies).
+  - Pure `ApproachPruningRules.CanScoreBeforeApproach` excludes all seven explicitly. For all other out-of-range
+    abilities (e.g., *Demoralize*, *Aid Another*, single-target spells/buffs/debuffs), `EvaluateAbility` scores once
+    before `PlanApproach` / 16-ring `SpotSearch`, skips approach search when `ShouldSkipApproach(value, itemDelivery, itemBar)`
+    holds, and reuses the already-computed score without a second `ScoreAbility` call when positive.
+  - `DemoralizeUpgrades` now takes `castOrigin` and uses native `Owlcat.Runtime.Core.Utils.GeometryUtils.MechanicsDistance(castOrigin, enemy.Position) < 3f`.
+- **Hot-path allocations & `O(1)` mount check (`PERF-02`, both modes):**
+  - `ValueModel.PoisonDoses` reuses static scratch buffers (`0` bytes allocated over `10,000` warm calls in offline
+    microcheck, vs `laterRounds + 1` `float[]` arrays per call).
+  - `AoeDangerAnalyzer.CountInsideDanger` counts harmful areas containing a unit without allocating `AreasInside`,
+    `List`, or `HashSet`; `RealTimeTactics.SnapshotOf` uses it and a plain `foreach` loop for `EngagedBy`.
+  - `RealTimeController.IsMountBeingRidden` reads `unit?.Get<UnitPartSaddled>()?.Rider != null` in `O(1)` instead of
+    scanning `Game.Instance.State.Units`.
+- **Checks** on `252d0e3`: Release 0 warnings; **1,208 unit** (0 warnings; +3 in `AuditV050Batch2Tests`) + **27/21/3
+  script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **17 checks, 0 failures**, Fusion matrix and summon detail
+  byte-identical); harnesses **98/14/10**; `SigDump` **2,157** (`0` added, `1` removed: `UnitEntityData::DistanceTo(Vector3)`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.zip`, MVID
+  `f092cdeb-fbeb-4648-8242-689c33e8c9dc`, UMM 0.5.0 (unplayed; replaces unplayed `audit1`; played `review2` preserved).
+
+

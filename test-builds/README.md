@@ -1,25 +1,20 @@
 # Test builds
 
-## v0.5.0 audit1: safety, manual player orders, Soul Power, dominated allies, isolated patching (29 November 2026)
+## v0.5.0 audit2: Batch 1 + pre-approach pruning and hot-path allocation cleanup (29 November 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit1-ed29c2d-UMM-test.sha256)
- · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/AUDIT_V050_BATCH1_CHECKS.json).
+[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.sha256)
+ · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/AUDIT_V050_BATCH2_CHECKS.json).
 
-UMM **0.5.0**, checked source `ed29c2d`, startup module `1872d387-64db-4f7d-9acb-ab011d96ff62`, **unplayed**. Batch 1 of
-the v0.5.0 audit remediation programme on top of `8dc390c` (played `review2` is preserved below):
-- Real time (`LOGIC-01`): out-of-combat Soul Power reads targets with native `GameHelper.GetTargetsAround` (LoS, eye
-  position, `CanTargetFriends`) and halts after one zero-progress acted cast instead of draining daily uses.
-- Both modes (`LOGIC-02`, `DIAG-01`): dominated allies are skipped in weapon, weapon-set, Mobility, `OffenceOf`, and
-  Shifter's Fury builders; returning allies log `[Faction] ... back`; `[Unused]` stops attributing earlier positive scores
-  solely to `(item on a summon)`.
-- Both modes (`SAFE-01`, Author Decision #1): manual player orders (`CreatedByPlayer`) are respected — in turn-based
-  mode an acted manual order yields the rest of that unit's turn without auto-ending it (AI resumes next round); in real
-  time manual orders are never cancelled/replanned over and AI pauses one decision interval afterward.
-- Turn-based (`SAFE-02`): `Wait` timeout and `CompleteTurn` recover stuck running and idle mount commands without writing
-  `TurnController.Status` or ending a player-yielded turn.
-- Real time & startup (`SAFE-03` partial, `MOD-01`, `HYG-01`): Diehard units stay in the pending queue (`IsConscious`),
-  Pre-Buff pauses in cutscenes/dialogue/pause, optional `[HarmonyPatch]` classes patch individually, and static combat
-  entity caches clear on `ResetCombat`.
+UMM **0.5.0**, checked source `252d0e3`, startup module `f092cdeb-fbeb-4648-8242-689c33e8c9dc`, **unplayed**. Cumulative
+Batches 1–2 of the v0.5.0 audit remediation programme (replaces unplayed `audit1`; played `review2` is preserved below):
+- Batch 1 (PR #124): OOC Soul Power (`LOGIC-01`), dominated allies (`LOGIC-02`), manual player orders (`SAFE-01`),
+  TB completion backstops (`SAFE-02`), Diehard pending queue & Pre-Buff mode guard (`SAFE-03` partial), isolated optional
+  patching (`MOD-01`), `[Faction] ... back` & `[Unused]` clarity (`DIAG-01`), combat cache clearing & fail-closed
+  `CellFreeAt` (`HYG-01`).
+- Batch 2 (`PERF-01`, `PERF-02`, both modes): hoisted `ItemOnSummon`/`itemBar`, provably-invariant pre-approach scoring
+  before `PlanApproach` / 16-ring `SpotSearch` (reusing the score without double-scoring), `castOrigin` in
+  `DemoralizeUpgrades`, allocation-free `ValueModel.PoisonDoses` and `RealTimeTactics.SnapshotOf`, and `O(1)`
+  `IsMountBeingRidden`.
 
 ## v0.5.0 review2: grapples weighed with the holder's turn and its own danger, helpless allies in melee (28 November 2026)
 

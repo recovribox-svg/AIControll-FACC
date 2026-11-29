@@ -642,8 +642,20 @@ namespace CompanionAI_Pathfinder.Tactics
         private static RealTimePacing.Snapshot SnapshotOf(UnitEntityData unit)
         {
             var snapshot = new RealTimePacing.Snapshot { Hp = unit.HPLeft };
-            try { snapshot.EngagedBy = unit.CombatState?.EngagedBy?.Count(e => e != null && e.Descriptor.State.IsConscious) ?? 0; } catch { }
-            try { snapshot.Areas = AreasAround(unit).Count; } catch { }
+            // ★ v0.5.0 audit (PERF-02): quiet ticks run every 0.5 s; avoid LINQ closure and HashSet/AreasInside allocations.
+            try
+            {
+                var engagedBy = unit.CombatState?.EngagedBy;
+                if (engagedBy != null)
+                {
+                    int engaged = 0;
+                    foreach (var e in engagedBy)
+                        if (e != null && e.Descriptor.State.IsConscious) engaged++;
+                    snapshot.EngagedBy = engaged;
+                }
+            }
+            catch { }
+            try { snapshot.Areas = Analysis.AoeDangerAnalyzer.CountInsideDanger(unit); } catch { }
             try
             {
                 foreach (var other in Kingmaker.Game.Instance.State.Units)

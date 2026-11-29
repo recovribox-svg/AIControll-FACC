@@ -565,6 +565,30 @@ namespace CompanionAI_Pathfinder.Analysis
         }
 
         /// <summary>
+        /// ★ v0.5.0 audit (PERF-02): allocation-free count of live harmful areas <paramref name="unit"/> currently
+        /// stands in, used by RealTimeTactics.SnapshotOf every 0.5 s quiet tick without building AreasInside/HashSet.
+        /// </summary>
+        public static int CountInsideDanger(UnitEntityData unit)
+        {
+            if (unit == null) return 0;
+            int count = 0;
+            try
+            {
+                var areaEffects = Game.Instance?.State?.AreaEffects;
+                if (areaEffects == null) return 0;
+                foreach (var aoe in areaEffects)
+                {
+                    if (!IsLive(aoe)) continue;
+                    if (!IsUnitInsideEffect(unit, aoe)) continue;
+                    var danger = EvaluateEffectDanger(unit, aoe, quiet: true);
+                    if (danger != null && danger.DangerLevel > 0f) count++;
+                }
+            }
+            catch { }
+            return count;
+        }
+
+        /// <summary>
         /// 모든 위험 지역 효과 목록 반환 (디버그/UI용)
         /// </summary>
         public static List<AreaEffectEntityData> GetAllDangerousEffects(UnitEntityData forUnit)

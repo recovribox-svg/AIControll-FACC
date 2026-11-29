@@ -141,7 +141,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float rounds = Math.Min(Math.Min(ctx.ExpectedRounds, 3f), Math.Max(1f, own));
             float share = ControlShare(profile.ControlStrength, false, false);
             float worth = CombatMath.ControlWorth(enemy);
-            float value = p * worth * share * rounds + p * worth * DemoralizeUpgrades(ctx, display, profile.Intimidation, enemy, share, rounds);
+            float value = p * worth * share * rounds + p * worth * DemoralizeUpgrades(ctx, display, profile.Intimidation, enemy, unit.Position, share, rounds);
             if (CombatMath.IsDisabled(enemy)) value *= 0.4f;
             return Math.Max(0f, value);
         }
