@@ -37,7 +37,8 @@
     "status": "fixed",
     "verdict": "corrected",
     "batch": 1,
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "LOGIC-02",
@@ -53,7 +54,8 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": 1,
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "LOGIC-03",
@@ -105,7 +107,8 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": 1,
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "SAFE-02",
@@ -121,7 +124,8 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": 1,
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "SAFE-03",
@@ -137,7 +141,8 @@
     "status": "corrected",
     "verdict": "corrected",
     "batch": "1 (partial), 6",
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "MOD-01",
@@ -153,7 +158,8 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": 1,
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "MOD-02",
@@ -181,7 +187,8 @@
     "status": "fixed",
     "verdict": "corrected",
     "batch": 1,
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "HYG-02",
@@ -245,7 +252,8 @@
     "status": "fixed",
     "verdict": "corrected",
     "batch": 1,
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   },
   {
     "id": "TEST-01",
@@ -261,6 +269,7 @@
     "status": "deferred",
     "verdict": "confirmed",
     "batch": "1 (partial), 5",
-    "source_commit": "ed29c2d"
+    "source_commit": "ed29c2d",
+    "pr": 124
   }
 ]
