@@ -205,6 +205,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// a unit once they reach its level (UnitLifeController), a second life bar beside its HP (<see cref="TacticalEngine.BadlyHurt"/>).
         /// </summary>
         public int Drained, Level;
+        /// <summary>★ v0.5.0 roadmap (Batch 7D): an enabled attribute score is at or near instant-death drain cliff (&lt;= 4 or half+ lost).</summary>
+        public bool CriticallyStatDrained;
         public List<UnitEntityData> Engagers = new List<UnitEntityData>();
 
         public List<UnitEntityData> Enemies = new List<UnitEntityData>();
@@ -960,6 +962,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var sb = new StringBuilder();
             sb.Append($"[Tactics] {ctx.Unit.CharacterName} {(realTime ? "RT" : "R")}{ctx.Round} HP{ctx.HpPct * 100:F0}% ");
             if (ctx.Drained > 0) sb.Append($"drained {ctx.Drained}/{ctx.Level} ");   // ★ features6 review
+            if (ctx.CriticallyStatDrained) sb.Append("stat-drained ");   // ★ v0.5.0 roadmap (Batch 7D)
             // ★ v0.3.14: the unit's statuses and what they forbid ("{nauseated | nauseated: move only}").
             if (ctx.Status.Length > 0 || ctx.Permissions.Notes.Length > 0)
                 sb.Append($"{{{ctx.Status}{(ctx.Permissions.Notes.Length > 0 ? " | " + ctx.Permissions.Notes : "")}}} ");
@@ -1016,6 +1019,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 Blocks = UserAbilityPolicy.ScopeFor(unit)   // ★ user-ability-blacklist
             };
             CombatMath.ReadDrain(unit, out ctx.Drained, out ctx.Level);
+            // ★ v0.5.0 roadmap (Batch 7D): ability-score lethality cliff (UnitState.MarkedForDeath at score <= 0).
+            ctx.CriticallyStatDrained = CombatMath.IsCriticallyStatDrained(unit, out _, out _, out _);
 
             ctx.HasStandard = unit.HasStandardAction();
             ctx.HasMove = unit.HasMoveAction();
@@ -1904,7 +1909,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// and Aeiluvetar (Guardian 5); a withdrawal was only offered by HP, so arcan was never offered one.
         /// </summary>
         private static bool BadlyHurt(TacticalContext ctx) =>
-            ctx.HpPct < CautionBelow(ctx) || ValueModel.HalfDrained(ctx.Level, ctx.Drained);
+            ctx.HpPct < CautionBelow(ctx) || ValueModel.HalfDrained(ctx.Level, ctx.Drained) || ctx.CriticallyStatDrained;
 
         /// <summary>
         /// ★ v0.3.14 (test5): one attack of opportunity from each of <paramref name="attackers"/> on a unit with
@@ -3908,7 +3913,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // Clarity) is aimed where an ally stands (AbilityProfile.TargetOn falls back to that point); it had no side
                 // to be aimed at and was never offered.
                 else if (!harmfulOnly && ability.CanTargetPoint && !targetingBlueprint.CanTargetEnemies && profile.IsAoE &&
-                         (profile.TargetBuffs.Count > 0 || profile.Heals.Count > 0 || profile.RemovesAnything))
+                         (profile.TargetBuffs.Count > 0 || profile.Heals.Count > 0 || profile.RemovesAnything || profile.RestoresStatsOrLevels))
                     targets.AddRange(ctx.Allies);
                 if (profile.Heals.Count > 0 && targetingBlueprint.CanTargetFriends)
                     targets.AddRange(ctx.DownedAllies);
@@ -5690,6 +5695,19 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
 
+            // --- ★ v0.5.0 roadmap (Batch 7D): stat-damage/drain and negative-level restoration (Lesser/Greater Restoration) ---
+            if (profile.RestoresStatsOrLevels && affectedAllies.Count > 0)
+            {
+                float restoration = RestorationRelief(ctx, ability, profile, affectedAllies);
+                if (restoration > 0f)
+                {
+                    float restorationWorth = restoration * RoleWeight(ctx, "heal");
+                    value += restorationWorth;
+                    if (consumable) outsideItemRestraint += restorationWorth;
+                    reasons.Add("restore");
+                }
+            }
+
             // --- ★ coverage4 (author request): freeing an ally under an enemy's control (a dispel, a removal of the hold) ---
             if (ctx.TurnedAllies.Count > 0 && (profile.DispelActions.Count > 0 || profile.RemovesAnything || SuppressesOnRecipient(profile)))
             {
@@ -5751,7 +5769,8 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.1: not for abilities whose effect IS verifiable (damage, heal, cleanse): a zero value there means
             // "not useful now" - a healing potion at full HP fell through to the "dispel" fallback (2.0) in v0.3.0.
             // Items never use the dispel/utility fallback: a consumable is gone once used.
-            bool verifiable = profile.DealsDamage || profile.Heals.Count > 0 || (profile.RemovesFromTarget && !targetIsEnemy) || dispelPriced;
+            bool verifiable = profile.DealsDamage || profile.Heals.Count > 0 || (profile.RemovesFromTarget && !targetIsEnemy) ||
+                              (profile.RestoresStatsOrLevels && !targetIsEnemy) || dispelPriced;
             if (value <= 0f && !verifiable &&
                 (profile.Enchants || profile.Summons || profile.Dispels || profile.RemovesBuffs || !profile.HasDetectableEffect))
             {

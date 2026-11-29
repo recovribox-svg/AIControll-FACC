@@ -86,6 +86,9 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool Dispels { get; private set; }
         /// <summary>★ v0.3.24: the dispel actions themselves, for the game's own eligibility rule (TacticalEngine.DispelCanTake).</summary>
         public readonly List<ContextActionDispelMagic> DispelActions = new List<ContextActionDispelMagic>();
+        /// <summary>★ v0.5.0 roadmap (Batch 7D): native stat-damage and negative-level restoration actions (Restoration, Lesser/Greater Restoration).</summary>
+        public readonly List<ContextActionHealStatDamage> StatDamageHeals = new List<ContextActionHealStatDamage>();
+        public readonly List<ContextActionHealEnergyDrain> EnergyDrainHeals = new List<ContextActionHealEnergyDrain>();
         /// <summary>★ Fusion coverage C7: each dispel's place in a fused cast's native action order (Spell 1, then Spell 2).</summary>
         internal readonly Dictionary<ContextActionDispelMagic, int> FusionDispelOrdinals = new Dictionary<ContextActionDispelMagic, int>();
         public bool RemovesBuffs { get; private set; }
@@ -418,10 +421,13 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Longest buff duration category we saw (rounds = short, minutes or longer = long).</summary>
         public bool HasLongBuff { get; private set; }
 
+        /// <summary>★ v0.5.0 roadmap (Batch 7D): heals ability damage/drain or negative levels on its target.</summary>
+        public bool RestoresStatsOrLevels => StatDamageHeals.Count > 0 || EnergyDrainHeals.Count > 0;
+
         public bool HasDetectableEffect =>
             Damage.Count > 0 || Heals.Count > 0 || CasterHeals.Count > 0 || TargetBuffs.Count > 0 || CasterBuffs.Count > 0 ||
             Summons || Dispels || RemovesBuffs || Enchants || Maneuvers.Count > 0 || IsWeaponAttack || Extensions.Count > 0 ||
-            ReleasesGrapple;
+            ReleasesGrapple || RestoresStatsOrLevels;
 
         /// <summary>★ G2: the caster lets go of the grapple it holds, and nothing else (each grab form's Release Grapple: a free
         /// action whose only action is ContextActionReleaseGrapple, UnitHelper.ReleaseGrapple on the caster). Valued by the
@@ -1100,6 +1106,14 @@ namespace CompanionAI_Pathfinder.Tactics
                             RemovedDescriptors |= dispel.Descriptor.Value;
                             m_Removals.Add(dispel);
                         }
+                        break;
+                    case ContextActionHealStatDamage statHeal when subject == EffectSubject.Target:
+                        m_Guards[statHeal] = guards;
+                        if (!StatDamageHeals.Contains(statHeal)) StatDamageHeals.Add(statHeal);
+                        break;
+                    case ContextActionHealEnergyDrain drainHeal when subject == EffectSubject.Target:
+                        m_Guards[drainHeal] = guards;
+                        if (!EnergyDrainHeals.Contains(drainHeal)) EnergyDrainHeals.Add(drainHeal);
                         break;
                     // ★ v0.3.19 (class audit B2): lengthens a buff the target already has (Witch Cackle and Chant: one
                     // more round of each of the witch's active hexes). Read as nothing before: never cast.
@@ -2342,7 +2356,7 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         public bool HasTargetEffects => Damage.Count > 0 || Heals.Count > 0 || TargetBuffs.Count > 0 || m_Removals.Count > 0 ||
-                                        Maneuvers.Count > 0;
+                                        Maneuvers.Count > 0 || RestoresStatsOrLevels;
 
         public bool AnyTargetEffectApplies(AbilityData ability, UnitEntityData target)
         {
@@ -2350,7 +2364,9 @@ namespace CompanionAI_Pathfinder.Tactics
                    Heals.Any(h => AppliesTo(h, ability, target) != EffectApplies.No) ||
                    TargetBuffs.Any(b => BuffAppliesTo(b, ability, target) != EffectApplies.No) ||
                    m_Removals.Any(r => AppliesTo(r, ability, target) != EffectApplies.No) ||
-                   Maneuvers.Any(m => AppliesTo(m.Action, ability, target) != EffectApplies.No);
+                   Maneuvers.Any(m => AppliesTo(m.Action, ability, target) != EffectApplies.No) ||
+                   StatDamageHeals.Any(s => AppliesTo(s, ability, target) != EffectApplies.No) ||
+                   EnergyDrainHeals.Any(e => AppliesTo(e, ability, target) != EffectApplies.No);
         }
 
         private static readonly HashSet<BlueprintAbility> Described = new HashSet<BlueprintAbility>();

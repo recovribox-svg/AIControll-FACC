@@ -16,7 +16,7 @@ namespace CompanionAI_Pathfinder.Tactics
 {
     /// <summary>A numerical projection, not an activated form, temporary unit or equipment change. Unknown
     /// additional form facts receive no positive credit. The normal planner re-reads all native facts after casting.</summary>
-    internal sealed class ShifterFormProjection
+    public sealed class ShifterFormProjection
     {
         internal readonly UnitEntityData Unit;
         internal readonly Polymorph Form;
@@ -45,6 +45,32 @@ namespace CompanionAI_Pathfinder.Tactics
                 secondary++;
             }
             return primary > 0 && primary + secondary <= 8;
+        }
+
+        /// <summary>
+        /// ★ v0.5.0 roadmap (Batch 7D): true when <paramref name="buff"/> or any fact in <paramref name="form"/>.Facts
+        /// grants native AddMechanicsFeature(MechanicsFeatureType.Pounce) (e.g., ShifterWildShapeGriffonBuff9/14 directly
+        /// on the buff, or ShifterWildShapeTigerBuff8/15 via Polymorph.Facts -> Leopard/Pounce). Zero GUID hardcoding.
+        /// </summary>
+        public static bool GrantsPounce(BlueprintBuff buff, Polymorph form)
+        {
+            if (buff != null)
+            {
+                foreach (var feat in buff.GetComponents<AddMechanicsFeature>())
+                    if (feat.Feature == AddMechanicsFeature.MechanicsFeatureType.Pounce)
+                        return true;
+            }
+            if (form != null)
+            {
+                foreach (var fact in form.Facts)
+                {
+                    if (fact == null) continue;
+                    foreach (var feat in fact.GetComponents<AddMechanicsFeature>())
+                        if (feat.Feature == AddMechanicsFeature.MechanicsFeatureType.Pounce)
+                            return true;
+                }
+            }
+            return false;
         }
 
         internal ShifterFormProjection(UnitEntityData unit, BlueprintBuff buff, Polymorph form)

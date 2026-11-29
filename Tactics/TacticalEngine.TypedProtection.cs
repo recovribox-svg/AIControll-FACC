@@ -56,6 +56,10 @@ namespace CompanionAI_Pathfinder.Tactics
                                 if (!(bool)enemy.State.Features.MythicReduceResistances && OnlyBlockedBuff(cast, ally, profile, part.Against))
                                     share = 1f;
                                 break;
+                            case BuffPartKind.EnergyDrainImmunity:
+                                if (!CombatMath.EnergyDrainImmune(ally) && OnlyEnergyDrain(profile))
+                                    share = 1f;
+                                break;
                         }
                     }
                     kept += expected * share;
@@ -68,7 +72,43 @@ namespace CompanionAI_Pathfinder.Tactics
 
             if (defence.AttackQuote?.GrappleChance > 0f && protections.Exists(p => p.Part.Kind == BuffPartKind.GrappleImmunity))
                 kept += Math.Min(defence.AttackIncoming, AllyPerRound(ally) * defence.AttackQuote.GrappleChance);
-            return Math.Min(defence.Incoming, kept);
+            // ★ v0.5.0 roadmap (Batch 7D): Death Ward / EnergyDrainImmunity blocks on-hit negative-level drain from
+            // Spectres, Wights, Vampires, and Nabassu (bounded to 8 active enemies, zero work when already immune).
+            float cap = defence.Incoming;
+            if (protections.Exists(p => p.Part.Kind == BuffPartKind.EnergyDrainImmunity) && !CombatMath.EnergyDrainImmune(ally))
+            {
+                float drainBlocked = 0f;
+                int drainChecked = 0;
+                for (int i = 0; i < ctx.Enemies.Count && drainChecked < 8; i++)
+                {
+                    var enemy = ctx.Enemies[i];
+                    if (enemy == null || CombatMath.IsDisabled(enemy)) continue;
+                    drainChecked++;
+                    drainBlocked += CombatMath.OnHitEnergyDrainHp(enemy, ally);
+                }
+                if (drainBlocked > 0f)
+                {
+                    float drainCredit = Math.Min(defence.Worth, drainBlocked);
+                    kept += drainCredit;
+                    cap = Math.Min(Math.Max(defence.Incoming, defence.Worth), Math.Max(cap, defence.Incoming + drainCredit));
+                }
+            }
+            return Math.Min(cap, kept);
+        }
+
+        private static bool OnlyEnergyDrain(AbilityProfile profile)
+        {
+            if (profile == null || profile.Damage.Count == 0) return false;
+            bool hasDrain = false;
+            foreach (var act in profile.Damage)
+            {
+                if (act is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage dmg &&
+                    CombatMath.KindOf(dmg) == CombatMath.DealKind.EnergyDrain)
+                    hasDrain = true;
+                else
+                    return false;
+            }
+            return hasDrain;
         }
 
         private static float ResistanceProtectionShare(UnitEntityData enemy, UnitEntityData ally, AbilityData cast, int resistance)
