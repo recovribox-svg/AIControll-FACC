@@ -43,11 +43,22 @@ namespace CompanionAI_Pathfinder.GameInterface
             command = null;
             failure = null;
             if (unit == null || !unit.IsInCombat) { failure = "infusion transition is combat-only"; return false; }
+            // ★ v0.5.0 audit (MOD-02): enforce fresh summon/companion authority and CodexLib manual-lock sentinels on toggle dispatch.
+            if (!SummonControl.ShouldDriveForIssue(unit, out string summonRefusal))
+            { failure = summonRefusal ?? "unit is no longer driven by AI Control"; return false; }
             if (!(Settings.ModSettings.Instance?.AiManagesToggles ?? true))
             { failure = "AI toggle management is off"; return false; }
             // ★ user-ability-blacklist: a blocked start is refused before any infusion is stopped (nothing changes).
             if (activate != null && Tactics.UserAbilityPolicy.Blocks(unit, activate))
             { failure = Tactics.UserAbilityPolicy.Refusal(activate.Name); return false; }
+            if (activate?.Blueprint != null && !Tactics.ToggleLockRules.CanSwitchOn(activate.Blueprint.WeightInGroup))
+            { failure = "toggle is locked against manual activation"; return false; }
+            if (stop != null)
+            {
+                foreach (var s in stop)
+                    if (s?.Blueprint != null && !Tactics.ToggleLockRules.CanSwitchOff(s.Blueprint.WeightInGroup))
+                    { failure = "toggle is locked against manual deactivation"; return false; }
+            }
             try
             {
                 if (activate != null)
@@ -476,9 +487,12 @@ namespace CompanionAI_Pathfinder.GameInterface
                 Main.Verbose($"[Dispatch] {unit?.CharacterName}: reach check skipped: {ex.Message}");
         }
 
-        /// <summary>★ v0.5.0 audit (SAFE-01): true when a command (or the rider command it delegates) was issued by the player.</summary>
+        /// <summary>★ v0.5.0 audit (SAFE-01 + Claude ee31585 follow-up): true when a command (or the rider command it
+        /// delegates) was issued by the player via ground/unit click (CreatedByPlayer) or action-bar/ability click.</summary>
         internal static bool IsPlayerCommand(UnitCommand command) =>
-            command != null && (command.CreatedByPlayer || (command.RiderCommand?.CreatedByPlayer ?? false));
+            command != null && (command.CreatedByPlayer || (command.RiderCommand?.CreatedByPlayer ?? false) ||
+                                CommandTrace.IsPlayerClickCommand(command) ||
+                                (command.RiderCommand != null && CommandTrace.IsPlayerClickCommand(command.RiderCommand)));
 
         /// <summary>★ v0.5.0 audit (SAFE-01): true when <paramref name="unit"/> or its mount has an unfinished player-issued command.</summary>
         internal static bool HasPlayerCommand(UnitEntityData unit)
@@ -580,38 +594,63 @@ namespace CompanionAI_Pathfinder.GameInterface
         {
             LastAreaCrossing = null; // A refusal belongs to this exact preparation attempt.
             failure = null;
-            if (CombatController.IsInTurnBasedCombat() || !unit.IsInCombat || unit.RiderPart != null) return false;
+            if (CombatController.IsInTurnBasedCombat() || !unit.IsInCombat) return false;
             if (command is UnitMoveAlongPath || !command.ShouldUnitApproach) return false;
+            // ★ v0.5.0 audit (SAFE-03): in real time SaddledUnitController delegates the rider's approach walk to its
+            // mount (SaddledUnit). Validate the mount's actual navmesh walk against harmful areas for BOTH rider and
+            // mount, and against AoOs up to the mount's stopping distance.
+            bool mounted = unit.RiderPart != null;
+            var mover = mounted ? unit.RiderPart.SaddledUnit : unit;
+            if (mover == null) return false;
             try
             {
+                float effectiveRadius = command.ApproachRadius;
+                if (mounted && command is UnitAttack attack && !attack.HasRangedAttack && attack.TargetUnit != null)
+                {
+                    bool mountCanAttack = mover.Descriptor?.State != null && mover.Descriptor.State.CanAct &&
+                                          !mover.Descriptor.State.HasCondition(Kingmaker.UnitLogic.UnitCondition.CanNotAttack);
+                    float mountMeleeReach = (mover.GetFirstWeapon()?.AttackRange.Meters ?? Kingmaker.Utility.GameConsts.MinWeaponRange.Meters) +
+                                            mover.Corpulence + attack.TargetUnit.Corpulence;
+                    effectiveRadius = Tactics.MountedWalkRules.EffectiveApproachRadius(
+                        command.ApproachRadius, mountMeleeReach, isMeleeAttack: true, mountCanAttack);
+                }
+
                 // The circle around the midpoint covers every walk that does not detour far, and a far detour leaves
                 // the check unneeded.
-                Vector3 start = unit.Position, goal = command.ApproachPoint;
+                Vector3 start = mover.Position, goal = command.ApproachPoint;
                 Vector3 middle = (start + goal) * 0.5f;
                 float half = Vector3.Distance(start, goal) * 0.5f;
-                bool areaCheck = avoidAreas && Analysis.AoeDangerAnalyzer.HarmfulAreaNear(unit, middle, half + 3f);
-                bool attackCheck = pathAttackers != null && EnemyNear(unit, middle, half + 4f);
+                bool riderAreaCheck = avoidAreas && Analysis.AoeDangerAnalyzer.HarmfulAreaNear(unit, middle, half + 3f);
+                bool mountAreaCheck = avoidAreas && mounted && Analysis.AoeDangerAnalyzer.HarmfulAreaNear(mover, middle, half + 3f);
+                bool areaCheck = riderAreaCheck || mountAreaCheck;
+                bool attackCheck = pathAttackers != null && EnemyNear(mover, middle, half + 4f);
                 if (!areaCheck && !attackCheck && pathConstraint == null)
                 {
-                    if (diagnostics) LogWalkPath(unit, command, null, "nearby-risk gate skipped path query", areaCheck, attackCheck, pricedAttacks);
+                    if (diagnostics) LogWalkPath(mover, command, null, "nearby-risk gate skipped path query", areaCheck, attackCheck, pricedAttacks);
                     return false;
                 }
                 var walk = RealTimeWalk(start, goal);
-                if (diagnostics) LogWalkPath(unit, command, walk, walk == null
+                if (diagnostics) LogWalkPath(mover, command, walk, walk == null
                     ? pathConstraint == null ? "no native path answer; existing policy permits move" : "no native path answer; exit cannot be validated"
                     : "native path returned",
                     areaCheck, attackCheck, pricedAttacks);
                 if (pathConstraint != null && (failure = PathConstraintFailure(pathConstraint, walk)) != null) return true;
                 if (walk == null) return false;   // Other moves retain their existing no-answer policy.
-                if (areaCheck && PathEntersArea(unit, walk, command, out string area, out Vector3 enterFrom, out Vector3 enterTo))
+                if (riderAreaCheck && PathEntersArea(unit, mover, walk, command, effectiveRadius, out string area, out Vector3 enterFrom, out Vector3 enterTo))
                 {
                     failure = $"{WalksIntoAreaFailure} {area}";
                     // ★ coverage7 follow-ups: where the game's own path enters it, for a priced crossing next
-                    // (TacticalEngine: "[through X]" advances).
-                    LastAreaCrossing = new AreaCrossing { Unit = unit, From = enterFrom, To = enterTo };
+                    // (TacticalEngine: "[through X]" advances - unmounted only per Coverage8ReviewCheck).
+                    if (!mounted) LastAreaCrossing = new AreaCrossing { Unit = unit, From = enterFrom, To = enterTo };
                     return true;
                 }
-                return attackCheck && WalkProvokesMore(unit, walk, command, pathAttackers, pricedAttacks, out failure);
+                if (mountAreaCheck && PathEntersArea(mover, mover, walk, command, effectiveRadius, out string mountArea, out _, out _))
+                {
+                    failure = $"{WalksIntoAreaFailure} {mountArea} (mount)";
+                    return true;
+                }
+                return attackCheck && WalkProvokesMore(mover, walk, command, pathAttackers, pricedAttacks, out failure,
+                    approachRadiusOverride: effectiveRadius);
             }
             catch (Exception ex)
             {
@@ -624,7 +663,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 else
                     Main.Verbose($"[Dispatch] {unit.CharacterName}: real-time " +
                         (pathConstraint == null ? "path check skipped: " : "exit validation unavailable: ") + ex.Message);
-                if (diagnostics) LogWalkPath(unit, command, null, "path check exception: " + ex.GetType().Name,
+                if (diagnostics) LogWalkPath(mover, command, null, "path check exception: " + ex.GetType().Name,
                     false, false, pricedAttacks);
                 if (pathConstraint != null) { failure = "exit path validation unavailable: " + ex.GetType().Name; return true; }
                 return false;
@@ -697,13 +736,17 @@ namespace CompanionAI_Pathfinder.GameInterface
         /// </summary>
         private static bool WalkProvokesMore(UnitEntityData unit, List<Vector3> points, UnitCommand command,
                                              Func<IList<Vector3>, List<UnitEntityData>> pathAttackers, int pricedAttacks,
-                                             out string failure, float maxLength = float.MaxValue)
+                                             out string failure, float maxLength = float.MaxValue,
+                                             float? approachRadiusOverride = null)
         {
             failure = null;
             try
             {
                 if (points == null || points.Count == 0) return false;
-                var found = pathAttackers(Truncate(WalkToArrival(unit, points, command), maxLength));
+                var arrival = approachRadiusOverride.HasValue
+                    ? WalkToArrival(unit, points, command, approachRadiusOverride.Value)
+                    : WalkToArrival(unit, points, command);
+                var found = pathAttackers(Truncate(arrival, maxLength));
                 if (found == null || found.Count <= pricedAttacks) return false;
                 failure = $"{MoreAttacksOfOpportunityFailure} ({found.Count}, priced for {pricedAttacks}: " +
                           $"{string.Join(", ", found.ConvertAll(e => e.CharacterName))})";
@@ -768,7 +811,7 @@ namespace CompanionAI_Pathfinder.GameInterface
         }
 
         private static bool PathEntersArea(UnitEntityData unit, List<Vector3> points, UnitCommand command, out string area) =>
-            PathEntersArea(unit, points, command, out area, out _, out _);
+            PathEntersArea(unit, unit, points, command, command.ApproachRadius, out area, out _, out _);
 
         /// <summary>coverage7 follow-ups: a real-time walk the dispatcher refused because the game's own path enters a
         /// harmful area: the unit and the path segment that enters it. Read and cleared by the real-time driver.</summary>
@@ -780,7 +823,8 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         public static AreaCrossing LastAreaCrossing;
 
-        private static bool PathEntersArea(UnitEntityData unit, List<Vector3> points, UnitCommand command, out string area,
+        private static bool PathEntersArea(UnitEntityData subject, UnitEntityData mover, List<Vector3> points,
+                                           UnitCommand command, float approachRadius, out string area,
                                            out Vector3 enterFrom, out Vector3 enterTo)
         {
             area = null;
@@ -788,10 +832,10 @@ namespace CompanionAI_Pathfinder.GameInterface
             try
             {
                 if (points == null || points.Count == 0) return false;
-                var walk = WalkToArrival(unit, points, command);
+                var walk = WalkToArrival(mover, points, command, approachRadius);
                 for (int i = 1; i < walk.Count; i++)
                 {
-                    if (Analysis.AoeDangerAnalyzer.EnteringDanger(unit, walk[i - 1], walk[i], out string name) > 0f)
+                    if (Analysis.AoeDangerAnalyzer.EnteringDanger(subject, walk[i - 1], walk[i], out string name) > 0f)
                     {
                         area = name ?? "a harmful area";
                         enterFrom = walk[i - 1];
@@ -802,7 +846,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
             catch (Exception ex)
             {
-                Main.Verbose($"[Dispatch] {unit.CharacterName}: area check of the path skipped: {ex.Message}");
+                Main.Verbose($"[Dispatch] {subject.CharacterName}: area check of the path skipped: {ex.Message}");
             }
             return false;
         }
@@ -812,10 +856,13 @@ namespace CompanionAI_Pathfinder.GameInterface
         /// the command's approach radius of the target (flat), sampled every 0.25 m - an enemy standing in an area at the
         /// path's end is attacked from outside it. ★ v0.3.20 (test8): shared by the area and attack of opportunity checks.
         /// </summary>
-        internal static List<Vector3> WalkToArrival(UnitEntityData unit, List<Vector3> points, UnitCommand command)
+        internal static List<Vector3> WalkToArrival(UnitEntityData unit, List<Vector3> points, UnitCommand command) =>
+            WalkToArrival(unit, points, command, command.ApproachRadius);
+
+        internal static List<Vector3> WalkToArrival(UnitEntityData unit, List<Vector3> points, UnitCommand command, float approachRadius)
         {
             Vector3 target = command.ApproachPoint;
-            float radius = Mathf.Max(0f, command.ApproachRadius);
+            float radius = Mathf.Max(0f, approachRadius);
             Vector3 from = unit.Position;
             var walk = new List<Vector3> { from };
             foreach (var to in points)

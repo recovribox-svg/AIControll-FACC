@@ -323,6 +323,49 @@ namespace ProfileAudit
                   ffDescKr.Contains("지배된"),
                   "UI-02 UI/copy/Author Decisions #2 & #4: EN/KR parity, zero per-frame Enum.GetValues, debounced flush, PureMage scaled checkbox, exposed HealAtHPPercent & AvoidFriendlyFire, MC pet clarity");
 
+            // --- MOD-02: CodexLib toggle locks, Int64 group weight, ExecuteToggle/CommandDispatcher authority, MVID notices ---
+            var runInfusion = typeof(CommandDispatcher).GetMethods(all)
+                .FirstOrDefault(m => m.Name == "Run" && m.GetParameters().Any(p => p.ParameterType == typeof(Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility)));
+            var runInfusionMembers = runInfusion != null ? SaveBoostCheck.ReferencedMembers(runInfusion).ToList() : new List<MemberInfo>();
+            Check(Calls(typeof(TacticalEngine), "AddToggleCandidates", "FitsGroupWeight") &&
+                  Calls(typeof(TacticalEngine), "StopIfPointless", "CanSwitchOff") &&
+                  Calls(typeof(TacticalEngine), "ExecuteToggle", "ShouldDriveForIssue") &&
+                  Calls(typeof(TacticalEngine), "ExecuteToggle", "CanSwitchOn") &&
+                  Calls(typeof(TacticalEngine), "ExecuteToggle", "CanSwitchOff") &&
+                  Calls(typeof(TacticalEngine), "ApplyModes", "CanSwitch") &&
+                  Calls(typeof(TacticalEngine), "ChooseAttackModes", "CanSwitchOn") &&
+                  Calls(typeof(TacticalEngine), "MobilityHousekeeping", "CanSwitchOff") &&
+                  Calls(typeof(TacticalEngine), "AddMobilityCandidate", "CanSwitchOn") &&
+                  Calls(typeof(TacticalEngine), "Decline", "CanSwitchOff") &&
+                  Calls(typeof(TacticalEngine), "Reaccept", "CanSwitchOn") &&
+                  Calls(typeof(TacticalEngine), "AddInfusionChoice", "FitsGroupWeight") &&
+                  Calls(typeof(TacticalEngine), "RestoreEndedToggles", "CanSwitchOn") &&
+                  Calls(typeof(TacticalEngine), "ExecuteShifterFury", "ShouldDriveForIssue") &&
+                  Calls(typeof(CombatMemory), "SwitchOffAiToggles", "CanSwitch") &&
+                  runInfusionMembers.Any(m => m.Name == "ShouldDriveForIssue") &&
+                  runInfusionMembers.Any(m => m.Name == "CanSwitchOn") &&
+                  Calls(typeof(TacticalEngine), "ReadToggleSpendPatches", "NoteToggleMvidMismatch") &&
+                  !ToggleLockRules.FitsGroupWeight((long)ToggleLockRules.NoManualOff * 2L, ToggleLockRules.NoManualOff, 1),
+                  "MOD-02 interop/authority: CodexLib lock rules + Int64 weight sum wired across all toggle sites, ExecuteToggle/infusion/Fury enforce fresh SummonControl authority, and MVID mismatch notices added");
+
+            // --- SAFE-03 mounted RT walks + SAFE-01 action-bar click follow-up (Claude ee31585) ---
+            var rtWalkMembers = Members(typeof(CommandDispatcher), "RealTimeWalkRefused").ToList();
+            var tbPathMembers = Members(typeof(CommandDispatcher), "NeedsPrecomputedPath").ToList();
+            Check(rtWalkMembers.Any(m => m.Name == "get_SaddledUnit") &&
+                  rtWalkMembers.Any(m => m.Name == "EffectiveApproachRadius") &&
+                  tbPathMembers.Any(m => m.Name == "get_RiderPart") &&
+                  Math.Abs(MountedWalkRules.EffectiveApproachRadius(3.8f, 2.5f, true, true) - 2.5f) < 1e-4f &&
+                  Math.Abs(MountedWalkRules.EffectiveApproachRadius(8.0f, 2.5f, false, true) - 8.0f) < 1e-4f,
+                  "SAFE-03 mounted RT walks: RealTimeWalkRefused inspects SaddledUnit walk with MountedWalkRules while TB NeedsPrecomputedPath preserves MountPathHandler delegation");
+
+            Check(typeof(CommandTrace).GetInterfaces().Contains(typeof(Kingmaker.PubSubSystem.IUnitRunCommandHandler)) &&
+                  Calls(typeof(CommandDispatcher), "IsPlayerCommand", "IsPlayerClickCommand") &&
+                  modAsm.GetType("CompanionAI_Pathfinder.GameInterface.PlayerClickWithAbilityPatch") != null &&
+                  modAsm.GetType("CompanionAI_Pathfinder.GameInterface.PlayerCastSpellSlotPatch") != null &&
+                  modAsm.GetType("CompanionAI_Pathfinder.GameInterface.PlayerCastAbilitySlotPatch") != null &&
+                  modAsm.GetType("CompanionAI_Pathfinder.GameInterface.PlayerCastItemSlotPatch") != null,
+                  "SAFE-01 action-bar follow-up: isolated PlayerOrderPatch records targeted and self-targeted action-bar clicks in CommandTrace without mutating CreatedByPlayer");
+
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
             return lines;

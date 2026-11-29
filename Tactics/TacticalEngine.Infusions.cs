@@ -67,7 +67,9 @@ namespace CompanionAI_Pathfinder.Tactics
             if (aims.Count == 0) return; // Walk first, then evaluate the actual reachable blast.
             int capacity = ctx.Unit.Descriptor.Get<Kingmaker.UnitLogic.Parts.UnitPartActivatableAbility>()?
                 .GetGroupSize(ActivatableAbilityGroup.SubstanceInfusion) ?? 1;
-            var options = group.Where(t => t.Blueprint.WeightInGroup <= capacity).GroupBy(t => t.Blueprint.Buff)
+            // ★ v0.5.0 audit (MOD-02): skip CodexLib manual-on-locked infusions and check group weight in Int64.
+            var options = group.Where(t => active.Contains(t) || ToggleLockRules.FitsGroupWeight(0L, t.Blueprint.WeightInGroup, capacity))
+                .GroupBy(t => t.Blueprint.Buff)
                 .Select(g => g.FirstOrDefault(active.Contains) ?? g.First()).ToList();
             options.Insert(0, null); // Price the off baseline before spending the rest of the search budget.
             var budget = new InfusionSearchBudget();
@@ -87,6 +89,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var option in options)
                 {
                     var removed = active.Where(t => t != option).ToList();
+                    if (removed.Any(t => !ToggleLockRules.CanSwitchOff(t.Blueprint.WeightInGroup))) continue;
                     if (removed.Count == 0 && (option == null || active.Contains(option))) continue;
                     if (budget.Exhausted) break;
                     // ★ user-ability-blacklist: an infusion on a list is not started (no search budget spent on it); one

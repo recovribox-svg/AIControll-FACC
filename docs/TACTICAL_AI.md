@@ -7914,6 +7914,44 @@ Draft PR targeting development; unplayed, nothing merged.
 - **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit5-06f4f7f-UMM-test.zip`, MVID
   `33293fd1-05a3-4bca-bb22-f3b4d7d9b7c6`, UMM 0.5.0 (unplayed; replaces unplayed `audit4`; played `review2` preserved).
 
+## 236. v0.5.0 audit remediation Batch 6: mod interop, mounted RT walk validation & action-bar manual orders (29 November 2026, Antigravity)
+
+[Design note, remediation plan and replay](AUDIT_V050_REMEDIATION.md) · [receipt](competence/AUDIT_V050_BATCH6_CHECKS.json).
+Branch `antigravity/remediation-batch6-interop-mounted`, stacked on PR #128 (`antigravity/remediation-batch5-ui-settings`).
+Draft PR targeting development; unplayed, nothing merged. Completes all 19 findings of the v0.5.0 systemic audit.
+
+- **Mod interop & toggle authority (`MOD-02`, both modes):**
+  - Added pure `Tactics/ToggleLockRules.cs` (`NoManualOn=788704819`, `NoManualOff=788704820`, `NoManualAny=788704821`,
+    `CanSwitchOn`, `CanSwitchOff`, `CanSwitch`, `FitsGroupWeight` in `Int64` to prevent `Int32` overflow when summing
+    multiple large `CodexLib` sentinel weights) and wired it across every toggle candidate and write site
+    (`TacticalEngine.Toggles`, `Modes`, `AcceptSwitch`, `Infusions`, `HeldStates`, `Shifter`, `CombatMemory`,
+    `CommandDispatcher`).
+  - Added fresh `SummonControl.ShouldDriveForIssue` checks to `ExecuteToggle`, `CommandDispatcher.Run` (infusions),
+    and `ExecuteShifterFury` right before mutating `toggle.IsOn`.
+  - Preserved fail-closed single-version MVID pins in `ModdedBurnProperties` and `TacticalEngine.Toggles` while adding
+    once-per-session `[Interop]` `Main.Log` mismatch notices so updated third-party mod DLLs fail closed visibly.
+- **Mounted real-time walk validation (`SAFE-03`, RT):**
+  - Removed the `unit.RiderPart != null` early return in `CommandDispatcher.RealTimeWalkRefused` and resolved
+    `mover = unit.RiderPart.SaddledUnit`. Computed the exact stopping distance via pure `Tactics/MountedWalkRules.cs`
+    (`EffectiveApproachRadius`, matching decompiled `SaddledUnitController.TickDelegateRiderToMount` including reach
+    weapons whose mount closes to its own melee range).
+  - Checked `HarmfulAreaNear` and `PathEntersArea` against **both** rider and mount along the mount's arrival walk, and
+    `WalkProvokesMore` along that walk. Kept TB `NeedsPrecomputedPath` (`MountPathHandler`) and unmounted-only
+    `LastAreaCrossing`/`AddThroughAreaAdvance`/`ExitPathCheck` untouched.
+- **Action-bar cast manual orders (`SAFE-01` follow-up from Claude's `ee31585` review, both modes):**
+  - Implemented `IUnitRunCommandHandler` on `CommandTrace` with a read-only `ConditionalWeakTable<UnitCommand, object>`
+    of player-clicked commands (never mutating native `CreatedByPlayer`), fed by 4 isolated optional `[HarmonyPatch]`
+    classes in `GameInterface/PlayerOrderPatch.cs` (`ClickWithSelectedAbilityHandler.CreateCommand` postfix +
+    `MechanicActionBarSlot{Spell,Ability,Item}.OnClick` prefix/finalizer scope), checked inside
+    `CommandDispatcher.IsPlayerCommand`.
+- **Checks** on `b5f5d25`: Release 0 warnings (`1,490,432` bytes); **1,240 unit** (0 warnings; +3 in
+  `AuditV050Batch6Tests`) + **27/21/3 script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **29/29**,
+  `COVERAGE8-REVIEW` & `AREA-EXIT` 0 failures, Fusion matrix and summon detail byte-identical); harnesses **98/14/10**;
+  `SigDump` **2,113** (`+2` added: `HarmonyFinalizer::.ctor()`, `UnitAttack::get_HasRangedAttack()`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.zip`, MVID
+  `1e8cd778-a5d9-4ed9-99bf-9c0450877690`, UMM 0.5.0 (unplayed; replaces unplayed `audit5`; played `review2` preserved).
+
+
 
 
 

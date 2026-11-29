@@ -360,9 +360,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     // Psionics 0.2.3 overrides cost only for GUIDs in this live map. Its static constructor makes
                     // empty BCL collections only; no blueprint initializer or patch method is called by this reader.
                     if (method.Name == "CalcResourceCost" && !isPrefix && m?.Name == "CalcResourceCost_Postfix" &&
-                        m.DeclaringType?.FullName == "Psionics.HarmonyPatches.MindBladeEnchantPoolPatch" &&
-                        m.Module.ModuleVersionId == InspectedPsionicsSpendModule)
+                        m.DeclaringType?.FullName == "Psionics.HarmonyPatches.MindBladeEnchantPoolPatch")
                     {
+                        if (m.Module.ModuleVersionId != InspectedPsionicsSpendModule)
+                        {
+                            NoteToggleMvidMismatch("Psionics", m, InspectedPsionicsSpendModule);
+                            unknown = $"Psionics spend patch module {m.Module.ModuleVersionId}";
+                            return false;
+                        }
                         psionicCosts = HarmonyLib.AccessTools.Field(m.DeclaringType.Assembly.GetType("Psionics.Shared.Mechanics.MindBladeEnchantments"), "AbilityToggleCosts");
                         if (psionicCosts?.IsStatic != true || !psionicCosts.IsInitOnly || psionicCosts.FieldType != typeof(Dictionary<string, int>))
                         { unknown = "Psionics cost-map binding unavailable"; return false; }
@@ -372,6 +377,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         "TabletopTweaks.Core.MechanicsChanges.ActivatableAbilitySpendLogic+ActivatableAbilityResourceLogic_SpendResource_PerfectCritical_Patch" ||
                         m.Module.ModuleVersionId != InspectedTttSpendModule)
                     {
+                        if (method.Name == "SpendResource" && m?.DeclaringType?.FullName ==
+                            "TabletopTweaks.Core.MechanicsChanges.ActivatableAbilitySpendLogic+ActivatableAbilityResourceLogic_SpendResource_PerfectCritical_Patch")
+                            NoteToggleMvidMismatch("TabletopTweaks-Core", m, InspectedTttSpendModule);
                         unknown = $"{method.Name}: {m?.DeclaringType?.FullName}.{m?.Name} module {m?.Module.ModuleVersionId}";
                         return false;
                     }
@@ -383,6 +391,18 @@ namespace CompanionAI_Pathfinder.Tactics
             if (prefix != postfix) { unknown = "incomplete TTT spend patch pair"; return false; }
             ttt = prefix && postfix;
             return true;
+        }
+
+        private static readonly HashSet<string> s_ToggleMvidNotices = new HashSet<string>(StringComparer.Ordinal);
+
+        // ★ v0.5.0 audit (MOD-02): keep fail-closed single-version MVID pins intact while reporting updated mod DLLs once per session.
+        private static void NoteToggleMvidMismatch(string modLabel, System.Reflection.MethodBase method, Guid expected)
+        {
+            if (method == null) return;
+            string key = $"{modLabel}|{method.DeclaringType?.FullName}.{method.Name}|{method.Module.ModuleVersionId}";
+            if (s_ToggleMvidNotices.Count < 32 && s_ToggleMvidNotices.Add(key))
+                Main.Log($"[Interop] {modLabel} spend patch '{method.DeclaringType?.FullName}.{method.Name}' has module MVID " +
+                         $"{method.Module.ModuleVersionId} (expected {expected}); staying fail-closed on toggle spend pricing until that version is verified");
         }
 
         private static bool NativeToggleCostUnchanged(ToggleSpendPatchContract contract, BlueprintActivatableAbility blueprint, out string note)
@@ -777,14 +797,19 @@ namespace CompanionAI_Pathfinder.Tactics
                     continue;
                 }
                 if (!toggle.IsAvailable) continue;
+                // ★ v0.5.0 audit (MOD-02): reject CodexLib manual-on-locked toggles and sum group weights in Int64 so
+                // multiple sentinel weights (~7.88e8) cannot overflow Int32 negative and falsely pass.
+                if (!ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup)) continue;
                 // The game's group rule (ActivatableAbility.TryStart): the weights of the group's toggles that are on,
                 // this one included, may not exceed the group's size. Otherwise it would not start, or replace another.
                 if (toggle.Blueprint.Group != ActivatableAbilityGroup.None)
                 {
-                    int weight = toggle.Blueprint.WeightInGroup + toggles.Where(t => t != toggle && t.Blueprint.Group == toggle.Blueprint.Group &&
-                                                                                    (t.IsOn || t.IsStarted)).Sum(t => t.Blueprint.WeightInGroup);
+                    long activeWeight = 0L;
+                    foreach (var t in toggles)
+                        if (t != toggle && t.Blueprint.Group == toggle.Blueprint.Group && (t.IsOn || t.IsStarted))
+                            activeWeight += t.Blueprint.WeightInGroup;
                     int size = unit.Descriptor.Get<Kingmaker.UnitLogic.Parts.UnitPartActivatableAbility>()?.GetGroupSize(toggle.Blueprint.Group) ?? 1;
-                    if (weight > size) continue;
+                    if (!ToggleLockRules.FitsGroupWeight(activeWeight, toggle.Blueprint.WeightInGroup, size)) continue;
                 }
                 float value = ToggleValue(ctx, toggle, p, others, out string note, out bool helpfulOnly);
                 if (value <= 0f) continue;
@@ -813,6 +838,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.19: the player's own pre-fight choice too (the resource is spent for nothing either way); the caller
             // skips a toggle the player switched during this fight.
             if (p.Area == null) return;
+            if (!ToggleLockRules.CanSwitchOff(toggle.Blueprint.WeightInGroup)) return;
             bool priced = TryToggleSpendWindow(ctx, toggle, out var spending, out string spendNote);
             int? resource = null;
             if (priced)
@@ -856,9 +882,14 @@ namespace CompanionAI_Pathfinder.Tactics
             failure = null;
             var toggle = c.Toggle;
             if (toggle == null) { failure = "no toggle"; return false; }
+            // ★ v0.5.0 audit (MOD-02): re-check fresh summon/companion authority and CodexLib manual-lock sentinels right at issue.
+            if (!GameInterface.SummonControl.ShouldDriveForIssue(unit, out string summonRefusal))
+            { failure = summonRefusal ?? "unit is no longer driven by AI Control"; return false; }
             // ★ v0.3.19 (test6): an infusion switched off (TacticalEngine.Kinetic.cs) - at once, as the action bar does.
             if (c.ToggleOff)
             {
+                if (toggle.Blueprint != null && !ToggleLockRules.CanSwitchOff(toggle.Blueprint.WeightInGroup))
+                { failure = "toggle is locked against manual deactivation"; return false; }
                 try
                 {
                     bool wasOn = toggle.IsOn;
@@ -879,6 +910,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     return false;
                 }
             }
+            if (toggle.Blueprint != null && !ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup))
+            { failure = "toggle is locked against manual activation"; return false; }
             try
             {
                 toggle.IsOn = true;

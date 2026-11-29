@@ -1,23 +1,27 @@
 # Test builds
 
-## v0.5.0 audit5: Batches 1–5 — safety, perf, consumables, summons, legacy removal & settings/UI (29 November 2026)
+## v0.5.0 audit6: Batches 1–6 — all 19 audit findings remediated (29 November 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit5-06f4f7f-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit5-06f4f7f-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit5-06f4f7f-UMM-test.sha256)
- · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/AUDIT_V050_BATCH5_CHECKS.json).
+[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.sha256)
+ · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/AUDIT_V050_BATCH6_CHECKS.json).
 
-UMM **0.5.0**, checked source `06f4f7f`, startup module `33293fd1-05a3-4bca-bb22-f3b4d7d9b7c6`, **unplayed**. Cumulative
-Batches 1–5 of the v0.5.0 audit remediation programme (replaces unplayed `audit4`; played `review2` is preserved below):
+UMM **0.5.0**, checked source `b5f5d25`, startup module `1e8cd778-a5d9-4ed9-99bf-9c0450877690`, **unplayed**. Cumulative
+Batches 1–6 of the v0.5.0 audit remediation programme (replaces unplayed `audit5`; played `review2` is preserved below):
 - Batches 1–4 (PRs #124–#127, merged in `d74b057`): OOC Soul Power (`LOGIC-01`), dominated allies (`LOGIC-02`), manual
   player orders (`SAFE-01`), TB completion backstops (`SAFE-02`), Diehard queue & Pre-Buff mode guard (`SAFE-03`
   partial), isolated optional patching (`MOD-01`), diagnostics (`DIAG-01`), cache clearing & fail-closed `CellFreeAt`
   (`HYG-01`), pre-approach pruning & hot-path allocations (`PERF-01`, `PERF-02`), refined `BookCopyRules` & `NaN`/RT
   critical-ally wake (`LOGIC-03`, `LOGIC-04`), unconscious-summoner & pet-cast summons + `PotionForOther` (`SUM-01`),
   and retired legacy real-time engine removal (`LEG-01`, Author Decision #5).
-- Batch 5 (`UI-01`, `UI-02`, `TEST-01`, Author Decisions #2 & #4): atomic `settings.json` saves with debounced slider
-  writes and `Sanitize()` numeric/null clamping, IMGUI caching (`Layout`-gated `GetPartyMembers`, static enum arrays),
-  scaled `PureMage` checkbox, localized `PatchStatus`/UI errors, retired legacy toggle flags omitted from save,
-  per-character `Heal Spells & Scrolls Threshold` & `Avoid Friendly Fire` controls, MC pet clarification under
-  `Control Companions`, and Debug-safe `SummonControlCheck` IL verification.
+- Batch 5 (PR #128): atomic `settings.json` saves with debounced slider writes and `Sanitize()` numeric/null clamping,
+  IMGUI caching, scaled `PureMage` checkbox, localized `PatchStatus`/UI errors, retired legacy toggle flags omitted
+  from save, per-character `Heal Spells & Scrolls Threshold` & `Avoid Friendly Fire` controls, MC pet clarification,
+  and Debug-safe `SummonControlCheck` IL verification (`UI-01`, `UI-02`, `TEST-01`).
+- Batch 6 (`MOD-02`, `SAFE-03`, and Claude's `ee31585` `SAFE-01` action-bar cast follow-up): `CodexLib` manual-lock
+  sentinels & `Int64` group-weight summation across all toggle sites, fresh `SummonControl.ShouldDriveForIssue` checks
+  on toggle execution, once-per-session `[Interop]` MVID mismatch notices, mounted real-time walk validation via
+  `SaddledUnit` checking harmful areas for both rider and mount plus AoOs, and isolated `PlayerOrderPatch` recording
+  action-bar spell/ability/item clicks without mutating `CreatedByPlayer`.
 
 ## v0.5.0 review2: grapples weighed with the holder's turn and its own danger, helpless allies in melee (28 November 2026)
 

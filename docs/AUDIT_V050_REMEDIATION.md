@@ -257,6 +257,60 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
    - *Scenario:* Toggle `Enable Debug Logging`, drag `Real-Time Decision Interval`, `Drink healing potions below HP %`, and `Heal Spells & Scrolls Threshold`, then close Ctrl+F10 and inspect `settings.json`.
    - *Expected:* Values persist after closing/reloading; no `.tmp` file remains; retired `AiStartsToggles`/`AiSwitchesCombatModes` keys are absent from the saved file; smooth slider dragging without disk-write stutters.
 
+---
+
+### Batch 6 — Design Note (Pre-Implementation: Mounted RT Walk Validation, Mod Interop & Action-Bar Manual Orders)
+
+Written before implementation on `antigravity/remediation-batch6-interop-mounted` (stacked on PR #128).
+
+#### A. Mounted Real-Time Walk Validation (`SAFE-03`)
+- **Decompiled native mechanism (`Kingmaker.Controllers.Units.SaddledUnitController.TickDelegateRiderToMount`):**
+  - When a mounted rider (`unit.RiderPart != null`) issues a command requiring approach (`UnitMoveTo`, `UnitUseAbility`, `UnitAttack`), `SaddledUnitController` builds a `mountCmd` (`UnitMoveTo` or `UnitAttack` with `.AddRiderCommand(unitCommand)` and `mountCmd.NeedLoS = unitCommand.NeedLoS`) and runs it on `mount = unit.RiderPart.SaddledUnit`.
+  - For `UnitMoveTo`, `UnitUseAbility`, and ranged `UnitAttack`, `mountCmd` stops at `command.ApproachRadius`. For a melee `UnitAttack` when the mount can attack and the rider's reach exceeds the mount's own weapon reach (`mountRange = (mount.GetFirstWeapon()?.AttackRange.Meters ?? MinWeaponRange) + mount.Corpulence + target.Corpulence`), `SaddledUnitController` creates `new UnitAttack(target)` so the mount advances all the way to `mountRange`.
+  - During movement, `UnitPartSaddled` snaps the rider to the mount every tick: **both rider and mount** pass through every waypoint on the mount's navmesh walk (taking harmful AoEs affecting either actor) and **both** disengage from enemies along the path (`UnitCombatEngagementController.TickUnit`).
+- **Existing code extended vs preserved:**
+  - **Preserved untouched:** TB `CommandDispatcher.NeedsPrecomputedPath` (`if (unit.RiderPart != null) return false;`) and `MountPathHandler` (`IUnitRunCommandHandler` already attaches `ForcedPath` onto `mountCmd`); `TacticalEngine.AddThroughAreaAdvance` (`if (unit.RiderPart != null) return;`) and `AddLeaveAreaCandidate`'s unmounted `ExitPathCheck` (`MOVEMENT_AREA_EXITS.md` / `Coverage8ReviewCheck`).
+  - **Extended:** `CommandDispatcher.RealTimeWalkRefused` removes the `unit.RiderPart != null` early return, resolves `mover = unit.RiderPart?.SaddledUnit ?? unit` (returning `false` if `RiderPart != null && SaddledUnit == null`), computes `effectiveRadius` via pure `MountedWalkRules.EffectiveApproachRadius`, queries `RealTimeWalk(mover.Position, command.ApproachPoint)`, checks harmful areas (`HarmfulAreaNear` + `PathEntersArea` along `WalkToArrival(mover, walk, command, effectiveRadius)`) against **both** `unit` (rider) and `mover` (mount), and checks AoOs (`EnemyNear` + `WalkProvokesMore`) along that exact arrival walk. `LastAreaCrossing` is set only for unmounted moves (`mover == unit`).
+- **Per-decision cost:** Zero change for unmounted units. For mounted RT moves, uses the exact existing nearby-risk gate (area near rider/mount or enemy near line) and at most one `ABPath` query when gated.
+- **What it will NOT do:** No TB `MountPathHandler` change, no mounted `AddThroughAreaAdvance` or `ExitPathCheck` expansion, no new movement/retreat policy.
+
+#### B. Mod Interop — `CodexLib` Toggle Locks, `Int64` Weight Sum, `ExecuteToggle` Authority & MVID Diagnostics (`MOD-02`)
+- **Mechanism:** `CodexLib`-based mods encode manual-switch locks in `BlueprintActivatableAbility.WeightInGroup` using sentinels `788704819` (`NoManualOn`), `788704820` (`NoManualOff`), and `788704821` (`NoManualAny`). Summing 3+ sentinel weights in `Int32` overflows negative and falsely passes `weight <= size`.
+- **Implementation:** Pure `Tactics/ToggleLockRules.cs` (`CanSwitchOn`, `CanSwitchOff`, `FitsGroupWeight` using `Int64`) wired across every toggle candidate/write site (`TacticalEngine.Toggles.cs`, `Modes.cs`, `AcceptSwitch.cs`, `Infusions.cs`, `HeldStates.cs`, `Shifter.cs`, `CombatMemory.cs`, `CommandDispatcher.cs`). `ExecuteToggle` and `CommandDispatcher.Run` (infusions) also enforce fresh `SummonControl.ShouldDriveForIssue` authority before writing `toggle.IsOn`. Fail-closed single-version MVID pins in `ModdedBurnProperties.cs` and `TacticalEngine.Toggles.cs` are preserved verbatim with once-per-session `Main.Log` mismatch notices.
+
+#### C. Action-Bar Cast Manual Orders Follow-Up (`SAFE-01`, Claude `ee31585` Review Limit)
+- **Evidence (decompiled `Assembly-CSharp.dll`):** Ground moves (`ClickGroundHandler`) and enemy clicks (`ClickUnitHandler`) set `CreatedByPlayer = true`, but `ClickWithSelectedAbilityHandler.CreateCommand` (targeted spells/abilities/items) and `MechanicActionBarSlot{Spell,Ability,Item}.OnClick` (self-targeted casts) run `UnitCommands.Run(UnitUseAbility.CreateCastCommand(...))` without setting `CreatedByPlayer`.
+- **Implementation:** `CommandTrace` implements `IUnitRunCommandHandler` and stores player-clicked commands in a read-only `ConditionalWeakTable<UnitCommand, object>` (never mutating native `UnitCommand.CreatedByPlayer`), fed by isolated optional patches in `GameInterface/PlayerOrderPatch.cs` (`ClickWithSelectedAbilityHandler.CreateCommand` postfix + `MechanicActionBarSlot{Spell,Ability,Item}.OnClick` prefix/finalizer scope). `CommandDispatcher.IsPlayerCommand` checks `CreatedByPlayer || RiderCommand.CreatedByPlayer || CommandTrace.IsPlayerClickCommand(command)`.
+
+### Batch 6 — Mod Interop, Mounted RT Walks & Action-Bar Manual Orders (`antigravity/remediation-batch6-interop-mounted`, stacked on PR #128)
+
+- **Findings addressed:** `MOD-02` (corrected), `SAFE-03` (corrected; completes Batch 1), plus `SAFE-01` action-bar cast follow-up from Claude's `ee31585` handover.
+- **New pure rule modules (linked into `CompanionAI.Tests`):**
+  - `Tactics/ToggleLockRules.cs` (`NoManualOn`, `NoManualOff`, `NoManualAny`, `CanSwitchOn`, `CanSwitchOff`, `CanSwitch`, `FitsGroupWeight` in `Int64`).
+  - `Tactics/MountedWalkRules.cs` (`EffectiveApproachRadius` matching `SaddledUnitController.TickDelegateRiderToMount`).
+- **Checked source commit:** `b5f5d25` (`b5f5d257f2519148c6ca6eb8629831344fedfe23`, clean worktree).
+- **Verification ([receipt](competence/AUDIT_V050_BATCH6_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,240 passed, 0 failed, 0 warnings** (+3 tests in `AuditV050Batch6Tests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors** (`1,490,432` bytes).
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **29 checks, 0 failures** (+3 new checks), `COVERAGE8-REVIEW` & `AREA-EXIT` **0 failures**; `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: `ToggleCosts.Native` **98/98**, `TomeBurn.Native` **14/14**, `ToyBoxSpend.Native` **10/10** (0 failures).
+  - `SigDump`: **2,113 external signatures** (`+2` added: `HarmonyFinalizer::.ctor()`, `UnitAttack::get_HasRangedAttack()`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.zip`, MVID `1e8cd778-a5d9-4ed9-99bf-9c0450877690`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit5`; played `review2` preserved).
+
+#### Batch 6 In-Game Replay Checklist
+
+1. **Mounted real-time walks near Grease / Web / Blade Barrier (`SAFE-03`, RT):**
+   - *Scenario:* In Real-Time mode, place a mounted companion (e.g., Seelah on horse, or a rider with a glaive/fauchard reach weapon) across a harmful AoE (*Grease*, *Stinking Cloud*, *Blade Barrier*) from an enemy; also test when the rider has *Feather Step* / *Wings* but the mount does not.
+   - *Expected log:* Mounted walks through harmful areas affecting either the rider or the mount are refused (`the path walks into ...` / `... (mount)`) and the rider detours or picks another option instead of riding straight through the hazard; TB mounted movement (`MountPathHandler`) continues normally.
+2. **Manual action-bar spells, abilities & quick-slot items (`SAFE-01` follow-up, TB & RT):**
+   - *Scenario (TB):* During a companion's turn, click a self-targeted buff/potion on the action bar OR cast a targeted spell via the action bar.
+   - *Expected log:* `[TBController] <name>: player command acted (...) - yielding rest of turn to player`, remaining actions are left to the player, and turn is never force-ended; in RT, AI stands aside during the cast and resumes one `RealTimeDecisionInterval` after it ends.
+3. **Mod interop & toggle locks (`MOD-02`, TB & RT):**
+   - *Scenario:* Confirm all 8 isolated optional patches log clean installation at startup (`PlayerToggle*`, `PlayerClickWithAbilityPatch`, `PlayerCast*SlotPatch`, `PetItemsPatch`, `TrapAvoidancePatch`). With DarkCodex/CodexLib or updated TTT-Core/Tome/Psionics installed, confirm manual-locked toggles are never flipped and any MVID mismatch prints a single `[Interop]` notice per session.
+
+
+
 
 
 

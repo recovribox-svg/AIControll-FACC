@@ -1,0 +1,64 @@
+{
+  "task": "v0.5.0 audit remediation Batch 6: mod interop toggle locks/authority/MVID notices, mounted real-time walk validation, and action-bar manual-order follow-up (MOD-02, SAFE-03, SAFE-01 follow-up)",
+  "date": "2026-11-29",
+  "author": "Antigravity",
+  "branch": "antigravity/remediation-batch6-interop-mounted",
+  "base": "PR #128 (antigravity/remediation-batch5-ui-settings, checked source 06f4f7f) on ee31585 (claude/dreamy-pasteur-b9h3rn)",
+  "source_commit": "b5f5d25",
+  "source_commit_full": "b5f5d257f2519148c6ca6eb8629831344fedfe23",
+  "worktree_dirty_at_build": false,
+  "findings_addressed": [
+    "MOD-02 (corrected): Added pure Tactics/ToggleLockRules.cs (NoManualOn=788704819, NoManualOff=788704820, NoManualAny=788704821, CanSwitchOn, CanSwitchOff, CanSwitch, FitsGroupWeight using Int64 to prevent Int32 overflow on summed CodexLib sentinels). Wired ToggleLockRules across all toggle candidate and write sites (TacticalEngine.Toggles, Modes, AcceptSwitch, Infusions, HeldStates, Shifter, CombatMemory, CommandDispatcher). Added fresh SummonControl.ShouldDriveForIssue checks to ExecuteToggle, CommandDispatcher.Run (infusions), and ExecuteShifterFury. Preserved fail-closed single-version MVID pins in ModdedBurnProperties and TacticalEngine.Toggles while adding once-per-session Main.Log MVID mismatch notices.",
+    "SAFE-03 (corrected, completes Batch 1): Removed the unit.RiderPart != null early return in CommandDispatcher.RealTimeWalkRefused; resolved mover = unit.RiderPart.SaddledUnit, computed the exact stopping distance via pure Tactics/MountedWalkRules.EffectiveApproachRadius (matching decompiled SaddledUnitController.TickDelegateRiderToMount), checked HarmfulAreaNear and PathEntersArea against BOTH rider and mount along the mount's arrival walk, and checked WalkProvokesMore along that walk. Preserved TB NeedsPrecomputedPath (MountPathHandler) and unmounted-only LastAreaCrossing/AddThroughAreaAdvance/ExitPathCheck.",
+    "SAFE-01 follow-up (from Claude's ee31585 review): Implemented IUnitRunCommandHandler on CommandTrace with a read-only ConditionalWeakTable<UnitCommand, object> of player-clicked commands, fed by 4 isolated optional patches in GameInterface/PlayerOrderPatch.cs (ClickWithSelectedAbilityHandler.CreateCommand postfix + MechanicActionBarSlot{Spell,Ability,Item}.OnClick prefix/finalizer scope), and wired CommandTrace.IsPlayerClickCommand into CommandDispatcher.IsPlayerCommand without mutating native UnitCommand.CreatedByPlayer."
+  ],
+  "toolchain": {
+    "dotnet_sdk": "10.0.115",
+    "msbuild": "18.0.37+8e0f8ed23",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "os": "Ubuntu 24.04 (linux-x64)",
+    "python": "3.12",
+    "components_sha256": {
+      "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6b441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+      "MSBuild.dll": "c52d827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b9c7482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "reproduction_limit": "Compiler, source path, debug metadata and UnityModManager reference bytes affect DLL identity. No cross-environment byte-identity claim. The checked DLL is frozen across later documentation/receipt commits."
+  },
+  "checks": {
+    "build_command": "dotnet build CompanionAI_Pathfinder.csproj -c Release -p:ManagedPath=<private Managed dir> -p:UmmPath=<private UMM dir>",
+    "release_build": "0 warnings, 0 errors (real game assemblies; 1,490,432 bytes)",
+    "unit_tests": "1240 passed, 0 failed, 0 warnings (+3 tests in AuditV050Batch6Tests)",
+    "script_tests": "27/21/3 OK",
+    "profile_audit": "exit 0; AUDIT-V050 29 checks, 0 failures (+3 MOD-02 / SAFE-03 / SAFE-01 action-bar checks); COVERAGE8-REVIEW and AREA-EXIT 0 failures; every unrelated report row unchanged",
+    "fusion_matrix": "byte-identical vs Batch 5 and 8dc390c (0 diff lines)",
+    "summon_kit_detail": "byte-identical vs Batch 5 and 8dc390c (0 diff lines)",
+    "native_harnesses": "ToggleCosts.Native 98/98, TomeBurn.Native 14/14, ToyBoxSpend.Native 10/10 (0 failures)",
+    "external_signatures": "2,113 total vs 2,111 in Batch 5 (+2 added: HarmonyLib.HarmonyFinalizer::.ctor(), Kingmaker.UnitLogic.Commands.UnitAttack::get_HasRangedAttack(); 0 removed)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.zip",
+    "version": "0.5.0",
+    "mvid": "1e8cd778-a5d9-4ed9-99bf-9c0450877690",
+    "dll_sha256": "c2f77cd16cba6f0c184dec5ba526c06ea9c8e7d46b350058055e1ff36c3ec4b0",
+    "dll_size": 1490432,
+    "zip_sha256": "0850d9b3cadf8bb57b7b4a9f5e2cc1dff65b6ea70000da3ac017898a8f653991",
+    "zip_size": 606150,
+    "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+    "replaces": "v0.5.0 audit5 (06f4f7f, unplayed)"
+  },
+  "not_done": "In-game replay of mounted RT AoE/AoO path checks, CodexLib-locked toggles, and action-bar manual spell/item casts (TB & RT) is unplayed. Roadmap Batch 7+ follows in focused draft PRs."
+}

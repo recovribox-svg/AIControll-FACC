@@ -8,9 +8,33 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 5 (settings safety, UI polish, Author
+**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 6 (mod interop, mounted RT walk
+validation, action-bar SAFE-01 follow-up) implemented on `antigravity/remediation-batch6-interop-mounted` (stacked on
+PR #128; draft PR into development; not played, nothing merged). Completes all 19 v0.5.0 audit findings.** Read
+[docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §236, and the
+[receipt](docs/competence/AUDIT_V050_BATCH6_CHECKS.json).
+- **Changes (`MOD-02`, `SAFE-03`, and Claude's `ee31585` `SAFE-01` action-bar cast follow-up):**
+  - Pure `Tactics/ToggleLockRules.cs` (`CodexLib` `788704819..788704821` locks + `Int64` group-weight summation) wired
+    across every toggle candidate/write site; fresh `SummonControl.ShouldDriveForIssue` checks added to `ExecuteToggle`,
+    `CommandDispatcher.Run` (infusions), and `ExecuteShifterFury`; once-per-session `[Interop]` MVID mismatch notices
+    added to `ModdedBurnProperties` and `TacticalEngine.Toggles` while preserving fail-closed MVID pins.
+  - Pure `Tactics/MountedWalkRules.cs` + `CommandDispatcher.RealTimeWalkRefused` updated to validate mounted RT walks
+    via `SaddledUnit` against harmful areas for BOTH rider and mount and AoOs along the mount's stopping distance; TB
+    `NeedsPrecomputedPath` (`MountPathHandler`) and unmounted-only `AddThroughAreaAdvance`/`ExitPathCheck` preserved.
+  - `GameInterface/PlayerOrderPatch.cs` (4 isolated optional patches on `ClickWithSelectedAbilityHandler.CreateCommand`
+    and `MechanicActionBarSlot{Spell,Ability,Item}.OnClick`) + `CommandTrace` (`IUnitRunCommandHandler` +
+    `ConditionalWeakTable`) feed `CommandDispatcher.IsPlayerCommand` without mutating native `CreatedByPlayer`.
+- **Checks** on `b5f5d25`: Release 0 warnings (`1,490,432` bytes); **1,240 unit** (0 warnings) + **27/21/3 script
+  tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **29/29**, `COVERAGE8-REVIEW` & `AREA-EXIT` 0 failures, Fusion matrix
+  and summon detail byte-identical); harnesses **98/14/10**; `SigDump` **2,113** (`+2` added:
+  `HarmonyFinalizer::.ctor()`, `UnitAttack::get_HasRangedAttack()`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit6-b5f5d25-UMM-test.zip`, MVID
+  `1e8cd778-a5d9-4ed9-99bf-9c0450877690`, UMM 0.5.0 (unplayed; replaces unplayed `audit5`; played `review2` preserved).
+- **Next:** High-value Roadmap Batch 7A (Victim Grapple & Swallow Whole).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 5 (settings safety, UI polish, Author
 Decisions #2/#4, Debug-safe IL verification) implemented on `antigravity/remediation-batch5-ui-settings` (based directly
-on `ee31585` after PRs #124–#127 merged; draft PR into development; not played, nothing merged).** Read
+on `ee31585` after PRs #124–#127 merged; draft PR #128 into development; not played, nothing merged).** Read
 [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §235, and the
 [receipt](docs/competence/AUDIT_V050_BATCH5_CHECKS.json).
 - **Changes (`UI-01`, `UI-02`, `TEST-01`, Author Decisions #2 & #4):**
