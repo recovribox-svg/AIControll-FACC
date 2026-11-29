@@ -258,7 +258,8 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": 5,
-    "source_commit": "06f4f7f"
+    "source_commit": "06f4f7f",
+    "pr": 128
   },
   {
     "id": "UI-02",
@@ -274,7 +275,8 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": 5,
-    "source_commit": "06f4f7f"
+    "source_commit": "06f4f7f",
+    "pr": 128
   },
   {
     "id": "DIAG-01",
@@ -307,6 +309,7 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": "1, 5",
-    "source_commit": "06f4f7f"
+    "source_commit": "06f4f7f",
+    "pr": 128
   }
 ]
