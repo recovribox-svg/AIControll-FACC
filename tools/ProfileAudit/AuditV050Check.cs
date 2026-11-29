@@ -3,14 +3,17 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CompanionAI_Pathfinder;
+using CompanionAI_Pathfinder.Analysis;
 using CompanionAI_Pathfinder.Core.TurnBased;
 using CompanionAI_Pathfinder.GameInterface;
+using CompanionAI_Pathfinder.Settings;
 using CompanionAI_Pathfinder.Tactics;
 using Kingmaker.Blueprints;
 using Kingmaker.Designers;
 using Kingmaker.PubSubSystem;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Commands.Base;
+using Newtonsoft.Json;
 
 namespace ProfileAudit
 {
@@ -211,6 +214,54 @@ namespace ProfileAudit
                   Math.Abs(BookCopyRules.HealThresholdFraction(true, 65, 30) - 0.65f) < 1e-4f &&
                   Math.Abs(BookCopyRules.HealThresholdFraction(false, 65, 30) - 0.50f) < 1e-4f,
                   "SUM-01 route/value: SummonControl drives summons of unconscious summoners and party pets; PotionForOther uses PotionHealThresholdPercent");
+
+            // --- LEG-01: Legacy real-time engine removed; old settings.json stays compatible; Author Decision #5 ---
+            var modAsm = typeof(TacticalEngine).Assembly;
+            var retiredTypes = new[]
+            {
+                "CompanionAI_Pathfinder.Core.DecisionEngine.UnifiedDecisionEngine",
+                "CompanionAI_Pathfinder.Core.DecisionEngine.CombatPhaseDetector",
+                "CompanionAI_Pathfinder.Core.DecisionEngine.PendingActionTracker",
+                "CompanionAI_Pathfinder.Core.CombatDataCache",
+                "CompanionAI_Pathfinder.Core.FailedAbilityTracker",
+                "CompanionAI_Pathfinder.Core.TeamBlackboard",
+                "CompanionAI_Pathfinder.Analysis.SituationAnalyzer",
+                "CompanionAI_Pathfinder.Analysis.TargetScorer",
+                "CompanionAI_Pathfinder.Analysis.CombatRulesAnalyzer",
+                "CompanionAI_Pathfinder.Analysis.LineOfSightChecker",
+                "CompanionAI_Pathfinder.Planning.MovementPlanner",
+                "CompanionAI_Pathfinder.GameInterface.MovementAPI",
+                "CompanionAI_Pathfinder.Scoring.UtilityScorer",
+                "CompanionAI_Pathfinder.Abstraction.PathfinderUnitAdapter"
+            };
+            Check(retiredTypes.All(name => modAsm.GetType(name) == null) &&
+                  typeof(ModSettings).GetProperty("RealTimeLegacyEngine") == null &&
+                  typeof(RealTimeController).GetMethod("ExecuteAIDecision", all) == null &&
+                  Calls(typeof(RealTimeController), "ProcessUnit", "Act"),
+                  "LEG-01 removal: all retired legacy-engine types, RealTimeLegacyEngine, and ExecuteAIDecision are absent; RT dispatches directly to RealTimeTactics.Act");
+
+            var legacyJson = "{\"RealTimeLegacyEngine\":true,\"ControlCompanions\":false,\"ControlMainCharacter\":true," +
+                             "\"EnableInRealTime\":true,\"CharacterSettings\":{\"seelah\":{\"CharacterId\":\"seelah\"," +
+                             "\"CharacterName\":\"Seelah\",\"EnableCustomAI\":false}}}";
+            var loadedLegacy = JsonConvert.DeserializeObject<ModSettings>(legacyJson);
+            Check(loadedLegacy != null && !loadedLegacy.ControlCompanions && loadedLegacy.ControlMainCharacter &&
+                  loadedLegacy.EnableInRealTime && loadedLegacy.PeekSettings("seelah") != null &&
+                  !loadedLegacy.PeekSettings("seelah").EnableCustomAI,
+                  "LEG-01 settings compatibility: legacy settings.json containing RealTimeLegacyEngine=true loads cleanly and preserves all player choices");
+
+            var savedLang = Localization.CurrentLanguage;
+            Localization.CurrentLanguage = Language.English;
+            string summonDescEn = Localization.Get("ControlSummonsDesc");
+            Localization.CurrentLanguage = Language.Korean;
+            string summonDescKr = Localization.Get("ControlSummonsDesc");
+            Localization.CurrentLanguage = savedLang;
+
+            Check(typeof(GameAPI).GetMethod("GetCurrentRound", all) == null &&
+                  typeof(BattlefieldGrid).GetMethod("CellAt", all) != null &&
+                  typeof(BattlefieldGrid).GetMethod("ValidateTargetPosition", all) == null &&
+                  !summonDescEn.Contains("old real-time engine") &&
+                  !summonDescKr.Contains("이전 실시간 엔진"),
+                  "LEG-01 stage-3/copy: dead GameAPI/BattlefieldGrid methods pruned (CellAt kept), and ControlSummonsDesc (EN/KR) omits old-engine caveat");
 
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");

@@ -74,8 +74,10 @@ namespace ProfileAudit
                 Check(fresh.PeekSettings(null) == null && fresh.PeekSettings("") == null, "empty ids read as no row");
                 var row = fresh.GetOrCreateSettings("seelah", "Seelah");
                 Check(fresh.CharacterSettings.Count == 1 && ReferenceEquals(fresh.PeekSettings("seelah"), row), "an existing row is read as it is");
-                Check(Localization.Get("ControlSummons") != "ControlSummons" && Localization.Get("ControlSummonsDesc").Contains("old real-time engine"),
-                    "the checkbox and its help text exist (the help names the old real-time engine limit)");
+                // ★ v0.5.0 audit (LEG-01, Author Decision #5): the old real-time engine is gone; ControlSummonsDesc drops its caveat.
+                var desc = Localization.Get("ControlSummonsDesc");
+                Check(Localization.Get("ControlSummons") != "ControlSummons" && desc != "ControlSummonsDesc" && !desc.Contains("old real-time engine"),
+                    "the checkbox and its help text exist without mentioning the removed old real-time engine");
 
                 // --- the temporary view: neutral style, the summoner's party-facing choices, never the summoner's row ---
                 var owner = new CharacterSettings

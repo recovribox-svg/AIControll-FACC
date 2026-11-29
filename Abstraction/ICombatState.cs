@@ -11,7 +11,6 @@ namespace CompanionAI_Pathfinder.Abstraction
         bool IsRealTime { get; }
 
         // === 턴 정보 (턴제 모드에서만 유효) ===
-        IGameUnit CurrentTurnUnit { get; }
         int CurrentRound { get; }
         float TimeInRound { get; }
 

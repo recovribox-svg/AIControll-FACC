@@ -84,9 +84,9 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
-        /// ★ v0.3.70 features review: <paramref name="ally"/>'s decisions are this engine's - a summon AI Control drives, or a
-        /// party member under AI Control in turn-based combat, or in real time unless the old real-time engine is chosen (its
-        /// decisions never switch this toggle). Otherwise its loss stays priced.
+        /// ★ v0.3.70 features review / v0.5.0 audit (LEG-01): <paramref name="ally"/>'s decisions are this engine's - a
+        /// summon AI Control drives, or a party member under AI Control in the current combat mode. Otherwise its loss
+        /// stays priced.
         /// </summary>
         private static bool AiDecidesFor(UnitEntityData ally)
         {
@@ -94,8 +94,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (GameInterface.SummonControl.IsOrdinarySummon(ally)) return GameInterface.SummonControl.ShouldDrive(ally);
             if (!GameInterface.CustomBrainPatch.ShouldControlUnit(ally)) return false;
             if (!CombatMemory.IsRealTime) return true;
-            var settings = ModSettings.Instance;
-            return (settings?.EnableInRealTime ?? true) && !(settings?.RealTimeLegacyEngine ?? false);
+            return ModSettings.Instance?.EnableInRealTime ?? true;
         }
 
         /// <summary>

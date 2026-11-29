@@ -10,20 +10,15 @@ using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.Utility;
-using CompanionAI_Pathfinder.Abstraction;
 using CompanionAI_Pathfinder.Analysis;
 using CompanionAI_Pathfinder.Settings;
 using CompanionAI_Pathfinder.Core;
-using CompanionAI_Pathfinder.Core.DecisionEngine;
-using CompanionAI_Pathfinder.Scoring;
 using UnityEngine;
 
 namespace CompanionAI_Pathfinder.GameInterface
 {
     /// <summary>
-    /// Real-time combat AI controller
-    /// v0.2.0: 계획 시스템 통합 - SituationAnalyzer, TargetScorer, Role-based 결정
-    /// ★ v0.2.49: AoE 위험 지역 탈출 로직 추가
+    /// Real-time combat AI controller (★ v0.5.0 audit LEG-01: unified tactical engine only; legacy engine removed).
     /// </summary>
     public class RealTimeController
     {
@@ -50,19 +45,6 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         // ★ v0.2.32: 시간 예산 - 프레임당 최대 AI 처리 시간 (ms)
         private const float MAX_AI_TIME_MS = 3.0f;
-
-        // Max engagement distance (meters)
-        private const float MAX_ENGAGEMENT_DISTANCE = 30f;
-
-        // RangePreference distance constants
-        private const float MELEE_RANGE = 2f;
-        private const float RANGED_MIN_DIST = 6f;
-        private const float RANGED_OPTIMAL_DIST = 10f;
-        private const float RETREAT_DISTANCE = 5f;
-
-        // HP thresholds
-        private const float HP_EMERGENCY_THRESHOLD = 30f;
-        private const float HP_HEAL_ALLY_THRESHOLD = 50f;
 
         #endregion
 
@@ -106,12 +88,6 @@ namespace CompanionAI_Pathfinder.GameInterface
         internal int PacingEntries => _lastDecisionTime.Count + _unitPhaseOffsets.Count;
         internal int SummonPacingIds => _summonPacingIds.Count;
 
-        // v0.2.1: Ability cooldown tracking (prevent free ability spam)
-        // Key: "unitId:abilityGuid", Value: last use time
-        private readonly Dictionary<string, float> _abilityCooldowns = new Dictionary<string, float>();
-        private const float FREE_ABILITY_COOLDOWN = 6f; // 6초 쿨다운 (무료 능력)
-        // v0.2.6: DEMORALIZE_COOLDOWN 제거됨 - Demoralize는 완전 비활성화
-
         // v0.2.2: Pending buff queue (units that left combat with commands in progress)
         private readonly HashSet<string> _pendingBuffUnits = new HashSet<string>();
         private const float PENDING_BUFF_RETRY_INTERVAL = 1.0f;
@@ -119,14 +95,7 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         // Statistics
         private int _processCount = 0;
-        private int _attackCount = 0;
-        private int _moveCount = 0;
-        private int _healCount = 0;
         private int _buffCount = 0;
-        private int _debuffCount = 0;
-
-        // Dependencies
-        private readonly SituationAnalyzer _analyzer;
 
         #endregion
 
@@ -135,10 +104,7 @@ namespace CompanionAI_Pathfinder.GameInterface
         private static RealTimeController _instance;
         public static RealTimeController Instance => _instance ?? (_instance = new RealTimeController());
 
-        private RealTimeController()
-        {
-            _analyzer = new SituationAnalyzer();
-        }
+        private RealTimeController() { }
 
         #endregion
 
@@ -146,7 +112,6 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         /// <summary>
         /// Process unit's real-time AI
-        /// ★ v0.2.30: TeamBlackboard 통합
         /// ★ v0.2.32: 위상 분산 + 시간 예산 시스템
         /// </summary>
         public void ProcessUnit(UnitEntityData unit)
@@ -163,17 +128,6 @@ namespace CompanionAI_Pathfinder.GameInterface
                     _pendingProcessUnits.Enqueue(unit.UniqueId);
                 }
                 return;
-            }
-
-            // ★ v0.3.17: the unit lists and the team blackboard are read only by the old real-time engine
-            // (SituationAnalyzer); the tactical engine never used them, yet they were rebuilt every frame.
-            if (Settings.ModSettings.Instance?.RealTimeLegacyEngine ?? false)
-            {
-                // ★ v0.2.32: CombatDataCache 갱신 (프레임당 1회)
-                CombatDataCache.Instance.RefreshIfNeeded();
-
-                // ★ v0.2.30: TeamBlackboard 전투 상태 업데이트
-                UpdateTeamBlackboardCombatState(unit);
             }
 
             // v0.2.2: 대기 중인 영구 버프 처리
@@ -263,36 +217,6 @@ namespace CompanionAI_Pathfinder.GameInterface
             bool nauseated = state.HasCondition(Kingmaker.UnitLogic.UnitCondition.Nauseated);
             if (nauseated) DropUnstartableWhileNauseated(unit);
 
-            // ★ v0.2.49: AoE 위험 지역 탈출 우선 체크
-            // 이동 가능한 상태라면 AoE 위험 지역에서 탈출 시도
-            // ★ v0.3.14 (test5): not again while it is already walking (an escape, a "Leave" or a withdraw): each new escape
-            // replaced the last one, two metres into it (14 of 24 of Camellia's escapes ended that way).
-            // ★ v0.3.18 (B8): the old engine only. The tactical engine weighs leaving against acting itself (its "Leave
-            // area" option keeps a target in reach and prices attacks of opportunity); this escape ran whenever the summed
-            // danger was 0.5 or more, before the engine was asked (41 escapes in two real-time logs). A command waiting to
-            // start when the unit finds itself in a new area is dropped below, so the engine decides again.
-            bool legacy = Settings.ModSettings.Instance?.RealTimeLegacyEngine ?? false;
-            var walking = unit.Commands.Move as UnitMoveTo;
-            if (legacy && state.CanMove && (walking == null || walking.IsFinished))
-            {
-                var aoeDanger = AoeDangerAnalyzer.AnalyzeUnit(unit);
-                if (aoeDanger.ShouldEscape && aoeDanger.SuggestedEscapePosition.HasValue)
-                {
-                    // AoE 탈출이 필요하면 바로 실행
-                    Main.Log($"[RT] {unitName}: PRIORITY - Escaping AoE danger zone (level={aoeDanger.TotalDangerLevel:F2})");
-                    ExecuteMoveAction(unit, aoeDanger.SuggestedEscapePosition.Value, "Emergency AoE escape");
-                    _lastDecisionTime[unitId] = currentTime;
-                    return;
-                }
-            }
-
-            // The old engine knows nothing of "movement only": it would queue commands that cannot start.
-            if (nauseated && (Settings.ModSettings.Instance?.RealTimeLegacyEngine ?? false))
-            {
-                _lastDecisionTime[unitId] = currentTime;
-                return;
-            }
-
             // Check combat state
             if (!(unit.CombatState?.IsInCombat ?? false))
             {
@@ -314,7 +238,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // ★ burst aim (A3, author-approved): a ground-aimed burst whose landing spot now catches an ally the decision
                 // did not count, or no enemy any more, is cancelled before its cast goes off - nothing is spent before then
                 // (UnitUseAbility.OnAction, UnitCommandController) - and the unit decides again (Tactics.BurstWatch).
-                if (!legacy && Tactics.BurstWatch.ShouldCancel(unit, out var burstCommand, out string burstWhy) &&
+                if (Tactics.BurstWatch.ShouldCancel(unit, out var burstCommand, out string burstWhy) &&
                     !CommandDispatcher.IsPlayerCommand(burstCommand))
                 {
                     Main.Log($"[Burst] {unitName}: {burstWhy} - deciding again");
@@ -327,16 +251,16 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // waiting for a cooldown) is dropped when the unit has since lost a lot of HP, so the engine can heal or
                 // withdraw now. Seelah went from 100 % to 9 % while a Smite Evil waited 5 s to start.
                 if (Tactics.RealTimeTactics.ShouldReplanAfterDamage(unit, out string replanWhy) ||
-                    (!legacy && Tactics.RealTimeTactics.ShouldReplanInArea(unit, out replanWhy)) ||
+                    Tactics.RealTimeTactics.ShouldReplanInArea(unit, out replanWhy) ||
                     // ★ v0.3.27 (0.3.26 log): an enemy the walk did not count is in its way now.
-                    (!legacy && Tactics.RealTimeTactics.ShouldReplanOnNewThreat(unit, out replanWhy)) ||
+                    Tactics.RealTimeTactics.ShouldReplanOnNewThreat(unit, out replanWhy) ||
                     // ★ v0.3.29 test 3: a walk to touch range whose target is in reach of the touch already.
                     // ★ v0.3.29 test 4: or a walk to a free side of an enemy that is in reach of the weapon already.
-                    (!legacy && Tactics.RealTimeTactics.ShouldEndArrivedWalk(unit, out replanWhy)))
+                    Tactics.RealTimeTactics.ShouldEndArrivedWalk(unit, out replanWhy))
                 {
                     Main.Log($"[RT] {unitName}: {replanWhy} - dropping the commands that have not started, deciding again");
                     // ★ v0.3.70 features3 review: dropped to decide again, not failed - none of them is barred for the turn.
-                    if (!legacy) Tactics.RealTimeTactics.ReconsiderPending(unit);
+                    Tactics.RealTimeTactics.ReconsiderPending(unit);
                     unit.Commands.InterruptAll(c => c != null && Tactics.PlayerOrderRules.CanDropUnstarted(
                         CommandDispatcher.IsPlayerCommand(c), c.IsStarted, c.IsFinished, c.IsInterruptible, c.Cutscene));
                     _lastDecisionTime[unitId] = currentTime;
@@ -376,22 +300,9 @@ namespace CompanionAI_Pathfinder.GameInterface
                         Main.Log($"[RT] {unitName}: Stuck command ({cmdType}) - {stuckReason} - cancelling");
                         LogStuckNavigation(unit, stuckCommand);
 
-                        // UnitUseAbility인 경우 능력 정보 추출하여 블랙리스트
-                        // ★ v0.3.14: only when the problem is reaching or seeing that target.
-                        if (stuckOnTarget && stuckCommand is UnitUseAbility useAbilityCmd)
-                        {
-                            var ability = useAbilityCmd.Ability;
-                            var target = useAbilityCmd.Target?.Unit;
-                            if (ability != null && target != null && legacy)
-                            {
-                                FailedAbilityTracker.Instance.RecordFailure(unit, ability, target);
-                                Main.Log($"[RT] {unitName}: Blacklisted stuck ability {ability.Name} -> {target.CharacterName}");
-                            }
-                        }
-                        // ★ v0.3.18 (C3): the tactical engine learns from it too (the tracker above is the old engine's).
-                        if (!legacy) Tactics.RealTimeTactics.RecordStuck(unit, stuckCommand, stuckOnTarget,
-                                                                         NativePathFallsShort(unit, stuckCommand),
-                                                                         walkGotNowhere: WalkGotNowhere(stuckReason));
+                        Tactics.RealTimeTactics.RecordStuck(unit, stuckCommand, stuckOnTarget,
+                                                            NativePathFallsShort(unit, stuckCommand),
+                                                            walkGotNowhere: WalkGotNowhere(stuckReason));
 
                         // 명령 강제 취소
                         try
@@ -425,21 +336,8 @@ namespace CompanionAI_Pathfinder.GameInterface
 
             try
             {
-                // ★ v0.3.14: the turn-based tactical engine decides real time too (Tactics/RealTimeTactics); the old
-                // UnifiedDecisionEngine only when chosen in the settings.
-                // ★ caster policies: the shared engine implements the new opt-in modes; leave the retired engine intact.
-                bool useLegacyCasterEngine = Settings.ModSettings.Instance?.RealTimeLegacyEngine ?? false;
-                if (useLegacyCasterEngine)
-                {
-                    var casterSettings = Tactics.PureMagePolicy.SettingsFor(unit);
-                    useLegacyCasterEngine = !Tactics.PureMagePolicy.IsActive(casterSettings) &&
-                        !unit.Spellbooks.Any(book => book.Blueprint.GetComponent<Kingmaker.Blueprints.Classes.Spells.MagicHackSpellbookComponent>() != null ||
-                            casterSettings?.SpellPolicy == Settings.SpellResourcePolicy.Aggressive && book.CasterLevel > 0);
-                }
-                if (useLegacyCasterEngine)
-                    ExecuteAIDecision(unit);
-                else
-                    Tactics.RealTimeTactics.Act(unit);
+                // ★ v0.5.0 audit (LEG-01): unified tactical engine decides real-time combat (legacy engine removed).
+                Tactics.RealTimeTactics.Act(unit);
                 _lastDecisionTime[unitId] = currentTime;
             }
             catch (Exception ex)
@@ -919,286 +817,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             return null;  // Can act
         }
 
-        #region AI Decision
-
-        /// <summary>
-        /// Execute AI decision using Unified Decision Engine
-        /// ★ v0.2.22: 역할별 로직 대신 통합 Utility Scoring 시스템 사용
-        /// </summary>
-        private void ExecuteAIDecision(UnitEntityData unit)
-        {
-            string unitName = unit.Descriptor?.CharacterName ?? "Unknown";
-
-            try
-            {
-                // ★ v0.2.22: UnifiedDecisionEngine으로 최적 행동 결정
-                var bestAction = UnifiedDecisionEngine.Instance.DecideAction(unit, (TurnState)null);
-
-                if (bestAction == null || bestAction.ActionType == CandidateType.EndTurn)
-                {
-                    Main.Verbose($"[RT] {unitName}: No action (EndTurn)");
-                    return;
-                }
-
-                // 행동 실행
-                ExecuteActionCandidate(unit, bestAction);
-            }
-            catch (Exception ex)
-            {
-                Main.Error($"[RT] {unitName}: Decision error - {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// ★ v0.2.22: ActionCandidate 실행
-        /// </summary>
-        private void ExecuteActionCandidate(UnitEntityData unit, ActionCandidate action)
-        {
-            string unitName = unit.Descriptor?.CharacterName ?? "Unknown";
-
-            try
-            {
-                switch (action.ActionType)
-                {
-                    case CandidateType.AbilityAttack:
-                        ExecuteAbilityAction(unit, action);
-                        _attackCount++;
-                        break;
-
-                    case CandidateType.BasicAttack:
-                        ExecuteBasicAttack(unit, action.Target);
-                        _attackCount++;
-                        break;
-
-                    case CandidateType.Buff:
-                        ExecuteAbilityAction(unit, action);
-                        _buffCount++;
-                        break;
-
-                    case CandidateType.Heal:
-                        ExecuteAbilityAction(unit, action);
-                        _healCount++;
-                        break;
-
-                    case CandidateType.Debuff:
-                        ExecuteAbilityAction(unit, action);
-                        _debuffCount++;
-                        break;
-
-                    case CandidateType.Move:
-                        if (action.MoveDestination.HasValue)
-                        {
-                            ExecuteMoveAction(unit, action.MoveDestination.Value, action.Reason);
-                            _moveCount++;
-                        }
-                        break;
-
-                    case CandidateType.EndTurn:
-                    default:
-                        // 아무 것도 안함
-                        break;
-                }
-            }
-            catch (Exception ex)
-            {
-                Main.Error($"[RT] {unitName}: Execute error - {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// ★ v0.2.22: 능력 실행
-        /// ★ v0.2.48: 반복 명령 감지 추가
-        /// </summary>
-        private void ExecuteAbilityAction(UnitEntityData unit, ActionCandidate action)
-        {
-            if (action.Ability == null || action.Target == null)
-            {
-                Main.Verbose($"[RT] Ability action missing ability or target");
-                return;
-            }
-
-            string unitName = unit.Descriptor?.CharacterName ?? "Unknown";
-            string targetName = action.Target.Descriptor?.CharacterName ?? "Unknown";
-
-            // ★ user-ability-blacklist: the old engine's casting boundary (its candidates are filtered too). Not a failure.
-            if (Tactics.UserAbilityPolicy.Blocks(unit, action.Ability))
-            {
-                Main.Verbose($"[RT] {unitName}: {action.Ability.Name} is on an 'Abilities AI must not use' list - skipped");
-                return;
-            }
-
-            // ★ v0.2.48: 반복 명령 감지 - 같은 능력+타겟이 짧은 시간 내 반복되면 블랙리스트
-            if (FailedAbilityTracker.Instance.RecordCommandAndCheckRepeat(unit, action.Ability, action.Target))
-            {
-                Main.Log($"[RT] {unitName}: Repeat detected for {action.Ability.Name} -> {targetName}, skipping");
-                return;
-            }
-
-            // ★ v0.3.14: the unit or, for a point-cast spell, its spot (same rule as candidate generation).
-            var targetWrapper = Tactics.AbilityProfile.TargetOn(action.Ability, action.Target);
-            if (targetWrapper == null)
-            {
-                Main.Verbose($"[RT] {unitName}: Cannot target {targetName} with {action.Ability.Name}");
-                return;
-            }
-
-            try
-            {
-                var command = new UnitUseAbility(action.Ability, targetWrapper);
-                // ★ user-ability-blacklist: a refusal by the lists is not a failed ability for the tracker below.
-                if (!CommandDispatcher.Run(unit, command, "RT ExecuteAbilityAction", out string failure) &&
-                    Tactics.UserAbilityRules.IsPolicyRefusal(failure))
-                    return;
-
-                // ★ v0.2.46: 명령이 실제로 큐에 들어갔는지 확인
-                // 명령이 바로 취소되면 Commands.Empty가 true 상태 유지
-                if (unit.Commands.Empty)
-                {
-                    // 명령이 큐에 들어가지 않음 - 이 능력+타겟 조합 블랙리스트
-                    FailedAbilityTracker.Instance.RecordFailure(unit, action.Ability, action.Target);
-                    Main.Verbose($"[RT] {unitName}: Command for {action.Ability.Name} -> {targetName} failed to queue (blacklisted)");
-                    return;
-                }
-
-                SetNextCommandTime(unit, command);
-                RecordAbilityUse(unit, action.Ability);
-
-                // ★ v0.2.23: Register pending buff to prevent duplicate casting
-                if (action.ActionType == CandidateType.Buff)
-                {
-                    PendingActionTracker.Instance.RegisterPendingBuff(action.Ability, action.Target, unit);
-                }
-
-                Main.Log($"[RT] ★ {unitName} -> {targetName}: {action.ActionType} ({action.Ability.Name}) Score={action.HybridFinalScore:F1}");   // ★ v0.3.14: the score it was chosen by
-            }
-            catch (Exception ex)
-            {
-                Main.Error($"[RT] Ability execution failed: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// ★ v0.2.22: 기본 공격 실행
-        /// </summary>
-        private void ExecuteBasicAttack(UnitEntityData unit, UnitEntityData target)
-        {
-            if (target == null) return;
-
-            string unitName = unit.Descriptor?.CharacterName ?? "Unknown";
-            string targetName = target.Descriptor?.CharacterName ?? "Unknown";
-
-            try
-            {
-                var command = new UnitAttack(target);
-                CommandDispatcher.Run(unit, command, "RT ExecuteBasicAttack");
-                SetNextCommandTime(unit, command);
-
-                Main.Log($"[RT] ★ {unitName} -> {targetName}: BasicAttack");
-            }
-            catch (Exception ex)
-            {
-                Main.Error($"[RT] Basic attack failed: {ex.Message}");
-            }
-        }
-
-        /// <summary>
-        /// ★ v0.2.30: 이동 실행 - BattlefieldGrid 위치 검증 추가
-        /// ★ v0.2.53: 함정 회피 통합
-        /// </summary>
-        private void ExecuteMoveAction(UnitEntityData unit, Vector3 destination, string reason)
-        {
-            string unitName = unit.Descriptor?.CharacterName ?? "Unknown";
-
-            try
-            {
-                // ★ v0.2.53: 함정 회피 체크
-                Vector3 safeDestination = destination;
-                if (TrapAwarenessController.Enabled &&
-                    !TrapAwarenessController.CheckMovementSafety(unit, destination, out safeDestination))
-                {
-                    // 우회 경로로 목적지 변경됨
-                    Main.Log($"[RT] {unitName}: Trap avoidance - redirecting to safe position");
-                    destination = safeDestination;
-                }
-
-                // ★ v0.2.30: BattlefieldGrid로 목표 위치 사전 검증
-                if (!BattlefieldGrid.Instance.ValidateTargetPosition(unit, destination))
-                {
-                    Main.Log($"[RT] {unitName}: Move target invalid ({destination.x:F1},{destination.z:F1}) - not walkable or occupied");
-                    return;
-                }
-
-                // ★ v0.2.119: default ApproachRadius (0.3m); 0f never satisfies IsUnitCloseEnough(), so the move never completed
-                var command = new UnitMoveTo(destination);
-                CommandDispatcher.Run(unit, command, "RT ExecuteMoveAction");
-                SetNextCommandTime(unit, command);
-
-                Main.Log($"[RT] -> {unitName}: Move ({reason})");
-            }
-            catch (Exception ex)
-            {
-                Main.Error($"[RT] Move failed: {ex.Message}");
-            }
-        }
-
-        #endregion
-
-        // ★ v0.3.17: the role-based logic of v0.2 (DPS/Tank/Support routines, target selection, ability and movement
-        // helpers only they called) was removed: nothing called it since the tactical engine (0.3.0).
-
         #region Helper Methods
-
-        /// <summary>
-        /// Get HP percent for unit
-        /// </summary>
-        private float GetHPPercent(UnitEntityData unit)
-        {
-            try
-            {
-                if (unit?.Stats?.HitPoints == null) return 100f;
-                float current = unit.HPLeft;  // ★ v0.3.14: current HP (was max HP after bonuses: never changed with damage)
-                float max = unit.MaxHP;
-                if (max <= 0) return 100f;
-                return (current / max) * 100f;
-            }
-            catch { return 100f; }
-        }
-
-        /// <summary>
-        /// v0.2.21: 실시간 전투용 명령 체크 - 능력 시전만 블록
-        /// 기본 공격(UnitAttack)과 이동(UnitMoveTo)은 블록하지 않음 (게임이 관리)
-        /// 능력 시전(UnitUseAbility)만 완료까지 대기
-        /// </summary>
-        private bool HasNonInterruptibleCommand(UnitEntityData unit)
-        {
-            if (unit?.Commands?.Raw == null) return false;
-
-            string unitName = unit.Descriptor?.CharacterName ?? "Unknown";
-
-            foreach (var cmd in unit.Commands.Raw)
-            {
-                if (cmd == null || cmd.IsFinished) continue;
-
-                // v0.2.21: 능력 시전(UnitUseAbility)만 블록
-                // 기본 공격(UnitAttack)과 이동(UnitMoveTo)은 중단 가능 - 새 명령으로 대체됨
-                if (cmd is UnitUseAbility useAbility)
-                {
-                    // 시작했고 메인 액션(Acted) 완료 전이면 대기
-                    if (useAbility.IsStarted && !useAbility.IsActed)
-                    {
-                        Main.Verbose($"[RT] {unitName}: Blocked by UnitUseAbility " +
-                            $"(Started={useAbility.IsStarted}, Acted={useAbility.IsActed}, " +
-                            $"Ability={useAbility.Ability?.Name ?? "null"})");
-                        return true;
-                    }
-                }
-
-                // UnitAttack, UnitMoveTo 등은 블록하지 않음
-                // 새 명령을 내리면 게임이 자동으로 이전 명령을 중단하고 교체함
-            }
-
-            return false;
-        }
 
         /// <summary>
         /// v0.2.19: 게임의 NextCommandTime 체크 (AiBrainController.TickBrain 참조)
@@ -1240,73 +859,10 @@ namespace CompanionAI_Pathfinder.GameInterface
         public void ClearCache()
         {
             _lastDecisionTime.Clear();
-            _abilityCooldowns.Clear();
 
             // ★ v0.2.32: 위상 오프셋과 대기열 초기화
             _unitPhaseOffsets.Clear();
             _pendingProcessUnits.Clear();
-
-            // ★ v0.2.32: CombatDataCache 초기화
-            CombatDataCache.Instance.Clear();
-
-            // ★ v0.2.30: TeamBlackboard도 초기화
-            TeamBlackboard.Instance.Clear();
-
-            // ★ v0.2.65: 이동 루프 감지 기록 초기화
-            Planning.MovementPlanner.ClearMoveHistory();
-        }
-
-        /// <summary>
-        /// ★ v0.2.30: TeamBlackboard 전투 상태 업데이트
-        /// 전투 시작 감지 및 초기화, 라운드 변경 감지
-        /// </summary>
-        private void UpdateTeamBlackboardCombatState(UnitEntityData unit)
-        {
-            try
-            {
-                bool unitInCombat = unit.CombatState?.IsInCombat ?? false;
-
-                if (unitInCombat)
-                {
-                    // 전투 중인데 TeamBlackboard가 비활성 → 초기화
-                    if (!TeamBlackboard.Instance.IsCombatActive)
-                    {
-                        TeamBlackboard.Instance.InitializeCombat();
-                        Main.Log("[RT] TeamBlackboard initialized for combat");
-                    }
-
-                    // 팀 상태 주기적 업데이트 (모든 유닛 처리 시마다)
-                    TeamBlackboard.Instance.UpdateTeamAssessment();
-                }
-                else
-                {
-                    // 전투 종료 감지 - 아무도 전투 중이지 않으면 정리
-                    if (TeamBlackboard.Instance.IsCombatActive && TeamBlackboard.Instance.RegisteredUnitCount == 0)
-                    {
-                        // 모든 유닛이 전투 해제됐으면 정리
-                        bool anyInCombat = false;
-                        foreach (var u in Kingmaker.Game.Instance.State.Units)
-                        {
-                            if (u?.IsPlayerFaction == true && (u.CombatState?.IsInCombat ?? false))
-                            {
-                                anyInCombat = true;
-                                break;
-                            }
-                        }
-
-                        if (!anyInCombat)
-                        {
-                            TeamBlackboard.Instance.Clear();
-                            Planning.MovementPlanner.ClearMoveHistory();  // ★ v0.2.65
-                            Main.Log("[RT] TeamBlackboard cleared (combat ended)");
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Main.Verbose($"[RT] UpdateTeamBlackboardCombatState error: {ex.Message}");
-            }
         }
 
         /// <summary>
@@ -1362,104 +918,6 @@ namespace CompanionAI_Pathfinder.GameInterface
                 return unit?.Get<Kingmaker.UnitLogic.Parts.UnitPartSaddled>()?.Rider != null;
             }
             catch { return false; }
-        }
-
-        #endregion
-
-        #region v0.2.1 Ability Cooldown System
-
-        /// <summary>
-        /// Check if ability is on cooldown
-        /// </summary>
-        private bool IsAbilityOnCooldown(UnitEntityData unit, AbilityData ability)
-        {
-            if (ability?.Blueprint == null) return false;
-
-            string key = $"{unit.UniqueId}:{ability.Blueprint.AssetGuid}";
-
-            if (!_abilityCooldowns.TryGetValue(key, out float lastUse))
-                return false;
-
-            float elapsed = Time.time - lastUse;
-            float cooldown = GetAbilityCooldown(ability);
-
-            return elapsed < cooldown;
-        }
-
-        /// <summary>
-        /// Record ability usage for cooldown tracking
-        /// </summary>
-        private void RecordAbilityUse(UnitEntityData unit, AbilityData ability)
-        {
-            if (ability?.Blueprint == null) return;
-
-            string key = $"{unit.UniqueId}:{ability.Blueprint.AssetGuid}";
-            _abilityCooldowns[key] = Time.time;
-        }
-
-        /// <summary>
-        /// Get cooldown time for ability
-        /// v0.2.6: Demoralize 제거됨 (완전 비활성화)
-        /// </summary>
-        private float GetAbilityCooldown(AbilityData ability)
-        {
-            if (ability?.Blueprint == null) return 0f;
-
-            // 무료 능력은 기본 쿨다운 적용
-            var classification = AbilityClassifier.Classify(ability, null);
-            if (classification.IsFreeToUse)
-            {
-                return FREE_ABILITY_COOLDOWN;
-            }
-
-            // 그 외 능력은 쿨다운 없음 (게임 자체 쿨다운 사용)
-            return 0f;
-        }
-
-        /// <summary>
-        /// Check if ability should be skipped (on cooldown or spam protection)
-        /// v0.2.9: 타입 기반 Demoralize 블랙리스트 (스트링 매칭 금지)
-        /// v0.2.11: 게임 액션 이코노미 쿨다운 체크 추가
-        /// v0.2.19: 실시간 전투에서는 액션 이코노미 체크 제거 (턴제 전용)
-        /// </summary>
-        private bool ShouldSkipAbility(UnitEntityData unit, AbilityData ability)
-        {
-            if (ability?.Blueprint == null) return true;
-
-            // v0.2.19: 실시간 전투에서는 HasCooldownForCommand 체크 제거
-            // 이 체크는 턴제 전투의 Standard/Move/Swift 액션 이코노미용
-            // 실시간에서는 게임 자체 글로벌 쿨다운 시스템이 능력 스팸을 방지함
-            // 이전 v0.2.11: 이 체크가 실시간에서 모든 능력을 블록하는 버그 유발
-
-            // v0.2.9: Demoralize 완전 비활성화 - 타입 기반 체크
-            try
-            {
-                var runAction = ability.Blueprint.GetComponent<AbilityEffectRunAction>();
-                if (runAction?.Actions?.Actions != null)
-                {
-                    foreach (var action in runAction.Actions.Actions)
-                    {
-                        if (action is Demoralize)
-                        {
-                            Main.Verbose($"[RT] BLOCKED: {ability.Name} (contains Demoralize action)");
-                            return true;
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Main.Verbose($"[RT] ShouldSkipAbility type check error: {ex.Message}");
-            }
-
-            // Custom cooldown check (for free abilities)
-            if (IsAbilityOnCooldown(unit, ability))
-            {
-                Main.Verbose($"[RT] Skipping {ability.Name}: on custom cooldown");
-                return true;
-            }
-
-            return false;
         }
 
         #endregion

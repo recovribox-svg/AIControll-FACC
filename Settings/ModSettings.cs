@@ -56,18 +56,13 @@ namespace CompanionAI_Pathfinder.Settings
                 { Language.English, "Sets role and range from the character's build as it is now: a bow or crossbow, a blasting kineticist or a caster without weapon feats keeps its distance (Ranged); a weapon-trained full caster stays Mixed; others fight in melee; a divine full caster supports, a melee fighter with a shield tanks. Characters seen for the first time get this automatically; saved choices are never changed unless you press a button." },
                 { Language.Korean, "캐릭터의 현재 빌드로 역할과 거리를 설정합니다: 활·석궁, 블래스트 키네티시스트, 무기 재주가 없는 시전자는 원거리, 무기 재주가 있는 9서클 시전자는 혼합, 그 외는 근접. 신성 9서클 시전자는 서포터, 방패를 든 근접 전사는 탱커. 처음 보는 캐릭터에는 자동으로 적용되며, 저장된 선택은 버튼을 누를 때만 바뀝니다." }
             },
+            // ★ v0.5.0 audit (LEG-01, Author Decision #5): removed the old real-time engine caveat now that both modes share TacticalEngine.
             ["ControlSummonsDesc"] = new() {
-                { Language.English, "In combat, AI Control also decides for the creatures summoned by characters it controls (not pets, not swarms, not a summon's own summons). They use their own abilities, their summoner's blocklist, friendly-fire rule and spell policy, and never the party's items. Real time needs the current engine: the old real-time engine does not drive summons. Off: the game's AI drives them, as before." },
-                { Language.Korean, "전투 중 AI Control이 제어하는 캐릭터가 소환한 크리처(펫, 스웜, 소환수의 소환수 제외)도 AI Control이 결정합니다. 소환수는 자신의 능력과 소환자의 차단 목록, 아군 오사 방지 규칙, 주문 정책을 사용하며 파티의 아이템은 사용하지 않습니다. 실시간에서는 현재 엔진이 필요합니다(이전 실시간 엔진은 소환수를 제어하지 않음). 끄면 기존처럼 게임 AI가 제어합니다." }
+                { Language.English, "In combat, AI Control also decides for the creatures summoned by characters it controls (not pets, not swarms, not a summon's own summons). They use their own abilities, their summoner's blocklist, friendly-fire rule and spell policy, and never the party's items. Off: the game's AI drives them, as before." },
+                { Language.Korean, "전투 중 AI Control이 제어하는 캐릭터가 소환한 크리처(펫, 스웜, 소환수의 소환수 제외)도 AI Control이 결정합니다. 소환수는 자신의 능력과 소환자의 차단 목록, 아군 오사 방지 규칙, 주문 정책을 사용하며 파티의 아이템은 사용하지 않습니다. 끄면 기존처럼 게임 AI가 제어합니다." }
             },
             ["EnableInTurnBased"] = new() { { Language.English, "Enable in Turn-Based Mode" }, { Language.Korean, "턴제 모드에서 활성화" } },
             ["EnableInRealTime"] = new() { { Language.English, "Enable in Real-Time Mode" }, { Language.Korean, "실시간 모드에서 활성화" } },
-            // ★ v0.3.14
-            ["RealTimeLegacyEngine"] = new() { { Language.English, "Real time: use the old decision engine" }, { Language.Korean, "실시간: 이전 결정 엔진 사용" } },
-            ["RealTimeLegacyEngineDesc"] = new() {
-                { Language.English, "Off (recommended): real time uses the same tactical engine as turn-based. On: the pre-0.3.14 real-time engine, kept only as a fallback." },
-                { Language.Korean, "끔 (권장): 실시간도 턴제와 같은 전술 엔진을 사용합니다. 켬: 0.3.14 이전의 실시간 엔진 (대비용)." }
-            },
             ["RealTimeDecisionInterval"] = new() { { Language.English, "Real-Time Decision Interval" }, { Language.Korean, "실시간 결정 간격" } },
             ["RealTimeDecisionIntervalDesc"] = new() {
                 { Language.English, "How often AI makes decisions in real-time mode (seconds)" },
@@ -374,8 +369,6 @@ namespace CompanionAI_Pathfinder.Settings
         // 전투 모드 설정
         public bool EnableInTurnBased { get; set; } = true;
         public bool EnableInRealTime { get; set; } = true;
-        /// <summary>★ v0.3.14: false = real time is decided by Tactics/TacticalEngine (RealTimeTactics); true = the old UnifiedDecisionEngine.</summary>
-        public bool RealTimeLegacyEngine { get; set; } = false;
         public float RealTimeDecisionInterval { get; set; } = 0.5f;
 
         // ★ v0.3.0: 소모품 (퀵슬롯 아이템) 사용 설정
