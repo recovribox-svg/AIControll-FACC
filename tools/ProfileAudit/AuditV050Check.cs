@@ -400,6 +400,98 @@ namespace ProfileAudit
                   Math.Abs(VictimGrappleRules.BullRushReleaseStrength(false, false, false, 0.2f) - 0.2f) < 1e-4f,
                   "ROADMAP-7A value: VictimGrappleRules matches exact grapple DC/chance, rescue ordering (swallowed > pinned > grappled, summons 0.5x, capped), and Bull Rush release strength");
 
+            // --- ROADMAP-7B: Death-Trigger Safety (native IL, real Risen Follower fixtures, compiled routes, progress policy) ---
+            var daType = typeof(Kingmaker.UnitLogic.Mechanics.Components.DeathActions);
+            var castActionType = typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionCastSpell);
+            var daMembers = Members(daType, "HandleEvent")
+                .Concat(Members(daType, "HandleUnitDeath"))
+                .Concat(Members(daType, "HandleUnitLifeStateChanged")).ToList();
+            var castMembers = Members(castActionType, "RunAction").ToList();
+            Check(daMembers.Any(m => m.Name == "m_DeathTrigger") &&
+                  daMembers.Any(m => m.Name == "m_WithUnconsciousLifeState") &&
+                  daMembers.Any(m => m.Name == "OnlyOnParty") &&
+                  daMembers.Any(m => m.Name == "CheckResource") &&
+                  daMembers.Any(m => m.Name == "OnlyNaturalDeath") &&
+                  daMembers.Any(m => m.Name == "get_ForceKill") &&
+                  daMembers.Any(m => m.Name == "RunActionInContext") &&
+                  castMembers.Any(m => m.Name == "CastByTarget") &&
+                  castMembers.Any(m => m.Name == "OverrideDC") &&
+                  castMembers.Any(m => m.Name == "OverrideSpellLevel") &&
+                  castMembers.Any(m => m.Name == "OverrideSpellbook"),
+                  "ROADMAP-7B native: DeathActions gates (trigger/unconscious/party/resource/natural-death/ForceKill) and ContextActionCastSpell caster/override semantics verified in IL");
+
+            var bpByGuid = new Dictionary<string, SimpleBlueprint>(StringComparer.OrdinalIgnoreCase);
+            foreach (var bp in blueprints)
+                if (bp != null) bpByGuid[bp.AssetGuid.ToString()] = bp;
+
+            var electroBp = bpByGuid.TryGetValue("7aa80c279fba44be840b46e06f079e4f", out var eb) ? eb as BlueprintScriptableObject : null;
+            var slashBp = bpByGuid.TryGetValue("912375890d1543ddbce40176d06bb85d", out var sb) ? sb as BlueprintScriptableObject : null;
+            var dispelBp = bpByGuid.TryGetValue("31b0aa7101cc4009a02f563a2c8c0af2", out var db) ? db as BlueprintScriptableObject : null;
+            var var3Bp = bpByGuid.TryGetValue("61cabd2ab6bf4699905407cf9e13a6eb", out var vb) ? vb as BlueprintScriptableObject : null;
+
+            var electroTriggers = TacticalEngine.ReadBlueprintDeathTriggers(electroBp);
+            var slashTriggers = TacticalEngine.ReadBlueprintDeathTriggers(slashBp);
+            var dispelTriggers = TacticalEngine.ReadBlueprintDeathTriggers(dispelBp);
+            var var3Triggers = TacticalEngine.ReadBlueprintDeathTriggers(var3Bp);
+
+            bool HasFixedParams(Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility spell, int dc, int cl)
+            {
+                var setParams = spell?.GetComponent<Kingmaker.UnitLogic.Mechanics.Components.ContextSetAbilityParams>();
+                return setParams != null && setParams.DC != null && setParams.DC.Value == dc &&
+                       setParams.CasterLevel != null && setParams.CasterLevel.Value == cl;
+            }
+
+            var electroCast = electroTriggers.Length == 1 && electroTriggers[0].CastSpells.Length == 1 ? electroTriggers[0].CastSpells[0] : null;
+            var slashCast = slashTriggers.Length == 1 && slashTriggers[0].CastSpells.Length == 1 ? slashTriggers[0].CastSpells[0] : null;
+            var dispelCast = dispelTriggers.Length == 1 && dispelTriggers[0].CastSpells.Length == 1 ? dispelTriggers[0].CastSpells[0] : null;
+
+            Check(electroBp != null && slashBp != null && dispelBp != null && var3Bp != null &&
+                  electroCast != null && electroCast.HasAoE && Math.Abs(electroCast.AoERadius - 3.048f) < 0.05f &&
+                  electroCast.RecipientSide == DeathTriggerRules.BlastRecipientSide.EnemyOfSource &&
+                  electroCast.StaticStatus == DeathTriggerRules.PayloadStatus.DamageOnly &&
+                  HasFixedParams(electroCast.Spell, 30, 20) &&
+                  slashCast != null && slashCast.HasAoE && Math.Abs(slashCast.AoERadius - 3.048f) < 0.05f &&
+                  slashCast.RecipientSide == DeathTriggerRules.BlastRecipientSide.EnemyOfSource &&
+                  slashCast.StaticStatus == DeathTriggerRules.PayloadStatus.DamageOnly &&
+                  HasFixedParams(slashCast.Spell, 30, 20) &&
+                  dispelCast != null && dispelCast.HasAoE && Math.Abs(dispelCast.AoERadius - 3.048f) < 0.05f &&
+                  dispelCast.RecipientSide == DeathTriggerRules.BlastRecipientSide.Any &&
+                  dispelCast.HasDispel &&
+                  dispelCast.StaticStatus == DeathTriggerRules.PayloadStatus.DamageAndNonDamage &&
+                  HasFixedParams(dispelCast.Spell, 30, 20) &&
+                  var3Triggers.Length == 0,
+                  "ROADMAP-7B fixtures: Risen Follower Electro/Slashing (DamageOnly, 10ft Enemy, DC30/CL20) & Dispel (DamageAndNonDamage, 10ft Any, DC30/CL20) parsed; ArchpriestBoss_ZombieStandardVar3 static metadata yields 0 triggers");
+
+            var quoteMembers = Members(engine, "EvaluateEnemyDeathQuote").ToList();
+            Check(Calls(engine, "DamageValue", "ComputeDeathTriggerPenalty") &&
+                  Calls(engine, "DamageValue", "ApplyTerminalHarm") &&
+                  Calls(engine, "CoupDeGraceValue", "ComputeDeathTriggerPenalty") &&
+                  Calls(engine, "ScoreAbility", "ComputeDeathTriggerPenalty") &&
+                  Calls(engine, "Decide", "EnterDeathTriggerScope") &&
+                  Calls(engine, "Decide", "DeathTriggerProgressFallback") &&
+                  Calls(engine, "Decide", "NoteDeathTriggerAvoided") &&
+                  quoteMembers.Any(m => m.Name == "get_Active") &&
+                  quoteMembers.Any(m => m.Name == "EstimateAbilityDamage") &&
+                  quoteMembers.Any(m => m.Name == "EffectChance") &&
+                  quoteMembers.Any(m => m.Name == "HasDispellableBuff") &&
+                  Calls(engine, "HasDispellableBuff", "DispelTakes") &&
+                  !quoteMembers.Any(m => m.Name == "RunAction") &&
+                  !quoteMembers.Any(m => m.Name == "Spend"),
+                  "ROADMAP-7B route: read-only live active-fact reader wired to DamageValue/CoupDeGrace/KillApplies/Decide fallback with zero RunAction or resource Spend calls");
+
+            var fallbackSample = new[]
+            {
+                new DeathTriggerRules.SuppressedCandidate { Index = 0, PreDeathValue = 90f, DeathHarm = 350f, Affordable = true },
+                new DeathTriggerRules.SuppressedCandidate { Index = 1, PreDeathValue = 70f, DeathHarm = 150f, Affordable = true }
+            };
+            Check(DeathTriggerRules.TerminalHarmPenalty(0f, 0f, 300f) == 0f &&
+                  DeathTriggerRules.TerminalHarmPenalty(0.8f, 0.75f, 200f) < DeathTriggerRules.TerminalHarmPenalty(0.8f, 0f, 200f) &&
+                  !DeathTriggerRules.AffectsPartyAlly(DeathTriggerRules.BlastRecipientSide.EnemyOfSource, false) &&
+                  DeathTriggerRules.AllyBlastHarm(0f, 80f, 120f, false) == 0f &&
+                  DeathTriggerRules.SelectProgressFallback(true, fallbackSample, 0.5f) == -1 &&
+                  DeathTriggerRules.SelectProgressFallback(false, fallbackSample, 0.5f) == 1,
+                  "ROADMAP-7B value: nonlethal chip unpenalized, pending lethal hits reduce marginal risk, party-cast Enemy blasts spared, immune allies zero harm, and last-enemy progress fallback picks least-harmful finish only when no safer action exists");
+
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
             return lines;
