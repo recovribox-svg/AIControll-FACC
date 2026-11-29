@@ -136,11 +136,14 @@ namespace ProfileAudit
                 var run = dispatcher.GetMethods(All).Where(m => m.Name == "Run").SelectMany(m => SaveBoostCheck.ReferencedMembers(m)).ToList();
                 Check(Calls(run, summonControl, "ShouldDriveForIssue") && Calls(run, summonControl, "AbilityRefusal"),
                     "the dispatcher uses the fresh authority check and rechecks the ability at issue");
+                // ★ v0.5.0 audit (TEST-01): parse IL instructions so both Release (9-byte direct tail) and Debug (nop/local-slot
+                // padding) builds verify that ShouldDriveForIssue passes literal ldc.i4.1 (fresh=true) to ReadAuthority.
                 var finalGate = summonControl.GetMethod("ShouldDriveForIssue", All);
                 var finalIl = finalGate.GetMethodBody().GetILAsByteArray();
+                bool callsReadAuthorityFreshTrue = CallsFreshTrueReadAuthority(finalGate, finalIl, summonControl);
                 Check(Calls(Body(summonControl, "ShouldDriveForIssue"), summonControl, "ReadAuthority") &&
-                      finalIl.Length == 9 && finalIl[0] == 0x02 && finalIl[1] == 0x03 && finalIl[2] == 0x17 && finalIl[3] == 0x28 && finalIl[8] == 0x2a,
-                    "final issue passes literal fresh=true to the shared authority reader (Release IL)");
+                      callsReadAuthorityFreshTrue,
+                    "final issue passes literal fresh=true to the shared authority reader (Debug and Release IL)");
                 Check(Calls(Body(summonControl, "Read"), typeof(CombatMath), "IsSwarmActor") &&
                       summonControl.GetNestedType("State", All).GetField("SwarmRead", All) == null,
                     "active-fact swarm classification is not cached for the creature's lifetime");
@@ -272,6 +275,64 @@ namespace ProfileAudit
             lines.Insert(0, $"SUMMON-CONTROL {checks} checks, failures {bad}; settings objects, compiled routes, native IL contracts and exported " +
                             "spawn graphs; no actor, patch application, command, turn or Unity timing execution");
             return lines;
+        }
+
+        /// <summary>
+        /// ★ v0.5.0 audit (TEST-01): walks the IL stream of ShouldDriveForIssue without assuming Release-only byte length.
+        /// Verifies the method emits ldarg.0 (unit), ldarg.1 (out reason), literal ldc.i4.1 (fresh = true), and call
+        /// SummonControl.ReadAuthority, tolerating Debug nop/local-return padding while rejecting non-literal or false args.
+        /// </summary>
+        private static bool CallsFreshTrueReadAuthority(MethodInfo method, byte[] il, Type summonControl)
+        {
+            if (method == null || il == null || il.Length == 0) return false;
+            var opcodes = new List<(byte Op, int Token)>();
+            int i = 0;
+            while (i < il.Length)
+            {
+                byte op = il[i++];
+                if (op == 0x00) continue; // nop (Debug padding)
+                if (op == 0x02 || op == 0x03 || op == 0x16 || op == 0x17 || op == 0x2a ||
+                    (op >= 0x06 && op <= 0x0d)) // ldarg.0/1, ldc.i4.0/1, ret, ldloc.0..3, stloc.0..3
+                {
+                    opcodes.Add((op, 0));
+                    continue;
+                }
+                if (op == 0x28 || op == 0x6f) // call / callvirt
+                {
+                    if (i + 4 > il.Length) return false;
+                    int token = BitConverter.ToInt32(il, i);
+                    i += 4;
+                    opcodes.Add((op, token));
+                    continue;
+                }
+                if (op == 0x2b || op == 0x11 || op == 0x13) // br.s / ldloc.s / stloc.s
+                {
+                    if (i + 1 > il.Length) return false;
+                    i += 1;
+                    opcodes.Add((op, 0));
+                    continue;
+                }
+                if (op == 0x38) // br (4-byte offset)
+                {
+                    if (i + 4 > il.Length) return false;
+                    i += 4;
+                    opcodes.Add((op, 0));
+                    continue;
+                }
+                return false; // Unexpected instruction in tiny forwarding method
+            }
+            for (int k = 3; k < opcodes.Count; k++)
+            {
+                if (opcodes[k].Op != 0x28) continue;
+                var target = method.Module.ResolveMethod(opcodes[k].Token);
+                if (target?.DeclaringType == summonControl && target.Name == "ReadAuthority")
+                {
+                    return opcodes[k - 3].Op == 0x02 && // ldarg.0
+                           opcodes[k - 2].Op == 0x03 && // ldarg.1
+                           opcodes[k - 1].Op == 0x17;   // ldc.i4.1 (fresh = true)
+                }
+            }
+            return false;
         }
     }
 }

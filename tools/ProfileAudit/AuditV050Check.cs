@@ -263,6 +263,66 @@ namespace ProfileAudit
                   !summonDescKr.Contains("이전 실시간 엔진"),
                   "LEG-01 stage-3/copy: dead GameAPI/BattlefieldGrid methods pruned (CellAt kept), and ControlSummonsDesc (EN/KR) omits old-engine caveat");
 
+            // --- UI-01: Settings sanitization, null-row hardening, atomic save, retired legacy toggle flags omitted ---
+            var corruptJson = "{\"RealTimeDecisionInterval\":-5.0,\"PotionHealThresholdPercent\":999," +
+                              "\"CharacterSettings\":{\"bad\":null,\"ok\":{\"CharacterId\":\"\",\"HealAtHPPercent\":250}}," +
+                              "\"AiStartsToggles\":true,\"AiSwitchesCombatModes\":false}";
+            var sanitized = JsonConvert.DeserializeObject<ModSettings>(corruptJson);
+            sanitized.Sanitize();
+            var reserialized = JsonConvert.SerializeObject(sanitized, Formatting.None, new JsonSerializerSettings());
+            var nullRowContainer = new ModSettings();
+            nullRowContainer.CharacterSettings["null_id"] = null;
+            var recoveredNull = nullRowContainer.GetOrCreateSettings("null_id", "Recovered");
+            var nullDictContainer = new ModSettings { CharacterSettings = null };
+            var recoveredDict = nullDictContainer.GetOrCreateSettings("fresh_id", "Fresh");
+            Check(Math.Abs(sanitized.RealTimeDecisionInterval - SettingsSanitizer.MinDecisionInterval) < 1e-4f &&
+                  sanitized.PotionHealThresholdPercent == SettingsSanitizer.MaxPotionHealPercent &&
+                  !sanitized.CharacterSettings.ContainsKey("bad") &&
+                  sanitized.CharacterSettings["ok"].HealAtHPPercent == SettingsSanitizer.MaxHealAtHpPercent &&
+                  sanitized.CharacterSettings["ok"].CharacterId == "ok" &&
+                  recoveredNull != null && recoveredNull.CharacterId == "null_id" &&
+                  recoveredDict != null && recoveredDict.CharacterId == "fresh_id" &&
+                  !reserialized.Contains("AiStartsToggles") && !reserialized.Contains("AiSwitchesCombatModes") &&
+                  Calls(typeof(ModSettings), "Save", "WriteAtomicText") &&
+                  Calls(typeof(ModSettings), "Load", "Sanitize"),
+                  "UI-01 settings safety: Sanitize clamps bounds & removes null rows, GetOrCreateSettings guards nulls, Save uses WriteAtomicText, retired toggle keys stop re-serializing");
+
+            // --- UI-02: Debounced slider flush, debug-log save, PureMage checkbox, Author Decisions #2 & #4, EN/KR parity ---
+            var mainUi = typeof(CompanionAI_Pathfinder.UI.MainUI);
+            var mainUiDrawMethods = mainUi.GetMethods(all)
+                .Where(m => m.Name.StartsWith("Draw", StringComparison.Ordinal) || m.Name == "OnGUI")
+                .ToList();
+            bool anyDrawCallsEnumGetValues = mainUiDrawMethods
+                .SelectMany(m => SaveBoostCheck.ReferencedMembers(m))
+                .Any(r => r.DeclaringType == typeof(Enum) && r.Name == "GetValues");
+            bool allLangs = Localization.HasAllLanguages(out string missingLangKey);
+            var savedLang2 = Localization.CurrentLanguage;
+            Localization.CurrentLanguage = Language.English;
+            string mcDescEn = Localization.Get("ControlMainCharacterDesc");
+            string compDescEn = Localization.Get("ControlCompanionsDesc");
+            string healDescEn = Localization.Get("HealAtHPPercentDesc");
+            string ffDescEn = Localization.Get("AvoidFriendlyFireDesc");
+            Localization.CurrentLanguage = Language.Korean;
+            string compDescKr = Localization.Get("ControlCompanionsDesc");
+            string healDescKr = Localization.Get("HealAtHPPercentDesc");
+            string ffDescKr = Localization.Get("AvoidFriendlyFireDesc");
+            Localization.CurrentLanguage = savedLang2;
+            Check(allLangs && missingLangKey == null &&
+                  !anyDrawCallsEnumGetValues &&
+                  Calls(typeof(Main), "OnSaveGUI", "FlushPendingSave") &&
+                  Calls(mainUi, "DrawGlobalSettings", "Save") &&
+                  Calls(mainUi, "DrawRangePreferenceSelection", "DrawCheckbox") &&
+                  Calls(mainUi, "DrawCharacterAISettings", "DrawCharacterSafetyAndHealSettings") &&
+                  Calls(mainUi, "DrawCharacterSafetyAndHealSettings", "EffectiveHealSpellThresholdPercent") &&
+                  mcDescEn.IndexOf("animal companion", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                  compDescEn.IndexOf("pet", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                  compDescKr.Contains("동물 동료") &&
+                  healDescEn.Contains("35%") && healDescEn.Contains("50%") &&
+                  healDescKr.Contains("35%") && healDescKr.Contains("50%") &&
+                  ffDescEn.IndexOf("dominated", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                  ffDescKr.Contains("지배된"),
+                  "UI-02 UI/copy/Author Decisions #2 & #4: EN/KR parity, zero per-frame Enum.GetValues, debounced flush, PureMage scaled checkbox, exposed HealAtHPPercent & AvoidFriendlyFire, MC pet clarity");
+
             failures = failed;
             lines.Add($"AUDIT-V050 {lines.Count} checks, {failed} failures");
             return lines;

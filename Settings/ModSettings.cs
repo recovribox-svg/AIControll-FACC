@@ -35,15 +35,17 @@ namespace CompanionAI_Pathfinder.Settings
 
             // Unit Control Settings
             ["UnitControlSettings"] = new() { { Language.English, "Unit Control Settings" }, { Language.Korean, "유닛 제어 설정" } },
+            // ★ v0.5.0 audit (SUM-01 / UI-02, Author Decision #2): clarify that the MC's pet follows Control Companions,
+            // has its own per-character toggle row below, and moves with its rider while ridden.
             ["ControlMainCharacter"] = new() { { Language.English, "Control Main Character" }, { Language.Korean, "주인공 제어" } },
             ["ControlMainCharacterDesc"] = new() {
-                { Language.English, "Let AI control the main character in combat" },
-                { Language.Korean, "전투에서 AI가 주인공을 제어합니다" }
+                { Language.English, "Let AI control the main character in combat (the main character's animal companion follows \"Control Companions\", has its own toggle row below, and moves with its rider while ridden)" },
+                { Language.Korean, "전투에서 AI가 주인공을 제어합니다 (주인공의 동물 동료는 \"동료 제어\"를 따르며 아래에 개별 토글이 있고, 탑승 중에는 기수와 함께 이동합니다)" }
             },
             ["ControlCompanions"] = new() { { Language.English, "Control Companions" }, { Language.Korean, "동료 제어" } },
             ["ControlCompanionsDesc"] = new() {
-                { Language.English, "Let AI control companion characters in combat" },
-                { Language.Korean, "전투에서 AI가 동료 캐릭터를 제어합니다" }
+                { Language.English, "Let AI control companion characters and party animal companions (including the main character's pet when unmounted; each pet has its own toggle row below and moves with its rider while ridden)" },
+                { Language.Korean, "전투에서 AI가 동료 캐릭터와 파티 동물 동료(비탑승 상태의 주인공 펫 포함)를 제어합니다 (각 펫은 아래에 개별 토글이 있으며 탑승 중에는 기수와 함께 이동합니다)" }
             },
 
             // Combat Mode Settings
@@ -272,7 +274,42 @@ namespace CompanionAI_Pathfinder.Settings
             ["BL_KindAbility"] = new() { { Language.English, "ability" }, { Language.Korean, "능력" } },
             ["BL_KindToggle"] = new() { { Language.English, "toggle" }, { Language.Korean, "토글" } },
             ["BL_KindCharge"] = new() { { Language.English, "held charge" }, { Language.Korean, "유지 중인 접촉 주문" } },
+
+            // ★ v0.5.0 audit (UI-02, Author Decision #4): per-character heal threshold and friendly-fire controls.
+            ["HealAtHPPercent"] = new() { { Language.English, "Heal Spells & Scrolls Threshold" }, { Language.Korean, "치유 주문·스크롤 기준" } },
+            ["HealAtHPPercentValue"] = new() {
+                { Language.English, "{0}% (heals allies below {1}% HP)" },
+                { Language.Korean, "{0}% (아군 HP {1}% 미만 시 치유)" }
+            },
+            ["HealAtHPPercentDesc"] = new() {
+                { Language.English, "Heals allies below this value + 20 percentage points (minimum 35%; default 30 heals allies below 50% HP). Also sets Pure Mage's critical touch-heal threshold. Healing potions use the global potion threshold above." },
+                { Language.Korean, "이 값에 20%p를 더한 수치(최소 35%, 기본값 30 = 아군 HP 50% 미만)보다 HP가 낮은 아군을 치유합니다. 순수 마법사의 위급 접촉 치유 기준도 함께 정합니다. 치유 물약은 위의 전역 물약 기준을 따릅니다." }
+            },
+            ["AvoidFriendlyFire"] = new() { { Language.English, "Avoid Friendly Fire" }, { Language.Korean, "아군 오사 방지" } },
+            ["AvoidFriendlyFireDesc"] = new() {
+                { Language.English, "On: any harm to an ally vetoes the cast. Off: ally harm is weighed against tactical gain. Permanent-death and dominated-ally protections apply either way." },
+                { Language.Korean, "켬: 아군에게 피해가 가는 시전은 무조건 취소합니다. 끔: 아군 피해와 전술적 이득을 비교해 결정합니다. 영구 사망 방지와 지배된 아군 보호 규칙은 어느 쪽이든 적용됩니다." }
+            },
+
+            // ★ v0.5.0 audit (UI-02): localized patch status & UI error strings.
+            ["PatchStatus_Pending"] = new() { { Language.English, "Pending" }, { Language.Korean, "대기 중" } },
+            ["PatchStatus_Success"] = new() { { Language.English, "OK" }, { Language.Korean, "성공" } },
+            ["PatchStatus_MissingTickBrain"] = new() { { Language.English, "Failed: TickBrain method not found" }, { Language.Korean, "실패: TickBrain 메서드 없음" } },
+            ["PatchStatus_MissingPrefix"] = new() { { Language.English, "Failed: Prefix method not found" }, { Language.Korean, "실패: Prefix 메서드 없음" } },
+            ["PatchStatus_Failed"] = new() { { Language.English, "Failed: {0}" }, { Language.Korean, "실패: {0}" } },
+            ["UIError"] = new() { { Language.English, "UI Error: {0}" }, { Language.Korean, "UI 오류: {0}" } },
         };
+
+        public static bool HasAllLanguages(out string missing)
+        {
+            foreach (var kv in Strings)
+            {
+                if (!kv.Value.ContainsKey(Language.English)) { missing = kv.Key + " (English)"; return false; }
+                if (!kv.Value.ContainsKey(Language.Korean)) { missing = kv.Key + " (Korean)"; return false; }
+            }
+            missing = null;
+            return true;
+        }
 
         public static string Get(string key)
         {
@@ -394,9 +431,12 @@ namespace CompanionAI_Pathfinder.Settings
 
         /// <summary>★ v0.3.18 (AA-2), legacy since 0.3.19: read only to migrate to <see cref="AiManagesToggles"/>.</summary>
         public bool AiStartsToggles { get; set; } = true;
+        // ★ v0.5.0 audit (UI-02): keep deserializing older files for v0.3.19 migration, but stop re-serializing retired keys.
+        public bool ShouldSerializeAiStartsToggles() => false;
 
         /// <summary>★ v0.3.18 (AA-3), legacy since 0.3.19: read only to migrate to <see cref="AiManagesToggles"/>.</summary>
         public bool AiSwitchesCombatModes { get; set; } = true;
+        public bool ShouldSerializeAiSwitchesCombatModes() => false;
 
         /// <summary>
         /// ★ v0.3.19: after a fight (and while out of combat in real time) AI-controlled characters cast their missing
@@ -491,6 +531,44 @@ namespace CompanionAI_Pathfinder.Settings
             CharacterSettings.TryGetValue(characterId, out var settings) ? settings : null;
 
         /// <summary>
+        /// ★ v0.5.0 audit (UI-01): clamp numeric bounds, discard null CharacterSettings rows, and normalize blocklists
+        /// after deserializing settings.json so hand-edited or corrupted values cannot produce NaN/negative intervals or
+        /// NullReferenceException on lookup.
+        /// </summary>
+        public void Sanitize()
+        {
+            RealTimeDecisionInterval = SettingsSanitizer.ClampDecisionInterval(RealTimeDecisionInterval);
+            PotionHealThresholdPercent = SettingsSanitizer.ClampPotionHealThreshold(PotionHealThresholdPercent);
+
+            if (CharacterSettings == null)
+            {
+                CharacterSettings = new Dictionary<string, CharacterSettings>();
+            }
+            else
+            {
+                List<string> nullKeys = null;
+                foreach (var kv in CharacterSettings)
+                {
+                    if (kv.Value == null)
+                    {
+                        if (nullKeys == null) nullKeys = new List<string>();
+                        nullKeys.Add(kv.Key);
+                        continue;
+                    }
+                    if (string.IsNullOrEmpty(kv.Value.CharacterId)) kv.Value.CharacterId = kv.Key;
+                    kv.Value.HealAtHPPercent = SettingsSanitizer.ClampHealAtHpPercent(kv.Value.HealAtHPPercent);
+                }
+                if (nullKeys != null)
+                {
+                    foreach (var k in nullKeys) CharacterSettings.Remove(k);
+                    Main.Log($"[Settings] Removed {nullKeys.Count} null character settings entr{(nullKeys.Count == 1 ? "y" : "ies")}");
+                }
+            }
+
+            NormalizeBlocklists();   // ★ user-ability-blacklist
+        }
+
+        /// <summary>
         /// 캐릭터 설정 가져오기 (없으면 생성)
         /// </summary>
         public CharacterSettings GetOrCreateSettings(string characterId, string characterName = null)
@@ -498,7 +576,11 @@ namespace CompanionAI_Pathfinder.Settings
             if (string.IsNullOrEmpty(characterId))
                 return new CharacterSettings();
 
-            if (!CharacterSettings.TryGetValue(characterId, out var settings))
+            // ★ v0.5.0 audit (UI-01): hand-edited JSON can set CharacterSettings or an individual row to null.
+            if (CharacterSettings == null)
+                CharacterSettings = new Dictionary<string, CharacterSettings>();
+
+            if (!CharacterSettings.TryGetValue(characterId, out var settings) || settings == null)
             {
                 settings = new CharacterSettings
                 {
@@ -556,7 +638,7 @@ namespace CompanionAI_Pathfinder.Settings
                             }
                         }
                         catch { }
-                        settings.NormalizeBlocklists();   // ★ user-ability-blacklist
+                        settings.Sanitize();   // ★ v0.5.0 audit (UI-01): bounds + null rows + blocklists
                         Instance = settings;
                         Main.Log("Settings loaded successfully");
                     }
@@ -610,7 +692,8 @@ namespace CompanionAI_Pathfinder.Settings
                 // Bind only to overloads that the game's own Newtonsoft.Json build (8.0.0.0, Owlcat) provably
                 // exposes: Assembly-CSharp itself calls SerializeObject(object, Formatting, JsonSerializerSettings).
                 string json = JsonConvert.SerializeObject(Instance, Formatting.Indented, new JsonSerializerSettings());
-                File.WriteAllText(path, json);
+                // ★ v0.5.0 audit (UI-01): atomic temp-file write + replace so crashes cannot truncate settings.json.
+                SettingsSanitizer.WriteAtomicText(path, json);
                 Main.Verbose("Settings saved");
             }
             catch (Exception ex)

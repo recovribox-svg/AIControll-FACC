@@ -25,7 +25,25 @@ namespace CompanionAI_Pathfinder
         public static int TickCount { get; set; } = 0;
         public static int ProcessedUnits { get; set; } = 0;
         public static bool TickBrainPatched { get; set; } = false;
-        public static string PatchStatus { get; set; } = "대기 중";
+        // ★ v0.5.0 audit (UI-02): back PatchStatus with localization keys so EN/KR switching updates the status line.
+        private static string _patchStatusKey = "PatchStatus_Pending";
+        private static string _patchStatusDetail = "";
+        public static string PatchStatus
+        {
+            get => string.IsNullOrEmpty(_patchStatusDetail)
+                ? Localization.Get(_patchStatusKey)
+                : string.Format(Localization.Get(_patchStatusKey), _patchStatusDetail);
+            set
+            {
+                _patchStatusKey = "PatchStatus_Failed";
+                _patchStatusDetail = value ?? "";
+            }
+        }
+        internal static void SetPatchStatus(string key, string detail = "")
+        {
+            _patchStatusKey = key;
+            _patchStatusDetail = detail ?? "";
+        }
 
         /// <summary>
         /// 모드 로드 시 호출됨
@@ -153,7 +171,7 @@ namespace CompanionAI_Pathfinder
 
                 if (targetMethod == null)
                 {
-                    PatchStatus = "실패: TickBrain 메서드 없음";
+                    SetPatchStatus("PatchStatus_MissingTickBrain");
                     Error("TickBrain 메서드를 찾을 수 없습니다!");
 
                     // 모든 메서드 나열해서 디버깅
@@ -175,7 +193,7 @@ namespace CompanionAI_Pathfinder
 
                 if (prefixMethod == null)
                 {
-                    PatchStatus = "실패: Prefix 메서드 없음";
+                    SetPatchStatus("PatchStatus_MissingPrefix");
                     Error("TickBrain_Prefix 메서드를 찾을 수 없습니다!");
                     return;
                 }
@@ -187,7 +205,7 @@ namespace CompanionAI_Pathfinder
                 );
 
                 TickBrainPatched = true;
-                PatchStatus = "성공";
+                SetPatchStatus("PatchStatus_Success");
                 Log("★ TickBrain 수동 패치 성공!");
 
                 // ★ v0.2.78: CombatController 패치 추가
@@ -195,7 +213,7 @@ namespace CompanionAI_Pathfinder
             }
             catch (Exception ex)
             {
-                PatchStatus = $"실패: {ex.Message}";
+                SetPatchStatus("PatchStatus_Failed", ex.Message);
                 Error($"TickBrain 수동 패치 실패: {ex.Message}\n{ex.StackTrace}");
             }
         }
@@ -389,7 +407,8 @@ namespace CompanionAI_Pathfinder
         /// </summary>
         private static void OnSaveGUI(UnityModManager.ModEntry modEntry)
         {
-            ModSettings.Save();
+            // ★ v0.5.0 audit (UI-01): clear any pending debounced slider flag and persist cleanly.
+            UI.MainUI.FlushPendingSave(saveAlways: true);
         }
 
         // === 로깅 ===

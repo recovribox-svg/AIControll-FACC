@@ -87,6 +87,7 @@
     <Compile Include="..\..\Tactics\ApproachPruningRules.cs" Link="ApproachPruningRules.cs" />
     <Compile Include="..\..\Tactics\BookCopyRules.cs" Link="BookCopyRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
+    <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
