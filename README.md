@@ -128,7 +128,7 @@ Open with **Ctrl+F10**. The defaults suit most players.
 |---|---|---|
 | Control Companions | On | The AI fights for your companions. |
 | Control Main Character | Off | The AI also fights for your main character. |
-| Control Summoned Creatures | On | In combat, the AI also decides for creatures summoned by the characters it controls (not pets, swarms or a summon's own summons). They use their own abilities, their summoner's blocklist, friendly-fire rule and spell policy, and never the party's items. Real time needs the current engine. |
+| Control Summoned Creatures | On | In combat, the AI also decides for creatures summoned by the characters it controls (not pets, swarms or a summon's own summons). They use their own abilities, their summoner's blocklist, friendly-fire rule and spell policy, and never the party's items. |
 | Enable in Turn-Based / Real-Time Mode | On / On | Choose the combat modes the AI runs in. |
 | Per character: AI on/off | On | Switch the AI off for single characters in *Party Members*. |
 
@@ -166,7 +166,6 @@ Open with **Ctrl+F10**. The defaults suit most players.
 
 - **Pre-Buff Party** (button): the AI-controlled casters put useful low-level buffs on the party before a fight.
 - **Enable Debug Logging** (off): writes many extra lines to the log. Switch it on only when you are asked to.
-- **Real time: use the old decision engine** (off): only for comparison. The old engine is no longer developed.
 
 ---
 

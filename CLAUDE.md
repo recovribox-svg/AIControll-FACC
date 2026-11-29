@@ -8,9 +8,32 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 3 (consumables, numeric safety,
+**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 4 (isolated legacy real-time engine
+removal, `LEG-01`) implemented on `antigravity/remediation-batch4-legacy-removal` (stacked on PR #126; draft PR into
+development; not played, nothing merged).** Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md),
+`docs/TACTICAL_AI.md` §234, and the [receipt](docs/competence/AUDIT_V050_BATCH4_CHECKS.json).
+- **Changes (Real-Time + shared cleanup, Author Decision #5):**
+  - Removed all **35 `LEGACY-ONLY` `.cs` files** (`Scoring/**`, `Planning/`, `GameInterface/MovementAPI.cs`,
+    `Core/DecisionEngine/**`, 6 `Core/` files, 9 `Analysis/` files, 4 `Abstraction/` files; net **-19,478 lines**).
+  - Removed `ModSettings.RealTimeLegacyEngine`, UI checkbox, `SummonFacts.LegacyRealTime`, unused
+    `ICombatState.CurrentTurnUnit`, and all legacy branches/helpers from `RealTimeController`, `CustomBrainPatch`,
+    `SummonControl`, and `TacticalEngine.AcceptSwitch`. Real-time dispatches directly to `RealTimeTactics.Act`.
+  - Removed the old-real-time-engine caveat from `ControlSummonsDesc` (EN & KR) and updated `SummonControlCheck`,
+    `V0370FeatureReviewCheck`, `DiagnosticLogCheck`, and `SummonRulesTests` in lockstep.
+  - Pruned dead Stage-3 MIXED methods (`GameAPI` 28 dead methods, `ExecutionResult`, `AoeDangerAnalyzer`,
+    `BattlefieldGrid` keeping `CellAt`, `BuffStackingAnalyzer`, `AbilityClassifier`, `HitChanceCalculator`).
+  - Verified legacy `settings.json` containing `"RealTimeLegacyEngine": true` deserializes cleanly and preserves choices.
+- **Checks** on `5e90f27`: Release 0 warnings (DLL `-14.9%`, `1,477,632` bytes); **1,214 unit** (0 warnings) + **27/21/3
+  script tests**; `ProfileAudit` exit 0 (`AUDIT-V050` **24/24**, `DIAGNOSTIC-LOG` **19/19**, `V0370-FEATURE-REVIEW`
+  **11/11**, Fusion matrix and summon detail byte-identical); harnesses **98/14/10**; `SigDump` **2,111** (`-47` net;
+  `0` external game/Unity/UMM signatures added).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit4-5e90f27-UMM-test.zip`, MVID
+  `2b7cee70-2b27-4140-bcb1-975bc20f8526`, UMM 0.5.0 (unplayed; replaces unplayed `audit3`; played `review2` preserved).
+- **Next:** Stacked Batch 5 (`UI-01`, `UI-02`, `TEST-01`, Author Decisions #2 & #4).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 3 (consumables, numeric safety,
 pacing & summons) implemented on `antigravity/remediation-batch3-consumables-summons` (stacked on PR #125; draft PR
-into development; not played, nothing merged).** Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md),
+#126 into development; not played, nothing merged).** Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md),
 `docs/TACTICAL_AI.md` §233, and the [receipt](docs/competence/AUDIT_V050_BATCH3_CHECKS.json).
 - **Changes (both modes):**
   - `LOGIC-03` (corrected): Pure `Tactics/BookCopyRules.cs` (`SlotCopyDominatesItem`, `HealThresholdFraction`).
@@ -2020,10 +2043,9 @@ Turn-based:  TurnController.Tick (Harmony postfix, CustomBrainPatch.TurnControll
                  → Core/TurnBased/TurnBasedController   (waits for commands, per-turn memory)
                  → Tactics/TacticalEngine.Decide        (ONE best next action from current action economy)
                  → Tactics/TacticalEngine.Execute → GameInterface/CommandDispatcher.Run
-Real-time:   AiBrainController.TickBrain (prefix) → RealTimeController (waits: commands, stuck check, AoE escape)
-                 → Tactics/RealTimeTactics.Act → TacticalEngine.Decide / Execute   (v0.3.14: same engine as turn-based;
-                   actions left = the game's real-time cooldowns, round = 6 s, no 5-foot step; old UnifiedDecisionEngine
-                   only with the "Real time: use the old decision engine" setting)
+Real-time:   AiBrainController.TickBrain (prefix) → RealTimeController (waits: commands, stuck check, replans)
+                 → Tactics/RealTimeTactics.Act → TacticalEngine.Decide / Execute   (unified engine across both modes;
+                   actions left = the game's real-time cooldowns, round = 6 s, no 5-foot step)
 ```
 Design and value formulas: `docs/TACTICAL_AI.md`. Root-cause evidence: `docs/INVESTIGATION.md`.
 
@@ -2033,14 +2055,11 @@ Design and value formulas: `docs/TACTICAL_AI.md`. Root-cause evidence: `docs/INV
   unit-tested), `CombatMemory`, `TacticalDriver` (RT),
   observers (`CastOutcome`, `DamageObserver`, `SaveObserver`, `ProvokeObserver`), per-fight numbers (`FightStats`: also
   the calibration input), `CoverageReport`, `ConsumablePolicy`, `SpellTierPolicy` / `ProgressiveGate`
-- **Core/TurnBased/**: `TurnBasedController` (TB driver); **Core/**: `ExecutionResult`; legacy-engine state
-  (`TurnState`, `TurnPlan`, `PlannedAction`, `TeamBlackboard`, `CombatDataCache`, `FailedAbilityTracker`)
-- **Analysis/**: shared analyzers used by the engine (`AbilityClassifier` blacklist, `BuffEffectAnalyzer`,
-  `BuffStackingAnalyzer`, `AoeDangerAnalyzer`, `CombatRulesAnalyzer`, `HitChanceCalculator`, `BattlefieldGrid`) and the
-  legacy engine's (`SituationAnalyzer`, `TargetScorer`, `Situation`)
-- **Core/DecisionEngine/, Scoring/, Planning/MovementPlanner**: the old real-time engine (setting "Real time: use the old
-  decision engine"). Not maintained: to be removed entirely; do not adapt it or spend changes on it. The v0.2 planner
-  (TurnPlanner, role plans, TurnOrchestrator, ActionExecutor) was removed in 0.3.17.
+- **Core/TurnBased/**: `TurnBasedController` (TB driver); **Core/**: `ExecutionResult`, `DiagnosticChangeLog`, `PathEndDiagnosticLog`
+- **Analysis/**: shared analyzers used by the engine (`AbilityClassifier`, `BuffEffectAnalyzer`,
+  `BuffStackingAnalyzer`, `AoeDangerAnalyzer`, `HitChanceCalculator`, `BattlefieldGrid.CellAt`, `PolymorphFacts`, `PreBuffAnalyzer`)
+- *(Removed in v0.5.0 audit Batch 4 / `LEG-01`: legacy `Core/DecisionEngine/`, `Scoring/`, `Planning/MovementPlanner`,
+  `GameInterface/MovementAPI`, and the remaining 35 legacy-only real-time files; the v0.2 planner was removed in 0.3.17.)*
 - **tools/**: offline verification - `ProfileAudit` (the mod's readers on blueprint dumps), `RunnableStubs`, `SigDump`,
   `RefStubGen`, `CoverageAudit` (`tools/README.md`); none of them ship with the mod.
 - **docs/archive/**: superseded documents (the v0.2.57 architecture, early research reports).

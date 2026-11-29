@@ -237,7 +237,11 @@
     "summary": "Unmaintained legacy real-time engine (~15,500 lines across 35 LEGACY-ONLY files plus MIXED branches) remains wired behind ModSettings.RealTimeLegacyEngine and is pinned by three ProfileAudit reflection/string checks.",
     "fix": "Execute the 4-stage removal plan in Chapter 4: strip RealTimeController/CustomBrainPatch branches (Stage 1), delete all 35 LEGACY-ONLY files + setting/UI while updating SummonRulesTests, V0370FeatureReviewCheck:56, and SummonControlCheck:77 in lockstep (Stage 2), prune MIXED dead methods + DiagnosticLogCheck:54-58 (Stage 3), and run RT replay (Stage 4).",
     "effort": "M",
-    "verification": "Release build, 1,196+ unit tests, ModSettings unknown-property JSON test, ProfileAudit, 98/14/10 native harnesses, SigDump, and RT smoke playtest."
+    "verification": "Release build, 1,196+ unit tests, ModSettings unknown-property JSON test, ProfileAudit, 98/14/10 native harnesses, SigDump, and RT smoke playtest.",
+    "status": "fixed",
+    "verdict": "confirmed",
+    "batch": 4,
+    "source_commit": "5e90f27"
   },
   {
     "id": "UI-01",
