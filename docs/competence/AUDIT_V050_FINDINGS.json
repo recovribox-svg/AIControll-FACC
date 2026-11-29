@@ -13,7 +13,8 @@
     "status": "fixed",
     "verdict": "corrected",
     "batch": 2,
-    "source_commit": "252d0e3"
+    "source_commit": "252d0e3",
+    "pr": 125
   },
   {
     "id": "PERF-02",
@@ -29,7 +30,8 @@
     "status": "fixed",
     "verdict": "confirmed",
     "batch": 2,
-    "source_commit": "252d0e3"
+    "source_commit": "252d0e3",
+    "pr": 125
   },
   {
     "id": "LOGIC-01",
