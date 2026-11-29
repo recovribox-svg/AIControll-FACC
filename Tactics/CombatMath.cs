@@ -181,9 +181,13 @@ namespace CompanionAI_Pathfinder.Tactics
         public static float HealThreshold(AbilityData ability, UnitEntityData caster, UnitEntityData target,
                                           CompanionAI_Pathfinder.Settings.CharacterSettings settings)
         {
-            if (ability?.SourceItem != null && target == caster)
-                return (CompanionAI_Pathfinder.Settings.ModSettings.Instance?.PotionHealThresholdPercent ?? 50) / 100f;
-            return Math.Max(0.35f, (settings?.HealAtHPPercent ?? 30) / 100f + 0.2f);
+            // ★ v0.5.0 audit (SUM-01): apply PotionHealThresholdPercent to healing potions whether drunk on self or
+            // handed to an adjacent ally (PotionForOther), while spells/scrolls/wands use HealAtHPPercent + 20% (min 35%).
+            bool isPotion = (ability?.SourceItem as Kingmaker.Items.ItemEntityUsable)?.Blueprint?.Type ==
+                            Kingmaker.Blueprints.Items.Equipment.UsableItemType.Potion;
+            int potionPct = CompanionAI_Pathfinder.Settings.ModSettings.Instance?.PotionHealThresholdPercent ?? 50;
+            int healPct = settings?.HealAtHPPercent ?? 30;
+            return BookCopyRules.HealThresholdFraction(isPotion, potionPct, healPct);
         }
 
         #endregion

@@ -85,6 +85,7 @@
     <Compile Include="..\..\Tactics\PlayerOrderRules.cs" Link="PlayerOrderRules.cs" />
     <Compile Include="..\..\Tactics\TurnCompletionRules.cs" Link="TurnCompletionRules.cs" />
     <Compile Include="..\..\Tactics\ApproachPruningRules.cs" Link="ApproachPruningRules.cs" />
+    <Compile Include="..\..\Tactics\BookCopyRules.cs" Link="BookCopyRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
   </ItemGroup>
   <ItemGroup>

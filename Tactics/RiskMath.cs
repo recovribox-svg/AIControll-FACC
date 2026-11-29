@@ -14,8 +14,10 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Chance that one hit of average damage <paramref name="perHit"/> deals at least <paramref name="hp"/>.</summary>
         public static float ChanceAtLeast(float perHit, float hp)
         {
+            // ★ v0.5.0 audit (LOGIC-04): NaN inputs must fail safely to 0 instead of propagating through scoring.
+            if (float.IsNaN(hp) || float.IsNaN(perHit)) return 0f;
             if (hp <= 0f) return 1f;
-            if (perHit <= 0f) return 0f;
+            if (!(perHit > 0f)) return 0f;
             // damage ~ uniform [0.5 D, 1.5 D]
             return Clamp01((1.5f * perHit - hp) / perHit);
         }
@@ -90,8 +92,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>The engine's model for "down before its next turn": exp(-HP / expected incoming damage).</summary>
         public static float RoundDropChance(float hp, float danger)
         {
-            if (danger <= 0f) return 0f;
-            return (float)Math.Exp(-Math.Max(1f, hp) / danger);
+            if (!(danger > 0f) || float.IsNaN(hp)) return 0f;
+            return Clamp01((float)Math.Exp(-Math.Max(1f, hp) / danger));
         }
 
         /// <summary>
@@ -101,14 +103,15 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public static float ExpectedTakenIfStillUp(float hp, float danger)
         {
-            if (danger <= 0f) return 0f;
+            if (!(danger > 0f) || float.IsNaN(hp)) return 0f;
             hp = Math.Max(1f, hp);
             double down = Math.Exp(-hp / danger);
-            if (down >= 1.0) return 0f;
+            if (down >= 1.0 || double.IsNaN(down)) return 0f;
             double taken = danger - hp * down / (1.0 - down);
+            if (double.IsNaN(taken)) return 0f;
             return (float)Math.Max(0.0, Math.Min(hp, taken));
         }
 
-        private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
+        private static float Clamp01(float v) => float.IsNaN(v) || v < 0f ? 0f : v > 1f ? 1f : v;
     }
 }

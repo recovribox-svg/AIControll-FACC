@@ -41,9 +41,9 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool HasSummoner;
         public bool SummonerIsSelf;     // not linked (RuleSummonUnit.DoNotLinkToCaster)
         public bool SummonerIsSummon;   // nested: the summoner carries the summon part itself
-        public bool SummonerInParty;    // the main character or a member of Player.PartyCharacters
+        public bool SummonerInParty;    // the main character, a member of Player.PartyCharacters, or a party pet
         public bool SummonerIsMain;
-        public bool SummonerActive;     // in game, conscious, player faction
+        public bool SummonerActive;     // in game, player faction, and not finally dead (unconscious stays active)
         public bool ControlMain;        // ModSettings.ControlMainCharacter
         public bool ControlCompanions;  // ModSettings.ControlCompanions
         public bool OwnerRowExists;     // the summoner already has a character row (never created for this check)

@@ -1,20 +1,24 @@
 # Test builds
 
-## v0.5.0 audit2: Batch 1 + pre-approach pruning and hot-path allocation cleanup (29 November 2026)
+## v0.5.0 audit3: Batches 1–3 — safety, perf, consumables, pacing & summons (29 November 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.sha256)
- · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/AUDIT_V050_BATCH2_CHECKS.json).
+[UMM ZIP](AI-Control-FACC-v0.5.0-dev-audit3-b8f1f98-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-audit3-b8f1f98-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-audit3-b8f1f98-UMM-test.sha256)
+ · [Remediation plan and replay](../docs/AUDIT_V050_REMEDIATION.md) · [Checks](../docs/competence/AUDIT_V050_BATCH3_CHECKS.json).
 
-UMM **0.5.0**, checked source `252d0e3`, startup module `f092cdeb-fbeb-4648-8242-689c33e8c9dc`, **unplayed**. Cumulative
-Batches 1–2 of the v0.5.0 audit remediation programme (replaces unplayed `audit1`; played `review2` is preserved below):
+UMM **0.5.0**, checked source `b8f1f98`, startup module `de6d7aee-a419-4208-bfb3-38722b2845c1`, **unplayed**. Cumulative
+Batches 1–3 of the v0.5.0 audit remediation programme (replaces unplayed `audit2`; played `review2` is preserved below):
 - Batch 1 (PR #124): OOC Soul Power (`LOGIC-01`), dominated allies (`LOGIC-02`), manual player orders (`SAFE-01`),
   TB completion backstops (`SAFE-02`), Diehard pending queue & Pre-Buff mode guard (`SAFE-03` partial), isolated optional
   patching (`MOD-01`), `[Faction] ... back` & `[Unused]` clarity (`DIAG-01`), combat cache clearing & fail-closed
   `CellFreeAt` (`HYG-01`).
-- Batch 2 (`PERF-01`, `PERF-02`, both modes): hoisted `ItemOnSummon`/`itemBar`, provably-invariant pre-approach scoring
-  before `PlanApproach` / 16-ring `SpotSearch` (reusing the score without double-scoring), `castOrigin` in
-  `DemoralizeUpgrades`, allocation-free `ValueModel.PoisonDoses` and `RealTimeTactics.SnapshotOf`, and `O(1)`
-  `IsMountBeingRidden`.
+- Batch 2 (PR #125): hoisted `ItemOnSummon`/`itemBar`, provably-invariant pre-approach scoring before `PlanApproach` /
+  16-ring `SpotSearch`, `castOrigin` in `DemoralizeUpgrades`, allocation-free `PoisonDoses` & `SnapshotOf`, `O(1)`
+  `IsMountBeingRidden` (`PERF-01`, `PERF-02`).
+- Batch 3 (`LOGIC-03`, `LOGIC-04`, `SUM-01`, both modes): refined `BookCopyRules` (strictly higher CL/DC, faster action
+  slot, and `Progressive`-withheld book copies let consumables compete while preserving slots-before-items), `NaN`
+  guards in `RiskMath`/`ValueModel`, RT quiet-wait wake on critical allies (`< 40%` HP), unconscious-summoner summon
+  continuity (Author Decision #3), pet-cast summon recognition (`PartyAndPets` / `Master`), and `PotionForOther` using
+  `PotionHealThresholdPercent`.
 
 ## v0.5.0 review2: grapples weighed with the holder's turn and its own danger, helpless allies in melee (28 November 2026)
 

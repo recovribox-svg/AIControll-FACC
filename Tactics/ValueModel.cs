@@ -417,6 +417,7 @@ namespace CompanionAI_Pathfinder.Tactics
             return Math.Min(1f, triggerChance) * Math.Min(1f, checkChance) * targetWorth * controlShare;
         }
 
-        private static float Clamp(float v, float min, float max) => v < min ? min : v > max ? max : v;
+        // ★ v0.5.0 audit (LOGIC-04): NaN inputs clamp safely to min instead of propagating through scoring.
+        private static float Clamp(float v, float min, float max) => float.IsNaN(v) || v < min ? min : v > max ? max : v;
     }
 }

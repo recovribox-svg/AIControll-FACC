@@ -663,7 +663,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (other == null || other.Descriptor?.State == null || !other.Descriptor.State.IsConscious ||
                         !(other.CombatState?.IsInCombat ?? false)) continue;
                     if (unit.IsEnemy(other)) snapshot.Enemies++;
-                    else if (other.IsPlayerFaction) snapshot.Allies++;
+                    else if (other.IsPlayerFaction)
+                    {
+                        snapshot.Allies++;
+                        // ★ v0.5.0 audit (LOGIC-04): wake quiet healers immediately when an ally drops below 40% HP.
+                        int maxHp = other.MaxHP;
+                        if (maxHp > 0 && other.HPLeft < maxHp * RealTimePacing.CriticalAllyHpRatio)
+                            snapshot.CriticalAllies++;
+                    }
                 }
             }
             catch { }

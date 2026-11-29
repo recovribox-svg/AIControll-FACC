@@ -32,7 +32,7 @@ Every finding from [AUDIT_V050.md](AUDIT_V050.md) was re-verified against `8dc39
 | `LOGIC-01` | **Corrected** | Repeated 10× OOC *Soul Power* loop and missing native `AbilityTargetsAround` gates (`EyePosition`, `checkLOS: true`, `!IsUntargetable`, `Targets`, `!CanTargetFriends`) plus `HarvestMayStart` clearing retries on `IsActed` without checking progress are **confirmed**. **Correction (Claude spot-check):** the original audit's "missing parentheses" claim on line 58 was wrong (`&&` binds tighter than `||`; parenthesising `(!IsInGame || !IsDead)` would have skipped living units). Fix directly uses native `GameHelper.GetTargetsAround(unit.EyePosition, ..., checkLOS: true, includeDead)` + `SoulHarvestRules`. |
 | `LOGIC-02` | **Confirmed** | `ctx.TurnedAllies` leaked into `AddWeaponCandidates`, `AddWeaponSetCandidate` (`Target == null` bypassed `SparesTurnedAlly`), `OffenceOf`, `AddShifterFuryCandidates`, and `AddMobilityCandidate` (which also omitted `PolicyBlocks` and `PointlessAgainstHelpless`). |
 | `LOGIC-03` | **Corrected** | Real issue, **refined to preserve the author's "slots before items" decision** (`docs/SUMMONS_CONSUMABLES_PLAN.md`): keep suppressing an item when an available, affordable, non-withheld spellbook copy is at least as fast and at least as strong (CL/DC); let the item through only when strictly better (higher CL/DC, faster action slot, or spellbook copy withheld by `Progressive`). |
-| `LOGIC-04` | **Confirmed** | `RiskMath.Clamp01` and `ValueModel.Clamp` pass `NaN` through; `RealTimePacing.ShouldWake` misses steep HP loss on still-conscious allies (`TacticalDriver.cs:693` lacks upper clamp); TB `TryPrepare` discards `enterFrom`/`enterTo` (`REVIEW_86_89` R6). |
+| `LOGIC-04` | **Corrected** | `RiskMath.Clamp01` and `ValueModel.Clamp` pass `NaN` through; `RealTimePacing.ShouldWake` misses steep HP loss on still-conscious allies (`TacticalDriver.cs:693` lacks upper clamp). **Correction:** TB `TryPrepare` intentionally omits `LastAreaCrossing` (`REVIEW_86_89` R6) because `TacticalEngine.cs:6050,6090` and `tools/ProfileAudit/Coverage7FollowupCheck.cs:92` enforce `AddThroughAreaAdvance` / `AreaCrossing` as an explicitly author-approved **real-time-only** movement exception; do not expand to TB without explicit movement-policy approval. |
 | `SUM-01` | **Corrected** | **Author Decision #2:** MC's pet stays under `ControlCompanions` (reject moving it to `ControlMainCharacter`; clarify in UI copy). **Author Decision #3:** keep driving summons of an unconscious summoner until the summoner is finally dead, leaves the party, or turns hostile. Pet-cast summons (`PartyAndPets` / `Master`) and `PotionForOther` using `PotionHealThresholdPercent` (specifically for `UsableItemType.Potion`, not scrolls/wands) are **confirmed**. |
 | `SAFE-01` | **Confirmed** | Verified in `RealTimeController`, `TurnBasedController`, `CompleteTurn`, and `Assembly-CSharp` (`UnitCommand.CreatedByPlayer`, `IUnitCommandActHandler`). **Author Decision #1:** TB yields the remainder of the turn once a player command acts and NEVER force-ends a yielded turn; RT never cancels/replans over a player command and resumes one `DecisionInterval` after it finishes. |
 | `SAFE-02` | **Confirmed** | Both `CompleteTurn` gaps verified: `COMMAND_MAX_WAIT` timed out without interrupting stuck running commands, and an idle unstarted command on `mount` fell through both branches. |
@@ -56,6 +56,7 @@ Every finding from [AUDIT_V050.md](AUDIT_V050.md) was re-verified against `8dc39
 3. **Preserved `UnusedStateTests.TheLastDecisionsVerdictWins` contract (`DIAG-01`):** Rather than breaking an explicit tested invariant by freezing `Reason = Scored` forever across decisions, fixed same-decision `ItemOnSummon` clobbering and added `EverScored` wording in `UnusedWitness.Report`.
 4. **Introduced `OutOfCombatModeBlock()` in `RealTimeController` for `PreBuffController.Tick` (`SAFE-03`):** Calling `QuiverModeBlock()` directly would have blocked manual "Pre-Buff Party" whenever `AiRecastsSelfBuffs == false`; splitting out `OutOfCombatModeBlock()` guards cutscenes/dialogue/pause/loading/combat without coupling manual pre-buff to the post-combat recast switch.
 5. **Kept `review2` test package in `test-builds/` instead of deleting it:** `review2` (`1a48f45f`) was actually played by the author (8-fight audit session), so it is retained as a played historical package and new unplayed remediation packages replace each other cleanly.
+6. **Preserved real-time-only `AreaCrossing` policy in `LOGIC-04` (`REVIEW_86_89` R6):** Inspecting `TacticalEngine.cs:6050,6090` and `tools/ProfileAudit/Coverage7FollowupCheck.cs:92` confirmed `AddThroughAreaAdvance` / `CombatMemory.AreaCrossing` is intentionally restricted to real-time mode and checked by `ProfileAudit`. Batch 3 fixes `NaN` guards and `RealTimePacing` critical-ally wakes without expanding through-area advances into Turn-Based mode.
 
 ---
 
@@ -65,7 +66,7 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
 
 1. **Batch 1 — Safety, Correctness & Diagnostics (`antigravity/remediation-batch1-safety`):** `LOGIC-01`, `LOGIC-02`, `SAFE-01` (Author Decision #1), `SAFE-02`, `SAFE-03` (Diehard queue + PreBuff mode block), `MOD-01`, `DIAG-01`, `HYG-01`, `TEST-01` (`CS0649`), plus `AuditV050Check.cs`.
 2. **Batch 2 — Performance (`antigravity/remediation-batch2-perf`):** `PERF-01` (hoisted `ItemOnSummon` + provably-invariant pre-approach scoring), `PERF-02` (`PoisonDoses` scratch buffers, allocation-free `SnapshotOf`, `O(1)` `IsMountBeingRidden`), with before/after measurements.
-3. **Batch 3 — Consumables, Numeric Safety & Summons (`antigravity/remediation-batch3-consumables-summons`):** `LOGIC-03` (refined `BookCopyRules`), `LOGIC-04` (`NaN` guards, RT critical-ally wake, TB `LastAreaCrossing` R6), `SUM-01` (unconscious summoner per Author Decision #3, pet-cast summons, `PotionForOther` threshold).
+3. **Batch 3 — Consumables, Numeric Safety & Summons (`antigravity/remediation-batch3-consumables-summons`):** `LOGIC-03` (refined `BookCopyRules` + Progressive deferral), `LOGIC-04` (`NaN` guards, RT critical-ally wake, clamped `QuietSeconds`; TB R6 documented as intentional RT-only policy), `SUM-01` (unconscious summoner per Author Decision #3, pet-cast summons, `PotionForOther` threshold).
 4. **Batch 4 — Legacy Real-Time Engine Removal (`antigravity/remediation-batch4-legacy-removal`):** Isolated `LEG-01` deletion of all 35 `LEGACY-ONLY` `.cs` files + mixed-file dead code pruning (`GameAPI` 28 dead methods, etc.) + lockstep updates to `V0370FeatureReviewCheck`, `SummonControlCheck` (Author Decision #5), `DiagnosticLogCheck`, and `SummonRulesTests`, plus legacy `settings.json` load test.
 5. **Batch 5 — Settings, UI & Test Tooling (`antigravity/remediation-batch5-ui-settings`):** `UI-01` (`EnableDebugLogging` save, debounced atomic `Save()`, `GetOrCreateSettings` null guard, numeric clamping on `Load()`), `UI-02` (IMGUI caching, scaled `PureMage`, localized `PatchStatus`/`DrawErrorUI`, expose `HealAtHPPercent` & `AvoidFriendlyFire` per Author Decision #4, clarify MC pet under `ControlCompanions` per Author Decision #2, retire dead migration serialization), `TEST-01` (Debug-safe `SummonControlCheck` IL check).
 6. **Batch 6 — Mod Interop & Mounted RT Movement (`antigravity/remediation-batch6-interop-mounted`):** `MOD-02` (`CodexLib` `788704819..788704821` locks + `Int64` weight sum + `ExecuteToggle` authority guard + MVID mismatch diagnostic), `SAFE-03` mounted RT walk design & implementation (`SaddledUnitController` + `MountPathHandler`).
@@ -159,4 +160,41 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
    - *Regression:* Valid cone/line/burst/weapon-attack or real-time cast-disruption approaches skipped, or `PersuasionUseAbility (0ctx)` returning in top-3 slow rows.
 2. **Real-time quiet waits & mounted pets (`PERF-02`, RT):**
    - *Scenario:* Run 2–3 real-time fights with poisoned weapons/enemies, riders on animal companions, and active AoEs; confirm smooth quiet waits, normal pet-rider delegation, and zero exceptions.
+
+---
+
+### Batch 3 — Consumables, Numeric Safety & Summons (`antigravity/remediation-batch3-consumables-summons`, stacked on PR #125)
+
+- **Findings addressed:** `LOGIC-03` (corrected), `LOGIC-04` (corrected), `SUM-01` (corrected, Author Decisions #2 & #3).
+- **New pure rule module:** `Tactics/BookCopyRules.cs` (`SlotCopyDominatesItem`, `HealThresholdFraction`), linked into `CompanionAI.Tests`.
+- **Changes (both modes):**
+  - `LOGIC-03`: `TacticalEngine.HasAvailableBookCopy` keeps "slots before items" when an affordable, no-slower spellbook copy with equal-or-higher CL and DC (`CombatMath.ParamsOf`) is available, while allowing items to compete when strictly stronger (higher CL/DC), faster (e.g., Move/Swift potion after Standard is spent), or when every matching book copy is subject to `SpellResourcePolicy.Progressive`. Progressive-scoped copies defer item filtering to `FilterDeferredBookCopyItems` immediately after `ApplyProgressive` so the item survives if Progressive withholds the spell slot.
+  - `LOGIC-04`: Explicit `float.IsNaN` guards across `RiskMath` (`ChanceAtLeast`, `RoundDropChance`, `ExpectedTakenIfStillUp`, `Clamp01`) and `ValueModel.Clamp`; `RealTimePacing.Snapshot.CriticalAllies` (`< 40%` HP) wakes quiet waits immediately when a conscious ally drops critical; `QuietSeconds` clamped to `[0.2f, 3.0f]` with NaN guard. TB `AreaCrossing` (`REVIEW_86_89` R6) stays real-time-only per `TacticalEngine.cs:6050,6090` and `Coverage7FollowupCheck.cs:92`.
+  - `SUM-01`: `SummonControl.SummonerActive` checks `!IsFinallyDead` (Author Decision #3: summons keep acting while their party summoner is unconscious, stopping on final death, party departure, or hostility); `SummonControl.InParty` recognizes `PartyAndPets` and pets whose `Master` is in party (e.g., Azata's Aivu); Author Decision #2 documented in `CustomBrainPatch.cs` (MC's pet remains under `ControlCompanions`, UI copy in Batch 5); `CombatMath.HealThreshold` applies `PotionHealThresholdPercent` to `UsableItemType.Potion` regardless of `target == caster` (`PotionForOther`), keeping scrolls/wands on `HealAtHPPercent + 20%` (min `35%`).
+- **Checked source commit:** `b8f1f98` (`b8f1f9864e1fe8508dcbbebe76636d9cfd7e254c`, clean worktree).
+- **Verification ([receipt](competence/AUDIT_V050_BATCH3_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,213 passed, 0 failed, 0 warnings** (+5 tests in `AuditV050Batch3Tests`).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors**.
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **21 checks, 0 failures** (+4 new `LOGIC-03`/`LOGIC-04`/`SUM-01` checks); every unrelated row unchanged; `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: **98/14/10**, 0 failures.
+  - `SigDump`: **2,158 external signatures** (`+1` added: `UnitEntityData::get_Master()`, `0` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit3-b8f1f98-UMM-test.zip`, MVID `de6d7aee-a419-4208-bfb3-38722b2845c1`, UMM `0.5.0` (**unplayed**; replaces unplayed `audit2`; played `review2` preserved).
+
+#### Batch 3 In-Game Replay Checklist
+
+1. **Higher-CL scroll & Conservative slot deferral (`LOGIC-03`, TB & RT):**
+   - *Scenario:* Give a low-CL caster on `Conservative` (Progressive) spell usage a scroll of a prepared spell at higher CL (or a Move/Swift potion alongside a Standard spell copy).
+   - *Expected log:* Equal/weaker items still yield to ready slots ("slots before items"), while strictly higher-CL scrolls, faster-slot potions after Standard spend, and scrolls whose book copy was withheld by Progressive now appear as candidates and can be chosen.
+   - *Regression:* Scroll burned when an identical-or-stronger ready book copy was available and allowed by Progressive.
+2. **Real-time critical-ally wake (`LOGIC-04`, RT):**
+   - *Scenario:* In RT with a healer on `RealTimeDecisionInterval >= 1.5 s`, let a frontliner take a heavy burst dropping below 40% HP while staying conscious during a quiet wait.
+   - *Expected log:* Healer wakes immediately on the critical-HP transition (`Snapshot.CriticalAllies` increase) rather than waiting the full quiet interval.
+3. **Unconscious summoner & pet-cast summons (`SUM-01`, TB & RT):**
+   - *Scenario:* Let a party summoner drop unconscious (not finally dead) while their summons are alive; also test an Azata party where Aivu casts a summon spell.
+   - *Expected log:* Summons remain under AI control while the summoner is unconscious and drop control only if the summoner dies permanently, leaves the party, or turns hostile; Aivu's summons are driven by AI using Aivu's settings.
+4. **PotionForOther healing threshold (`SUM-01`, TB & RT):**
+   - *Scenario:* With `PotionHealThresholdPercent` distinct from `HealAtHPPercent + 20` (e.g., potion threshold 60%, heal threshold 20%), check when a companion feeds a healing potion to an ally.
+   - *Expected log:* Healing potions (self or other) use `PotionHealThresholdPercent`; healing scrolls/wands continue using `HealAtHPPercent + 20%` (min 35%).
+
 

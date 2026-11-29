@@ -1,0 +1,64 @@
+{
+  "task": "v0.5.0 audit remediation Batch 3: consumables, numeric safety, pacing & summons (LOGIC-03 BookCopyRules + Progressive deferral; LOGIC-04 NaN guards + RT critical-ally wake + TB R6 correction; SUM-01 unconscious summoners, pet-cast summons, PotionForOther threshold)",
+  "date": "2026-11-29",
+  "author": "Antigravity",
+  "branch": "antigravity/remediation-batch3-consumables-summons",
+  "base": "PR #125 (antigravity/remediation-batch2-perf, checked source 252d0e3) on 8dc390c (claude/dreamy-pasteur-b9h3rn)",
+  "source_commit": "b8f1f98",
+  "source_commit_full": "b8f1f9864e1fe8508dcbbebe76636d9cfd7e254c",
+  "worktree_dirty_at_build": false,
+  "findings_addressed": [
+    "LOGIC-03 (corrected): Added pure Tactics/BookCopyRules.cs (SlotCopyDominatesItem, HealThresholdFraction) linked into CompanionAI.Tests. TacticalEngine.HasAvailableBookCopy now suppresses an item only when an affordable, no-slower spellbook copy with equal-or-higher CL and DC (read via frame-cached CombatMath.ParamsOf) exists; when every dominating book copy is subject to SpellResourcePolicy.Progressive, the item is marked Candidate.DeferredBookCopy and filtered in FilterDeferredBookCopyItems right after ApplyProgressive only if a book copy actually survived Progressive gating.",
+    "LOGIC-04 (corrected): Added explicit float.IsNaN guards to RiskMath.ChanceAtLeast, RoundDropChance, ExpectedTakenIfStillUp, Clamp01, and ValueModel.Clamp. Added Snapshot.CriticalAllies (< 40% HP) to RealTimePacing and TacticalDriver.SnapshotOf so quiet waits wake immediately when an ally drops critical, and clamped QuietSeconds to [0.2f, 3.0f] with NaN guard. Correction: TB LastAreaCrossing (REVIEW_86_89 R6) was NOT wired into TurnBasedController because TacticalEngine.cs:6050,6090 and tools/ProfileAudit/Coverage7FollowupCheck.cs:92 enforce AddThroughAreaAdvance/AreaCrossing as an explicitly author-approved real-time-only movement exception.",
+    "SUM-01 (corrected, Author Decisions #2 & #3): SummonControl.SummonerActive now checks !IsFinallyDead (continuing to drive summons while their party summoner is unconscious, stopping only on final death, party departure, or hostility); SummonControl.InParty now checks PartyAndPets and accepts pets whose Master is in party (e.g. Azata's Aivu); documented Author Decision #2 in CustomBrainPatch.cs (MC's pet remains under ControlCompanions; UI copy updated in Batch 5); CombatMath.HealThreshold applies PotionHealThresholdPercent to UsableItemType.Potion regardless of target == caster (fixing PotionForOther) via BookCopyRules.HealThresholdFraction."
+  ],
+  "toolchain": {
+    "dotnet_sdk": "10.0.115",
+    "msbuild": "18.0.37+8e0f8ed23",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "os": "Ubuntu 24.04 (linux-x64)",
+    "python": "3.12",
+    "components_sha256": {
+      "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6b441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+      "MSBuild.dll": "c52d827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b9c7482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "reproduction_limit": "Compiler, source path, debug metadata and UnityModManager reference bytes affect DLL identity. No cross-environment byte-identity claim. The checked DLL is frozen across later documentation/receipt commits."
+  },
+  "checks": {
+    "build_command": "dotnet build CompanionAI_Pathfinder.csproj -c Release -p:ManagedPath=<private Managed dir> -p:UmmPath=<private UMM dir>",
+    "release_build": "0 warnings, 0 errors (real game assemblies)",
+    "unit_tests": "1213 passed, 0 failed, 0 warnings (+5 tests in AuditV050Batch3Tests covering BookCopyRules, RiskMath/ValueModel NaN guards, RealTimePacing CriticalAllies/QuietSeconds, and HealThresholdFraction)",
+    "script_tests": "27/21/3 OK",
+    "profile_audit": "exit 0; AUDIT-V050 21 checks, 0 failures (+4 new LOGIC-03/LOGIC-04/SUM-01 checks); every unrelated report row unchanged vs Batch 2 (252d0e3) and 8dc390c",
+    "fusion_matrix": "byte-identical vs Batch 2 and 8dc390c (0 diff lines)",
+    "summon_kit_detail": "byte-identical vs Batch 2 and 8dc390c (0 diff lines)",
+    "native_harnesses": "ToggleCosts.Native 98/98, TomeBurn.Native 14/14, ToyBoxSpend.Native 10/10 (0 failures)",
+    "external_signatures": "2,158 total vs 2,157 in Batch 2 (+1 added, 0 removed: UnitEntityData::get_Master())."
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-audit3-b8f1f98-UMM-test.zip",
+    "version": "0.5.0",
+    "mvid": "de6d7aee-a419-4208-bfb3-38722b2845c1",
+    "dll_sha256": "d4d389e2de0a65cf28d078259adf8da054838a7c5f8a37dbbccbc4f2898f11d5",
+    "dll_size": 1736192,
+    "zip_sha256": "4e4ddd0cbce4622c16f12d00e558176814ffdd2d4775522f01f5b5656187c771",
+    "zip_size": 692620,
+    "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+    "replaces": "v0.5.0 audit2 (252d0e3, unplayed)"
+  },
+  "not_done": "In-game gameplay verification is unplayed. Batches 4-7 follow in stacked draft PRs."
+}
