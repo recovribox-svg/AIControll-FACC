@@ -1,0 +1,64 @@
+{
+  "task": "v0.5.0 audit remediation Batch 2: performance (PERF-01 provably-invariant pre-approach scoring, hoisted ItemOnSummon, castOrigin DemoralizeUpgrades; PERF-02 allocation-free PoisonDoses & SnapshotOf, O(1) IsMountBeingRidden)",
+  "date": "2026-11-29",
+  "author": "Antigravity",
+  "branch": "antigravity/remediation-batch2-perf",
+  "base": "PR #124 (antigravity/remediation-batch1-safety, checked source ed29c2d) on 8dc390c (claude/dreamy-pasteur-b9h3rn)",
+  "source_commit": "252d0e3",
+  "source_commit_full": "252d0e34252e5bb0a008b0b9b7adae0e42b86809",
+  "worktree_dirty_at_build": false,
+  "findings_addressed": [
+    "PERF-01 (corrected): Hoisted ItemOnSummon and itemBar above PlanBurst/PlanApproach in EvaluateAbility; added pure ApproachPruningRules (CanScoreBeforeApproach, ShouldSkipApproach) that scores once before PlanApproach / 16-ring SpotSearch ONLY when every position/time-dependent term of ScoreAbility is absent (!IsProjectileArea && burst == null && !IsWeaponAttack && !HealsBurn && !HasCasterAura && !HellknightFearsomeness && !rtDisruptPossible), skipping approach search on non-positive or sub-itemBar targets and reusing the exact score without double-scoring on positive targets; passed castOrigin into DemoralizeUpgrades using native Owlcat.Runtime.Core.Utils.GeometryUtils.MechanicsDistance(castOrigin, enemy.Position) < 3f.",
+    "PERF-02 (confirmed): Replaced per-round float[] allocations in ValueModel.PoisonDoses with static scratch buffers (0 bytes allocated over 10,000 warm calls); added allocation-free AoeDangerAnalyzer.CountInsideDanger and removed LINQ/HashSet allocations from RealTimeTactics.SnapshotOf; replaced O(U) State.Units scan in RealTimeController.IsMountBeingRidden with O(1) UnitPartSaddled.Rider lookup."
+  ],
+  "toolchain": {
+    "dotnet_sdk": "10.0.115",
+    "msbuild": "18.0.37+8e0f8ed23",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "os": "Ubuntu 24.04 (linux-x64)",
+    "python": "3.12",
+    "components_sha256": {
+      "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+      "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6c441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+      "MSBuild.dll": "c512827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "reproduction_limit": "Compiler, source path, debug metadata and UnityModManager reference bytes affect DLL identity. No cross-environment byte-identity claim. The checked DLL is frozen across later documentation/receipt commits."
+  },
+  "checks": {
+    "build_command": "dotnet build CompanionAI_Pathfinder.csproj -c Release -p:ManagedPath=<private Managed dir> -p:UmmPath=<private UMM dir>",
+    "release_build": "0 warnings, 0 errors (real game assemblies)",
+    "unit_tests": "1208 passed, 0 failed, 0 warnings (+3 tests in AuditV050Batch2Tests including 10,000-call 0-byte GC allocation assertion on PoisonDoses)",
+    "script_tests": "27/21/3 OK",
+    "profile_audit": "exit 0; AUDIT-V050 17 checks, 0 failures (+4 new PERF-01/PERF-02 checks including 0 bytes allocated over 10,000 warm PoisonDoses calls); every unrelated report row unchanged vs Batch 1 (ed29c2d) and 8dc390c",
+    "fusion_matrix": "byte-identical vs Batch 1 and 8dc390c (0 diff lines)",
+    "summon_kit_detail": "byte-identical vs Batch 1 and 8dc390c (0 diff lines)",
+    "native_harnesses": "ToggleCosts.Native 98/98, TomeBurn.Native 14/14, ToyBoxSpend.Native 10/10 (0 failures)",
+    "external_signatures": "2,157 total vs 2,158 in Batch 1 (0 added, 1 removed: UnitEntityData::DistanceTo(Vector3)).",
+    "offline_microcheck": "ValueModel.PoisonDoses(0.65f, 6, 2) x 10,000 warm calls: 0 bytes allocated (previously 7 float[] heap allocations per call). Offline microcheck only; live Unity frame-time reduction requires in-game replay."
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.zip",
+    "version": "0.5.0",
+    "mvid": "f092cdeb-fbeb-4648-8242-689c33e8c9dc",
+    "dll_sha256": "dd868e499b57d149093a24bd34fd0fb097eb4ba64036b34435234274392d3014",
+    "dll_size": 1733632,
+    "zip_sha256": "b6e476a0fbeb3c2418a8e56374d1a23976fcd4fc60740063484d9e5367c4618c",
+    "zip_size": 691664,
+    "manifest_sha256": "4de085a184d686c2798aa902138466215bd8fd6e11f2e3146783689e3bc43020",
+    "replaces": "v0.5.0 audit1 (ed29c2d, unplayed)"
+  },
+  "not_done": "In-game gameplay and Unity [Perf] verification are unplayed. Batches 3-7 follow in stacked draft PRs."
+}

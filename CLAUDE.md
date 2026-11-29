@@ -8,8 +8,29 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 1 implemented on
-`antigravity/remediation-batch1-safety` (draft PR into development; not played, nothing merged).** Read
+**Current handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 2 (performance) implemented on
+`antigravity/remediation-batch2-perf` (stacked on PR #124; draft PR into development; not played, nothing merged).**
+Read [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §232, and the
+[receipt](docs/competence/AUDIT_V050_BATCH2_CHECKS.json).
+- **Changes (both modes, behavior-preserving):**
+  - `PERF-01` (corrected): `EvaluateAbility` hoists `ItemOnSummon` and `itemBar` above `PlanBurst`/`PlanApproach`, and
+    when `ApproachPruningRules.CanScoreBeforeApproach` proves `ScoreAbility` is invariant to `castOrigin` and walk time
+    (excluding projectile areas, bursts, weapon attacks, burn healers, caster auras, Hellknight Fearsomeness, and
+    real-time cast disruption), scores once before `PlanApproach` / 16-ring `SpotSearch`, skipping approach search on
+    non-positive / sub-`itemBar` targets and reusing the exact score without double-scoring on positive targets.
+    `DemoralizeUpgrades` now measures Fearsomeness from `castOrigin` via native `GeometryUtils.MechanicsDistance`.
+  - `PERF-02`: `ValueModel.PoisonDoses` reuses static scratch buffers (`0` bytes allocated over `10,000` warm calls);
+    `RealTimeTactics.SnapshotOf` uses allocation-free `AoeDangerAnalyzer.CountInsideDanger` and a plain `foreach` loop;
+    `RealTimeController.IsMountBeingRidden` uses `O(1)` `UnitPartSaddled.Rider`.
+- **Checks** on `252d0e3`: Release 0 warnings; **1,208 unit** (0 warnings) + **27/21/3 script tests**; `ProfileAudit`
+  exit 0 (`AUDIT-V050` **17/17**, Fusion matrix and summon detail byte-identical); harnesses **98/14/10**; `SigDump`
+  **2,157** (`0` added, `1` removed).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.zip`, MVID
+  `f092cdeb-fbeb-4648-8242-689c33e8c9dc`, UMM 0.5.0 (unplayed; replaces unplayed `audit1`; played `review2` preserved).
+- **Next:** Stacked Batch 3 (`LOGIC-03`, `LOGIC-04`, `SUM-01`).
+
+**Earlier handover (29 November 2026, Antigravity): v0.5.0 audit remediation Batch 1 implemented on
+`antigravity/remediation-batch1-safety` (draft PR #124 into development; not played, nothing merged).** Read
 [docs/AUDIT_V050_REMEDIATION.md](docs/AUDIT_V050_REMEDIATION.md), `docs/TACTICAL_AI.md` §231, and the
 [receipt](docs/competence/AUDIT_V050_BATCH1_CHECKS.json).
 - **Critical pass & plan:** All 19 audit findings re-verified against `8dc390c`, decompiled `Assembly-CSharp.dll`, and

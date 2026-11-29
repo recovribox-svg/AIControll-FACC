@@ -9,7 +9,11 @@
     "summary": "EvaluateAbility executes PlanApproach and 16-ring SpotSearch before checking ItemOnSummon or whether non-area unit abilities have zero gain/immunity (causing Demoralize 0-context searches in top-3 of 19/34 slow decisions, up to 108.0 ms).",
     "fix": "Hoist ItemOnSummon above InRangeNow and evaluate ScoreAbility at ctx.Unit.Position (walk = 0 upper bound) before PlanApproach for non-projectile-area, non-burst unit abilities; pass castOrigin into DemoralizeUpgrades.",
     "effort": "S",
-    "verification": "ProfileAudit member-order check on EvaluateAbility plus undead/crowded replay verifying PersuasionUseAbility drops from [Perf] slow rows."
+    "verification": "ProfileAudit member-order check on EvaluateAbility plus undead/crowded replay verifying PersuasionUseAbility drops from [Perf] slow rows.",
+    "status": "fixed",
+    "verdict": "corrected",
+    "batch": 2,
+    "source_commit": "252d0e3"
   },
   {
     "id": "PERF-02",
@@ -21,7 +25,11 @@
     "summary": "ValueModel.PoisonDoses allocates laterRounds + 1 float[] arrays per call during scoring, RealTimeTactics.SnapshotOf allocates HashSet/List/LINQ closures every 0.5 s quiet tick (917 calls in 5 RT fights), and IsMountBeingRidden scans all State.Units O(U) per pet tick.",
     "fix": "Reuse static scratch float[] buffers in PoisonDoses (matching RiskMath.FullAttackDropChance), count nearby dangerous areas without HashSet allocation in SnapshotOf, and check unit.Get<UnitPartSaddled>()?.Rider != null in IsMountBeingRidden.",
     "effort": "S",
-    "verification": "Existing ValueModel PoisonDoses unit tests and ProfileAudit reflection check on IsMountBeingRidden."
+    "verification": "Existing ValueModel PoisonDoses unit tests and ProfileAudit reflection check on IsMountBeingRidden.",
+    "status": "fixed",
+    "verdict": "confirmed",
+    "batch": 2,
+    "source_commit": "252d0e3"
   },
   {
     "id": "LOGIC-01",

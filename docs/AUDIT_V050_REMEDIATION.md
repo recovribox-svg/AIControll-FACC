@@ -131,3 +131,32 @@ Each batch lands as a focused draft pull request into `claude/dreamy-pasteur-b9h
    - *Scenario:* Run 2–3 TB fights with mounted companions and summons; confirm zero stalled turns and normal `EndTurn` pacing.
 5. **Diagnostics & Pre-Buff safety (`DIAG-01`, `SAFE-03`, `MOD-01`):**
    - *Scenario:* Check `[Unused]` rows at fight end (never pairing a high `best` score solely with `(item on a summon)` when companions were checked); trigger Pre-Buff Party and open a dialogue/pause to confirm queuing pauses cleanly; confirm all 4 optional patches load in startup log.
+
+---
+
+### Batch 2 — Performance (`antigravity/remediation-batch2-perf`, stacked on PR #124)
+
+- **Findings addressed:** `PERF-01` (corrected), `PERF-02` (confirmed).
+- **New pure rule module:** `Tactics/ApproachPruningRules.cs` (`CanScoreBeforeApproach`, `ShouldSkipApproach`), linked into `CompanionAI.Tests`.
+- **Changes (both modes):**
+  - `PERF-01`: Hoisted `ItemOnSummon` and `itemBar` above `PlanBurst`/`PlanApproach` in `TacticalEngine.EvaluateAbility`. For out-of-range targets where `ScoreAbility` is provably invariant to `castOrigin` and walk time (`!IsProjectileArea && burst == null && !IsWeaponAttack && !HealsBurn && !HasCasterAura && !HellknightFearsomeness && !rtDisruptPossible`), `EvaluateAbility` now scores once before `PlanApproach` / 16-ring `SpotSearch`, skips approach search on zero/sub-`itemBar` targets (`Demoralize` on shaken/immune targets, `Aid Another`, etc.), and reuses that exact score without a second `ScoreAbility` call when positive. Passed `castOrigin` into `DemoralizeUpgrades` (`Owlcat.Runtime.Core.Utils.GeometryUtils.MechanicsDistance(castOrigin, enemy.Position) < 3f`).
+  - `PERF-02`: Reused static scratch buffers in `ValueModel.PoisonDoses` (`0 bytes` allocated over `10,000` warm calls vs `laterRounds + 1` `float[]` arrays per call); added allocation-free `AoeDangerAnalyzer.CountInsideDanger` and replaced LINQ/HashSet allocations in `RealTimeTactics.SnapshotOf`; replaced `O(U)` `State.Units` scan in `RealTimeController.IsMountBeingRidden` with `O(1)` `UnitPartSaddled.Rider`.
+- **Checked source commit:** `252d0e3` (`252d0e34252e5bb0a008b0b9b7adae0e42b86809`, clean worktree).
+- **Verification ([receipt](competence/AUDIT_V050_BATCH2_CHECKS.json)):**
+  - `dotnet test tests/CompanionAI.Tests -c Release`: **1,208 passed, 0 failed, 0 warnings** (+3 tests in `AuditV050Batch2Tests`, including 0-byte GC assertion over 10,000 `PoisonDoses` calls).
+  - Python script suites: **27 / 21 / 3 OK**.
+  - Release build against real game assemblies: **0 warnings, 0 errors**.
+  - `ProfileAudit`: **exit 0**, `AUDIT-V050` **17 checks, 0 failures** (+4 new `PERF-01`/`PERF-02` checks); every unrelated row unchanged; `fusion.json` and `summon_kits.txt` **byte-identical**.
+  - Native harnesses: **98/14/10**, 0 failures.
+  - `SigDump`: **2,157 external signatures** (`0` added, `1` removed: `UnitEntityData::DistanceTo(Vector3)`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.0-dev-audit2-252d0e3-UMM-test.zip` (UMM `0.5.0`, MVID `f092cdeb-fbeb-4648-8242-689c33e8c9dc`, DLL SHA-256 `dd868e49…`, ZIP SHA-256 `b6e476a0…`, **unplayed**; replaces unplayed `audit1`).
+
+#### Batch 2 In-Game Replay Checklist
+
+1. **Crowded / undead Demoralize & Aid Another (`PERF-01`, TB & RT):**
+   - *Scenario:* Run a fight with 10+ enemies (especially mind-affecting-immune undead or already-Shaken enemies) with party members carrying *Demoralize* / *Aid Another* and belt consumables alongside summons.
+   - *Expected log:* `[Perf]` slow rows no longer show `PersuasionUseAbility (0ctx)` or `AidAnother` spending 30–115 ms on wasted approach searches; valid *Demoralize* and single-target spell approaches still issue identically.
+   - *Regression:* Valid cone/line/burst/weapon-attack or real-time cast-disruption approaches skipped, or `PersuasionUseAbility (0ctx)` returning in top-3 slow rows.
+2. **Real-time quiet waits & mounted pets (`PERF-02`, RT):**
+   - *Scenario:* Run 2–3 real-time fights with poisoned weapons/enemies, riders on animal companions, and active AoEs; confirm smooth quiet waits, normal pet-rider delegation, and zero exceptions.
+
