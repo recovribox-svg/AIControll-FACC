@@ -433,6 +433,28 @@ Written before implementation on `antigravity/roadmap-7c-sightless-archer` (stac
    - *Scenario:* Place an archer (e.g., Lann or Aeiluvetar) within weapon range of an enemy behind a doorway/pillar so line of sight is blocked straight ahead, with a clear line of sight one 5-ft step sideways.
    - *Expected log:* In TB, chooses `FullAttack(...)->...+5ft(sight)` (`Approach: ...` via `FiveFootStep`), keeps the Full-Round action, and fires the full attack immediately on the next tick of the same turn (refusing if the navmesh detour exceeds 5 ft). In RT, sidesteps 1.5 m around the corner instead of walking straight into cover.
 
+---
+
+### Roadmap Batch 7D — Design Note (Pre-Implementation: Ability-Drain Cliff, Restoration & Death Ward Triage + Shifter Form Pounce Credit)
+
+Written before implementation on `antigravity/roadmap-7d-drain-cliff-shifter-pounce` (stacked on PR #132).
+
+- **Evidence & decompiled native mechanism (`Assembly-CSharp.dll`, `44,819` blueprints):**
+  - **Ability-score lethality cliff (`ModifiableValueAttributeStat`):** any enabled ability score reduced to `<= 0` via `Damage + Drain` marks the unit for instant death (`UnitState.MarkedForDeath`) even at 100% HP. Currently `TacticalEngine.BadlyHurt` checks `HpPct` and `ValueModel.HalfDrained(ctx.Level, ctx.Drained)` (negative levels), omitting ability-score drain cliffs.
+  - **Restoration triage (`ContextActionHealStatDamage`, `ContextActionHealEnergyDrain`):** `Restoration` (`Level4`), `RestorationLesser` (`Level2`), `RestorationGreater` (`Level7`), `KiRestoration`, and `KineticRestorationAbility` use `ContextActionHealStatDamage` (`m_HealType`: `Dice`/`FullHealOneStat`/`HealAllDamage`, `m_StatClass`: `Any`/`Physical`/`Mental`, `HealDrain`, `Value`) and `ContextActionHealEnergyDrain` (`TemporaryNegativeLevelsHeal`, `PermanentNegativeLevelsHeal`: `None`/`One`/`All`). Neither action is currently read by `AbilityProfile` or valued by `ScoreAbility` (Restoration currently earns only fatigue/exhaustion cleanse value).
+  - **Death Ward (`AddImmunityToEnergyDrain`):** `DeathWardBuff` (`DeathWard` / `DeathWardCast`) currently reports `unread: AddImmunityToEnergyDrain` in `ProfileAudit`, earning zero protection value against energy-draining enemies (Spectres, Wights, Vampires, Nabassu, *Enervation*).
+  - **Shifter Form Pounce (`AddMechanicsFeature { Feature: Pounce }`):** all 7 `ShifterWildShapeGriffon*Buff9/14` grant `AddMechanicsFeature(Pounce)` directly on the buff, and `ShifterWildShapeTigerBuff8/15` grant `Units/Monsters/Leopard/Pounce.jbp` inside `Polymorph.Facts`. `AppraiseShifterForm` currently leaves `Pounce` uncredited.
+- **Existing code extended:**
+  - Pure `Tactics/DrainAndPounceRules.cs` (linked into `CompanionAI.Tests`): `IsCriticallyStatDrained`, `StatRestorationValue`, `NegativeLevelRestorationValue`, `EnergyDrainRestoredCount`, and `ShifterPounceCredit`.
+  - `Tactics/CombatMath.Drain.cs`: `IsCriticallyStatDrained(unit, out worstStat, out worstScore, out worstLoss)` and `OnHitEnergyDrainHp(attacker, victim)` (reusing `OnHitAffliction` + `ValueModel.EnergyDrainEquivalent`).
+  - `Tactics/AbilityProfile.cs`: records `StatDamageHeals` (`ContextActionHealStatDamage`) and `EnergyDrainHeals` (`ContextActionHealEnergyDrain`) on `EffectSubject.Target`.
+  - `Tactics/TacticalEngine.cs`: extends `BadlyHurt` with `ctx.CriticallyStatDrained` (computed once in `BuildContext` and shown in status summary); adds `RestorationRelief` inside the existing friendly cleanse block in `ScoreAbility` (also setting `outsideItemRestraint` so *Scroll of Restoration* / *Lesser Restoration* saves critically drained allies).
+  - `Analysis/BuffParts.cs` + `Tactics/TacticalEngine.Buffs.cs` + `Tactics/TacticalEngine.TypedProtection.cs`: adds `BuffPartKind.EnergyDrainImmunity` for `AddImmunityToEnergyDrain` (moving `DeathWard` out of `unread`) and credits it in `TypedProtectionPerRound` against active energy-drain enemy casts (`OnlyEnergyDrain`) and on-hit energy-drain attackers (`OnHitEnergyDrainHp`) when `!CombatMath.EnergyDrainImmune(ally)`.
+  - `Tactics/ShifterFormProjection.cs` + `Tactics/TacticalEngine.Shifter.cs`: adds `GrantsPounce(BlueprintBuff buff, Polymorph form)` (inspecting `buff.GetComponents<AddMechanicsFeature>()` and `form.Facts` with zero GUID hardcoding) and credits `DrainAndPounceRules.ShifterPounceCredit` in `AppraiseShifterForm` when `!ally.State.Features.Pounce` and the form is melee with multiple natural attacks.
+- **Per-decision cost:** One 6-stat read in `BuildContext` (`IsCriticallyStatDrained`); `RestorationRelief` runs only on abilities carrying `StatDamageHeals` / `EnergyDrainHeals`; `EnergyDrainImmunity` runs inside the existing `TypedProtectionPerRound` (`<= 8` enemies) only when a buff grants `AddImmunityToEnergyDrain`; `GrantsPounce` inspects blueprint metadata once per appraised form.
+- **What it will NOT do:** No new movement or retreat policy (reuses existing `BadlyHurt` caution/withdraw path), no GUID hardcoding for Pounce or Restoration, no crediting Death Ward when no enemy in the fight drains levels or when the ally is already immune, and no crediting Pounce when the caster already has Pounce or the form is ranged.
+
+
 
 
 
