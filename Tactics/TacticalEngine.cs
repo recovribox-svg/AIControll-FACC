@@ -167,6 +167,8 @@ namespace CompanionAI_Pathfinder.Tactics
         internal BlockScope<Kingmaker.Blueprints.BlueprintGuid> Blocks;
         internal List<AbilityData> AllowedAbilities;
         internal List<AbilityData> TeleportAbilities;
+        /// <summary>★ Spell Dance (SD3): the dances the unit can start this decision (AbilityProfile.GrantsChoices).</summary>
+        internal List<AbilityData> DanceAbilities;
         /// <summary>★ v0.3.70 P1: the escape walks priced this decision (AddTeleportEscape replaces their walk).</summary>
         internal List<TacticalEngine.EscapeQuote> EscapeQuotes;
         /// <summary>★ v0.5.50 review: a teleport strike's damage value on each enemy, once per ability and decision.</summary>
@@ -535,6 +537,9 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.18 (AA-3): Mobility before a move that would provoke.
             try { AddMobilityCandidate(ctx, candidates, memory); } catch (Exception ex) { Main.Error($"[Tactics] mobility: {ex}"); }
             try { PriceHeldCharge(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] held charge: {ex.Message}"); }
+            // ★ Spell Dance: starting a dance, then what each choice gives up of the others (after every candidate exists).
+            try { AddSpellDanceCandidates(ctx, candidates, memory); } catch (Exception ex) { Main.Error($"[Dance] {unit.CharacterName}: {ex.Message}"); }
+            try { PriceChoiceSets(ctx, candidates); } catch (Exception ex) { Main.Error($"[Dance] {unit.CharacterName}: choices: {ex.Message}"); }
             timings?.Mark(DecisionStage.Movement);
 
             var usable = candidates
@@ -1939,16 +1944,31 @@ namespace CompanionAI_Pathfinder.Tactics
             damage = 0f;
             abilityShare = 0f;
             float noHit = 1f, noDrop = 1f, noKnock = 1f;
+            // ★ Spell Dance (SD3): AC against attacks of opportunity only (the dance's +2 to +8), which the attack estimate
+            // leaves out; every caller prices attacks of opportunity.
+            // A bonus that ends with the first attack of opportunity (the Hermit's Recluse's Stride) counts for one attacker.
+            int opportunityArmor = CombatMath.AttackOfOpportunityArmorBonus(unit, out int firstOnly);
             foreach (var enemy in attackers)
             {
+                int armor = opportunityArmor + firstOnly;
+                firstOnly = 0;
                 var est = CombatMath.EstimateWeaponAttack(enemy, unit, full: false);
                 float made = happens == null ? 1f : Mathf.Clamp01(happens(enemy));
                 float hitIfMade = est?.FirstHitChance ?? 0.5f;
                 float expectedIfMade = est?.ExpectedDamage ?? CombatMath.Threat(enemy) * 0.35f;
                 float perHit = est != null && est.FirstPerHit > 0f ? est.FirstPerHit : expectedIfMade / Math.Max(0.05f, hitIfMade);
+                float critIfMade = est?.FirstCritChance ?? 0.05f * hitIfMade;
+                if (armor != 0 && hitIfMade > 0f)
+                {
+                    float shifted = ValueModel.HitAfterArmorBonus(hitIfMade, armor);
+                    float scale = shifted / hitIfMade;
+                    expectedIfMade *= scale;
+                    critIfMade *= scale;
+                    hitIfMade = shifted;
+                }
                 float hit = hitIfMade * made;
                 float expected = expectedIfMade * made;
-                noDrop *= 1f - RiskMath.AttackDropChance(hit, (est?.FirstCritChance ?? 0.05f * hitIfMade) * made, perHit,
+                noDrop *= 1f - RiskMath.AttackDropChance(hit, critIfMade * made, perHit,
                                                          est?.CritMultiplier ?? 2f, Math.Max(1f, hp - damage));
                 damage += expected;
                 // ★ v0.3.28 test 14: everything its hits carry - ability damage, a poison's doses, negative levels, control -
@@ -3303,6 +3323,14 @@ namespace CompanionAI_Pathfinder.Tactics
                             if (teleports.Count < SpotRules.PricedSpots) teleports.Add(ability);
                         }
                         else ctx.Unused?.Record(witness, gate.Value);
+                        continue;
+                    }
+                    // ★ Spell Dance (SD3): a dance is valued by the choices it hands out (TacticalEngine.SpellDance.cs), not by
+                    // the guessed quality of its buff.
+                    if (profile != null && profile.GrantsChoices.Count > 0)
+                    {
+                        if (available) (ctx.DanceAbilities ?? (ctx.DanceAbilities = new List<AbilityData>(1))).Add(ability);
+                        else ctx.Unused?.Record(witness, UnusedReason.ActionUnavailable);
                         continue;
                     }
                     bool futureOffence = profile != null && (profile.DealsDamage || profile.HarmfulEffects ||

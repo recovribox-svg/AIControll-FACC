@@ -1,14 +1,15 @@
-# Plan: Spell Dance and Flash Step (3 December 2026, Claude)
+# Spell Dance and Flash Step (3 December 2026, Claude)
 
-The plan for two teleports the v0.5.50 review left unread (see [V0550_PLAYTEST_REVIEW.md](V0550_PLAYTEST_REVIEW.md) §2.1):
+Two teleports the v0.5.50 review left unread (see [V0550_PLAYTEST_REVIEW.md](V0550_PLAYTEST_REVIEW.md) §2.1):
 
 - the Spell Dancer Magus's Spell Dance;
 - the Stormwalker Ranger's Flash Step.
 
-It also answers whether the teleport fixes reach summons (§1). Nothing in §2 and §3 is implemented yet.
+This page started as the plan, at the author's request. At the author's request both are now **implemented in the v0.5.80
+test build** (§2 and §3; not played). §1 answers whether the teleport fixes reach summons.
 
-All facts below come from the game's blueprints, read from the author's exports, and the decompiled game code.
-Each slice keeps both combat modes and the existing teleport landing and safety checks.
+All facts below come from the game's blueprints, read from the author's exports, and the decompiled game code. Both combat
+modes; the existing teleport landing and safety checks are kept.
 
 ## 1. Do the teleport fixes reach summons?
 
@@ -37,152 +38,132 @@ has. Its slots, daily uses, its own summons and its teleports now take no restra
   - It puts `SpellDanceMainBuff` on the Magus for 1 minute:
     - +10 to +50 ft speed;
     - +2 to +8 AC against attacks of opportunity (both by level);
-    - when it starts, one choice buff for each dance talent the Magus has.
+    - when it starts, one choice buff for each dance talent the Magus has (children of the main buff, same duration).
+    - The main buff names a fifth choice buff (`b4009a90…`) behind a fifth talent; neither exists in the game data, so that
+      branch applies nothing.
 - **The choices.** Each choice buff only grants one swift ability:
 
   | Talent (level) | Choice buff | Ability it grants |
   |---|---|---|
   | Blur (5) | `SpellDanceAbilityBlurBuff` | Blur on itself (20 % concealment) |
   | Haste (5) | `SpellDanceAbilityHasteBuff` | Haste on itself, or ends a Slow on it |
-  | Dimension Door (9) | `SpellDanceAbilityDoorBuff` | `SpellDanceDimensionDoorCasterOnly`: long range, swift, caster only |
+  | Dimension Door (9) | `SpellDanceAbilityDoorBuff` | `SpellDanceDimensionDoorCasterOnly`: long range, swift, caster only, ignores sight |
   | Freedom of Movement (13) | `SpellDanceAbilityFreedomBuff` | Freedom of Movement on itself |
 
-- **One choice per dance.** Each choice ability, when used, removes all four choice buffs (`ContextActionRemoveBuff`,
-  `ToCaster`). The speed and AC buff stays. Using one choice gives up the others for the rest of this dance.
-- **What the mod does now** (ProfileAudit):
-  - Spell Dance itself is "GUESSED: buff by old quality". The AC against attacks of opportunity is unread.
-  - Blur, Haste and Freedom of Movement are valued as buffs. Giving up the other choices is not priced.
-  - The Door reads only as "removal", which the mod treats as a cleanse. Removing its own helpful buffs is worth 0, so it
-    is never used.
+- **One choice per dance.** Each choice ability, when used, removes all four choice buffs from the caster. The speed and AC
+  buff stays. Using one choice gives up the others for the rest of this dance.
+- **The game's rule for the AC:** `ACBonusAgainstAttackOfOpportunity` adds its bonus only to an attack of opportunity with a
+  weapon (`RuleAttackWithWeapon.IsAttackOfOpportunity`), untyped.
 
-### 2.2 Pricing the choice
+### 2.2 What the mod does now
 
-The real cost of using one choice is the chance to use a choice later in the same dance. Charging the value of the best
-*other* choice right now would count it twice: that choice competes in the same decision, the error just fixed for escapes.
+1. **Reader** (`AbilityProfile.Choices.cs`), by structure, never by name:
+   - A *choice buff* is a buff whose every component is `AddFacts` of abilities.
+   - A *choice ability* removes at least two choice buffs from its caster, one of which grants it: `ConsumesChoices`.
+   - The dance is an ability whose buff hands out choice buffs behind talents when it starts: `GrantsChoices`,
+     `ChoiceCarrier`.
+   - The Door's only action is ending the choices (`OnlyEndsChoices`), so the teleport reader now accepts it: it is used to
+     approach, to reach a casting spot and to escape, like Dimension Door.
+2. **Choice price** (`TacticalEngine.PriceChoiceSets`, after every candidate exists, `SpellDanceRules.Charge`):
+   - A choice is charged the most any **other** held choice would still be worth in a later round of this dance: its best
+     value this decision times (R − 1) / R, where R is the smaller of the dance's rounds left and the fight's expected
+     rounds. 0 when R ≤ 1.
+   - **Changed from the plan:** the plan also charged the choice's own later use. A choice used now moves that use, it does
+     not lose it, and with the engine's 2-point bar for swift actions a lone Haste would have been held back round after
+     round until late in the dance. A lone choice now pays nothing, so a Spell Dancer with one talent uses it as before.
+   - The other choices' values *now* are not charged: they compete in the same decision. With the Door worth 40 and Haste
+     30, the Door pays 27 (Haste later) and Haste pays 36 (the Door later): the Door wins, and Haste wins whenever no escape
+     is needed (the Door is then worth 0 and charges nothing).
+   - The decision line names it: `(ends the dance's other choices -N)`.
+3. **The dance itself** (`AddSpellDanceCandidates`, `SpellDanceRules.OptionValue`):
+   - Worth the best choice the unit's talents unlock, usable from the next round (one swift action a round): × (R − 1) / R.
+   - Each choice is valued as if granted: its buff on the unit by the shared buff appraisal (`AppraiseBuff`). The Door is
+     worth nothing in advance: an escape cannot be foreseen.
+   - Its Arcane Pool point takes the daily-use restraint (`LimitedUseDiscount`), as every daily use does. A summon pays none.
+   - Not while a dance runs. The decision engine runs in combat only; the separate pre-buff routine is unchanged.
+   - The line shows each choice: `Spell Dance (choices: Haste 30.0, Blur 12.0; from next round x0.90, daily use -N)`.
+   - It no longer takes the guessed "old quality" value.
+4. **AC against attacks of opportunity** (`CombatMath.AttackOfOpportunityArmorBonus`, `ValueModel.HitAfterArmorBonus`):
+   every attack-of-opportunity price (walking out of reach, casting, shooting in melee, standing up) now lowers the enemy's
+   hit chance by the unit's active bonus, 5 % a point, a natural 20 still hitting. This covers every fact with that
+   component, not only the dance: the audit counts them.
 
-- Every choice ability is charged the same **waiting value**: the most any held choice, itself included, would be worth
-  if kept for a later round of this dance.
-  - A choice used now gives that up. Anything else the Magus does now keeps it.
-  - Between two choices the charge is equal, so the better one now still wins.
-- Pure rule, unit-tested: `SpellDanceRules.WaitingValue(nowValues[], roundsLeft)`.
-  - A choice's later value is its value now times (R − 1) / R.
-  - R is the smaller of the dance's rounds left and the fight's expected rounds (`ValueModel`).
-  - It is 0 when R ≤ 1: use it or lose it.
-- **Where:** a post-pass after all candidates exist (as `PriceBurn` does): `PriceChoiceSets(ctx, candidates)`.
-  - Each choice's value now is its best candidate this decision.
-  - The Door's value comes from the teleport candidates, which are built late.
-  - A choice with no candidate counts 0.
+### 2.3 Limits
 
-### 2.3 Slices
-
-1. **SD1, reader** (`AbilityProfile`): a *choice set*.
-   - What it recognises:
-     - The ability's actions include only `ContextActionRemoveBuff` with `ToCaster` of buffs whose components are only
-       `AddFacts` of abilities.
-     - The ability's own effect stays as it is.
-   - Recorded: `ConsumesChoices` (the choice buffs).
-   - The teleport reader accepts the Door: a teleport whose only other action ends the choices.
-2. **SD2, pricing:** `PriceChoiceSets`, as in §2.2, for the Door and for Blur, Haste and Freedom of Movement alike.
-   - The decision line names the charge: `ends the dance's choices -N`.
-3. **SD3, the dance itself.**
-   - The AC against attacks of opportunity becomes a buff part (`ACBonusAgainstAttackOfOpportunity`). It is priced
-     through the existing provoke model: the attacks of opportunity expected on this unit's moves and casts, and the hit
-     chance they lose.
-   - The dance is worth its speed, that AC, and the waiting value of the choices it grants.
-     - The choices' values come from scoring the choice abilities as if granted (`AbilityData` on the blueprint, read only).
-   - It spends an Arcane Pool point, so it takes the daily-use restraint. Arcane Pool is shared, so a point spent here is
-     one fewer for Arcane Weapon and Spell Recall. Pricing that shared cost needs its own check during implementation.
-   - Not cast while a dance is already running (`SpellDanceMainBuff` on the Magus).
-   - Not cast out of combat: it lasts one minute.
-
-**Checks:**
-
-- Unit tests for `WaitingValue`:
-  - one choice held: charge equals its later value;
-  - R ≤ 1: 0;
-  - two choices: the better one now still wins;
-  - a decision with the Door worth 40 and Haste worth 30 picks the Door.
-- ProfileAudit section `SPELL-DANCE`:
-  - the four choice abilities read `ConsumesChoices` with the same four buffs;
-  - the Door reads as a teleport;
-  - the main buff's AC against attacks of opportunity reads as a buff part;
-  - no other ability in the game data reads as a choice set by accident (the count is listed).
-
-**Replay:** a Spell Dancer of level 9 or more.
-
-- Spell Dance should be cast in a hard fight, not in an easy one.
-- In the dance, at low HP with enemies near, the Door should escape: "teleport escape ... ends the dance's choices -N".
-- Haste and Blur should still be chosen when no escape is needed.
-- Only one choice is used per dance.
+- The dance's speed is not valued.
+- Its AC against attacks of opportunity is not part of the dance's value when deciding to start it; it counts in every
+  move and cast once the dance runs.
+- The Arcane Pool is shared with Arcane Weapon and Spell Recall; only the general daily-use restraint prices that.
+- A choice's later value is its value now scaled by the rounds left; a Door that is worth nothing now (no escape needed) is
+  taken as worth nothing later.
 
 ## 3. Flash Step (Stormwalker Ranger)
 
 ### 3.1 How the game does it
 
-- **Ability** (`StormwalkerFlashStepAbility`, Ranger level 11):
-  - Standard action, long range, aimed at a point, caster only.
-  - No daily limit (no resource).
+- **Ability** (`StormwalkerFlashStepAbility`, Ranger level 11): standard action, long range, aimed at a point, caster
+  only, no daily limit. The only ability in the game data with this delivery.
 - **Delivery** (`AbilityCustomFlashStep`, a subclass of the Dimension Door delivery):
   1. It teleports exactly as Dimension Door does.
-  2. If the teleport succeeded, it picks the enemy nearest the caster from the caster's *remembered* enemies
-     (`Memory.Enemies`). Those can include one out of sight.
-  3. It makes one **single** weapon attack on that enemy (`UnitAttack`, `IsSingleAttack`, the first weapon: melee or
-     ranged).
-- **Flash Shot** (Ranger level 19, `StormwalkerFlashShotFeature`): a second single attack, at the next nearest enemy if
-  the first died.
-- **What the mod does now:** "nothing: effect not understood". The teleport reader accepts only the exact Dimension Door
-  type, not this subclass.
+  2. If the teleport succeeded, it picks the enemy nearest the caster from the caster's group's *remembered* enemies
+     (`SelectTarget` on `Memory.Enemies`).
+     - That list holds every enemy unit still in the game seen in the last 9 seconds, **corpses included**
+       (`UnitGroupMemory.Enemies` checks `IsInGame` and the enemy group, never death). A corpse nearer the landing than
+       any living enemy takes the attack, and nothing lands.
+     - A dominated ally counts as an enemy there.
+  3. It makes one **single** weapon attack on that enemy (`AbilityDeliverAttackWithWeapon`: `UnitAttack`,
+     `IsSingleAttack`, the first weapon, melee or ranged).
+     - **The attack never walks:** `UnitCommand.Start` interrupts a command whose target is not already within reach and
+       sight. This settles the plan's open question: a melee Flash Step attacks only when it lands in reach.
+- **Flash Shot** (Ranger level 19, `StormwalkerFlashShotFeature`): a second single attack. After a kill the game picks
+  again, and the corpse is still the nearest, so the second attack only lands when the first did not kill.
 
-### 3.2 Slices
+### 3.2 What the mod does now
 
-1. **FS1, reader:**
-   - The teleport reader accepts `AbilityCustomFlashStep` (exact type) as a Dimension Door delivery, with
-     `TeleportAttacks` = 1, or 2 when the caster has the Flash Shot fact.
-   - The landing quote is the Dimension Door one (`RelaxPoints`, travellers by the native `GetTargets` with radius 0).
-   - Its attacks are not passed through `TeleportStrike`: they are weapon attacks, not area damage.
-2. **FS2, the attack.** A Flash Step's value is the teleport's (approach or escape) plus its attacks.
-   - **Target:** the enemy nearest the landing among the remembered enemies, as the game picks.
-     - The aim is only taken when that enemy is the one intended.
-     - Never when it is a dominated ally (an enemy to the game).
-     - Never when it is out of sight.
-   - **Value:** the single-attack estimate from the landing spot (`WeaponAttackEstimate`: range, cover, concealment,
-     mirror images), through `DamageValue`.
-   - **Flash Shot:** the second attack hits the same enemy unless the first kills it. When it does, the second goes to the
-     next nearest, weighted by the kill chance.
-   - **Melee:** valued only when the landing is within reach of that enemy. Whether the game's single attack also strikes
-     out of reach is not settled from the code (`UnitAttack.OnAction` runs from the animation); it is checked in play
-     before any credit is given.
-   - **Costs:**
-     - It takes the standard action, so no full attack this turn.
-     - A ranged attack made in an enemy's reach provokes (`ProvokeRisk` at the landing).
-     - The landing's exposure.
-3. **FS3, where it is offered:**
-   - as an approach that replaces walk-and-attack, at landings next to or within range of the target;
-   - as an escape, at the escape spots already priced, where the nearest enemy gets shot on the way.
-   - Both are covered by the shared spot budget and the native landing check.
+1. **Reader:** the teleport reader accepts `AbilityCustomFlashStep` (exact type) as a Dimension Door delivery
+   (`AbilityProfile.FlashStep`). Its landing quote is Dimension Door's.
+2. **The attack** (`TacticalEngine.FlashStep.cs`):
+   - The target is found as the game finds it: the nearest of the caster's remembered enemies to the landing, in the
+     game's order on a tie (`FlashStepRules.NearestIndex`).
+   - **Never at a dominated ally:** when the game would attack one, the teleport is not offered at that spot.
+   - Zero when the target is a corpse, or out of the first weapon's reach or sight from the landing (the native check,
+     `UnitCommand.IsUnitCloseEnough`).
+   - Otherwise valued as the decision values a single attack (`DamageValue`, `AttackWeight`, `WakeFactor`), with Flash
+     Shot's second attack on the same target (overkill lost) and the provoke of a ranged attack made in an enemy's reach.
+3. **Where it is offered:** as a teleport approach (to an attack or a casting spot) and as an escape, at the spots those
+   already price, through the shared spot budget and native landing check. The attack is priced at the planned spot, then
+   again at the landing the native relaxation gives. The line ends with `attacks <enemy> N`, or says the attack would not
+   land.
+4. **Pure Mage:** never Flash Steps, since its attack is a weapon attack.
 
-**Checks:**
+### 3.3 Limits
 
-- ProfileAudit:
-  - `StormwalkerFlashStepAbility` reads as a teleport with 1 attack;
-  - the Flash Shot fact is read from `m_FlashShot`;
-  - the delivery's IL calls `Memory.Enemies` and `AbilityDeliverAttackWithWeapon`, so a game update that changes the
-    rule fails the check.
-- Unit tests for the nearest-enemy pick and the second attack's target after a kill.
+- No Flash Step offered only for its attack, from a spot no approach or escape prices.
+- The second attack is credited on the same target; a retarget after a kill is not (it lands on the corpse in the
+  game).
 
-**Replay:** a Stormwalker of level 11 or more, in both combat modes.
+## 4. Checks
 
-- Flash Step should appear as "teleport approach ... attacks 1" against an enemy out of walking reach.
-- It should appear as an escape when hurt.
-- In real time, the attack should land on the enemy the log names.
+- Unit tests: `FlashStepRulesTests`, `SpellDanceRulesTests` (charge, option value, the d20 shift).
+- ProfileAudit section `DANCE-FLASH`:
+  - the native rules above, by the game code's own calls (target pick, corpses kept, attack started in place, the AC's
+    trigger);
+  - the readings on the game data: Flash Step, Flash Shot, the four choice abilities, the Door, the dance's four grants;
+  - no other ability reads as a choice set;
+  - the compiled routes and the pure values.
 
-## 4. Order and size
+## 5. Replay (both combat modes)
 
-- **FS1–FS3 first.** It reuses the existing teleport pipeline and the single-attack estimate, and its only new rule is
-  the nearest-enemy pick. It is the smallest of the three; one test package.
-- **SD1–SD2 next.** The choice-set reader and the waiting value make the Door usable and price all four choices honestly.
-- **SD3 last.** Valuing the dance itself needs the AC-against-attacks-of-opportunity part and choice abilities scored as
-  if granted.
-  - The same "a buff that grants a teleport" valuation would let the AI cast **Walk through Space** (left out in the review).
+1. **Stormwalker of level 11 or more:**
+   - Against an enemy out of walking reach: "teleport approach ..., attacks <enemy> N".
+   - When hurt and in melee: "teleport escape ..." with the shot named.
+   - In real time, the attack should land on the enemy the log names. If a corpse lies nearer the landing, the line should
+     say the attack would not land.
+2. **Spell Dancer of level 9 or more:**
+   - Spell Dance should be started in a hard fight, with its choices listed; in an easy fight the daily-use restraint shows.
+   - In the dance, Haste or Blur should be chosen when no escape is needed.
+   - At low HP with enemies near, the Door should escape: "teleport escape ... (ends the dance's other choices -N)".
+   - Only one choice per dance.
+3. **Moves and casts in melee** while dancing: the attack-of-opportunity price should be lower than without the dance.
 
-No movement policy changes beyond the teleports' existing landing rules. Each slice is one commit with its audit section.
+Send `Log.txt` and `combatLog.txt`; the first line gives the module identity.

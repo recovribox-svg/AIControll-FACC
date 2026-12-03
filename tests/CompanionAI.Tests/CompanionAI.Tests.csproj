@@ -55,6 +55,8 @@
     <Compile Include="..\..\Tactics\OnHitRules.cs" Link="OnHitRules.cs" />
     <Compile Include="../../Tactics/PotionHandoffRules.cs" Link="PotionHandoffRules.cs" />
     <Compile Include="../../Tactics/SummonCapRules.cs" Link="SummonCapRules.cs" />
+    <Compile Include="../../Tactics/FlashStepRules.cs" Link="FlashStepRules.cs" />
+    <Compile Include="../../Tactics/SpellDanceRules.cs" Link="SpellDanceRules.cs" />
     <Compile Include="../../Tactics/UnusedState.cs" Link="UnusedState.cs" />
     <Compile Include="../../Tactics/SpellEdgeMemory.cs" Link="SpellEdgeMemory.cs" />
     <Compile Include="../../Tactics/SummonWorthMemory.cs" Link="SummonWorthMemory.cs" />

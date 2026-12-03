@@ -62,6 +62,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!ConsumablePolicy.IsAllowed(ability) || !(ConsumableDeliveryChance(ctx, ability) > 0f)) return UnusedReason.ConsumablePolicy;
                 if (HasAvailableBookCopy(ctx, ability)) return UnusedReason.SlotCopy;
             }
+            // ★ Flash Step: its weapon attack is made whatever the order says, which a Pure Mage forbids.
+            if (AbilityProfile.Get(ability)?.FlashStep != null && PureMagePolicy.IsActive(ctx.Settings)) return UnusedReason.PureMage;
             bool offered = !SpendsMaterial(ability) && BurnOf(ability) == 0 &&
                 ctx.Permissions.CanWalk && ctx.Unit.View != null &&
                 ctx.Unit.RiderPart == null && CastOutcome.HeldChargeOf(ctx.Unit) == null &&
@@ -125,6 +127,7 @@ namespace CompanionAI_Pathfinder.Tactics
             TargetWrapper bestAim = null;
             BlueprintComponent bestDelivery = null;
             float bestUnpriced = 0f;
+            float bestAttack = 0f;   // ★ Flash Step: its attack's share of bestUnpriced, priced at the walk's spot
             int aims = 0;
             // ★ summons review: each teleport keeps the reason its last examined aim stopped at, for the [Unused] witness.
             // One past the shared aim budget is not examined in this decision.
@@ -143,6 +146,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 var delivery = AbilityProfile.Get(ability).TeleportDelivery;
                 float reserve = TeleportReserve(ctx, ability);
                 bool strikes = AbilityProfile.Get(ability).TeleportStrike != null;
+                bool flashStep = AbilityProfile.Get(ability).FlashStep != null;
                 bool? needLos = null;
                 foreach (var approach in approaches)
                 {
@@ -156,6 +160,15 @@ namespace CompanionAI_Pathfinder.Tactics
                     float unpriced = ValueModel.TeleportApproachWorth(approach.TeleportPayoff, alternative, nextAttackNow, AdvanceShare) * reserve;
                     // ★ v0.5.50 review: and what a strike (Demonic Charge) does on its way, whatever follows it.
                     if (strikes) unpriced += TeleportStrikeValue(ctx, ability, approach.Target, out _) * reserve;
+                    // ★ Flash Step: and its attack on the enemy the game picks there (priced again at the relaxed landing).
+                    float attack = 0f;
+                    if (flashStep)
+                    {
+                        var part = FlashStepPart(ctx, ability, approach.RiskAt.Value, out _, out _);
+                        if (!part.HasValue) { if (why != null) why[ability] = UnusedReason.FriendlyFire; continue; }
+                        attack = part.Value * reserve;
+                        unpriced += attack;
+                    }
                     if (unpriced <= bestUnpriced) continue;
 
                     var enemy = approach.Target;
@@ -179,6 +192,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         SilentlyFailing(ctx, option) || PolicyBlocks(ctx, option))
                     { if (why != null) why[ability] = UnusedReason.CombatPolicy; continue; }
                     best = option; bestAim = aim; bestDelivery = delivery; bestApproach = approach; bestUnpriced = unpriced;
+                    bestAttack = attack;
                 }
                 if (aims >= SpotRules.PricedSpots) break;
             }
@@ -198,6 +212,16 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             var abilityProfile = AbilityProfile.Get(best.Ability);
             var landing = plan.Landings[0];
+            // ★ Flash Step: the attack as the game will make it from the landing the native relaxation gives.
+            UnitEntityData struck = null;
+            float struckValue = 0f;
+            if (abilityProfile.FlashStep != null)
+            {
+                var part = FlashStepPart(ctx, best.Ability, landing, out struck, out _);
+                if (!part.HasValue) { ctx.Unused?.Record(witness, UnusedReason.FriendlyFire); return; }
+                struckValue = part.Value * TeleportReserve(ctx, best.Ability);
+                bestUnpriced += struckValue - bestAttack;
+            }
             float payoff = bestUnpriced * ArcaneDeliveryChance(ctx, best.Ability, false) *
                 CombatMath.CastingConcentrationChance(unit, best.Ability) * ConsumableDeliveryChance(ctx, best.Ability);
             float provoke = ProvokeLoss(ctx, best.Ability, abilityProfile, best.Slot, best.Target,
@@ -226,6 +250,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 TeleportStrikeValue(ctx, best.Ability, plan.Anchor, out int hits);
                 purpose += $", strikes {hits}";
             }
+            if (abilityProfile.FlashStep != null) purpose += FlashStepTag(struck, struckValue);
             best.Label = $"{(best.Ability.SourceItem != null ? "Item:" : "")}{best.Ability.Name}->{plan.Anchor.CharacterName} " +
                          $"({purpose}, {plan.Travellers.Count - 1} passengers, landing risk {exposure:F1})";
             candidates.Add(best);
@@ -292,6 +317,7 @@ namespace CompanionAI_Pathfinder.Tactics
             TargetWrapper bestAim = null;
             BlueprintComponent bestDelivery = null;
             float bestUnpriced = 0f;
+            float bestAttack = 0f;   // ★ Flash Step: its attack's share of bestUnpriced, priced at the escape's spot
             int aims = 0;
             foreach (var ability in ctx.TeleportAbilities.Where(a => a.CanTargetPoint).OrderBy(SlotOf))
             {
@@ -300,11 +326,21 @@ namespace CompanionAI_Pathfinder.Tactics
                 float bar = spendsMain ? MinMainValue : QuickBar(slot, ability);
                 float reserve = TeleportReserve(ctx, ability);
                 var delivery = AbilityProfile.Get(ability).TeleportDelivery;
+                bool flashStep = AbilityProfile.Get(ability).FlashStep != null;
                 bool? needLos = null;
                 foreach (var quote in quotes)
                 {
                     if (aims >= SpotRules.PricedSpots) break;
                     float unpriced = ValueModel.TeleportEscapeWorth(quote.Gross, quote.WalkGivenUp, bestMain, bestEscapeWalk, spendsMain, reserve);
+                    // ★ Flash Step: an escape that also attacks the enemy nearest the spot (a shot, mostly).
+                    float attack = 0f;
+                    if (flashStep)
+                    {
+                        var part = FlashStepPart(ctx, ability, quote.Point, out _, out _);
+                        if (!part.HasValue) { ctx.Unused?.Record(ctx.Unused.Observe(ability), UnusedReason.FriendlyFire); continue; }
+                        attack = part.Value * reserve;
+                        unpriced += attack;
+                    }
                     walks.TryGetValue(quote.Key, out float walk);
                     if (unpriced < bar || unpriced <= Math.Max(bestUnpriced, walk)) continue;
                     aims++;
@@ -322,6 +358,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         PolicyBlocks(ctx, option))
                     { ctx.Unused?.Record(ctx.Unused.Observe(ability), UnusedReason.CombatPolicy); continue; }
                     best = option; bestQuote = quote; bestAim = aim; bestDelivery = delivery; bestUnpriced = unpriced;
+                    bestAttack = attack;
                 }
                 if (aims >= SpotRules.PricedSpots) break;
             }
@@ -339,6 +376,16 @@ namespace CompanionAI_Pathfinder.Tactics
                 return;
             }
             var landing = plan.Landings[0];
+            UnitEntityData struck = null;
+            float struckValue = 0f;
+            bool flashStepEscape = AbilityProfile.Get(best.Ability)?.FlashStep != null;
+            if (flashStepEscape)
+            {
+                var part = FlashStepPart(ctx, best.Ability, landing, out struck, out _);
+                if (!part.HasValue) { ctx.Unused?.Record(witness, UnusedReason.FriendlyFire); return; }
+                struckValue = part.Value * TeleportReserve(ctx, best.Ability);
+                bestUnpriced += struckValue - bestAttack;
+            }
             float payoff = bestUnpriced * ArcaneDeliveryChance(ctx, best.Ability, false) *
                 CombatMath.CastingConcentrationChance(unit, best.Ability) * ConsumableDeliveryChance(ctx, best.Ability);
             float provoke = ProvokeLoss(ctx, best.Ability, AbilityProfile.Get(best.Ability), best.Slot, null,
@@ -363,7 +410,7 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             best.Teleport = plan;
             best.Label = $"{(best.Ability.SourceItem != null ? "Item:" : "")}{best.Ability.Name}->a spot " +
-                         $"(teleport escape: {bestQuote.Label}, {plan.Travellers.Count - 1} passengers, " +
+                         $"(teleport escape: {bestQuote.Label}{(flashStepEscape ? FlashStepTag(struck, struckValue) : "")}, {plan.Travellers.Count - 1} passengers, " +
                          $"landing risk {exposure:F1}{(provoke > 0f ? $", casting provokes -{provoke:F1}" : "")})";
             candidates.Add(best);
             ctx.Unused?.Score(witness, best.Value);

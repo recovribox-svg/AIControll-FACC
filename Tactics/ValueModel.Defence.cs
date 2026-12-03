@@ -35,5 +35,19 @@ namespace CompanionAI_Pathfinder.Tactics
                 float.IsInfinity(totalWeight) || !(eligibleWeight > 0f) || float.IsInfinity(eligibleWeight)) return 0f;
             return incoming * Math.Min(1f, eligibleWeight / totalWeight);
         }
+
+        /// <summary>
+        /// ★ Spell Dance (SD3): an attack's hit chance after the defender gains <paramref name="armorBonus"/> AC against it, on
+        /// the d20 (5 % a point). A natural 20 still hits: the chance never falls below 5 % (or below what it was), nor rises
+        /// above 95 % for a penalty.
+        /// </summary>
+        public static float HitAfterArmorBonus(float hitChance, int armorBonus)
+        {
+            if (float.IsNaN(hitChance)) return 0f;
+            float hit = Math.Max(0f, Math.Min(1f, hitChance));
+            if (armorBonus == 0) return hit;
+            float shifted = hit - 0.05f * armorBonus;
+            return armorBonus > 0 ? Math.Max(Math.Min(hit, 0.05f), shifted) : Math.Min(Math.Max(hit, 0.95f), shifted);
+        }
     }
 }

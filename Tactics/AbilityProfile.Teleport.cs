@@ -25,11 +25,20 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         internal BlueprintAbility TeleportStrike { get; private set; }
 
+        /// <summary>
+        /// ★ Flash Step (author request, docs/SPELL_DANCE_FLASH_STEP_PLAN.md §3): the Stormwalker Ranger's teleport, a Dimension
+        /// Door followed by one single weapon attack on the enemy nearest the landing (two with the Flash Shot fact).
+        /// The delivery is <see cref="TeleportDelivery"/> too. Null for any other teleport.
+        /// </summary>
+        internal AbilityCustomFlashStep FlashStep { get; private set; }
+
         private void ReadTeleportDelivery()
         {
             // An approach option quotes transport only. Mixed payloads, custom traveller selection, and
             // roaming teleports require their own forecasts.
-            if (Fusion != null || HasDetectableEffect || m_ActionTypes.Count != 0 || IsCharge ||
+            // ★ Spell Dance: the dance's Door ends the dance's choices and does nothing else (AbilityProfile.Choices.cs); the
+            // engine prices what it gives up (TacticalEngine.PriceChoiceSets).
+            if (Fusion != null || (HasDetectableEffect || m_ActionTypes.Count != 0) && !OnlyEndsChoices || IsCharge ||
                 IsAoE || Blueprint.Range == AbilityRange.Personal ||
                 Blueprint.Type == AbilityType.Physical || Blueprint.Type == AbilityType.Special) return;
             // ★ v0.5.50 review: actions run on cast (AbilityExecuteActionOnCast.OnCast, before the teleport) are read when
@@ -45,12 +54,20 @@ namespace CompanionAI_Pathfinder.Tactics
             var door = Blueprint.GetComponent<AbilityCustomDimensionDoor>();
             if (door?.GetType() == typeof(AbilityCustomDimensionDoor))
                 TeleportDelivery = door;
+            // ★ Flash Step: AbilityCustomFlashStep.Deliver runs the Dimension Door delivery unchanged (its RelaxPoints, its
+            // travellers by GetTargets), then the attack (TacticalEngine.FlashStep.cs). The exact type only.
+            else if (door?.GetType() == typeof(AbilityCustomFlashStep))
+            {
+                TeleportDelivery = door;
+                FlashStep = (AbilityCustomFlashStep)door;
+            }
             else if (Blueprint.GetComponent<AbilityCustomTeleportation>() is AbilityCustomTeleportation solo &&
                      solo.GetType() == typeof(AbilityCustomTeleportation) && !solo.AlongPath)
                 TeleportDelivery = solo;
             // A strike lands beside the enemy it is aimed at: never a point.
-            if (strike != null && (Blueprint.CanTargetPoint || !Blueprint.CanTargetEnemies)) TeleportDelivery = null;
+            if (strike != null && (Blueprint.CanTargetPoint || !Blueprint.CanTargetEnemies || FlashStep != null)) TeleportDelivery = null;
             if (TeleportDelivery != null) TeleportStrike = strike;
+            else FlashStep = null;
         }
 
         /// <summary>
