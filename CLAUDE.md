@@ -8,7 +8,36 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (3 December 2026, Claude): v0.5.50 playtest reviewed, plus the author's questions on teleports, the
+**Current handover (3 December 2026, Claude): Flash Step and Spell Dance implemented at the author's request; test build
+v0.5.80 on development (`4992c27`). Not played.** Read [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](docs/SPELL_DANCE_FLASH_STEP_PLAN.md)
+(implementation, limits and replay), `docs/TACTICAL_AI.md` §244 and the [receipt](docs/competence/V0580_DANCE_FLASH_CHECKS.json).
+Both modes.
+- **Flash Step** (Stormwalker Ranger):
+  - Read as a point teleport (`AbilityProfile.FlashStep`), used for approaches and escapes.
+  - Its attack is priced as the game makes it (`TacticalEngine.FlashStep.cs`):
+    - the nearest remembered enemy to the landing, corpses included;
+    - only in reach and sight, since the game never walks the attack;
+    - never a dominated ally;
+    - a second attack with Flash Shot.
+  - A Pure Mage never Flash Steps.
+- **Spell Dance** (Spell Dancer Magus):
+  - Choice sets are read by structure (`AbilityProfile.Choices.cs`).
+  - A choice is charged the most another held choice would still be worth later in the dance (`PriceChoiceSets`). A lone
+    choice pays nothing.
+  - The dance's Door is a teleport.
+  - Starting the dance is worth its best choice from the next round, less the daily-use restraint (`AddSpellDanceCandidates`).
+- **AC against attacks of opportunity** (the dance, Woodland Grace) lowers every attack-of-opportunity price. Recluse's
+  Stride's +20 counts for one attacker.
+- **Checks** on `4992c27`:
+  - Release 0 warnings; 1,311 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `DANCE-FLASH` 29/29. Every other line equals review2 apart from Flash Step and the Door, now
+    read as teleports. Fusion matrix and summon detail byte-identical.
+  - Harnesses 98/14/10. 11 external references added, all compiled against the supplied game assembly.
+- **Package:** `test-builds/AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.zip`, MVID
+  `ec33488d-86c9-4150-a3df-7efb735cd0e3`, UMM 0.5.80. It contains review2, which it replaces (unplayed, removed).
+- **Next:** the author plays v0.5.80 (replay in the implementation page, then the v0.5.50 review's).
+
+**Earlier handover (3 December 2026, Claude): v0.5.50 playtest reviewed, plus the author's questions on teleports, the
 Death Knight summon, Grasp Heart and potion hand-overs; fixes on development (`05346f8`, `c2d8d60`). Not played.** Read
 [docs/V0550_PLAYTEST_REVIEW.md](docs/V0550_PLAYTEST_REVIEW.md), `docs/TACTICAL_AI.md` §243 and the
 [receipt](docs/competence/V0550_PLAYTEST_CHECKS.json).
@@ -38,11 +67,9 @@ Death Knight summon, Grasp Heart and potion hand-overs; fixes on development (`0
     Fusion matrix and summon detail byte-identical.
   - Harnesses 98/14/10. 12 external references added, all compiled against the supplied game assembly.
 - **Package:** `test-builds/AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.zip`, MVID
-  `1be8ae25-f2cf-4c2c-8aa4-5d12eec6b248`, UMM 0.5.50. It replaces the unplayed review1.
-- **Plan (author request):** [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](docs/SPELL_DANCE_FLASH_STEP_PLAN.md). Flash Step first
-  (FS1–FS3), then Spell Dance's choices priced by a shared waiting value (SD1–SD2), then the dance itself (SD3). Not
-  implemented.
-- **Next:** the author plays review2 (replay in the review page).
+  `1be8ae25-f2cf-4c2c-8aa4-5d12eec6b248`, UMM 0.5.50 (unplayed; replaced by v0.5.80, in git history at `5c4e252`).
+- **Plan (author request):** [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](docs/SPELL_DANCE_FLASH_STEP_PLAN.md), implemented in
+  v0.5.80 (above).
 
 **Earlier handover (29 November 2026, Claude): review4 playtest reviewed; stable v0.5.50 released to the repository at the
 author's request; `main` brought to development.** Read [docs/REVIEW4_PLAYTEST.md](docs/REVIEW4_PLAYTEST.md),

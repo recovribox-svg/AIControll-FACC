@@ -6,7 +6,8 @@ the Death Knight summon, Grasp Heart and potion hand-overs. Code: `05346f8` and 
 
 Not played. Test package: `test-builds/AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.zip`, MVID
 `1be8ae25-f2cf-4c2c-8aa4-5d12eec6b248`, UMM 0.5.50. It replaces the unplayed review1 (`05346f8`). Checks:
-[receipt](competence/V0550_PLAYTEST_CHECKS.json).
+[receipt](competence/V0550_PLAYTEST_CHECKS.json). The v0.5.80 test build contains all of it and replaces it; see
+[SPELL_DANCE_FLASH_STEP_PLAN.md](SPELL_DANCE_FLASH_STEP_PLAN.md).
 
 ## 1. Log
 

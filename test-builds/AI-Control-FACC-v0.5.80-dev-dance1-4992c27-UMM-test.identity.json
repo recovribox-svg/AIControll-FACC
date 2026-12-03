@@ -1,0 +1,27 @@
+{
+  "build_label": "v0.5.80-dev-dance1",
+  "kind": "development-test",
+  "version": "0.5.80",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "4992c27",
+  "source_commit_full": "4992c27a5a30f23f0b6b90f22673c8b2866ff010",
+  "base_commit": "5c4e252",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "ec33488d-86c9-4150-a3df-7efb735cd0e3",
+    "sha256": "ba5762e43f6275c4dccc7101c7216518df8e1136f325f0eb9da1c680d1a19eab",
+    "size": 1545216
+  },
+  "archive": "AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.zip",
+  "zip_sha256": "6ab11cd7c3144457f86f470bdf726db2a681c6a62a42bce289b47e979e235147",
+  "zip_size": 632174,
+  "manifest_sha256": "60a183c2477805c3bbac4d216968914866d9141d706b1e8e4a4d9868e9e2fa30",
+  "checks_receipt": "docs/competence/V0580_DANCE_FLASH_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "replaces": "v0.5.50 review2 c2d8d60 (unplayed, removed; in git history at 5c4e252)"
+}

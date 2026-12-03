@@ -86,7 +86,11 @@ has. Its slots, daily uses, its own summons and its teleports now take no restra
 4. **AC against attacks of opportunity** (`CombatMath.AttackOfOpportunityArmorBonus`, `ValueModel.HitAfterArmorBonus`):
    every attack-of-opportunity price (walking out of reach, casting, shooting in melee, standing up) now lowers the enemy's
    hit chance by the unit's active bonus, 5 % a point, a natural 20 still hitting. This covers every fact with that
-   component, not only the dance: the audit counts them.
+   component, not only the dance. The game data has three:
+   - the dance's buff (+2 to +8);
+   - the Shifter's Woodland Grace (+2);
+   - the Hermit's Recluse's Stride (+20). This buff removes itself when the first attack of opportunity is made, hit or
+     miss (`AddTargetAttackWithWeaponTrigger`, `ContextActionRemoveSelf`), so its bonus counts for the first attacker only.
 
 ### 2.3 Limits
 
@@ -96,6 +100,8 @@ has. Its slots, daily uses, its own summons and its teleports now take no restra
 - The Arcane Pool is shared with Arcane Weapon and Spell Recall; only the general daily-use restraint prices that.
 - A choice's later value is its value now scaled by the rounds left; a Door that is worth nothing now (no escape needed) is
   taken as worth nothing later.
+- Recluse's Stride's one-time bonus goes to the first attacker in the price's list. The game gives it to whichever
+  attack of opportunity comes first.
 
 ## 3. Flash Step (Stormwalker Ranger)
 
@@ -145,12 +151,15 @@ has. Its slots, daily uses, its own summons and its teleports now take no restra
 ## 4. Checks
 
 - Unit tests: `FlashStepRulesTests`, `SpellDanceRulesTests` (charge, option value, the d20 shift).
-- ProfileAudit section `DANCE-FLASH`:
+- ProfileAudit section `DANCE-FLASH`, 29 checks:
   - the native rules above, by the game code's own calls (target pick, corpses kept, attack started in place, the AC's
     trigger);
   - the readings on the game data: Flash Step, Flash Shot, the four choice abilities, the Door, the dance's four grants;
   - no other ability reads as a choice set;
+  - Recluse's Stride's bonus lasts one attack of opportunity; the dance's and Woodland Grace's last;
   - the compiled routes and the pure values.
+- Every other audit line equals v0.5.50 review2, apart from the two abilities now read as teleports (Flash Step and the
+  dance's Door). The Fusion matrix and the summon detail are byte-identical.
 
 ## 5. Replay (both combat modes)
 

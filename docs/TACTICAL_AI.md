@@ -8139,4 +8139,31 @@ Read [docs/V0550_PLAYTEST_REVIEW.md](V0550_PLAYTEST_REVIEW.md) and the [receipt]
 - **Point dispel:** stops where the native area scan throws (`AoeDangerAnalyzer.PointQueryThrows`).
 - **Summons** (`c2d8d60`): a summoned creature's own slots, daily uses, summons and teleports take no easy-fight restraint;
   they end with it (`TacticalEngine.ResourcesEndWithUnit`). The teleport fixes reach summons through the shared engine.
-- **Plan, not implemented:** Spell Dance and Flash Step ([SPELL_DANCE_FLASH_STEP_PLAN.md](SPELL_DANCE_FLASH_STEP_PLAN.md)).
+- **Plan:** Spell Dance and Flash Step ([SPELL_DANCE_FLASH_STEP_PLAN.md](SPELL_DANCE_FLASH_STEP_PLAN.md)); implemented in v0.5.80 (§244).
+
+
+## 244. v0.5.80: Flash Step and Spell Dance (3 December 2026, Claude)
+
+Read [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](SPELL_DANCE_FLASH_STEP_PLAN.md) (implementation and replay) and the
+[receipt](competence/V0580_DANCE_FLASH_CHECKS.json). Author request; both modes; not played.
+
+- **Flash Step** (Stormwalker Ranger):
+  - `AbilityCustomFlashStep` (exact type) is read as a Dimension Door delivery (`AbilityProfile.FlashStep`).
+  - Its attack is valued as the game makes it (`TacticalEngine.FlashStep.cs`, `FlashStepRules`):
+    - the target is the nearest of the caster's remembered enemies to the landing, corpses included;
+    - the attack lands only in reach and sight, since `UnitCommand.Start` never walks it;
+    - it is never made at a dominated ally;
+    - Flash Shot adds a second attack.
+  - It is priced in teleport approaches and escapes at the planned spot, then again at the relaxed landing.
+  - A Pure Mage never Flash Steps.
+- **Spell Dance** (Spell Dancer Magus):
+  - Choice sets are read by structure (`AbilityProfile.Choices.cs`): `ConsumesChoices`, `GrantsChoices`, `ChoiceCarrier`.
+    The dance's Door is read as a teleport.
+  - A choice is charged the most another held choice would still be worth in a later round of the dance
+    (`PriceChoiceSets`, `SpellDanceRules.Charge`). A lone choice pays nothing.
+  - Starting the dance is worth its best choice from the next round (`AddSpellDanceCandidates`,
+    `SpellDanceRules.OptionValue`), less the daily-use restraint. It no longer takes the guessed buff quality.
+- **AC against attacks of opportunity** (`CombatMath.AttackOfOpportunityArmorBonus`, `ValueModel.HitAfterArmorBonus`):
+  - Every attack-of-opportunity price lowers the hit chance by the unit's active bonus (the dance, Woodland Grace).
+  - Recluse's Stride's +20 ends with the first attack of opportunity, so it counts for one attacker.
+- `Info.json` 0.5.80.

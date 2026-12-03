@@ -1,0 +1,45 @@
+{
+  "work": "v0.5.80: Flash Step (Stormwalker) and Spell Dance (Spell Dancer Magus), plus AC against attacks of opportunity",
+  "date": "2026-12-03",
+  "author_request": "implement Flash Step and then Spell Dance; name the test build v0.5.80",
+  "implementer": "Claude",
+  "design": "docs/SPELL_DANCE_FLASH_STEP_PLAN.md",
+  "checked_source": "4992c27",
+  "checked_source_full": "4992c27a5a30f23f0b6b90f22673c8b2866ff010",
+  "base": "5c4e252 (v0.5.50 review2, code c2d8d60)",
+  "inputs": {
+    "game_assembly": "supplied Assembly-CSharp.dll (not committed)",
+    "blueprint_exports": "author's Abilities, Buffs, Classes, CreatureAbilities, CreatureWeapons, DLC, Equipment, Feats, Items, Mythic, MythicAbilities, Spells, Units, Weapons exports plus the stock supplement (not committed)",
+    "raw_inputs_committed": false
+  },
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1311 passed (new FlashStepRulesTests, SpellDanceRulesTests)",
+    "script_tests": "27/21/3 passed",
+    "profileaudit": "exit 0 (one allowed known enum load failure); new DANCE-FLASH 29/29 (native rules by the game code's own calls, readings on the game data, compiled routes, pure values); V0550-REVIEW and TELEPORT-APPROACH 56/56; AUDIT-V050 43/43",
+    "profileaudit_vs_review2": "every other line equal to the c2d8d60 report except the two abilities now read as native teleport approaches: StormwalkerFlashStepAbility (was 'effect not understood') and SpellDanceDimensionDoorCasterOnly (was 'removal'); valued 3229 -> 3230, native teleport approach 32 -> 34, and the V0550-REVIEW teleport inventory line now lists both as teleport",
+    "only_choice_sets": "5 abilities read as a choice set, all Spell Dance (SpellDanceAbility and its four choices)",
+    "aoo_ac_carriers": "3 facts with ACBonusAgainstAttackOfOpportunity: SpellDanceMainBuff, ShifterWoodlandGraceFeature, HermitRevelationReclusesStride5Buff (one attack of opportunity only)",
+    "fusion_matrix": "byte-identical to c2d8d60",
+    "summon_detail": "byte-identical to c2d8d60",
+    "native_harnesses": "98/14/10",
+    "sigdump": "2157 (c2d8d60: 2146); 11 Assembly-CSharp references added, 0 removed, all present in and compiled against the supplied game assembly (AbilityCustomFlashStep.get_FlashShot, ACBonusAgainstAttackOfOpportunity.Bonus and NotAttackOfOpportunity, seven AddTargetAttackWithWeaponTrigger fields, ReferenceArrayProxy<BlueprintUnitFact>.get_Length)",
+    "same_code_rerun": "the uncommitted tree (DLL 00420e02...) and the clean commit (DLL ba5762e4...) give identical audit reports; only the embedded source revision differs"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.zip",
+    "mvid": "ec33488d-86c9-4150-a3df-7efb735cd0e3",
+    "dll_sha256": "ba5762e43f6275c4dccc7101c7216518df8e1136f325f0eb9da1c680d1a19eab",
+    "zip_sha256": "6ab11cd7c3144457f86f470bdf726db2a681c6a62a42bce289b47e979e235147",
+    "umm_version": "0.5.80",
+    "gameplay": "unplayed",
+    "replaces": "v0.5.50 review2 c2d8d60 (unplayed, removed; in git history at 5c4e252)"
+  },
+  "limits": [
+    "Spell Dance's speed is not valued; its AC against attacks of opportunity counts once the dance runs, not in the value of starting it",
+    "the Arcane Pool shared with Arcane Weapon and Spell Recall is priced only by the general daily-use restraint",
+    "a dance choice's later value is its value now scaled by the rounds left",
+    "Flash Step is offered only at spots approaches and escapes already price; a retarget after a kill is not credited (the game picks the corpse)",
+    "Recluse's Stride's one-time bonus goes to the first attacker in the price's list"
+  ]
+}

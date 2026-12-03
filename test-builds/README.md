@@ -1,9 +1,22 @@
 # Test builds
 
+## v0.5.80 dance1: Flash Step and Spell Dance (3 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.sha256)
+ · [Implementation and replay](../docs/SPELL_DANCE_FLASH_STEP_PLAN.md) · [Checks](../docs/competence/V0580_DANCE_FLASH_CHECKS.json).
+
+UMM **0.5.80**, checked source `4992c27`, startup module `ec33488d-86c9-4150-a3df-7efb735cd0e3`, **unplayed**. It
+replaces the unplayed v0.5.50 review2 (below) and contains all of it. Added, in both modes:
+- Flash Step (Stormwalker Ranger): used to approach and to escape, its attack priced on the enemy the game picks from the
+  landing.
+- Spell Dance (Spell Dancer Magus): the dance is started for its choices; each choice is charged what it gives up of the
+  others; the dance's Dimension Door is used as a teleport.
+- AC against attacks of opportunity (the dance, Woodland Grace, Recluse's Stride) lowers their price.
+
 ## v0.5.50 review2: v0.5.50 playtest fixes, teleports, Death Knight cap, daily-use restraint, potion hand-over, summons (3 December 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.sha256)
- · [Review and replay](../docs/V0550_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V0550_PLAYTEST_CHECKS.json).
+[Review and replay](../docs/V0550_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V0550_PLAYTEST_CHECKS.json). The package
+was removed unplayed when v0.5.80 dance1 replaced it; it is in git history at `5c4e252`.
 
 UMM **0.5.50**, checked source `c2d8d60`, startup module `1be8ae25-f2cf-4c2c-8aa4-5d12eec6b248`, **unplayed**. It
 replaces the unplayed review1 (`05346f8`). Stable v0.5.50 plus, in both modes:
