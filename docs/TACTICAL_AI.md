@@ -8113,3 +8113,27 @@ Read [docs/REVIEW4_PLAYTEST.md](REVIEW4_PLAYTEST.md) and the [receipt](competenc
   and the advance meant for the next decision never came.
 - **Release:** `Info.json` 0.5.50, `release/CompanionAI_Pathfinder_v0.5.50.zip`, `main` brought to the release revision.
 
+
+## 243. v0.5.50 playtest: teleports, Death Knight cap, daily-use restraint, potion hand-over (3 December 2026, Claude)
+
+Read [docs/V0550_PLAYTEST_REVIEW.md](V0550_PLAYTEST_REVIEW.md) and the [receipt](competence/V0550_PLAYTEST_CHECKS.json). Both modes.
+
+- **Escape teleport:** a main-action teleport is charged the smaller of the best main action and the best escape walk
+  (`ValueModel.TeleportEscapeWorth`). Charging the main action again counted it twice.
+- **Coverage and [Unused]:**
+  - A recognised teleport counts as understood in coverage.
+  - [Unused] keeps 128 abilities a unit, up from 16.
+- **Teleport reader** (`AbilityProfile.Teleport.cs`):
+  - Actions run on cast are allowed when they only put a quiet buff on the caster (Shrouded Step).
+  - The harmful flag matters only where the ability can reach an enemy (Dimensional Slide).
+  - A teleport strike (Demonic Charge) is read with its enemy-only damage (`TeleportStrike`), and
+    `TacticalEngine.TeleportStrike.cs` offers it alone or adds it to an approach.
+- **Summon cap:** Isekai's dismiss-oldest summon cap and the native summon-pool limit enter the summon price
+  (`TacticalEngine.SummonCaps.cs`, `SummonCapRules`).
+- **Daily-use restraint:** offensive abilities that spend a daily resource take the easy-fight restraint
+  (`AbilityProfile.SpendsDailyResource`).
+- **Potion hand-over:**
+  - None to an ally holding the same potion that can drink it (`TacticalEngine.Handoff.cs`).
+  - A used-up item revives only at an even or better chance the ally stays up, squared (`ValueModel.SpentReviveChance`).
+  - Real time: heals other units have ordered count as on their way (`CombatMemory.NotePendingHeal`).
+- **Point dispel:** stops where the native area scan throws (`AoeDangerAnalyzer.PointQueryThrows`).

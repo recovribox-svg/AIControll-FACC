@@ -1,0 +1,64 @@
+{
+  "review": "v0.5.50 playtest review (teleports, Death Knight, Grasp Heart, potion hand-over) and re-review of PR #124-#133",
+  "date": "2026-12-03",
+  "reviewer": "Claude",
+  "inputs": {
+    "played_build": "stable v0.5.50",
+    "played_module": "0668f979-6c09-4af6-9a67-a529ca6107d8",
+    "Log.txt_sha256": "77dc9052c07c29c2ff2b1514105af3d884af2233bd328f2b6058230cb9a6e554",
+    "combatLog.txt_sha256": "5cd2f1857e1c9ed8e3a09b1a26a6bd2a9a84eae08f10145797524d93849176d8",
+    "principles_document_sha256": "29b54c48a2056e700150606092178811f56e0902fe23b380851093d85fb18016",
+    "fights": 9,
+    "mastermind_save_fights": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "overlord_save_fights": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "turn_based_fights": [
+      1,
+      2,
+      6
+    ],
+    "real_time_fights": [
+      3,
+      4,
+      5,
+      7,
+      8,
+      9
+    ],
+    "commands_issued": 845,
+    "commands_ended": 844,
+    "ai_control_exceptions": 1,
+    "ai_control_exception": "Dispel Magic (Point) valuation, NullReferenceException (line 1735)",
+    "grasp_heart_casts": 17,
+    "raw_inputs_committed": false
+  },
+  "checked_source": "05346f8",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1291 passed",
+    "script_tests": "27/21/3 passed",
+    "profileaudit": "exit 0 (one allowed known enum load failure); new V0550-REVIEW 44/44 plus a teleport inventory of 80 components; TELEPORT-APPROACH 12/12; every other line equal to the v0.5.50 release report except the three abilities now read as teleports (Dimensional Slide, Shrouded Step 8, Demonic Charge)",
+    "fusion_matrix": "byte-identical to v0.5.50 (sorted JSON)",
+    "summon_detail": "byte-identical to v0.5.50",
+    "native_harnesses": "98/14/10",
+    "sigdump": "2146 (v0.5.50: 2134); 12 Assembly-CSharp references added, 0 removed, all compiled against the supplied game assembly (summon pools, quick slots, item count, equipment ability, area UnitExit)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.50-dev-review1-05346f8-UMM-test.zip",
+    "mvid": "72405f55-3900-469e-9162-b045b79c17c6",
+    "dll_sha256": "0ada7a9eb48d5bee9b16a4ec23f596bfadf85ed28af9845716e15c406fac676f",
+    "zip_sha256": "66a1348107b7d7cc0bc1b347f094622c9afa705af47bf3a452de762b3833ad9c",
+    "umm_version": "0.5.50",
+    "gameplay": "unplayed"
+  }
+}

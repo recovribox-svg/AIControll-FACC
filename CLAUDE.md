@@ -8,7 +8,37 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (29 November 2026, Claude): review4 playtest reviewed; stable v0.5.50 released to the repository at the
+**Current handover (3 December 2026, Claude): v0.5.50 playtest reviewed, plus the author's questions on teleports, the
+Death Knight summon, Grasp Heart and potion hand-overs; fixes on development (`05346f8`). Not played.** Read
+[docs/V0550_PLAYTEST_REVIEW.md](docs/V0550_PLAYTEST_REVIEW.md), `docs/TACTICAL_AI.md` §243 and the
+[receipt](docs/competence/V0550_PLAYTEST_CHECKS.json).
+- **Log:** v0.5.50 module `0668f979`.
+  - Mastermind save: fights 1 to 5. Overlord save: fights 6 to 9.
+  - 845 commands; one AI Control exception, the point-dispel valuation (fixed).
+- **Fixes (both modes):**
+  1. Teleports:
+     - An escape teleport is no longer charged the main action twice.
+     - A recognised teleport counts as understood in coverage; [Unused] keeps 128 abilities a unit.
+     - Newly read: Shrouded Step, the Arcanist's Dimensional Slide, and Demonic Charge as a teleport strike (its
+       enemy-only damage). The `V0550-REVIEW` audit lists all 80 game teleports.
+  2. Death Knight: Isekai's dismiss-oldest cap (2) and the summon-pool limit are priced. A third with two healthy standing
+     is worth nothing.
+  3. Grasp Heart and other offensive daily-use abilities take the easy-fight restraint spell slots have.
+  4. Potion hand-over:
+     - None to an ally holding the same potion that can drink it.
+     - A used-up item revives only at an even or better chance the ally stays up (squared).
+     - Real time: heals already ordered count.
+  5. Point dispel: stops where the native scan throws.
+- **Checks** on `05346f8`:
+  - Release 0 warnings; 1,291 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, `V0550-REVIEW` 44/44. Every other line equals v0.5.50 apart from the three newly read teleports.
+    Fusion matrix and summon detail byte-identical.
+  - Harnesses 98/14/10. 12 external references added, all compiled against the supplied game assembly.
+- **Package:** `test-builds/AI-Control-FACC-v0.5.50-dev-review1-05346f8-UMM-test.zip`, MVID
+  `72405f55-3900-469e-9162-b045b79c17c6`, UMM 0.5.50.
+- **Next:** the author plays it (replay in the review page).
+
+**Earlier handover (29 November 2026, Claude): review4 playtest reviewed; stable v0.5.50 released to the repository at the
 author's request; `main` brought to development.** Read [docs/REVIEW4_PLAYTEST.md](docs/REVIEW4_PLAYTEST.md),
 `docs/TACTICAL_AI.md` §242, the [receipt](docs/competence/REVIEW4_PLAYTEST_CHECKS.json) and the
 [release notes](release/CHANGELOG_v0.5.50.md).
