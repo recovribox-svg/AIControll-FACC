@@ -8,6 +8,9 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull 
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
 Claude commits its own work straight to development (author decision, 3 December 2026). Each handover names its commit range
 so that Codex or Antigravity can review it (CONTRIBUTING.md, "Reviewing Claude's work on development").
+When review before merging is better, Claude may use a `claude/<task>` branch with a draft pull request into development
+instead, without asking (author permission, 3 December 2026). It never watches those pull requests or sets reminders: the
+author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
 **Current handover (3 December 2026, Claude): Flash Step and Spell Dance implemented at the author's request; test build

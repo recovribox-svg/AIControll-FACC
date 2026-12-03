@@ -6,13 +6,24 @@
 | --- | --- | --- |
 | `main` | Public, latest released version; no test builds | Release maintainer, currently Claude, when MonsieurAndroid authorizes a release |
 | `claude/dreamy-pasteur-b9h3rn` | Shared development and integration; may contain unfinished work and test builds | Claude; reviewed Codex and Antigravity work is integrated here |
+| `claude/<task>` | One focused Claude task, reviewed in a draft pull request before it is merged into development | Claude |
 | `codex/<task>` | One focused Codex task | Codex |
 | `antigravity/<task>` | One focused Antigravity task | Antigravity (Google Antigravity, interim reviewer and coder since 28 November 2026) |
 
 Normal flow: Codex or Antigravity task branch -> pull request into development -> review and integration -> in-game testing of the combined build -> author-authorized release to main.
 
-Claude's own work goes straight onto development, without a pull request (author decision, 3 December 2026). It is reviewed
-after it lands; see [Reviewing Claude's work on development](#reviewing-claudes-work-on-development).
+Claude's own work normally goes straight onto development, without a pull request (author decision, 3 December 2026). It
+is reviewed after it lands; see [Reviewing Claude's work on development](#reviewing-claudes-work-on-development).
+
+When Claude judges that review before merging is better, it may use a task branch and pull request instead, without asking
+first (author permission, 3 December 2026). For example: a large or risky change, a change of movement or commitment
+policy, or work another agent should check first. This works as follows:
+- Claude works on a `claude/<task>` branch from the current development commit.
+- It opens a draft pull request into development.
+- Claude or another agent reviews it.
+- Claude merges it into development after the review.
+- Claude does not watch these pull requests for comments or set reminders about them. The author communicates in chat,
+  and Claude says in chat when a pull request is open.
 
 MonsieurAndroid sets priorities, supplies gameplay feedback and logs, and decides what is released. Claude continues working on its existing development branch and coordinates integration and releases. Codex and Antigravity implement and review assigned tasks on separate branches. No permanent integration branch of theirs is needed.
 In this file and `AGENTS.md`, the rules written for Codex apply to Antigravity in the same way.
