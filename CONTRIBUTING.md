@@ -11,6 +11,9 @@
 
 Normal flow: Codex or Antigravity task branch -> pull request into development -> review and integration -> in-game testing of the combined build -> author-authorized release to main.
 
+Claude's own work goes straight onto development, without a pull request (author decision, 3 December 2026). It is reviewed
+after it lands; see [Reviewing Claude's work on development](#reviewing-claudes-work-on-development).
+
 MonsieurAndroid sets priorities, supplies gameplay feedback and logs, and decides what is released. Claude continues working on its existing development branch and coordinates integration and releases. Codex and Antigravity implement and review assigned tasks on separate branches. No permanent integration branch of theirs is needed.
 In this file and `AGENTS.md`, the rules written for Codex apply to Antigravity in the same way.
 
@@ -39,6 +42,29 @@ Assistants do not automatically share chat history. Use pull requests and reposi
 - Claude reviews and integrates Codex and Antigravity work into development. Opening a pull request does not authorize them to merge it or publish a release.
 - If development has advanced, reconcile with its latest state without discarding others' work. Recheck the affected behavior after conflict resolution.
 - Keep the task branch until its work is integrated; delete it only when no longer needed.
+
+## Reviewing Claude's work on development
+
+Claude commits its own work directly to `claude/dreamy-pasteur-b9h3rn`, so there is no pull request to review it in.
+The author may ask Codex or Antigravity to review that work.
+- **Finding the work.** The current handover at the top of `CLAUDE.md` names:
+  - the commit range (`<base>..<head>`) and the checked source commit;
+  - the design or review page;
+  - the receipt of checks;
+  - the test package and its module identity.
+- **Reviewing it.**
+  - Diff the range: `git diff <base>..<head>`, or GitHub's compare view `<base>...<head>`.
+  - Read the linked pages, and check the claims against the code and the game's own code.
+  - Re-run the receipt's checks on the checked source commit where the inputs are available.
+- **Reporting.**
+  - Work on a `codex/review-<topic>` (or `antigravity/review-<topic>`) branch from the current development commit.
+  - Add a review page under `docs/`. Give each finding with its evidence, and say what was checked and what could not be.
+  - Add fixes on the same branch if the task includes them.
+  - Open a draft pull request into development that names the reviewed range.
+  - Claude reviews and integrates it like any other pull request.
+- **Already on development.** A finding against work already on development is fixed by a follow-up commit. Never by
+  rewriting development's history or force-pushing.
+- **Release.** Unreviewed work reaches `main` only when the author authorizes a release.
 
 ## Verification and gameplay handover
 

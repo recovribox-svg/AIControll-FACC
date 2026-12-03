@@ -16,6 +16,7 @@ names Codex applies to it in the same way, with `antigravity/<task>` branches.
 - Inspect the checkout, current remote development state, and open pull requests before editing. Do not assume a preloaded checkout is current.
 - Submit a pull request targeting `claude/dreamy-pasteur-b9h3rn`; `main` is reserved for released code.
 - Claude reviews and integrates into development. Do not merge, push to development/main, or publish a release unless the author explicitly delegates that action.
+- Claude's own work lands directly on development without a pull request. To review it when asked, follow "Reviewing Claude's work on development" in CONTRIBUTING.md; the current handover in CLAUDE.md names the commit range.
 - Preserve others' work. Coordinate overlapping changes through the pull request and author; use separate worktrees/checkouts if sharing a workspace.
 - End each task with a concrete handover: behavior changed, commit/branch, checks and results, unresolved limits, and focused in-game test steps when relevant.
 

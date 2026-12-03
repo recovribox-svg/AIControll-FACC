@@ -6,10 +6,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) for shared branch ownership, Codex pull requests, handovers, verification, and releases.
 Codex works on task branches and targets pull requests at `claude/dreamy-pasteur-b9h3rn`; Claude reviews and integrates them there.
+Claude commits its own work straight to development (author decision, 3 December 2026). Each handover names its commit range
+so that Codex or Antigravity can review it (CONTRIBUTING.md, "Reviewing Claude's work on development").
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
 **Current handover (3 December 2026, Claude): Flash Step and Spell Dance implemented at the author's request; test build
-v0.5.80 on development (`4992c27`). Not played.** Read [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](docs/SPELL_DANCE_FLASH_STEP_PLAN.md)
+v0.5.80 on development, commits `5c4e252..c6e5288` (code `4992c27`). Not played.** Read [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](docs/SPELL_DANCE_FLASH_STEP_PLAN.md)
 (implementation, limits and replay), `docs/TACTICAL_AI.md` §244 and the [receipt](docs/competence/V0580_DANCE_FLASH_CHECKS.json).
 Both modes.
 - **Flash Step** (Stormwalker Ranger):
