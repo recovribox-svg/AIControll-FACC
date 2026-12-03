@@ -8137,3 +8137,6 @@ Read [docs/V0550_PLAYTEST_REVIEW.md](V0550_PLAYTEST_REVIEW.md) and the [receipt]
   - A used-up item revives only at an even or better chance the ally stays up, squared (`ValueModel.SpentReviveChance`).
   - Real time: heals other units have ordered count as on their way (`CombatMemory.NotePendingHeal`).
 - **Point dispel:** stops where the native area scan throws (`AoeDangerAnalyzer.PointQueryThrows`).
+- **Summons** (`c2d8d60`): a summoned creature's own slots, daily uses, summons and teleports take no easy-fight restraint;
+  they end with it (`TacticalEngine.ResourcesEndWithUnit`). The teleport fixes reach summons through the shared engine.
+- **Plan, not implemented:** Spell Dance and Flash Step ([SPELL_DANCE_FLASH_STEP_PLAN.md](SPELL_DANCE_FLASH_STEP_PLAN.md)).

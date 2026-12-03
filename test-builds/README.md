@@ -1,5 +1,19 @@
 # Test builds
 
+## v0.5.50 review2: v0.5.50 playtest fixes, teleports, Death Knight cap, daily-use restraint, potion hand-over, summons (3 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.sha256)
+ · [Review and replay](../docs/V0550_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V0550_PLAYTEST_CHECKS.json).
+
+UMM **0.5.50**, checked source `c2d8d60`, startup module `1be8ae25-f2cf-4c2c-8aa4-5d12eec6b248`, **unplayed**. It
+replaces the unplayed review1 (`05346f8`). Stable v0.5.50 plus, in both modes:
+- Teleports: escapes no longer pay the main action twice; Shrouded Step, Dimensional Slide and Demonic Charge are read.
+- Death Knight: Isekai's cap and the summon-pool limit are priced.
+- Grasp Heart and other offensive daily uses take the easy-fight restraint; a summon's own uses do not.
+- Potion hand-over: none to an ally holding the same potion; a used-up item revives only when the ally is likely to
+  stay up; real time counts heals already ordered.
+- Point dispel no longer throws.
+
 ## v0.5.0 review4: turn-based player orders ignored for AI-driven characters; party toggles start again (29 November 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.0-dev-review4-15d698e-UMM-test.sha256)

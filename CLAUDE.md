@@ -9,7 +9,7 @@ Codex works on task branches and targets pull requests at `claude/dreamy-pasteur
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
 **Current handover (3 December 2026, Claude): v0.5.50 playtest reviewed, plus the author's questions on teleports, the
-Death Knight summon, Grasp Heart and potion hand-overs; fixes on development (`05346f8`). Not played.** Read
+Death Knight summon, Grasp Heart and potion hand-overs; fixes on development (`05346f8`, `c2d8d60`). Not played.** Read
 [docs/V0550_PLAYTEST_REVIEW.md](docs/V0550_PLAYTEST_REVIEW.md), `docs/TACTICAL_AI.md` §243 and the
 [receipt](docs/competence/V0550_PLAYTEST_CHECKS.json).
 - **Log:** v0.5.50 module `0668f979`.
@@ -29,14 +29,20 @@ Death Knight summon, Grasp Heart and potion hand-overs; fixes on development (`0
      - A used-up item revives only at an even or better chance the ally stays up (squared).
      - Real time: heals already ordered count.
   5. Point dispel: stops where the native scan throws.
-- **Checks** on `05346f8`:
+  6. Summons (author question, `c2d8d60`): the teleport fixes reach AI-driven summons through the shared engine. A
+     summoned creature's own slots, daily uses, summons and teleports take no easy-fight restraint: they end with it
+     (`ResourcesEndWithUnit`).
+- **Checks** on `c2d8d60`:
   - Release 0 warnings; 1,291 unit + 27/21/3 script tests.
   - ProfileAudit exit 0, `V0550-REVIEW` 44/44. Every other line equals v0.5.50 apart from the three newly read teleports.
     Fusion matrix and summon detail byte-identical.
   - Harnesses 98/14/10. 12 external references added, all compiled against the supplied game assembly.
-- **Package:** `test-builds/AI-Control-FACC-v0.5.50-dev-review1-05346f8-UMM-test.zip`, MVID
-  `72405f55-3900-469e-9162-b045b79c17c6`, UMM 0.5.50.
-- **Next:** the author plays it (replay in the review page).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.zip`, MVID
+  `1be8ae25-f2cf-4c2c-8aa4-5d12eec6b248`, UMM 0.5.50. It replaces the unplayed review1.
+- **Plan (author request):** [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](docs/SPELL_DANCE_FLASH_STEP_PLAN.md). Flash Step first
+  (FS1–FS3), then Spell Dance's choices priced by a shared waiting value (SD1–SD2), then the dance itself (SD3). Not
+  implemented.
+- **Next:** the author plays review2 (replay in the review page).
 
 **Earlier handover (29 November 2026, Claude): review4 playtest reviewed; stable v0.5.50 released to the repository at the
 author's request; `main` brought to development.** Read [docs/REVIEW4_PLAYTEST.md](docs/REVIEW4_PLAYTEST.md),

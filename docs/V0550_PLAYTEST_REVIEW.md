@@ -1,10 +1,12 @@
 # v0.5.50 playtest review (3 December 2026, Claude)
 
 Review of the played v0.5.50 build and of the code merged in PR #124 to #133. It answers the author's questions on teleports,
-the Death Knight summon, Grasp Heart and potion hand-overs. Code: `05346f8` on `claude/dreamy-pasteur-b9h3rn`.
+the Death Knight summon, Grasp Heart and potion hand-overs. Code: `05346f8` and `c2d8d60` (§2.5) on
+`claude/dreamy-pasteur-b9h3rn`.
 
-Not played. Test package: `test-builds/AI-Control-FACC-v0.5.50-dev-review1-05346f8-UMM-test.zip`, MVID
-`72405f55-3900-469e-9162-b045b79c17c6`, UMM 0.5.50. Checks: [receipt](competence/V0550_PLAYTEST_CHECKS.json).
+Not played. Test package: `test-builds/AI-Control-FACC-v0.5.50-dev-review2-c2d8d60-UMM-test.zip`, MVID
+`1be8ae25-f2cf-4c2c-8aa4-5d12eec6b248`, UMM 0.5.50. It replaces the unplayed review1 (`05346f8`). Checks:
+[receipt](competence/V0550_PLAYTEST_CHECKS.json).
 
 ## 1. Log
 
@@ -64,8 +66,8 @@ the game data that teleports: 80 in all, listed in the audit report.
 | **Dimensional Slide (Arcanist exploit)** | **teleport (new)** | was refused: the game flags it harmful, though it only targets a point |
 | **Shrouded Step (Witch of the Veil, level 8+)** | **teleport (new)** | swift action; its invisibility is not counted, so its value is a lower bound |
 | **Demonic Charge (Demon path)** | **teleport strike (new)** | move action, at will; see below |
-| Spell Dance teleport (Spell Dancer Magus) | not read | it uses up the Spell Dance buffs, which the mod cannot price yet |
-| Flash Step (Stormwalker Ranger) | not read | uses a different game teleport mechanism, which the reader does not handle |
+| Spell Dance teleport (Spell Dancer Magus) | not read | it uses up the Spell Dance buffs, which the mod cannot price yet; [plan](SPELL_DANCE_FLASH_STEP_PLAN.md) |
+| Flash Step (Stormwalker Ranger) | not read | uses a different game teleport mechanism, which the reader does not handle; [plan](SPELL_DANCE_FLASH_STEP_PLAN.md) |
 
 The game data has no player spell called "Teleport" apart from the Demon one.
 
@@ -133,6 +135,17 @@ Both requests are done:
   - It clears when that order ends or after 8 s.
   - A second heal is still chosen when the first will not be enough.
 
+### 2.5 Summons (follow-up question)
+
+The teleport fixes reach every summon AI Control drives: it decides through the same engine, gate, landing check and
+escape price. The escape fix matters for summons with a teleport aimed at a point (the Derakni, a special Babau,
+Aslynn's children, the Wizard, the Shadow Monk clone). The Vrock's and Omox's teleports aim only at an enemy, so they
+close in. Details: [the plan's §1](SPELL_DANCE_FLASH_STEP_PLAN.md#1-do-the-teleport-fixes-reach-summons).
+
+One correction (`c2d8d60`): the daily-use restraint of §2.3 also held back a summon's own slots, daily uses, summons and
+teleports. They end with the summon, so there is no later fight to keep them for. A summoned creature now takes no
+easy-fight restraint (`TacticalEngine.ResourcesEndWithUnit`). Items keep their own restraint.
+
 ## 3. Other fixes from the log and the code review
 
 1. **Point dispel.** The game checks each area by its shape. An area whose shape the game never built throws, and the
@@ -167,6 +180,7 @@ Its aims are sound, and most are already met by pricing rather than fixed thresh
 - The hand-over check looks only for the same potion.
 - Teleports added by other mods at run time (DarkCodex, Isekai, Tabletop Tweaks, Tome of the Firebird, Psionics) are read
   only if they use the game's own teleport components. The exports have none of them, so they are not checked.
+- Spell Dance and Flash Step are not read yet; see the [plan](SPELL_DANCE_FLASH_STEP_PLAN.md).
 - Turn-based fight 2: Tripper ended rounds 4 to 11 without acting. The Babau, Vrock and Ravenous Greater Shadow resisted
   almost everything: Lann's full attack on the Babau was worth 3.6, and Tripper's bite about 0. Staying out of their reach
   was the model's choice, not a defect.
@@ -184,7 +198,9 @@ Its aims are sound, and most are already met by pricing rather than fixed thresh
 3. **Potions:** give a fighting ally a Cure potion in its quick slot. Nobody should hand it the same potion.
    - In real time, a downed ally gets one heal at a time, unless that heal is not enough.
    - No used-up item should revive an ally lying next to an enemy that will knock it down again.
-4. **Demon path, Arcanist Dimensional Slide or Witch of the Veil**, if you have one:
+4. **Summons with a teleport** (a Derakni or Babau from Demonic Art, with summon control on): a hurt summon may escape by
+   teleport, and in an easy fight it still uses its own spells and teleports freely.
+5. **Demon path, Arcanist Dimensional Slide or Witch of the Veil**, if you have one:
    - Demonic Charge should appear as "teleport strike: N enemies".
    - The slide and Shrouded Step should appear as teleport approaches or escapes.
 
