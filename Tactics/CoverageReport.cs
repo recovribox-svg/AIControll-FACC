@@ -150,6 +150,15 @@ namespace CompanionAI_Pathfinder.Tactics
                     else unavailable.Add(name);
                     continue;
                 }
+                // ★ v0.5.50 review: a teleport the engine reads (AbilityProfile.TeleportDelivery: Dimension Door and the like) has
+                // no effect component either; it is offered to approach and to escape. It was listed as "effect not understood"
+                // (Dimension Door, Single in the v0.5.50 log).
+                if (profile?.TeleportDelivery != null)
+                {
+                    if (ability.IsAvailable) understood.Add($"{name} (teleport: approach and escape)");
+                    else unavailable.Add(name);
+                    continue;
+                }
                 if (profile == null || !profile.HasDetectableEffect)
                 {
                     string components = string.Join(",", ability.Blueprint.ComponentsArray?

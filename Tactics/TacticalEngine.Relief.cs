@@ -363,6 +363,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var aoe in areas)
                 {
                     if (++scanned > AreaQuoteRules.MaxAreas) { note = "point dispel: area budget exceeded"; return 0f; }
+                    // ★ v0.5.50 review: the native scan throws on an area without a shape and ends there.
+                    if (AoeDangerAnalyzer.PointQueryThrows(aoe)) break;
                     if (aoe?.Blueprint == null || aoe.Blueprint.Shape == AreaEffectShape.AllArea) continue;
                     if (!AoeDangerAnalyzer.DispelCoversPoint(aoe, point)) continue;
                     var context = aoe.Context;

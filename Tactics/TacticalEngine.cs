@@ -169,6 +169,8 @@ namespace CompanionAI_Pathfinder.Tactics
         internal List<AbilityData> TeleportAbilities;
         /// <summary>★ v0.3.70 P1: the escape walks priced this decision (AddTeleportEscape replaces their walk).</summary>
         internal List<TacticalEngine.EscapeQuote> EscapeQuotes;
+        /// <summary>★ v0.5.50 review: a teleport strike's damage value on each enemy, once per ability and decision.</summary>
+        internal Dictionary<AbilityData, Dictionary<UnitEntityData, float>> StrikeValues;
         /// <summary>★ v0.3.70 features review (log size): this decision's enemies with no free side (key, short note).</summary>
         internal List<KeyValuePair<string, string>> NoFreeSideNotes;
         internal Dictionary<(UnitEntityData, bool, bool), TacticalEngine.MagusPayload> MagusPayloads;
@@ -520,6 +522,9 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 try { AddTeleportApproach(ctx, candidates, memory); }
                 catch (Exception ex) { Main.Error($"[Teleport] {unit.CharacterName}: approach unavailable: {ex.Message}"); }
+                // ★ v0.5.50 review: and a teleport strike (Demonic Charge) for its own damage, with no attack to follow.
+                try { AddTeleportStrike(ctx, candidates, memory); }
+                catch (Exception ex) { Main.Error($"[Teleport] {unit.CharacterName}: strike unavailable: {ex.Message}"); }
                 // ★ v0.3.70 P1 (author-approved movement): and against the escape walks (withdraw, area exit, reach, swarm).
                 try { AddTeleportEscape(ctx, candidates, memory); }
                 catch (Exception ex) { Main.Error($"[Teleport] {unit.CharacterName}: escape unavailable: {ex.Message}"); }
@@ -3328,8 +3333,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 catch (Exception ex)
                 {
                     // ★ v0.3.12: an ability that throws drops out of the decision; say so once without debug mode.
-                    ReportOnce($"eval|{ability?.Blueprint?.AssetGuid}", $"[Tactics] {ability?.Name} ({ability?.Blueprint?.AssetGuid}): " +
-                               $"not evaluated - {ex.GetType().Name}: {ex.Message}");
+                    // ★ v0.5.50 review: the message names where it threw (the v0.5.50 log's Dispel Magic (Point) report did
+                    // not), built only the first time.
+                    ReportOnce($"eval|{ability?.Blueprint?.AssetGuid}", () => $"[Tactics] {ability?.Name} ({ability?.Blueprint?.AssetGuid}): " +
+                               $"not evaluated - {ex.GetType().Name}: {ex.Message}{ThrownAt(ex)}");
                 }
                 finally { if (checksStarted != 0) ctx.Timings.NotePreScoreChecks(checksStarted); }
             }
@@ -3370,6 +3377,28 @@ namespace CompanionAI_Pathfinder.Tactics
             $"{ability?.Blueprint?.AssetGuid}|{ability?.SourceItem?.UniqueId}|{ally?.UniqueId}";
 
         private static void ReportOnce(string key, string message) => AbilityDiscovery.ReportOnce(key, message);
+
+        /// <summary>★ v0.5.50 review: " at Type.Method" for the innermost frame of this mod's code in the exception's stack.</summary>
+        internal static string ThrownAt(Exception ex)
+        {
+            try
+            {
+                var frames = new System.Diagnostics.StackTrace(ex, false).GetFrames();
+                if (frames == null) return "";
+                string game = null;
+                foreach (var frame in frames)
+                {
+                    var method = frame?.GetMethod();
+                    var type = method?.DeclaringType;
+                    if (type == null) continue;
+                    if (type.Namespace != null && type.Namespace.StartsWith("CompanionAI_Pathfinder", StringComparison.Ordinal))
+                        return $" at {type.Name}.{method.Name}" + (game != null ? $" (in {game})" : "");
+                    if (game == null) game = $"{type.Name}.{method.Name}";
+                }
+                return game != null ? $" at {game}" : "";
+            }
+            catch { return ""; }
+        }
         private static void ReportOnce(string key, Func<string> message) => AbilityDiscovery.ReportOnce(key, message);
 
         /// <summary>
@@ -3512,10 +3541,13 @@ namespace CompanionAI_Pathfinder.Tactics
         /// its heal threshold (no restoring worth). Shared by heal spells and the heal a removed caster buff gives
         /// (coverage7 follow-ups: Abandon Flesh).
         /// </summary>
-        private static float HealGain(TacticalContext ctx, AbilityData ability, UnitEntityData ally, float heal, out float restores)
+        private static float HealGain(TacticalContext ctx, AbilityData ability, UnitEntityData ally, float heal, out float restores,
+                                      float pending = 0f)
         {
             restores = 0f;
-            float hp = CombatMath.HpPercent(ally);
+            // ★ v0.5.50 review: HP another unit's heal is already bringing counts as there (real time).
+            float hp = pending > 0f ? Mathf.Clamp01((CombatMath.RealHpBeforeDown(ally) + pending) / Math.Max(1, ally.MaxHP))
+                                    : CombatMath.HpPercent(ally);
             float threshold = CombatMath.HealThreshold(ability, ctx.Unit, ally, ctx.Settings);
             if (hp >= threshold) return -1f;
 
@@ -3535,8 +3567,9 @@ namespace CompanionAI_Pathfinder.Tactics
             float danger = IncomingDamage(ctx, ally);
             if (danger > 0f)
             {
-                float before = Mathf.Exp(-Math.Max(1f, CombatMath.HpBeforeDown(ally)) / danger);
-                float after = Mathf.Exp(-(Math.Max(1f, CombatMath.HpBeforeDown(ally)) + heal) / danger);
+                float standing = Math.Max(1f, CombatMath.HpBeforeDown(ally) + pending);
+                float before = Mathf.Exp(-standing / danger);
+                float after = Mathf.Exp(-(standing + heal) / danger);
                 gain += (before - after) * AllyWorth(ctx, ally);
             }
             return gain;
@@ -3951,6 +3984,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (handoff && !CanReceivePotion(ctx.Unit, target))
                 {
                     unused?.Record(witness, IsSummon(target) ? UnusedReason.ItemOnSummon : UnusedReason.NoTarget);
+                    continue;
+                }
+                // ★ v0.5.50 review (author request): not to an ally that holds the same potion and can drink it.
+                if (handoff && RecipientDrinksOwn(target, ability))
+                {
+                    unused?.Record(witness, UnusedReason.RecipientHoldsOwn);
                     continue;
                 }
                 // ★ v0.3.18 (test10) + v0.5.0 audit (PERF-01): no consumables on a summon - checked before PlanBurst
@@ -5078,7 +5117,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (applies.All(a => a == EffectApplies.No)) continue;             // e.g. Inflict Wounds on the living
                     // Positive energy harms undead: only heal them when the ability's own branch says it heals them.
                     if (!applies.Contains(EffectApplies.Yes) && AbilityClassifier.IsUndeadOrConstruct(ally)) continue;
-                    float missing = ally.MaxHP - ally.HPLeft;
+                    // ★ v0.5.50 review (real time): HP another unit's heal order is already bringing (CombatMemory.HealPendingByOthers).
+                    float pending = CombatMemory.HealPendingByOthers(ctx.Unit, ally);
+                    float missing = ally.MaxHP - ally.HPLeft - pending;
                     float heal = Math.Min(CombatMath.EstimateAbilityHeal(ability, profile, ally), missing);
                     if (heal <= 0f) continue;
 
@@ -5091,7 +5132,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     // everyone after combat, which is when she got up).
                     if (ally.HPLeft <= 0 || !ally.Descriptor.State.IsConscious)
                     {
-                        float needed = Math.Max(1f, 1f - ally.HPLeft + ally.DamageNonLethal);
+                        float stillNeeded = 1f - ally.HPLeft + ally.DamageNonLethal - pending;
+                        if (stillNeeded <= 0f) continue;   // another unit's heal brings it up; a top-up is judged once it stands
+                        float needed = Math.Max(1f, stillNeeded);
                         float share = Math.Min(1f, heal / needed);
                         float upChance = share >= 1f ? 1f : 0.6f * share;
                         reviveNote = $"needs {needed:F0} HP, heals ~{heal:F0}";
@@ -5102,14 +5145,19 @@ namespace CompanionAI_Pathfinder.Tactics
                         // Camellia (15-17) beat bringing her up (1-3: dropped again at once) round after round, in a
                         // fight where she went down again as soon as she stood.
                         float staysUp = ReviveStaysUp(ctx, ally, Math.Max(1f, (share >= 1f ? heal : 2f * heal) - needed + 1f));
-                        upChance *= staysUp;
-                        reviveNote += $", stays up ~{staysUp:P0}";
+                        // ★ v0.5.50 review (author request): an item used up on a downed ally (a potion handed over, a scroll,
+                        // a wand charge) is wasted if the ally drops again at once: nothing below an even chance it stays up,
+                        // and above that its chance counts twice (ValueModel.SpentReviveChance).
+                        float upFactor = IsSpentItem(ability) ? ValueModel.SpentReviveChance(staysUp) : staysUp;
+                        upChance *= upFactor;
+                        reviveNote += upFactor < staysUp ? $", stays up ~{staysUp:P0} (item x{upFactor / Math.Max(0.01f, staysUp):0.##})"
+                                                         : $", stays up ~{staysUp:P0}";
                         // ★ v0.3.19 (test7): for the rest of the fight (ValueModel.ReviveWorth).
                         healValue += upChance * ValueModel.ReviveWorth(Level(ally), RoundsInFight(ctx, ally), IsSummon(ally));
                         continue;
                     }
 
-                    float gain = HealGain(ctx, ability, ally, heal, out float restores);
+                    float gain = HealGain(ctx, ability, ally, heal, out float restores, pending);
                     if (gain < 0f) continue;   // at or above its heal threshold
                     healValue += gain;
                     restoring += restores;
@@ -5812,10 +5860,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         // every round for six rounds (turn-based fight 6, R6-R11), all at full value.
                         int ownSummons = LivingSummons(ctx, unit);
                         float crowd = ValueModel.SummonCrowdShare(ownSummons);
-                        bool daily = ability.SourceItem == null &&
-                                     (level > 0 && ability.Spellbook != null ||
-                                      ability.Blueprint.GetComponents<Kingmaker.UnitLogic.Abilities.Components.AbilityResourceLogic>()
-                                             .Any(l => l.IsSpendResource && l.RequiredResource != null));
+                        bool daily = ability.SourceItem == null && (level > 0 && ability.Spellbook != null || profile.SpendsDailyResource);
                         float easy = daily ? 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty) : 1f;
                         value *= crowd * easy;
                         reasons.Add("summon" + (ownSummons > 0 ? $" ({ownSummons} of its own fighting: x{crowd:0.##})" : "") +
@@ -5872,13 +5917,17 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.23 (bombs task): an Alchemist's daily bombs are such a resource too (AbilityProfile.ThrowsDailyBomb), with
             // the same easy-fight restraint (ValueModel.LimitedUseDiscount): a bomb a little better than the crossbow in a
             // fight the party is winning easily stays in the bag; in a hard fight nothing is taken off.
+            // ★ v0.5.50 review: so are the uses per day of any other ability resource (SpendsDailyResource). Orvath's Grasp Heart
+            // (Isekai, 3 + Charisma a day) was the first choice in all 17 of its decisions, 7 of them at difficulty 0.10-0.26
+            // with one to three enemies left, over book spells that carried this restraint (Boneshaker, Blindness, Sleep).
+            bool dailyUse = ability.Spellbook == null && (profile.ThrowsDailyBomb || profile.SpendsDailyResource);
             if (!consumable && ability.SourceItem == null && ability.StickyTouch == null && slotSensitive > 0f &&
-                (level > 0 && ability.Spellbook != null || profile.ThrowsDailyBomb && ability.Spellbook == null))
+                (level > 0 && ability.Spellbook != null || dailyUse))
             {
                 float kept = slotSensitive * ValueModel.OffensiveSlotDiscount(ctx.Difficulty,
                     ctx.Settings.SpellPolicy == SpellResourcePolicy.Aggressive, ability.Spellbook != null, ability.SourceItem != null);
                 value -= kept;
-                if (profile.ThrowsDailyBomb && kept >= 0.05f) reasons.Add($"daily bomb -{kept:0.#}");
+                if (dailyUse && kept >= 0.05f) reasons.Add(profile.ThrowsDailyBomb ? $"daily bomb -{kept:0.#}" : $"daily use -{kept:0.#}");
             }
 
             // Removing a helpful caster buff is a loss even when it is not a restorable held state (Abandon Flesh).
@@ -6721,6 +6770,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (c.Kind != CandidateKind.Ability || c.Ability == null) return;
             CombatMemory.NotePendingCast(unit, c.Ability, c.Target ?? c.Burst?.Anchor, walk);
+            NotePendingHeal(unit, c, walk);   // ★ v0.5.50 review
         }
 
         public static bool Execute(UnitEntityData unit, Candidate c, out UnitCommand command, out string failure)
@@ -6886,6 +6936,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 UnusedWitness.Issued(unit, c.Ability);
                 CombatMemory.RecordCast(unit, c.Ability, aimed, command);
                 CombatMemory.NotePendingCast(unit, c.Ability, aimed, command);   // ★ v0.3.18 (test10): real time
+                NotePendingHeal(unit, c, command);   // ★ v0.5.50 review: real time, HP on its way to an ally
                 if (c.Burst != null) BurstWatch.Track(unit, command, c.Burst);   // ★ burst aim (A3-A5)
                 var profile = AbilityProfile.Get(c.Ability);
                 NoteEndedByAi(unit, c.Ability, profile, c.Target ?? unit);   // ★ v0.3.25: a trance ended with the focus

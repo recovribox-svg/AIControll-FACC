@@ -33,14 +33,21 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>
         /// ★ v0.3.70 P1 (author-approved movement): a teleport to an escape walk's spot, before its landing and the cast's own
-        /// risks: what reaching the spot is worth (<paramref name="gross"/>) less what the teleport gives up - the walk's own
-        /// losses, and for a main-action teleport the best main action this turn (the walk keeps it) - with the easy-fight
-        /// restraint on what it spends (<paramref name="reserve"/>).
+        /// risks: what reaching the spot is worth (<paramref name="gross"/>) less what the teleport gives up, with the
+        /// easy-fight restraint on what it spends (<paramref name="reserve"/>).
+        /// ★ v0.5.50 review (author report: Dimension Door never used to escape): a main-action teleport competes with the best
+        /// main action (<paramref name="bestMain"/>) in the decision itself, so taking that action off its worth as well
+        /// counted it twice - Orvath's escape at 31 % HP had to be worth more than twice his 140.8 Fan of Flames. The
+        /// alternative to the teleport is the main action and the best escape walk after it (<paramref name="bestEscapeWalk"/>,
+        /// its value after its own risks), both kept: the teleport is taken when its gross beats their sum, which the
+        /// one-action decision reproduces exactly when the smaller of the two is taken off (the larger competes with it).
+        /// A teleport that keeps the main action gives up only the walk's own losses.
         /// </summary>
-        internal static float TeleportEscapeWorth(float gross, float walkGivenUp, float bestMain, bool spendsMain, float reserve)
+        internal static float TeleportEscapeWorth(float gross, float walkGivenUp, float bestMain, float bestEscapeWalk, bool spendsMain,
+                                                  float reserve)
         {
             float givenUp = Math.Max(0f, walkGivenUp);
-            if (spendsMain) givenUp = Math.Max(givenUp, Math.Max(0f, bestMain));
+            if (spendsMain) givenUp = Math.Max(givenUp, Math.Min(Math.Max(0f, bestMain), Math.Max(0f, bestEscapeWalk)));
             return Math.Max(0f, gross - givenUp) * Clamp(reserve, 0f, 1f);
         }
 

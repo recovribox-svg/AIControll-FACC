@@ -247,6 +247,44 @@ namespace CompanionAI_Pathfinder.Tactics
             return false;
         }
 
+        /// <summary>
+        /// ★ v0.5.50 review (real time): a heal another unit has ordered on an ally and not yet delivered, with its expected
+        /// amount. Real time decides for every unit at once: Camellia, the Cambion Bard and Lann each handed Wenduag a
+        /// Cure Critical Wounds within the same second (v0.5.50 log), and Orvath drank his own while an ally handed him one
+        /// (three times). The heal valuation counts the HP already on its way (TacticalEngine heal loop, HealGain).
+        /// Turn-based never has one running when another unit decides.
+        /// </summary>
+        private sealed class PendingHeal
+        {
+            public UnitEntityData Caster;
+            public UnitEntityData Target;
+            public float Amount;
+            public UnitCommand Command;
+            public double Until;
+        }
+
+        private static readonly List<PendingHeal> PendingHeals = new List<PendingHeal>();
+
+        public static void NotePendingHeal(UnitEntityData caster, UnitEntityData target, float amount, UnitCommand command)
+        {
+            if (!IsRealTime || caster == null || target == null || command == null || !(amount > 0f)) return;
+            double now = GameSeconds;
+            PendingHeals.RemoveAll(p => p.Command.IsFinished || now > p.Until || p.Caster == caster);
+            PendingHeals.Add(new PendingHeal { Caster = caster, Target = target, Amount = amount, Command = command, Until = now + 8d });
+        }
+
+        /// <summary>The HP other units' running heal commands are expected to restore to <paramref name="target"/> (real time).</summary>
+        public static float HealPendingByOthers(UnitEntityData self, UnitEntityData target)
+        {
+            if (!IsRealTime || PendingHeals.Count == 0 || target == null) return 0f;
+            double now = GameSeconds;
+            float total = 0f;
+            foreach (var p in PendingHeals)
+                if (p.Caster != self && p.Target == target && !p.Command.IsFinished && now <= p.Until)
+                    total += p.Amount;
+            return total;
+        }
+
         /// <summary>★ v0.3.18 (test11): "unit|option" → where the unit stood when the real-time path check refused that
         /// option's walk, and until when it counts.</summary>
         private static readonly Dictionary<string, KeyValuePair<Vector3, double>> RefusedWalks = new Dictionary<string, KeyValuePair<Vector3, double>>();
@@ -491,6 +529,7 @@ namespace CompanionAI_Pathfinder.Tactics
             CombatMath.ClearCombatCaches();     // ★ v0.5.0 audit (HYG-01): drop routines, DamageContexts, ImmunityComponents, DeliveryWeapons
             CombatMath.ResetAfflictionSources(); // The fact-bearing on-hit readers cannot retain actors across fights.
             PendingCasts.Clear();
+            PendingHeals.Clear();
             RefusedWalks.Clear();
             AreaCrossings.Clear();
             GameInterface.CommandDispatcher.LastAreaCrossing = null;

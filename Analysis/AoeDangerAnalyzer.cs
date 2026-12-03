@@ -568,7 +568,24 @@ namespace CompanionAI_Pathfinder.Analysis
         /// <summary>The exact point predicate used by ContextActionDispelMagic.RunAction, without the movement
         /// planner's body-size or missing-view radius fallback.</summary>
         public static bool DispelCoversPoint(AreaEffectEntityData aoe, Vector3 point) =>
-            IsLive(aoe) && aoe.Blueprint?.Shape != AreaEffectShape.AllArea && aoe.View != null && aoe.View.Contains(point);
+            IsLive(aoe) && aoe.Blueprint?.Shape != AreaEffectShape.AllArea && aoe.View?.Shape != null && aoe.View.Contains(point);
+
+        /// <summary>
+        /// ★ v0.5.50 review: ContextActionDispelMagic.RunAction's point branch calls areaEffect.View.Contains(point) on every
+        /// area in the game's list that is not AllArea; AreaEffectView.Contains reads Shape, which InitShape leaves null for
+        /// a shape it does not build (a modded area's unset shape logs "invalid shape, cannot create view"). The native scan
+        /// throws there and GameAction.Run ends the action: no later area is reached. The v0.5.50 log's
+        /// "Dispel Magic (Point): not evaluated - NullReferenceException" (Babau, with Grease and a bomb's area out).
+        /// </summary>
+        public static bool PointQueryThrows(AreaEffectEntityData aoe)
+        {
+            try
+            {
+                if (aoe?.Blueprint == null || aoe.Blueprint.Shape == AreaEffectShape.AllArea) return false;
+                return aoe.View == null || aoe.View.Shape == null;
+            }
+            catch { return true; }
+        }
 
         /// <summary>coverage7 follow-ups: the unit stands in some live area now (the game's own list of units inside).</summary>
         public static bool InAnyLiveArea(UnitEntityData unit)

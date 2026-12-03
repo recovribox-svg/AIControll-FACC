@@ -13,7 +13,10 @@ namespace CompanionAI_Pathfinder.Tactics
     {
         // ★ consumables review: quick-slot items have their own room. Big kits (Orvath 108, a Knight Commander 92 abilities
         // in coverage7) filled the 32 ability entries before any item was seen, so the items track had no evidence for them.
-        internal const int MaxGroups = 16, MaxEntries = 32, MaxItemEntries = 16;
+        // ★ v0.5.50 review: 128 ability entries. Orvath's 67-ability bar hit the 32 cap in all 26 of his reports, and the
+        // abilities read after the first 32 (Create High Tier Undead: Death Knight, Dimension Door) never had a verdict.
+        // The groups are reused across fights (16 x 144 entries); the report repeats only changed verdicts.
+        internal const int MaxGroups = 16, MaxEntries = 128, MaxItemEntries = 16;
         private static readonly Group[] Groups = new Group[MaxGroups];
         private static int count;
 
@@ -208,6 +211,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 case UnusedReason.DelayedDelivery: return "delayed delivery has no safe recipient forecast";
                 case UnusedReason.TeleportLanding: return "no verified safe teleport landing";
                 case UnusedReason.TeleportWithheld: return "teleport route withheld (cost, mount, held charge or crowd)";
+                case UnusedReason.RecipientHoldsOwn: return "the ally holds the same potion and can drink it";
                 case UnusedReason.Scored: return "scored, not chosen";
                 default: return best > 0f ? "scored but never issued" : "no score recorded";
             }

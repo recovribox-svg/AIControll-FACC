@@ -48,6 +48,24 @@ namespace CompanionAI_Pathfinder.Tactics
         public static float SpentHealValue(float restoring, float other, float difficulty) =>
             Math.Max(0f, restoring) * (1f - LimitedUseDiscount(difficulty)) + Math.Max(0f, other);
 
+        /// <summary>Below this chance it stays up, a used-up item is not spent bringing a downed ally back
+        /// (<see cref="SpentReviveChance"/>).</summary>
+        public const float MinSpentReviveStaysUp = 0.5f;
+
+        /// <summary>
+        /// ★ v0.5.50 review (author request): the share of a revive's worth a used-up item (a potion handed over, a scroll,
+        /// a wand charge) earns, from the chance the ally stays up once it stands (<paramref name="staysUp"/>,
+        /// TacticalEngine.ReviveStaysUp: the attacks of opportunity for standing and the next round). A spell slot earns
+        /// that chance; an item is gone if the ally drops again at once, so it is extremely reluctant: 0 below an even
+        /// chance, and the chance counted twice above it (staysUp²).
+        /// </summary>
+        public static float SpentReviveChance(float staysUp)
+        {
+            if (float.IsNaN(staysUp) || staysUp < MinSpentReviveStaysUp) return 0f;
+            float chance = Math.Min(1f, staysUp);
+            return chance * chance;
+        }
+
         /// <summary>Price the discretionary benefit only. The signed remainder contains already priced healing,
         /// relief from present harm and costs that an easy fight does not make cheaper.</summary>
         public static float ConsumableWorth(float net, float outsideRestraint, float difficulty) =>

@@ -40,12 +40,15 @@ namespace ProfileAudit
             Door("Omox_Ability_LiquidLeap", false, true, 10f, swift);
             Door("DimensionDoorHell", true, true, 10f, standard);
             Door("DimensionDoor", true, false, 10f, standard);
+            Door("DimensionDoorCasterOnly", true, true, 0f, standard);   // ★ v0.5.50 review: Orvath's "Dimension Door, Single"
 
             var roaming = Blueprint("DLC3_Nahyndri_Golemlike_Teleport");
             Check(roaming?.GetComponent<AbilityCustomTeleportation>()?.AlongPath == true && Delivery(roaming) == null,
                 "stock AlongPath teleport is withheld");
 
-            foreach (string name in new[] { "DemonChargeMainAbility", "UmbralDragonDeathFromAboveAbility",
+            // ★ v0.5.50 review: Demonic Charge is now read as a teleport strike (V0550-REVIEW); the DLC4 copy puts a buff on
+            // its target and stays off.
+            foreach (string name in new[] { "DLC4_Shifter_Ability_DemonCharge", "UmbralDragonDeathFromAboveAbility",
                                             "DimensionDoorMassDLC_cutscene" })
                 Check(Blueprint(name) is BlueprintAbility bp && Delivery(bp) == null, name + " stays on its existing route");
 

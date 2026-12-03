@@ -140,15 +140,20 @@ namespace CompanionAI_Pathfinder.Tactics
                                       slot == ActionSlot.Move && unit.HasMoveAction()) && ctx.HasStandard;
                 var delivery = AbilityProfile.Get(ability).TeleportDelivery;
                 float reserve = TeleportReserve(ctx, ability);
+                bool strikes = AbilityProfile.Get(ability).TeleportStrike != null;
                 bool? needLos = null;
                 foreach (var approach in approaches)
                 {
                     if (aims++ >= SpotRules.PricedSpots) break;
+                    // ★ v0.5.50 review: a strike lands beside the enemy it is aimed at, never at a casting spot.
+                    if (strikes && (!approach.Offensive || !unit.IsEnemy(approach.Target))) continue;
                     float here = approach.Offensive ? fromHere : fromHereAny;
                     float alternative = nextAttackNow ? Math.Max(here, Affordable(ctx, approach) ? approach.Value : 0f) : ctx.StayValue;
                     if (approach.Kind == CandidateKind.Move && nextAttackNow)
                         alternative = Math.Max(alternative, ctx.StayValue);
                     float unpriced = ValueModel.TeleportApproachWorth(approach.TeleportPayoff, alternative, nextAttackNow, AdvanceShare) * reserve;
+                    // ★ v0.5.50 review: and what a strike (Demonic Charge) does on its way, whatever follows it.
+                    if (strikes) unpriced += TeleportStrikeValue(ctx, ability, approach.Target, out _) * reserve;
                     if (unpriced <= bestUnpriced) continue;
 
                     var enemy = approach.Target;
@@ -214,6 +219,11 @@ namespace CompanionAI_Pathfinder.Tactics
 
             best.Teleport = plan;
             string purpose = bestApproach.Kind == CandidateKind.Ability ? $"teleport to cast {bestApproach.Ability?.Name}" : "teleport approach";
+            if (abilityProfile.TeleportStrike != null)
+            {
+                TeleportStrikeValue(ctx, best.Ability, plan.Anchor, out int hits);
+                purpose += $", strikes {hits}";
+            }
             best.Label = $"{(best.Ability.SourceItem != null ? "Item:" : "")}{best.Ability.Name}->{plan.Anchor.CharacterName} " +
                          $"({purpose}, {plan.Travellers.Count - 1} passengers, landing risk {exposure:F1})";
             candidates.Add(best);
@@ -270,6 +280,10 @@ namespace CompanionAI_Pathfinder.Tactics
             try { AddFarEscapes(ctx); }
             catch (Exception ex) { Main.Verbose($"[Teleport] {unit.CharacterName}: far escape spots: {ex.Message}"); }
             var quotes = ctx.EscapeQuotes.OrderByDescending(q => q.Gross - q.WalkGivenUp).ToArray();
+            // ★ v0.5.50 review: the best escape walk the unit can still take after its main action (ValueModel.TeleportEscapeWorth).
+            float bestEscapeWalk = 0f;
+            foreach (var quote in quotes)
+                if (walks.TryGetValue(quote.Key, out float w) && w > bestEscapeWalk) bestEscapeWalk = w;
 
             Candidate best = null;
             EscapeQuote bestQuote = null;
@@ -288,7 +302,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var quote in quotes)
                 {
                     if (aims >= SpotRules.PricedSpots) break;
-                    float unpriced = ValueModel.TeleportEscapeWorth(quote.Gross, quote.WalkGivenUp, bestMain, spendsMain, reserve);
+                    float unpriced = ValueModel.TeleportEscapeWorth(quote.Gross, quote.WalkGivenUp, bestMain, bestEscapeWalk, spendsMain, reserve);
                     walks.TryGetValue(quote.Key, out float walk);
                     if (unpriced < bar || unpriced <= Math.Max(bestUnpriced, walk)) continue;
                     aims++;

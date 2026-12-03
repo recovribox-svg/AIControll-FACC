@@ -5,6 +5,8 @@ namespace CompanionAI_Pathfinder.Tactics
         NotScored, Unavailable, CombatPolicy, ActionUnavailable, ScoreNotNeeded, Blocklist,
         SummonPolicy, Unread, CoupDelivery, FusionWithheld, PureMage, ConsumablePolicy, NoTarget,
         NoApproach, ItemOnSummon, FriendlyFire, NoGain, ItemBar, SlotCopy, DelayedDelivery, TeleportLanding, TeleportWithheld,
+        /// <summary>★ v0.5.50 review: a potion hand-over to an ally that holds the same potion and can drink it itself.</summary>
+        RecipientHoldsOwn,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }
@@ -50,6 +52,6 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static bool IsSubstantiveTargetReason(UnusedReason reason) =>
             reason == UnusedReason.NoGain || reason == UnusedReason.ItemBar ||
-            reason == UnusedReason.FriendlyFire || reason == UnusedReason.NoApproach;
+            reason == UnusedReason.FriendlyFire || reason == UnusedReason.NoApproach || reason == UnusedReason.RecipientHoldsOwn;
     }
 }

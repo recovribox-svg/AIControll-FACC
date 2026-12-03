@@ -83,6 +83,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public readonly List<Kingmaker.Blueprints.BlueprintUnit> SummonedUnits = new List<Kingmaker.Blueprints.BlueprintUnit>();
         /// <summary>★ v0.3.70 F3: the spawn actions themselves (each creature's count and duration).</summary>
         internal readonly List<ContextActionSpawnMonster> SpawnActions = new List<ContextActionSpawnMonster>();
+        /// <summary>★ v0.5.50 review: summon-cap actions of a known shape (TacticalEngine.SummonCapLoss), blueprint data.</summary>
+        internal readonly List<GameAction> SummonCaps = new List<GameAction>(0);
         public bool Dispels { get; private set; }
         /// <summary>★ v0.3.24: the dispel actions themselves, for the game's own eligibility rule (TacticalEngine.DispelCanTake).</summary>
         public readonly List<ContextActionDispelMagic> DispelActions = new List<ContextActionDispelMagic>();
@@ -224,6 +226,10 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.23 (bombs task): a bomb thrown from a daily resource (AbilityIsBomb + a spending
         /// AbilityResourceLogic): its damage and control share the spells' easy-fight restraint (ValueModel.LimitedUseDiscount).</summary>
         public bool ThrowsDailyBomb { get; private set; }
+        /// <summary>★ v0.5.50 review: the ability spends a daily ability resource (AbilityResourceLogic that spends, with a
+        /// resource; the game restores them on rest) - a spell-like ability with uses per day such as Grasp Heart, a domain
+        /// power, Smite, mythic power. Burn is the kineticist's own price (TacticalEngine.BurnCost).</summary>
+        public bool SpendsDailyResource { get; private set; }
         /// <summary>One round or one attack's (or roll's) worth of effect.</summary>
         public bool IsOneShot => BuffsLastOneRound || BuffsSpentByAttack || BuffsSpentByRoll;
 
@@ -584,8 +590,8 @@ namespace CompanionAI_Pathfinder.Tactics
             IsCharge = Blueprint.GetComponent<AbilityCustomCharge>() != null;
             // ★ v0.3.23 (bombs task): the game's own bomb marker (AbilityIsBomb: AbilityDeliverProjectile reads it) on an
             // ability that spends an ability resource - an Alchemist's daily bombs, not other class resources.
-            ThrowsDailyBomb = Blueprint.GetComponent<AbilityIsBomb>() != null &&
-                              Blueprint.GetComponents<AbilityResourceLogic>().Any(l => l.IsSpendResource && l.RequiredResource != null);
+            SpendsDailyResource = Blueprint.GetComponents<AbilityResourceLogic>().Any(l => l.IsSpendResource && l.RequiredResource != null);
+            ThrowsDailyBomb = Blueprint.GetComponent<AbilityIsBomb>() != null && SpendsDailyResource;
             VitalStrike = Blueprint.GetComponent<AbilityCustomVitalStrike>();
             Cleave = Blueprint.GetComponent<AbilityCustomCleave>();
             DevastatingBlow = IsDevastatingBlow(Blueprint.GetComponent<AbilityCustomMeleeAttack>());
@@ -933,6 +939,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (action == null) continue;
                 if (Fusion != null) fusionActionOrdinal++;
                 m_ActionTypes.Add(action.GetType().Name);
+                if (SummonCaps.Count < 4 && action.GetType().FullName == TacticalEngine.IsekaiSummonCapType && !SummonCaps.Contains(action))
+                    SummonCaps.Add(action);
 
                 if (action is ContextActionSelectByValue selection)
                 {

@@ -64,11 +64,15 @@ namespace CompanionAI_Pathfinder.Tactics
             int fighting = ctx.Allies.Count(a => a != null && IsSummon(a) && a.Descriptor.State.IsConscious);
             float horizon = ValueModel.Horizon(ctx.ExpectedRounds, 4f);
             float total = 0f, bodies = 0f;
+            bool read = false;
             var parts = new List<string>(profile.SpawnActions.Count);
             foreach (var spawn in profile.SpawnActions)
             {
                 var kind = spawn.Blueprint;
                 if (kind == null) continue;
+                read = true;
+                // ★ v0.5.50 review: a full summon pool spawns nothing (ContextActionSpawnMonster.RunAction).
+                if (SpawnPoolFull(spawn)) { parts.Add($"{kind.name}: its summon pool is full"); continue; }
                 float count = SummonCount(context, spawn);
                 float rounds = horizon;
                 try
@@ -80,12 +84,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 float prior = ValueModel.SummonPrior(kind.CR, enemyLevel);
                 bool seen = s_SummonWorth.TryPerRound(kind.AssetGuid.ToString(), out float measured, out int roundsSeen);
                 float perRound = ValueModel.SummonPerRound(prior, seen ? measured : float.NaN, seen ? roundsSeen : 0);
-                total += count * perRound * rounds;
+                // ★ v0.5.50 review: a cap that dismisses the caster's oldest creatures (Death Knight) takes theirs away.
+                float lost = SummonCapLoss(ctx, profile, kind, count, rounds, out string capNote);
+                total += Math.Max(0f, count - lost) * perRound * rounds;
                 bodies += count;
                 parts.Add($"{count:0.#}x {kind.name} CR{kind.CR} {perRound:0.#}/rd" + (seen ? $" (dealt {measured:0.#}/rd over {roundsSeen} rd)" : "") +
-                          $" for {rounds:0.#} rd");
+                          $" for {rounds:0.#} rd" + (capNote != null ? $" ({capNote})" : ""));
             }
-            if (bodies <= 0f) return null;
+            if (!read) return null;
+            if (bodies <= 0f) { note = string.Join(", ", parts); return 0f; }
             float share = ValueModel.SummonBodyShare(bodies, fighting, awake.Count);
             note = string.Join(", ", parts) + (share < 0.995f ? $"; {share:P0} of them have an enemy to fight" : "");
             return total * share;
