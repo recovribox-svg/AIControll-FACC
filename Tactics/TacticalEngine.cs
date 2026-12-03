@@ -2589,6 +2589,13 @@ namespace CompanionAI_Pathfinder.Tactics
             try { return unit.Get<Kingmaker.UnitLogic.Parts.UnitPartSummonedMonster>() != null; } catch { return false; }
         }
 
+        /// <summary>
+        /// ★ v0.5.50 review: the unit's own spell slots and uses per day end with it - a summoned creature, dismissed when its
+        /// time runs out and never resting. The easy-fight restraint on limited uses (ValueModel.LimitedUseDiscount) keeps
+        /// them for later fights; a summon has none.
+        /// </summary>
+        internal static bool ResourcesEndWithUnit(UnitEntityData unit) => unit != null && IsSummon(unit);
+
         /// <summary>★ v0.3.11: goes unconscious at 0 HP instead of dying: a party member or pet, not a summon.</summary>
         private static bool IsRevivable(UnitEntityData unit)
         {
@@ -5860,7 +5867,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         // every round for six rounds (turn-based fight 6, R6-R11), all at full value.
                         int ownSummons = LivingSummons(ctx, unit);
                         float crowd = ValueModel.SummonCrowdShare(ownSummons);
-                        bool daily = ability.SourceItem == null && (level > 0 && ability.Spellbook != null || profile.SpendsDailyResource);
+                        bool daily = ability.SourceItem == null && (level > 0 && ability.Spellbook != null || profile.SpendsDailyResource) &&
+                                     !ResourcesEndWithUnit(unit);
                         float easy = daily ? 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty) : 1f;
                         value *= crowd * easy;
                         reasons.Add("summon" + (ownSummons > 0 ? $" ({ownSummons} of its own fighting: x{crowd:0.##})" : "") +
@@ -5920,9 +5928,11 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.5.50 review: so are the uses per day of any other ability resource (SpendsDailyResource). Orvath's Grasp Heart
             // (Isekai, 3 + Charisma a day) was the first choice in all 17 of its decisions, 7 of them at difficulty 0.10-0.26
             // with one to three enemies left, over book spells that carried this restraint (Boneshaker, Blindness, Sleep).
+            // ★ v0.5.50 review (author question on summons): not for a summoned creature. Its slots and uses per day go with it
+            // when it is dismissed and never come back with a rest: there is no later fight to keep them for.
             bool dailyUse = ability.Spellbook == null && (profile.ThrowsDailyBomb || profile.SpendsDailyResource);
             if (!consumable && ability.SourceItem == null && ability.StickyTouch == null && slotSensitive > 0f &&
-                (level > 0 && ability.Spellbook != null || dailyUse))
+                (level > 0 && ability.Spellbook != null || dailyUse) && !ResourcesEndWithUnit(ctx.Unit))
             {
                 float kept = slotSensitive * ValueModel.OffensiveSlotDiscount(ctx.Difficulty,
                     ctx.Settings.SpellPolicy == SpellResourcePolicy.Aggressive, ability.Spellbook != null, ability.SourceItem != null);

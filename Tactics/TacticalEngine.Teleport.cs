@@ -72,10 +72,12 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>
         /// The share of a teleport's gain left after the easy-fight restraint on what it spends: a slot, a daily use or an
-        /// item's charge (★ v0.3.70 P3: CostsNothing reads ItemEntity.IsSpendCharges). A free teleport keeps all of it.
+        /// item's charge (★ v0.3.70 P3: CostsNothing reads ItemEntity.IsSpendCharges). A free teleport keeps all of it, and so
+        /// does a summoned creature's own (★ v0.5.50 review: its uses end with it, <see cref="ResourcesEndWithUnit"/>).
         /// </summary>
         private static float TeleportReserve(TacticalContext ctx, AbilityData ability) =>
-            CostsNothing(ability) ? 1f : 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty);
+            CostsNothing(ability) || ResourcesEndWithUnit(ctx.Unit) && ability.SourceItem == null
+                ? 1f : 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty);
 
         /// <summary>★ v0.3.70 P3: a used-up item (a scroll, a wand charge) needs the item bar; others only a positive value.</summary>
         private static bool BelowItemBar(AbilityData ability, float value) => IsSpentItem(ability) && value < MinSpentItemValue;
