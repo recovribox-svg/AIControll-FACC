@@ -1,0 +1,43 @@
+namespace CompanionAI_Pathfinder.Tactics
+{
+    /// <summary>
+    /// ★ v0.5.80 review4: Pure decision rules keeping AI-driven companions and AI-driven summons from
+    /// killing or harming dominated party allies via native combat mechanics or `-AC`/unread marks.
+    /// Zero Unity/Kingmaker dependencies so unit tests exercise the exact production predicates.
+    /// </summary>
+    public static class TurnedAllyRules
+    {
+        /// <summary>
+        /// When a unit's full-attack target dies mid-sequence, native <c>UnitAttack.UpdateTarget()</c>
+        /// picks the closest enemy in 5 ft — including a dominated companion. For AI-driven units
+        /// (companions or driven summons) executing non-player orders, block retargeting onto a
+        /// turned ally so the patch substitutes a real enemy or stops the remaining swings.
+        /// </summary>
+        public static bool BlockFollowUpRetarget(bool aiDriven, bool isPlayerCommand, bool targetChanged, bool newTargetIsTurnedAlly) =>
+            aiDriven && !isPlayerCommand && targetChanged && newTargetIsTurnedAlly;
+
+        /// <summary>
+        /// Skip Attacks of Opportunity triggered against a dominated companion when the attacker is
+        /// currently driven by AI Control (party companion or AI-driven summon).
+        /// </summary>
+        public static bool SkipOpportunityAttack(bool aiDriven, bool targetIsTurnedAlly) =>
+            aiDriven && targetIsTurnedAlly;
+
+        /// <summary>
+        /// Filter enemy-targeted buffs, debuffs, and marks aimed at a dominated companion:
+        /// - Keep abilities with crowd control (<paramref name="hasControl"/>) so the turned ally is stopped.
+        /// - When buff stat/save penalties were read (<paramref name="readParts"/>), skip debuffs that
+        ///   only lower AC or carry no attack/damage/save penalty; keeping attack/damage/save debuffs
+        ///   reduces the dominated ally's threat.
+        /// - When parts cannot be read, skip unread marks and own-attack marks while keeping unread
+        ///   harmful debuffs (e.g. Demoralize).
+        /// </summary>
+        public static bool SkipEnemyBuffOnTurnedAlly(bool targetIsTurnedAlly, bool hasControl, bool isMark, bool readParts,
+                                                      float attackPenalty, float damagePenalty, float armorPenalty, float savesPenalty)
+        {
+            if (!targetIsTurnedAlly || hasControl) return false;
+            if (readParts) return !(attackPenalty > 0f || damagePenalty > 0f || savesPenalty > 0f);
+            return isMark;
+        }
+    }
+}

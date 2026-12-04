@@ -140,7 +140,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (IsCoupDeGrace(c.Ability)) return true;
                 var profile = AbilityProfile.Get(c.Ability);
-                if (profile != null && profile.IsWeaponAttack) return true;
+                if (profile != null && (profile.IsWeaponAttack || profile.IsCharge)) return true;
                 // ★ v0.3.70 features3 review: a Magus spell the game delivers through a weapon attack on its target.
                 if (c.MagusSourceStrike || DeliveredByWeapon(ctx.Unit, c.Ability, profile)) return true;
             }

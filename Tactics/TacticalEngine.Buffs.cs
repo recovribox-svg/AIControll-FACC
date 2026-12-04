@@ -913,7 +913,34 @@ namespace CompanionAI_Pathfinder.Tactics
                     abilityCtx = CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(enemy));
             }
             catch { }
-            return DebuffShareIn(ctx, abilityCtx, enemy, buffs, out partial);
+            return DebuffShareInWithPenalties(ctx, abilityCtx, enemy, buffs, out partial, out _, out _, out _, out _);
+        }
+
+        private static float DebuffShareOfWithPenalties(TacticalContext ctx, AbilityData ability, UnitEntityData enemy, List<BlueprintBuff> buffs,
+                                                        out bool partial, out float attackPenalty, out float damagePenalty,
+                                                        out float armorPenalty, out float savesPenalty)
+        {
+            attackPenalty = 0f;
+            damagePenalty = 0f;
+            armorPenalty = 0f;
+            savesPenalty = 0f;
+            bool anyParts = false, needsContext = false;
+            foreach (var buff in buffs)
+                foreach (var part in BuffPartsReader.Read(buff).Parts)
+                {
+                    anyParts = true;
+                    if (BuffAmountNeedsContext(part)) needsContext = true;
+                }
+            if (!anyParts) { partial = false; return -1f; }
+            MechanicsContext abilityCtx = null;
+            try
+            {
+                if (needsContext || !ReferenceEquals(ability.Caster?.Unit, ctx.Unit))
+                    abilityCtx = CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(enemy));
+            }
+            catch { }
+            return DebuffShareInWithPenalties(ctx, abilityCtx, enemy, buffs, out partial,
+                out attackPenalty, out damagePenalty, out armorPenalty, out savesPenalty);
         }
 
         private static bool BuffAmountNeedsContext(BuffPart part) =>
@@ -922,9 +949,18 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>★ v0.3.21: the same with a given source context (a buff's on-hit debuff: the buff's context).</summary>
         private static float DebuffShareIn(TacticalContext ctx, MechanicsContext abilityCtx, UnitEntityData enemy, List<BlueprintBuff> buffs,
-                                           out bool partial)
+                                           out bool partial) =>
+            DebuffShareInWithPenalties(ctx, abilityCtx, enemy, buffs, out partial, out _, out _, out _, out _);
+
+        private static float DebuffShareInWithPenalties(TacticalContext ctx, MechanicsContext abilityCtx, UnitEntityData enemy, List<BlueprintBuff> buffs,
+                                                        out bool partial, out float attackPenalty, out float damagePenalty,
+                                                        out float armorPenalty, out float savesPenalty)
         {
             partial = false;
+            attackPenalty = 0f;
+            damagePenalty = 0f;
+            armorPenalty = 0f;
+            savesPenalty = 0f;
             try
             {
                 var lists = buffs.Select(BuffPartsReader.Read).ToList();
@@ -960,7 +996,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         case BuffPartKind.MentalStat: saves += taken * 0.25f; any = true; break;
                     }
                 }
-                return any ? ValueModel.DebuffShare(attack, damage, armor, saves, strength, dexterity) : -1f;
+                if (!any) return -1f;
+                attackPenalty = attack + Math.Max(0f, strength) * 0.5f;
+                damagePenalty = damage + Math.Max(0f, strength) * 0.5f;
+                armorPenalty = armor + Math.Max(0f, dexterity) * 0.5f;
+                savesPenalty = saves + Math.Max(0f, dexterity) * 0.16f;
+                return ValueModel.DebuffShare(attack, damage, armor, saves, strength, dexterity);
             }
             catch
             {

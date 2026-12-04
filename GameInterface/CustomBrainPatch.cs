@@ -143,6 +143,19 @@ namespace CompanionAI_Pathfinder.GameInterface
             (ModSettings.Instance?.EnableInTurnBased ?? true) && ShouldControlUnit(unit);
 
         /// <summary>
+        /// ★ v0.5.80 review4: AI Control drives this unit in the active combat mode (turn-based or real time),
+        /// covering both party members and AI-driven summons.
+        /// </summary>
+        public static bool DrivesUnitNow(UnitEntityData unit)
+        {
+            if (!Main.Enabled || unit == null) return false;
+            bool modeEnabled = CombatController.IsInTurnBasedCombat()
+                ? (ModSettings.Instance?.EnableInTurnBased ?? true)
+                : (ModSettings.Instance?.EnableInRealTime ?? true);
+            return modeEnabled && ShouldControlUnit(unit);
+        }
+
+        /// <summary>
         /// ★ v0.3.14: the same check with the reason for a refusal (logged for party members at turn start: Seelah's
         /// turn was refused with no reason in the log, and a directly controllable unit the mod refuses waits for the
         /// player, which looks like a frozen turn).
