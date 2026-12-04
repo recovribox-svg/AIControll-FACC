@@ -6,6 +6,7 @@
   - `Log.txt`: `1,526,405` bytes, `6,628` lines, SHA-256 `82dfe1560ec5d546d013d289034bd089ffd17134c657e2c4fa3f8a9a1b0a8232`
   - `combatLog.txt`: `1,293,123` bytes, `34,622` lines via Python `.splitlines()` (`31,089` `\n`-lines due to mixed `\r`/`\n` line endings), SHA-256 `b516d35c58dc415ee073f3f7fa64a4a298b75354746e029d496e4e601356493e`
 - **Build fixed in this pass:** `v0.6.0-dev-review3` (`fb1d351`, MVID `2a587fb6-a267-4940-9f7e-c9b664599e1d`, **`unplayed`**)
+- **Claude's review:** `v0.6.0-dev-review4` (`3425ea8`, MVID `138670e9-a324-48ee-99b2-1b3715898fb2`, **`unplayed`**) replaces it; see [section 7](#7-claudes-review-and-review4-4-december-2026-claude).
 
 ---
 
@@ -110,6 +111,81 @@ All offline & static verification checks passed on the frozen commit `fb1d351` (
    `[Build] v0.6.0 module=2a587fb6-a267-4940-9f7e-c9b664599e1d`
 2. **Post-domination AoO verification (TB & RT):**
    - Run an encounter with temporary domination/mind-control effects (`Dominate`, `Confusion` / `ChangeFaction`) on party members or allied summons while allies stand adjacent, then dispel or let the effect expire.
-   - Verify `[TurnedAlly]` logs engagement cleanup / non-enemy AoO suppression when movement occurs after domination ends, and verify `combatLog.txt` shows `0` friendly-on-friendly AoOs once units return to the player faction.
+   - Verify `Log.txt` shows `[Faction] <unit>: cleared N stale non-enemy engagement(s) on faction change` when domination ends, and `[Tactics] <attacker> skipped stale non-enemy attack of opportunity against <unit> (first per fight)` if one is still tried; verify `combatLog.txt` shows `0` friendly-on-friendly AoOs once units return to the player faction. (Tag corrected by Claude in review4: there is no `[TurnedAlly]` line.)
 3. **Allocation & SR telemetry check (TB & RT):**
    - Trigger multi-target cone/AoE evaluations (`Color Spray`, `Hypnotism`, `Haste`) in a multi-enemy fight and inspect `Log.txt` slow-decision diagnostics for reduced `abHeap` growth and `SR_new` forecast counts compared to `review2` (`+47,752 KB`, `12,545 SR_new`).
+
+---
+
+## 7. Claude's review and review4 (4 December 2026, Claude)
+
+Claude reviewed PR #136 (review1, review2 and review3) against the decompiled game. The changes match the game, with
+one defect, fixed here with three smaller changes. At the author's request PR #136 is then merged into development.
+Code commit `3425ea8`, package `v0.6.0-dev-review4`. **Not played.** Both modes.
+
+### 7.1 Defect: same-level fusions taken for one ability (fixed)
+
+The game's `AbilityData.Equals`, its `==` and its hash leave out `MagicHackData`. Two Magic Deceiver fusions of the same
+level share the holder blueprint and spellbook slot, so they compare equal. Their school, descriptor, save, delivery and
+payloads still differ: `AbilityData.SpellSchool` and `SpellDescriptor` read the fusion. Spell Focus
+(`IncreaseSpellSchoolDC`) reads `evt.AbilityData.SpellSchool` in `RuleCalculateAbilityParams`, so even the DC can differ.
+
+Review3's shared contexts are keyed by ability with the game's equality:
+- the spell-resistance context (`CombatMath.SrContexts`);
+- the condition context (`AbilityProfile.ConditionContexts`).
+
+Within one frame, the second fusion of a level could reuse the first one's context, with the wrong school and descriptor
+for spell resistance and immunity. The older caches had the same key:
+- parameters (`CombatMath.ParamsCache`, v0.3.25);
+- the damage context (`DamageContexts`, v0.3.28);
+- line-up plans (`TacticalContext.LineUps`).
+
+All five are now keyed by `SameCast` (`Tactics/AbilityKeys.cs`). `SameCast` is the game's equality plus three tests:
+- `MagicHackData.IsSameHack` (the game's own fusion test);
+- the extra area, which `IsSameHack` leaves out;
+- the potion hand-over flag, which is in the game's hash but not in its equality.
+
+Ordinary abilities that compare equal still share an entry, as these caches intend. The offline audit shows no value
+change (no caster carries Spell Focus there). In play, the fix matters for a Magic Deceiver who holds two fusions of the
+same level.
+
+### 7.2 Changes
+
+1. The faction-change cleanup (`ClearStaleNonEnemyEngagements`) now sets the game's own
+   `PreventAttacksOfOpporunityNextFrame` on the unit while it disengages, and restores the previous value afterwards.
+   - Native `Disengage` calls `AttackOfOpportunity(disengaging: true)` from the engager.
+   - `AttackOfOpportunity` refuses when either side has the flag set, and the unit is one side of every pair cleared.
+   - So the game itself refuses those swings, even if the prefix patch did not load.
+   - The game clears the flag every tick (`UnitCombatEngagementController`). Restoring it at once leaves the unit's own
+     attacks of opportunity later in the frame unchanged.
+2. Replay step 2 above named a `[TurnedAlly]` line that the code never writes. The real lines are `[Faction] ... cleared
+   N stale non-enemy engagement(s) on faction change` and `[Tactics] ... skipped stale non-enemy attack of opportunity`.
+3. Packages:
+   - the unplayed `v0.5.80 review5` package is removed (author approval; in git history at `2b70148`);
+   - the unplayed `review3` package is removed, replaced by review4, which contains it (in git history at `6f5b264`).
+4. Refactor: one shared `AbilityIdentity` comparer replaces the booster's private copy (same behaviour).
+
+### 7.3 Checks on `3425ea8`
+
+- Release build: 0 warnings, 0 errors. Tests: 1,400 unit and 27/21/3 script tests pass.
+- ProfileAudit exit 0, with a new `V060-REVIEW4` check (7/7).
+  - The check reproduces the game's equality gap on two stock fusions.
+  - It proves `SameCast` keeps them apart, keeps an equal copy together, and is used by all five caches.
+  - It confirms the cleanup reads, sets and restores the flag around `Disengage`.
+- Against `fb1d351` on the same inputs, every other report line is identical (one added blank line), and the Fusion
+  matrix and summon detail are byte-identical. The packaged DLL gives the same report.
+- Native harnesses: 98/14/10.
+- SigDump: 2,165 (`fb1d351`: 2,162). Three references were added, all in the supplied game assembly the build compiles
+  against:
+  - `UnitCombatState.PreventAttacksOfOpporunityNextFrame` get and set;
+  - `MagicHackData.IsSameHack`.
+
+Receipt: [V060_REVIEW4_CHECKS.json](competence/V060_REVIEW4_CHECKS.json).
+
+### 7.4 Replay (review4)
+
+1. Install `test-builds/AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip`. Check that `Log.txt` shows
+   `[Build] v0.6.0 module=138670e9-a324-48ee-99b2-1b3715898fb2`.
+2. Repeat steps 2 and 3 of section 6 (post-domination attacks of opportunity, allocation telemetry).
+3. Magic Deceiver (arcan), both modes: hold two fusions of the same spell level from different schools. Check that each
+   fusion's line in `[FusionValue]` and its cast match its own payloads, and that neither repeats the other's value.

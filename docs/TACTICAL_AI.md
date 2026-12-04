@@ -8442,3 +8442,30 @@ over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`ga
   native harnesses `98/14/10` on first pass. Package
   `test-builds/AI-Control-FACC-v0.6.0-dev-review3-fb1d351-UMM-test.zip`, MVID `2a587fb6-a267-4940-9f7e-c9b664599e1d`.
 
+
+## 253. v0.6.0 review4: PR #136 reviewed; same-level fusions kept apart in per-cast caches, native no-attack flag in the faction cleanup (4 December 2026, Claude)
+
+Read [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md) section 7 and the
+[receipt](competence/V060_REVIEW4_CHECKS.json). Code commit `3425ea8` on `antigravity/v060-review5-playtest`. PR #136 was
+then merged into development at the author's request. **Not played.** Both modes.
+
+- **Review:** Antigravity's review1 to review3 match the game, with one defect.
+- **Defect (fixed):** the game's `AbilityData.Equals` and hash leave out `MagicHackData`, so two same-level fusions
+  compared equal.
+  - Their school and descriptor still differ, and Spell Focus reads `evt.AbilityData.SpellSchool`.
+  - Five caches keyed by ability could hand one fusion the other's context or parameters: `ParamsCache`,
+    `DamageContexts`, `SrContexts`, `ConditionContexts` and `LineUps`.
+  - They are now keyed by `SameCast` (`Tactics/AbilityKeys.cs`): the game's equality plus `MagicHackData.IsSameHack`,
+    the extra area and the potion hand-over flag.
+- **Faction cleanup:** `ClearStaleNonEnemyEngagements` sets the unit's own `PreventAttacksOfOpporunityNextFrame` while it
+  disengages, then restores it. The game then refuses those attacks itself, even without the prefix patch.
+- **Docs and packages:**
+  - The replay's log tags are corrected.
+  - The unplayed v0.5.80 review5 and v0.6.0 review3 packages are removed (in git history at `2b70148` and `6f5b264`).
+- **Checks** on `3425ea8`:
+  - Release 0 warnings; 1,400 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V060-REVIEW4` 7/7. Every other line equals `fb1d351`; Fusion matrix and summon detail
+    byte-identical.
+  - Harnesses 98/14/10. SigDump 2,165: +3 references, all in the supplied game assembly.
+- **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip`, MVID
+  `138670e9-a324-48ee-99b2-1b3715898fb2`, UMM 0.6.0.

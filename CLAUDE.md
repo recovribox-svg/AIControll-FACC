@@ -13,7 +13,34 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Claude): item reading plan for Antigravity, at the author's request.
+**Current handover (4 December 2026, Claude): PR #136 reviewed; review4 on its branch `antigravity/v060-review5-playtest`,
+code commit `3425ea8`, then merged into development at the author's request. Not played.** Read
+[docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md) section 7, `docs/TACTICAL_AI.md` §253 and the
+[receipt](docs/competence/V060_REVIEW4_CHECKS.json). Both modes.
+- **Review:** Antigravity's review1 to review3 match the game, with one defect.
+- **Defect (fixed):** the game's `AbilityData.Equals` and hash leave out the fusion (`MagicHackData`), so two Magic Deceiver
+  fusions of the same level compared equal. Five caches keyed by ability could give one fusion the other's context or
+  parameters: parameters, damage, spell-resistance and condition contexts, and line-ups. They are now keyed by
+  `SameCast` (`Tactics/AbilityKeys.cs`): the game's equality plus `MagicHackData.IsSameHack`, the extra area and the potion
+  hand-over flag.
+- **Changes:**
+  - The faction-change cleanup sets the game's own `PreventAttacksOfOpporunityNextFrame` on the unit while it
+    disengages, then restores it.
+  - The replay's log tags are corrected (`[Faction]`, `[Tactics]`).
+  - The unplayed v0.5.80 review5 and v0.6.0 review3 packages are removed (in git history at `2b70148` and `6f5b264`).
+- **Checks** on `3425ea8`:
+  - Release 0 warnings; 1,400 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V060-REVIEW4` 7/7. Every other line equals `fb1d351`; Fusion matrix and summon detail
+    byte-identical.
+  - Harnesses 98/14/10. SigDump 2,165: +3 references, all in the supplied game assembly.
+- **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip`, MVID
+  `138670e9-a324-48ee-99b2-1b3715898fb2`, UMM 0.6.0. It replaces review3 and contains it.
+- **Next:**
+  - The author plays review4 (replay in section 7.4 of the review page).
+  - Antigravity follows the item reading plan, from development.
+  - No `main`, tag or release.
+
+**Earlier handover (4 December 2026, Claude): item reading plan for Antigravity, at the author's request.
 Documentation only.** Read [docs/ITEM_READING_PLAN.md](docs/ITEM_READING_PLAN.md) and the worklist
 [docs/competence/ITEM_READING_INVENTORY.json](docs/competence/ITEM_READING_INVENTORY.json).
 - **Why:** an item whose effect is unread is worth 0 in play, or keeps a flat guess. Of 1,204 usable items, 150 are not
@@ -28,7 +55,7 @@ Documentation only.** Read [docs/ITEM_READING_PLAN.md](docs/ITEM_READING_PLAN.md
 
   Resurrection and movement items come later. 38 items stay unread on purpose.
 - **Base:** development after PR #136 is merged, or stacked on its branch.
-- **PR #136:** reviewed by Claude; it waits on the author's go for Claude's fixes and the merge.
+- **PR #136:** reviewed by Claude, fixed in review4 and merged into development (handover above).
 
 **Earlier handover (4 December 2026, Antigravity): `Playtest v0.6.0` (`review2`) verification & `v0.6.0-dev-review3` fixes
 (stale post-domination friendly engagement cleanup & non-enemy AoO gate, aim-free `CheckerKey` & shared `ConditionContext`,
