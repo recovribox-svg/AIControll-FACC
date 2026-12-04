@@ -333,7 +333,8 @@ namespace CompanionAI_Pathfinder.GameInterface
                 if (turn != null && turn.Rider == unit && (actsAfterWalk || oneMoveWalk && command is UnitMoveTo) &&
                     !(turn.HasFiveFootStep(unit) && pathLength <= turn.GetRemainingFiveFootStepRange(unit) + 0.05f))
                 {
-                    float oneMove = turn.GetRemainingMovementTime(unit, false, true) * unit.CurrentSpeedMps;
+                    float oneMove = Tactics.TacticalEngine.ApplyPendingMobilityMoveRange(
+                        unit, turn.GetRemainingMovementTime(unit, false, true) * unit.CurrentSpeedMps);
                     if (pathLength > oneMove + 0.3f)
                     {
                         command.ForcedPath = null;

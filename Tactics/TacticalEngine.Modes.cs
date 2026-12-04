@@ -910,6 +910,19 @@ namespace CompanionAI_Pathfinder.Tactics
             catch { return 0.5f; }
         }
 
+        // ★ v0.5.80 review: scale MoveRange when Mobility is toggled IsOn yet !IsStarted (pending WithUnitCommand switch)
+        // so movement budget checks match the halved speed applied as soon as Mobility starts.
+        internal static float ApplyPendingMobilityMoveRange(UnitEntityData unit, float rawMoveRange)
+        {
+            try
+            {
+                var toggle = unit == null ? null : MobilityToggle(unit);
+                bool armed = toggle != null && toggle.IsOn && !toggle.IsStarted;
+                return ToggleLockRules.EffectiveMoveRange(rawMoveRange, armed, armed ? MobilitySpeedFactor(unit) : 1f);
+            }
+            catch { return rawMoveRange; }
+        }
+
         /// <summary>The unit leaves reach with Mobility on (any source): its check can cancel each attack of opportunity.</summary>
         private static bool UsesMobility(UnitEntityData unit)
         {
@@ -983,7 +996,9 @@ namespace CompanionAI_Pathfinder.Tactics
             // option refused earlier this turn was "protected" with Mobility, then dropped - half speed for nothing.
             // ★ v0.5.0 audit (LOGIC-02): also mirror Decide's PolicyBlocks / PointlessAgainstHelpless / SparesTurnedAlly
             // filters so Mobility is never switched on (halving speed) for a candidate Decide will discard.
+            // ★ v0.5.80 review: never switch on Mobility (halving speed) just to walk into danger for a healing potion handoff.
             Func<Candidate, bool> takeable = c => c.Value > 0f && c.Slot != ActionSlot.Free && c.Slot != ActionSlot.Swift &&
+                                                  !IsHealingPotionHandoff(c.Ability, c.Ability != null ? AbilityProfile.Get(c.Ability) : null) &&
                                                   Affordable(ctx, c) && !memory.Failed.Contains(c.Key) && !SilentlyFailing(ctx, c) &&
                                                   !(c.Target != null && ctx.Unreachable.Contains(c.Target.UniqueId)) &&
                                                   !PolicyBlocks(ctx, c) && !PointlessAgainstHelpless(ctx, c, false) &&

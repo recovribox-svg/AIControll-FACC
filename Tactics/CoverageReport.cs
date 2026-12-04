@@ -155,7 +155,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 // (Dimension Door, Single in the v0.5.50 log).
                 if (profile?.TeleportDelivery != null)
                 {
-                    if (ability.IsAvailable) understood.Add($"{name} (teleport: approach and escape)");
+                    // ★ v0.5.80 review: non-point unit-targeted teleports (Greater Teleport, Liquid Leap) cannot escape to empty ground.
+                    if (ability.IsAvailable)
+                        understood.Add(ability.CanTargetPoint
+                            ? $"{name} (teleport: approach and escape)"
+                            : $"{name} (teleport: approach)");
                     else unavailable.Add(name);
                     continue;
                 }

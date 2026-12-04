@@ -54,5 +54,43 @@ namespace CompanionAI.Tests
                 Assert.True(ValueModel.SpentReviveChance(p) <= p + 1e-6f);
             Assert.Equal(0f, ValueModel.SpentReviveChance(float.NaN));
         }
+
+        [Theory]
+        [InlineData(-1, true)]
+        [InlineData(0, true)]
+        [InlineData(1, true)]
+        [InlineData(2, false)]
+        [InlineData(5, false)]
+        public void CompanionKeepsItsLastQuickSlotHealingPotionForSelf(int healPotionCount, bool keptForSelf)
+        {
+            Assert.Equal(keptForSelf, PotionHandoffRules.KeepLastHealPotionForSelf(healPotionCount));
+        }
+
+        [Theory]
+        // Non-healing handoffs stay unrestricted by healing approach guard
+        [InlineData(false, true, false, 2, true, true, 0.9f, 1.0f, true)]
+        // Harmful area always refused for healing handoffs
+        [InlineData(true, false, true, 0, false, true, 0.0f, 1.0f, false)]
+        // Exceeding RiskTolerance always refused
+        [InlineData(true, false, true, 0, false, false, 0.65f, 0.6f, false)]
+        // NaN drop chance or tolerance fails closed
+        [InlineData(true, false, true, 0, false, false, float.NaN, 1.0f, false)]
+        // Backline/ranged/support/badly-hurt: safe unexposed walk allowed; AoO or exposed spot refused even for downed ally
+        [InlineData(true, true, false, 0, false, false, 0.05f, 1.0f, true)]
+        [InlineData(true, true, true, 1, false, false, 0.05f, 1.0f, false)]
+        [InlineData(true, true, true, 0, true, false, 0.05f, 1.0f, false)]
+        // Healthy frontline: standing ally refuses AoO and heavy exposure (> 0.5 * RiskTolerance), allows low exposure/unthreatened
+        [InlineData(true, false, false, 1, false, false, 0.05f, 1.0f, false)]
+        [InlineData(true, false, false, 0, true, false, 0.55f, 1.0f, false)]
+        [InlineData(true, false, false, 0, true, false, 0.45f, 1.0f, true)]
+        // Healthy frontline: downed ally rescue allows AoO/exposure within RiskTolerance
+        [InlineData(true, false, true, 1, true, false, 0.55f, 0.6f, true)]
+        public void HealingHandoffApproachRespectsRoleExposureAndDownedRescue(
+            bool healing, bool backlineOrSquishy, bool targetDowned, int provokeAttacks,
+            bool exposed, bool inArea, float dropChance, float riskTolerance, bool expected)
+        {
+            Assert.Equal(expected, PotionHandoffRules.AllowApproach(
+                healing, backlineOrSquishy, targetDowned, provokeAttacks, exposed, inArea, dropChance, riskTolerance));
+        }
     }
 }

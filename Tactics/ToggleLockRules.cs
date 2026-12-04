@@ -28,5 +28,20 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!CanSwitchOn(candidateWeight)) return false;
             return activeWeightSum + (long)candidateWeight <= (long)groupSize;
         }
+
+        /// <summary>
+        /// ★ v0.5.80 review: effective movement range when Mobility is toggled on (<c>toggle.IsOn</c>) yet not yet
+        /// activated on the descriptor (<c>!toggle.IsStarted</c>), e.g. via a pending WithUnitCommand switch: the game
+        /// applies <paramref name="mobilitySpeedFactor"/> as soon as the toggle starts, so budget checks must use the
+        /// same factor beforehand.
+        /// </summary>
+        public static float EffectiveMoveRange(float rawMoveRange, bool mobilityArmedNotStarted, float mobilitySpeedFactor)
+        {
+            if (!(rawMoveRange > 0f) || float.IsNaN(rawMoveRange) || float.IsInfinity(rawMoveRange)) return 0f;
+            if (!mobilityArmedNotStarted) return rawMoveRange;
+            if (float.IsNaN(mobilitySpeedFactor) || float.IsInfinity(mobilitySpeedFactor)) return rawMoveRange;
+            float scale = mobilitySpeedFactor > 0f && mobilitySpeedFactor < 1f ? mobilitySpeedFactor : 1f;
+            return rawMoveRange * scale;
+        }
     }
 }

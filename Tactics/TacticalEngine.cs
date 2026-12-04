@@ -41,7 +41,7 @@ namespace CompanionAI_Pathfinder.Tactics
         internal bool ShifterFury;
         internal TacticalEngine.GriffonPlan Griffon;
         internal TacticalEngine.TeleportPlan Teleport;
-        internal float TeleportReach, TeleportPayoff;
+        internal float TeleportReach, TeleportPayoff, TeleportFullPayoff;
         /// <summary>★ v0.3.70 P1: what a teleport's landing must keep for this option (a cone's or a line's recipients).</summary>
         internal Func<Vector3, bool> TeleportKeeps;
         /// <summary>★ v0.3.70 F2: the weapon set a <see cref="CandidateKind.WeaponSet"/> option switches to.</summary>
@@ -1045,7 +1045,8 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 ctx.CanFiveFoot = ctx.Turn.HasFiveFootStep(unit);
                 ctx.FiveFootRange = ctx.CanFiveFoot ? Math.Max(0f, ctx.Turn.GetRemainingFiveFootStepRange(unit)) : 0f;
-                ctx.MoveRange = ctx.HasMove ? ctx.Turn.GetRemainingMovementTime(unit, false, true) * unit.CurrentSpeedMps : 0f;
+                ctx.MoveRange = ApplyPendingMobilityMoveRange(unit,
+                    ctx.HasMove ? ctx.Turn.GetRemainingMovementTime(unit, false, true) * unit.CurrentSpeedMps : 0f);
                 // ★ v0.3.8: the same test the dispatcher (and native AiAction.ScorePath) applies. A 5-foot step forbids
                 // any other movement this turn, yet "Advance" was still offered and then rejected (Seelah, twice).
                 ctx.NoMovementLeft = ctx.Turn.GetRemainingMovementRange(unit, true, false) <= 0f;
@@ -1068,11 +1069,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 // target by itself), so moving is limited only by being able to move; the horizon is one round of it.
                 // The game's move cooldown after a standard action would otherwise forbid Move+Attack for 3 seconds.
                 ctx.HasMove = unit.Descriptor.State.CanMove;
-                ctx.MoveRange = ctx.HasMove ? unit.CurrentSpeedMps * 6f : 0f;
+                ctx.MoveRange = ApplyPendingMobilityMoveRange(unit, ctx.HasMove ? unit.CurrentSpeedMps * 6f : 0f);
             }
             else
             {
-                ctx.MoveRange = ctx.HasMove ? unit.CurrentSpeedMps * 3f : 0f;
+                ctx.MoveRange = ApplyPendingMobilityMoveRange(unit, ctx.HasMove ? unit.CurrentSpeedMps * 3f : 0f);
             }
 
             try { ctx.Engagers.AddRange(unit.CombatState.EngagedBy.Where(e => e != null && e.Descriptor.State.IsConscious)); } catch { }
@@ -2194,6 +2195,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     risk.Cost += cost;
                     c.Risk = risk;
                     c.Label += $" [its path: AoO {real.Count}]";
+                    // ★ v0.5.80 review: if the real path introduces AoOs/exposure, drop the healing potion handoff.
+                    if (c.Kind == CandidateKind.Ability && c.NeedsMove && c.Target != null &&
+                        IsHealingPotionHandoff(c.Ability, AbilityProfile.Get(c.Ability)) &&
+                        !AllowPotionHandoffApproach(ctx, c.Target, c.Risk, c.RiskAt.Value))
+                    {
+                        c.Value = 0f;
+                        c.Label += " [handoff too risky]";
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -2373,13 +2382,16 @@ namespace CompanionAI_Pathfinder.Tactics
             /// <summary>★ S2 (turn-based): the straight spot is taken and no free cell in reach of the target was found: why (log).
             /// The straight approach stays offered - the game's own path search may still end on a free cell in reach.</summary>
             public string Crowded;
+            /// <summary>★ v0.5.80 review: the straight approach ended in enemy threat/exposure; <see cref="Point"/> is an unexposed side.</summary>
+            public bool ExposureDetour;
             /// <summary>The unit walks to <see cref="Point"/> first and acts from there (a spot around an area or fewer attacks).</summary>
-            public bool Detours => Around != null || AroundSwarm != null || AttacksBefore > 0 || Beside != null;
+            public bool Detours => Around != null || AroundSwarm != null || AttacksBefore > 0 || Beside != null || ExposureDetour;
             /// <summary>For the decision log.</summary>
             public string Detour => Around != null ? $"around {Around}" :
                                     AroundSwarm != null ? $"clear of {AroundSwarm}'s swarm" :
                                     AttacksBefore > 0 ? $"from a spot that provokes {Risk?.Attacks ?? 0}, not {AttacksBefore}" :
-                                    Beside != null ? $"to a free side: {Beside}" : null;
+                                    Beside != null ? $"to a free side: {Beside}" :
+                                    ExposureDetour ? "to a safer side" : null;
         }
 
         /// <summary>★ v0.3.20 (test8): what the straight approach's attacks of opportunity must cost before other spots are
@@ -2396,16 +2408,16 @@ namespace CompanionAI_Pathfinder.Tactics
         /// reach, where the enemy walks into the unit's reach as it comes out.
         /// </summary>
         private static Approach PlanApproach(TacticalContext ctx, UnitEntityData target, float range, bool alwaysExposure = false,
-                                             bool orNearby = false)
+                                             bool orNearby = false, bool avoidExposure = false)
         {
             var unit = ctx.Unit;
             // Asked per ability and target: the same approach is computed once per decision.
-            string key = $"{target.UniqueId}|{range:F1}|{alwaysExposure}|{orNearby}";
+            string key = $"{target.UniqueId}|{range:F1}|{alwaysExposure}|{orNearby}|{avoidExposure}";
             if (ctx.Approaches.TryGetValue(key, out var cached)) { s_ApproachHits++; return cached; }
             // ★ coverage7 follow-ups (Codex's performance proposal, step 1): time the misses and their spot search, for the
             // slow-decision row (ApproachNote). Measurement only.
             long missStart = System.Diagnostics.Stopwatch.GetTimestamp();
-            try { return PlanApproachMiss(ctx, unit, target, range, alwaysExposure, orNearby, key); }
+            try { return PlanApproachMiss(ctx, unit, target, range, alwaysExposure, orNearby, avoidExposure, key); }
             finally
             {
                 s_ApproachMisses++;
@@ -2414,7 +2426,7 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         private static Approach PlanApproachMiss(TacticalContext ctx, UnitEntityData unit, UnitEntityData target, float range,
-                                                 bool alwaysExposure, bool orNearby, string key)
+                                                 bool alwaysExposure, bool orNearby, bool avoidExposure, string key)
         {
             var direct = ApproachPoint(unit, target, range);
             var plan = new Approach { Point = direct, Risk = MoveRisk(ctx, direct, alwaysExposure) };
@@ -2427,6 +2439,8 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.28 test 15 (author-approved): and when it ends where a swarm's round strikes the unit - a spot on another
             // side of the target may be clear of the swarm's space (the target is then still in reach).
             string directSwarm = ctx.NoMovementLeft ? null : StruckBySwarm(ctx, direct);
+            // ★ v0.5.80 review: healing-potion handoffs search for an unexposed side when the straight approach is threatened.
+            bool exposedDirect = avoidExposure && ((plan.Risk?.Exposed ?? false) || ctx.Enemies.Any(e => Threatens(e, unit, direct)));
             // ★ v0.3.29 test 4 (author-approved, body blocking): real time, and when another body takes the spot the straight
             // approach ends on - a companion standing there, one walking there, an enemy beside the target - a free side of
             // the target instead. The game's real-time walk would push against that body (TacticalEngine.Spots.cs).
@@ -2440,11 +2454,11 @@ namespace CompanionAI_Pathfinder.Tactics
             var takenBy = claims ? TakenAt(ctx, direct, target) : null;
             string takenNote = takenBy.HasValue ? TakerNote(takenBy.Value)
                              : claims && !realTime && !CellFreeAt(direct) ? "an ally holds the cell it would stand on" : null;
-            if ((plan.Risk?.Area == null && !provokes && directSwarm == null && takenNote == null) || ctx.NoMovementLeft) return plan;
+            if ((plan.Risk?.Area == null && !provokes && directSwarm == null && takenNote == null && !exposedDirect) || ctx.NoMovementLeft) return plan;
             string directArea = plan.Risk?.Area;
             int directAttacks = plan.Risk?.Attacks ?? 0;
             // Only the spot is in question: the nearest free sides are priced, a few at most (SpotRules.PricedSpots).
-            bool onlyTaken = takenNote != null && directArea == null && directSwarm == null && !provokes;
+            bool onlyTaken = takenNote != null && directArea == null && directSwarm == null && !provokes && !exposedDirect;
             // Real time reads other bodies' claims on every spot; turn-based only while it looks for a free side.
             bool spotClaims = realTime ? claims : takenNote != null;
             if (takenNote != null) s_FreeSideSearches++;
@@ -2460,6 +2474,7 @@ namespace CompanionAI_Pathfinder.Tactics
                              0.05f * Vector3.Distance(unit.Position, direct);
                 // ★ v0.3.29 test 4: a taken spot cannot be stood on: any free side beats it, at its own price.
                 if (takenNote != null) best = float.MaxValue;
+                bool bestUnexposed = !exposedDirect;
                 int priced = 0;
                 float body = unit.Corpulence;
                 int far = 0, taken = 0, inArea = 0, inSwarm = 0, unwalkable = 0, noCloser = 0, dearer = 0, noCell = 0;
@@ -2499,16 +2514,20 @@ namespace CompanionAI_Pathfinder.Tactics
                         var risk = MoveRisk(ctx, point, alwaysExposure);
                         if (risk?.Area != null) { inArea++; continue; }
                         if (directSwarm != null && StruckBySwarm(ctx, point) != null) { inSwarm++; continue; }
-                        // Cheapest by risk; a shorter walk breaks ties.
+                        bool spotExposed = avoidExposure && ((risk?.Exposed ?? false) || ctx.Enemies.Any(e => Threatens(e, unit, point)));
+                        if (avoidExposure && bestUnexposed && spotExposed) { dearer++; continue; }
+                        // Cheapest by risk; a shorter walk breaks ties (an unexposed spot beats an exposed direct path).
                         float cost = (risk?.Cost ?? 0f) + 0.05f * walk;
-                        if (cost >= best) { dearer++; continue; }
+                        if (!(avoidExposure && !bestUnexposed && !spotExposed) && cost >= best) { dearer++; continue; }
                         best = cost;
+                        if (avoidExposure && !spotExposed) bestUnexposed = true;
                         plan = new Approach
                         {
                             Point = point, Risk = risk, Around = directArea, AroundSwarm = directSwarm,
                             // ★ v0.3.29 test 4: the attacks it saves only when they were why the search ran (they were then).
                             AttacksBefore = directArea == null && directSwarm == null && provokes ? directAttacks : 0,
                             Beside = takenNote,
+                            ExposureDetour = exposedDirect && !spotExposed && directArea == null && directSwarm == null && !provokes && takenNote == null,
                             Arrival = cellSpots ? SpotRules.CellArrival : ring < range ? Mathf.Clamp(range - ring, 0.1f, 0.3f) : 0.3f
                         };
                     }
@@ -3150,6 +3169,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 else if (ctx.HasMove && dist - reach <= ctx.MoveRange * 0.95f)
                 {
+                    // ★ v0.5.80 review: estimate full-attack payoff for Swift/Free teleports before single attack resets s_LastDeathHarm.
+                    float fullPayoff = 0f;
+                    if (ctx.CanFullAttack && !PureMagePolicy.IsActive(ctx.Settings))
+                    {
+                        var moveFull = CombatMath.EstimateWeaponAttack(unit, enemy, full: true);
+                        if (moveFull != null && moveFull.Attacks > 1)
+                            fullPayoff = DamageValue(enemy, moveFull) * weight * WakeFactor(enemy, moveFull.ExpectedDamage);
+                    }
                     s_LastDeathHarm = 0f;
                     float attackWorth = DamageValue(enemy, single) * weight;
                     float moveDeathHarm = s_LastDeathHarm;
@@ -3226,6 +3253,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         PreRiskValue = preRisk,
                         TeleportReach = reach,
                         TeleportPayoff = attackWorth * wake,
+                        TeleportFullPayoff = fullPayoff,
                         Label = label,
                         Key = $"matk:{enemy.UniqueId}",
                         MoveFirst = approach.Detours,
@@ -3931,6 +3959,13 @@ namespace CompanionAI_Pathfinder.Tactics
             var slot = SlotOf(ability);
             var targets = new List<UnitEntityData>();
             bool handoff = ability.PotionForOther;
+            // ★ v0.5.80 review: keep at least one quick-slot healing potion for the companion's own self-emergency.
+            if (IsHealingPotionHandoff(ability, profile) &&
+                PotionHandoffRules.KeepLastHealPotionForSelf(CountQuickSlotHealingPotions(ctx.Unit)))
+            {
+                unused?.Record(witness, UnusedReason.LastHealPotionReserved);
+                return none;
+            }
             bool selfOnly = ability.TargetAnchor == Kingmaker.UnitLogic.Abilities.Blueprints.AbilityTargetAnchor.Owner ||
                             ability.Range == AbilityRange.Personal;
 
@@ -3953,7 +3988,9 @@ namespace CompanionAI_Pathfinder.Tactics
             // Intent decides which side an ability may be aimed at: never a harmful spell on a friend just because the
             // blueprint allows targeting friends, never a purely helpful one on an enemy.
             // ★ v0.3.12: "harmful" includes what it applies (Entangle's Entangled buff), not only the blueprint's flag.
-            bool helpfulOnly = profile.HelpfulToAllies && !profile.HarmfulEffects && !profile.DealsDamage;
+            // ★ v0.5.80 review: dispels flagged EffectOnAlly=Helpful (Dispel Magic, Greater (Area), Divine Dismissal) can
+            // still strip enemy buffs when they allow enemy/point targeting.
+            bool helpfulOnly = profile.HelpfulToAllies && !profile.HarmfulEffects && !profile.DealsDamage && !profile.Dispels;
             bool harmfulOnly = (profile.HarmfulEffects || profile.DealsDamage || profile.IsWeaponAttack || profile.Maneuvers.Count > 0) && !profile.HelpfulToAllies && profile.Heals.Count == 0;
 
             if (selfOnly)
@@ -4146,12 +4183,20 @@ namespace CompanionAI_Pathfinder.Tactics
                             preScored = true;
                         }
                         needsMove = true;
+                        bool healHandoff = IsHealingPotionHandoff(ability, profile);
                         // ★ v0.3.13: walking up to cast can provoke too.
                         // ★ v0.3.17: around a harmful area when the straight approach walks into it (PlanApproach).
-                        approach = PlanApproach(ctx, target, range, alwaysExposure: true);
+                        // ★ v0.5.80 review: healing-potion handoffs search for an unexposed side and are refused when unsafe.
+                        approach = PlanApproach(ctx, target, range, alwaysExposure: true, avoidExposure: healHandoff);
                         // ★ v0.3.23 (build3 logs): real time, the walk's time and the enemies who step into it (RealTimeWalk).
                         walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
                         risk = MergeRisk(approach.Risk?.Copy(), intercept);
+                        if (healHandoff && !AllowPotionHandoffApproach(ctx, target, risk, approach.Point))
+                        {
+                            unused?.Record(witness, UnusedReason.HandoffTooRisky);
+                            controlAims?.Record(target, 0f, "potion handoff approach too risky", geometryRecipients, true);
+                            continue;
+                        }
                         if (guardedTouch && !SafeTouchApproach(ctx, approach, risk)) continue;
                     }
                 }
@@ -6330,6 +6375,14 @@ namespace CompanionAI_Pathfinder.Tactics
             // Test[2]: the old 0.6 floor repeatedly pulled low-HP Lann back after withdrawing for an attack worth 0.5.
             // An advance must clear the ordinary action bar on its actual future payoff, like every other move.
             float weaponWorth = DamageValue(enemy, est);
+            // ★ v0.5.80 review: expose Full Attack payoff so Swift/Free teleports (Liquid Leap, Shrouded Step) credit full attacks.
+            float fullWeaponWorth = 0f;
+            if (ctx.CanFullAttack && !est.IsRanged && !PureMagePolicy.IsActive(ctx.Settings))
+            {
+                var fullEst = CombatMath.EstimateWeaponAttack(unit, enemy, true);
+                if (fullEst != null && fullEst.Attacks > 1)
+                    fullWeaponWorth = DamageValue(enemy, fullEst);
+            }
             float targetValue = Math.Max(weaponWorth, refusedValue);
             float value = targetValue * AdvanceShare;
             string label = $"Advance->{enemy.CharacterName}" + (beyondOneMove ? " (beyond one move)" : "");
@@ -6401,7 +6454,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 Label = label, Key = $"move:adv:{enemy.UniqueId}",
                 CheckPath = risk?.Area == null,
                 Risk = risk, RiskAt = approach.Point,  // its real walk is counted too
-                TeleportReach = est.Reach, TeleportPayoff = weaponWorth
+                TeleportReach = est.Reach, TeleportPayoff = weaponWorth, TeleportFullPayoff = fullWeaponWorth
             });
             AddThroughAreaAdvance(ctx, list, enemy, approach, around, radius, needLos, value, label, risk);
             return false;

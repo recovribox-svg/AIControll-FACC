@@ -654,8 +654,14 @@ namespace CompanionAI_Pathfinder.Analysis
                           : amount is Kingmaker.UnitLogic.Mechanics.ContextValue cv && cv.ValueType == Kingmaker.UnitLogic.Mechanics.ContextValueType.Simple
                               ? Math.Sign(cv.Value) : (int?)null;
                 // AddContextStatBonus multiplies the value (a Multiplier of -1 turns a bonus into a penalty).
-                if (sign.HasValue && type.GetField("Multiplier", BindingFlags.Public | BindingFlags.Instance)?.GetValue(component) is int multiplier)
-                    sign = sign.Value * Math.Sign(multiplier);
+                // ★ v0.5.80 review: non-Simple ContextValues (such as CorruptMagicBuff's Shared bonus) also turn into
+                // penalties when Multiplier is negative.
+                int? multiplier = type.GetField("Multiplier", BindingFlags.Public | BindingFlags.Instance)?.GetValue(component) is int mult
+                    ? mult : (int?)null;
+                if (sign.HasValue && multiplier.HasValue)
+                    sign = sign.Value * Math.Sign(multiplier.Value);
+                else if (!sign.HasValue && multiplier.HasValue && multiplier.Value < 0)
+                    sign = -1;
                 if (sign.HasValue && sign.Value < 0)
                 {
                     result.DetectedComponents.Add($"Stat({statName})=Penalty");

@@ -21,6 +21,7 @@ using System.Linq;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
@@ -292,8 +293,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var applies = profile.AppliesTo(dispel, ability, u);
                     if (applies == EffectApplies.No) continue;
-                    float worth = DispelValue(ctx, dispel, source, u, horizon, true, true, out _, out float actionLoss);
-                    float actionGain = applies == EffectApplies.Unknown ? 0f : worth + actionLoss;
+                    float worth = DispelValue(ctx, dispel, source, u, horizon, true, true, out _, out float actionLoss, out float expectedRemoved);
+                    float sharedDebuff = applies == EffectApplies.Unknown ? 0f
+                        : DispelSharedDebuffWorth(ctx, ability, profile, dispel, u, expectedRemoved, horizon);
+                    float actionGain = applies == EffectApplies.Unknown ? 0f : worth + actionLoss + sharedDebuff;
                     if (actionGain > 0f)
                         bestGain = Math.Max(bestGain, actionGain * DispelEffectChance(ctx, ability, profile, dispel, u, true, ref damageRead));
                     if (actionLoss > 0f)
@@ -313,6 +316,55 @@ namespace CompanionAI_Pathfinder.Tactics
             value = gain - loss;
             note = loss > 0f ? $"dispel +{gain:0.#} ({helped}) -{loss:0.#} ({hurt} lose own buffs)" : $"dispel +{gain:0.#} ({helped})";
             return true;
+        }
+
+        // ★ v0.5.80 review: cumulative shared-value penalty applied on dispel success (Lich Corrupt Magic: -1 per removed effect).
+        private static float DispelSharedDebuffWorth(TacticalContext ctx, AbilityData ability, AbilityProfile profile,
+                                                     ContextActionDispelMagic dispel, UnitEntityData enemy,
+                                                     float expectedRemoved, float horizon)
+        {
+            try
+            {
+                if (ctx?.Unit == null || enemy == null || !ctx.Unit.IsEnemy(enemy) || !(expectedRemoved > 0f)) return 0f;
+                if (profile?.TargetBuffs == null || profile.TargetBuffs.Count == 0) return 0f;
+                if (!TryReadDispelSharedIncrement(dispel, out var sharedKey, out int perRemoval)) return 0f;
+                float attack = 0f, damage = 0f, armor = 0f, saves = 0f, strength = 0f, dexterity = 0f;
+                bool any = false;
+                float step = expectedRemoved * perRemoval;
+                foreach (var buff in profile.TargetBuffs)
+                {
+                    if (buff == null || enemy.Buffs.HasFact(buff) || CombatMath.BuffImmune(enemy, buff, ability)) continue;
+                    if (profile.BuffAppliesTo(buff, ability, enemy) == EffectApplies.No) continue;
+                    var parts = BuffPartsReader.Read(buff).Parts;
+                    foreach (var p in parts)
+                    {
+                        if (p.CasterFact != null && !(ctx.Unit.Descriptor?.HasFact(p.CasterFact) ?? false)) continue;
+                        if (p.Value == null || p.Value.ValueType != ContextValueType.Shared ||
+                            p.Value.ValueShared != sharedKey || p.Multiplier >= 0) continue;
+                        float magnitude = step * (-p.Multiplier) * (p.Conditional ? 0.5f : 1f);
+                        switch (p.Kind)
+                        {
+                            case BuffPartKind.Attack: attack += magnitude; any = true; break;
+                            case BuffPartKind.Damage: damage += magnitude; any = true; break;
+                            case BuffPartKind.ArmorClass: armor += magnitude; any = true; break;
+                            case BuffPartKind.Saves: saves += magnitude * p.SaveShare; any = true; break;
+                            case BuffPartKind.ConditionalSaves: saves += magnitude * 0.5f; any = true; break;
+                            case BuffPartKind.Strength: strength += magnitude; any = true; break;
+                            case BuffPartKind.Dexterity: dexterity += magnitude; any = true; break;
+                            case BuffPartKind.Constitution: saves += magnitude * 0.5f; any = true; break;
+                            case BuffPartKind.MentalStat: saves += magnitude * 0.25f; any = true; break;
+                        }
+                    }
+                }
+                if (!any) return 0f;
+                float own = profile.EffectRoundsOn(ability, enemy);
+                float rounds = own > 0f ? Math.Min(horizon, Math.Max(1f, own)) : horizon;
+                float worth = ValueModel.DebuffShare(attack, damage, armor, saves, strength, dexterity) *
+                              CombatMath.ControlWorth(enemy) * rounds;
+                if (CombatMath.IsDisabled(enemy)) worth *= 0.4f;
+                return worth;
+            }
+            catch { return 0f; }
         }
 
         /// <summary>

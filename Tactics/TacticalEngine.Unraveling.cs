@@ -55,6 +55,25 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.25: the game's filters of <paramref name="dispel"/> take <paramref name="buff"/> (DispelCanTake).</summary>
         internal static bool DispelTakes(ContextActionDispelMagic dispel, Buff buff) => buff != null && DispelCanTake(dispel, buff);
 
+        /// <summary>
+        /// ★ v0.5.80 review: recognize a dispel whose only follow-up adds a simple constant to a shared value on each
+        /// removed effect (Lich Corrupt Magic: ContextActionChangeSharedValue Add Damage +1 on OnSuccess).
+        /// </summary>
+        internal static bool TryReadDispelSharedIncrement(ContextActionDispelMagic dispel, out AbilitySharedValue sharedKey, out int perRemoval)
+        {
+            sharedKey = default;
+            perRemoval = 0;
+            if (dispel == null || (dispel.OnFail?.Actions?.Length ?? 0) > 0) return false;
+            var onSuccess = dispel.OnSuccess?.Actions;
+            if (onSuccess == null || onSuccess.Length != 1) return false;
+            if (!(onSuccess[0] is ContextActionChangeSharedValue change)) return false;
+            if (change.Type != SharedValueChangeType.Add || change.AddValue == null ||
+                change.AddValue.ValueType != ContextValueType.Simple || change.AddValue.Value <= 0) return false;
+            sharedKey = change.SharedValue;
+            perRemoval = change.AddValue.Value;
+            return true;
+        }
+
         /// <summary>The dispel's fields this reader supports (a caster-level or DC check); null for anything else.</summary>
         internal static string DispelUnsupported(ContextActionDispelMagic dispel)
         {
@@ -65,7 +84,8 @@ namespace CompanionAI_Pathfinder.Tactics
             var check = (RuleDispelMagic.CheckType)DispelCheckField.GetValue(dispel);
             if (check != RuleDispelMagic.CheckType.CasterLevel && check != RuleDispelMagic.CheckType.DC)
                 return $"dispel check {check}";
-            if (dispel.OnSuccess?.Actions?.Length > 0 || dispel.OnFail?.Actions?.Length > 0) return "dispel with follow-up actions";
+            bool hasFollowUp = (dispel.OnSuccess?.Actions?.Length ?? 0) > 0 || (dispel.OnFail?.Actions?.Length ?? 0) > 0;
+            if (hasFollowUp && !TryReadDispelSharedIncrement(dispel, out _, out _)) return "dispel with follow-up actions";
             return null;
         }
 
@@ -75,7 +95,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static float DispelValue(TacticalContext ctx, ContextActionDispelMagic dispel, MechanicsContext source,
                                          UnitEntityData target, float horizon) =>
-            DispelValue(ctx, dispel, source, target, horizon, false, false, out _);
+            DispelValue(ctx, dispel, source, target, horizon, false, false, out _, out _, out _);
 
         /// <summary>
         /// ★ coverage4: the same, and <paramref name="freeChance"/>, the chance it takes off the effect that holds an ally under an
@@ -86,14 +106,20 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static float DispelValue(TacticalContext ctx, ContextActionDispelMagic dispel, MechanicsContext source,
                                          UnitEntityData target, float horizon, bool allowAutomatic, bool allowAlly, out float freeChance)
-            => DispelValue(ctx, dispel, source, target, horizon, allowAutomatic, allowAlly, out freeChance, out _);
+            => DispelValue(ctx, dispel, source, target, horizon, allowAutomatic, allowAlly, out freeChance, out _, out _);
 
         private static float DispelValue(TacticalContext ctx, ContextActionDispelMagic dispel, MechanicsContext source,
                                          UnitEntityData target, float horizon, bool allowAutomatic, bool allowAlly,
                                          out float freeChance, out float loss)
+            => DispelValue(ctx, dispel, source, target, horizon, allowAutomatic, allowAlly, out freeChance, out loss, out _);
+
+        private static float DispelValue(TacticalContext ctx, ContextActionDispelMagic dispel, MechanicsContext source,
+                                         UnitEntityData target, float horizon, bool allowAutomatic, bool allowAlly,
+                                         out float freeChance, out float loss, out float expectedRemoved)
         {
             freeChance = 0f;
             loss = 0f;
+            expectedRemoved = 0f;
             if (target == null) return 0f;
             bool ally = !ctx.Unit.IsEnemy(target);
             if (ally && (!allowAlly || target.Descriptor?.State?.IsConscious != true)) return 0f;
@@ -161,6 +187,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (tried.Count == 0) return 0f;
             // DispelOrder sorted the complete native input before filtering, preserving its tie order here too.
             var ordered = tried.OrderByDescending(t => t.Key).Select(t => t.Value).ToList();
+            expectedRemoved = ValueModel.ExpectedDispelCount(ordered.Select(t => t.Key).ToList(), stopAfter, dispel.OneRollForAll);
             if (frees != null)
                 freeChance = Math.Min(1f, ValueModel.ExpectedDispelWorth(frees.OrderByDescending(t => t.Key).Select(t => t.Value).ToList(), stopAfter, dispel.OneRollForAll));
             return ValueModel.ExpectedDispelWorth(ordered, stopAfter, dispel.OneRollForAll, out loss);
