@@ -1,3 +1,5 @@
+using System;
+
 namespace CompanionAI_Pathfinder.Tactics
 {
     /// <summary>
@@ -24,6 +26,13 @@ namespace CompanionAI_Pathfinder.Tactics
             aiDriven && targetIsTurnedAlly;
 
         /// <summary>
+        /// ★ v0.6.0 review3: Vanilla <c>UnitCombatState.AttackOfOpportunity</c> and <c>UnitEngagementExtension.IsEngage</c>
+        /// never check <c>IsEnemy</c>, and <c>ChangeFaction.OnTurnOff</c> never clears <c>m_EngagedUnits</c>/<c>m_EngagedBy</c>.
+        /// Skip any AoO against a non-enemy so stale post-domination engagements never hit friendly allies.
+        /// </summary>
+        public static bool SkipNonEnemyOpportunityAttack(bool attackerIsEnemyOfTarget) => !attackerIsEnemyOfTarget;
+
+        /// <summary>
         /// Filter enemy-targeted buffs, debuffs, and marks aimed at a dominated companion:
         /// - Keep abilities with crowd control (<paramref name="hasControl"/>) so the turned ally is stopped.
         /// - When buff stat/save penalties were read (<paramref name="readParts"/>), skip debuffs that
@@ -39,5 +48,47 @@ namespace CompanionAI_Pathfinder.Tactics
             if (readParts) return !(attackPenalty > 0f || damagePenalty > 0f || savesPenalty > 0f);
             return isMark;
         }
+
+        /// <summary>
+        /// ★ v0.6.0 review1: Release a grapple immediately when holding a friendly party member (e.g. an ally
+        /// whose Domination just expired, since native <c>ShifterGrabInitiatorBuff.HandleNewRound</c> keeps
+        /// pinning and queueing <c>UnitGrappleInitiatorAttack</c> without checking <c>IsEnemy</c>), or when a
+        /// damaging hold (<c>ShifterGrabInitiatorBuff</c>) attacks a dominated companion every round.
+        /// </summary>
+        public static float NonEnemyGrappleReleaseValue(bool victimIsEnemy, bool victimIsTurnedAlly, bool holdDealsFreeDamage,
+                                                        float holderWorth, float victimWorth, float freeDamage, out string reason)
+        {
+            float holder = SafeNonNegative(holderWorth);
+            float victim = SafeNonNegative(victimWorth);
+            float free = SafeNonNegative(freeDamage);
+            if (!victimIsEnemy)
+            {
+                reason = "release friendly ally";
+                return Math.Max(10f, holder + victim + free * 2f);
+            }
+            if (victimIsTurnedAlly && holdDealsFreeDamage)
+            {
+                reason = "release damaging hold on turned ally";
+                return Math.Max(10f, holder + free * 2f);
+            }
+            reason = null;
+            return 0f;
+        }
+
+        /// <summary>
+        /// ★ v0.6.0 review1: Friendly-fire damage cost when a multi-target melee action (Cleave, Blade Whirlwind)
+        /// spills onto a dominated ally, matching <c>ScoreAbility</c>'s <c>coverage3</c> <c>turnedCost</c> rule:
+        /// twice expected damage capped at HP left plus the ally's full worth if expected damage can finish it.
+        /// </summary>
+        public static float TurnedAllyDamageCost(float expectedDamage, float hpLeft, float allyWorth)
+        {
+            if (!(expectedDamage > 0f) || float.IsNaN(expectedDamage) || float.IsInfinity(expectedDamage)) return 0f;
+            float hp = SafeNonNegative(hpLeft);
+            float worth = SafeNonNegative(allyWorth);
+            return Math.Min(expectedDamage, hp) * 2f + (expectedDamage >= hp ? worth : 0f);
+        }
+
+        private static float SafeNonNegative(float x) =>
+            x > 0f && !float.IsNaN(x) && !float.IsInfinity(x) ? x : 0f;
     }
 }

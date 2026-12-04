@@ -193,6 +193,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (recipient.Descriptor?.State == null)
                         throw new InvalidOperationException("Cone recipient state is unavailable");
                     if (recipient.Descriptor.State.IsDead) return false;
+                    // Native WouldTargetPointCone runs LineOfSightGeometry.HasObstacle before checking 2D distance.
+                    // Match ReachesAt's conservative horizontal bound so far-away units never trigger sight raycasts.
+                    if (recipient.View != null &&
+                        TacticalEngine.HorizontalDistance(recipient.EyePosition, m_Launch) > Range + recipient.View.Corpulence + 0.5f)
+                        return false;
                     return s_Target(m_Projectile, m_Context, m_Caster, recipient, m_Launch, m_Direction, Range);
                 }
                 catch (Exception ex)

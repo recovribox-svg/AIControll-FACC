@@ -117,16 +117,24 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 float sum = 0f;
                 int reached = 0;
+                bool hurtsTurned = false;
                 foreach (var enemy in UnitsAround(ctx.Enemies, target.Position, profile.AoERadius).Where(e => profile.AreaReaches(ability, e)))
                 {
+                    if (ctx.TurnedAllies.Contains(enemy))
+                    {
+                        float expected = MeleeExpectedDamage(ctx.Unit, profile.MeleeAttack, enemy);
+                        float cost = TurnedAllyRules.TurnedAllyDamageCost(expected, enemy.HPLeft, AllyWorth(ctx, enemy));
+                        if (cost > 0f) { sum -= cost; hurtsTurned = true; }
+                        continue;
+                    }
                     float part = MeleeAttackValue(ctx, ability, profile, enemy, out _);
                     if (part <= 0f) continue;
                     sum += part;
                     reached++;
                 }
                 if (sum > 0f) { ctx.AimCounted = true; why = $"dmg:{reached} in reach"; }
-                else why = "no enemy in reach";
-                return sum;
+                else why = hurtsTurned ? "hurts turned ally" : "no enemy in reach";
+                return Math.Max(0f, sum);
             }
             if (target == null || !ctx.Unit.IsEnemy(target)) { why = "not an enemy"; return 0f; }
             float value = profile.VitalStrike != null ? VitalStrikeValue(ctx, profile.VitalStrike, target)
@@ -210,6 +218,15 @@ namespace CompanionAI_Pathfinder.Tactics
         /// auto-hit and auto-threat options; plus what the caster's own features add to that attack while the ability runs
         /// (<see cref="OnHitManeuvers"/>: Piledriver's trip or bull rush).
         /// </summary>
+        private static float MeleeExpectedDamage(UnitEntityData unit, ContextActionMeleeAttack action, UnitEntityData victim)
+        {
+            if (action == null || victim == null || unit?.GetThreatHandMelee() == null) return 0f;
+            var est = CombatMath.EstimateWeaponAttack(unit, victim, action.FullAttack,
+                                                      action.AutoHit ? (w, i) => new KeyValuePair<int, float>(40, 0f) : (Func<Kingmaker.Items.ItemEntityWeapon, int, KeyValuePair<int, float>>)null);
+            if (est == null || est.IsRanged) return 0f;
+            return action.FullAttack ? est.ExpectedDamage : OneAttack(est, action.AutoCritThreat);
+        }
+
         private static float MeleeAttackValue(TacticalContext ctx, AbilityData ability, AbilityProfile profile, UnitEntityData target,
                                               out string why)
         {
@@ -228,6 +245,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 victim = known.Where(e => e != target && e.Descriptor.State.IsConscious && e.HPLeft > 0 && unit.IsReach(e, hand))
                               .OrderBy(e => (e.Position - target.Position).sqrMagnitude).FirstOrDefault();
                 if (victim == null) { why = "no other enemy in reach"; return 0f; }
+                if (ctx.TurnedAllies.Contains(victim)) { why = "would strike turned ally"; return 0f; }
             }
             var est = CombatMath.EstimateWeaponAttack(unit, victim, action.FullAttack,
                                                       action.AutoHit ? (w, i) => new KeyValuePair<int, float>(40, 0f) : (Func<Kingmaker.Items.ItemEntityWeapon, int, KeyValuePair<int, float>>)null);
@@ -303,6 +321,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var unit = ctx.Unit;
             var hand = unit.GetThreatHandMelee();
             if (hand == null) return 0f;
+            if (ctx.TurnedAllies.Contains(target)) { why = "spares turned ally"; return 0f; }
             bool greater = cleave.GreaterFeature != null && unit.Descriptor.Progression.Features.HasFact(cleave.GreaterFeature);
             // Who else is in reach: from here when the target already is; otherwise (a move first) only the enemies next
             // to the target, at a discount for not knowing where the move ends.
@@ -327,9 +346,20 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 var est = CombatMath.EstimateWeaponAttack(unit, enemy, full: false);
                 if (est == null) break;
+                float scale = enemy == target || reachNow ? 1f : 0.7f;
+                if (ctx.TurnedAllies.Contains(enemy))
+                {
+                    if (enemy.Descriptor.State.IsConscious)
+                    {
+                        float cost = TurnedAllyRules.TurnedAllyDamageCost(reached * est.ExpectedDamage, enemy.HPLeft, AllyWorth(ctx, enemy));
+                        value -= cost * scale;
+                    }
+                    reached *= est.FirstHitChance;
+                    continue;
+                }
                 float part = !enemy.Descriptor.State.IsConscious ? 0f
                            : reached * DamageValue(enemy, est) * WakeFactor(enemy, est.ExpectedDamage);
-                value += enemy == target || reachNow ? part : part * 0.7f;
+                value += part * scale;
                 reached *= est.FirstHitChance;
                 counted++;
             }

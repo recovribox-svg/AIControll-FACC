@@ -1,0 +1,77 @@
+{
+  "review": "Playtest v0.5.80 diagnosis (review3 bd57f847 loaded instead of review5 00ca4f94) and v0.6.0 review1 fixes (friendly/damaging turned-ally grapple release, Cleave/Blade Whirlwind/SelectNewTarget, EvaluateGriffonAttack, and ranged 5-foot step-out guards)",
+  "date": "2026-12-04",
+  "reviewer": "Antigravity",
+  "inputs": {
+    "drive_folder": "https://drive.google.com/drive/folders/14iFZMUvqeRWXEpC96aJRV77TuvQIHe-h",
+    "loaded_build_observed": "v0.5.80 review3 (2ddd5e7)",
+    "loaded_module_observed": "bd57f847-a97d-44d8-90eb-dcd65d0548de",
+    "expected_build_by_author": "v0.5.80 review5 (b889137, MVID 00ca4f94-0f6e-4846-8110-dbdac2429557)",
+    "Log.txt": {
+      "size": 1285577,
+      "sha256": "7e32256f23d6f03e85eb4e4fb0ccf4141c78d2392a4602ffaee411335b94d9aa"
+    },
+    "combatLog.txt": {
+      "size": 1224101,
+      "sha256": "ca45b78c081ffc81edf9cd047094155ecc55f51f8c9b5e58e64b95769c8199d1"
+    },
+    "feedback.txt": {
+      "size": 289,
+      "sha256": "0af4a53fe020f1a074a7a62ab8dd9dd1f85148eb1f22c4b1bccb12bf369a095a"
+    },
+    "fights": 6,
+    "commands_issued": 516,
+    "commands_ended": 516,
+    "tb_commands": 249,
+    "rt_commands": 267,
+    "ai_control_exceptions": 0,
+    "unrelated_mod_errors": "4 WrathPatches OwnerBlueprint errors (ClashingRocks L59/L60; ChannelPositiveHarm L851/L2330)",
+    "raw_inputs_committed": false
+  },
+  "checked_source": "39fd7ae",
+  "checked_source_full": "39fd7aedc825e956f8ea67473e7c563cf02c8e2c",
+  "base": "32ae4fb (origin/claude/dreamy-pasteur-b9h3rn)",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1383 passed, 0 failed, 0 skipped (+2 new tests in V060ReviewTests)",
+    "script_tests": "27/21/3 passed (BlueprintInventory 27, InvocationLedger 21, ProfileAudit 3)",
+    "profileaudit": "exit 0 (44819 blueprints loaded, 1 allowed failure AchaekekSacredWeaponFeature.jbp; abilities: 4808, errors: 0); new V060-REVIEW 7/7; V0580-REVIEW3 15/15; V0580-REVIEW2 24/24; V0580-REVIEW 28/28; DANCE-FLASH 29/29; V0550-REVIEW 44/44; AUDIT-V050 43/43; GRAPPLE 58/0; GRIFFON-ATTACK 47/0; GRIFFON-MODES 29/0; STATIC-DEBUFF 17/17; COUP-REACH 32/32; TELEPORT-APPROACH 12/12; 0 FAILED lines",
+    "profileaudit_vs_base": "all 4808 ability classifications byte-identical; report.diff shows only +V060-REVIEW block (7/7) plus BLOCKLIST cost microsecond benchmark timing variance (29 total diff lines)",
+    "fusion_matrix": "byte-identical to 32ae4fb (0 diff lines)",
+    "summon_detail": "byte-identical to 32ae4fb (0 diff lines)",
+    "native_harnesses": "98/14/10 (ToggleCosts.Native 98/0 + PSIONICS-SCOPE, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0 after one re-run of the known BUFF-CONTEXT offline GC allocation flake)",
+    "sigdump": "2160 (32ae4fb: 2160); +0 added, 0 removed (sigs.diff 0 lines)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip",
+    "mvid": "785e18c1-0118-416b-ae4a-60b67e31eb33",
+    "dll_sha256": "e4ae7b155715c214efa584537cbb95003e75fc716055b9cb8b38720fc6c4f18f",
+    "dll_size": 1568256,
+    "zip_sha256": "bd4fbd171a84628d1eec92fb3bd2d6f6dfb2c18596248fac108bebf985fdc71d",
+    "zip_size": 638485,
+    "manifest_sha256": "bc7f12718550ca5457c1ca057026978e771b94b7140ba41e0fa92280b759ff68",
+    "umm_version": "0.6.0",
+    "gameplay": "unplayed"
+  },
+  "toolchain": {
+    "recorded_at_utc": "2026-12-04T12:36:46.796465+00:00",
+    "dotnet_sdk": "10.0.115",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    }
+  },
+  "limits": [
+    "v0.6.0-dev-review1 (39fd7ae) has not been played in-game yet (gameplay_status: unplayed); review5 (00ca4f94) runtime Harmony patches and v0.6.0 grapple/martial/griffon/step fixes await in-game verification",
+    "Verify Log.txt startup logs [Build] v0.6.0 module=785e18c1-0118-416b-ae4a-60b67e31eb33 to confirm UMM upgraded off v0.5.80 review3 (bd57f847)"
+  ]
+}

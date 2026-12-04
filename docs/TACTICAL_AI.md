@@ -8329,3 +8329,143 @@ Code `b889137` over §248's `65b66b9`; author-approved; both modes; not played.
   - Harnesses 98/14/10; SigDump unchanged.
   - Package `test-builds/AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip`, MVID
     `00ca4f94-0f6e-4846-8110-dbdac2429557`; it replaces the unplayed review4.
+
+## 250. v0.6.0 review1: `review3` vs `review5` playtest diagnosis, friendly/turned-ally grapple release, melee Cleave/Whirlwind/SelectNewTarget, Griffon leap & ranged step guards (4 December 2026, Antigravity)
+
+Read [docs/V060_REVIEW5_PLAYTEST.md](V060_REVIEW5_PLAYTEST.md) and the
+[receipt](competence/V060_REVIEW1_CHECKS.json). Code `39fd7ae` on `antigravity/v060-review5-playtest`,
+over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **played** in `Playtest v0.6.0` (see §251 and
+[docs/V060_REVIEW1_PLAYTEST.md](V060_REVIEW1_PLAYTEST.md)).
+
+- **Playtest diagnosis (`Playtest v0.5.80` Drive folder):** `Log.txt` L6 recorded `[Build] v0.5.80
+  module=bd57f847-a97d-44d8-90eb-dcd65d0548de` (`review3` `2ddd5e7`, not `review5`'s `00ca4f94`), explaining all
+  reported `feedback.txt` events (`Seelah` Charge on dominated `Camellia`, stand-up AoOs on `Camellia`, `Drow Magus`
+  `UnitAttack.UpdateTarget` retargeting onto `arcan`, `Aid Another = 5.4` — all fixed in `review4`/`review5`). Across
+  6 fights (`516` issued / `516` ended, `tb=249`, `rt=267`), there were `0` AI Control exceptions. `Info.json` is bumped
+  to `"0.6.0"` per author request so UMM cleanly upgrades off `0.5.80`.
+- **Unfixed gaps fixed in `39fd7ae`:**
+  1. **Friendly / damaging turned-ally grapples (`TurnedAllyRules.NonEnemyGrappleReleaseValue`,
+     `CombatMath.GrappleVictim`/`HasDamagingGrappleHold`, `TacticalEngine.GrappleReleaseValue`):** in Fight 4, `Wenduag`
+     pinned and clawed `Bandit Alchemist[1E2A6]` across 3 rounds (`40` maintenance-attack dmg) including after
+     `[Faction] Bandit Alchemist[1E2A6] back` (`Log L3983`), because `ShifterGrabInitiatorBuff.HandleNewRound()` queues
+     `UnitGrappleInitiatorAttack` without checking `IsEnemy`. Now immediately releases grapples holding friendly
+     allies (`"release friendly ally"`) or automatic-damage holds on dominated allies (`"release damaging hold on turned ally"`),
+     while preserving all `GrappleCheck` and `V0370ReleaseReviewCheck` contracts.
+  2. **`Cleave` / `Great Cleave`, `OnlyMeleeAttack` AoEs (`Blade Whirlwind`), and `SelectNewTarget` (`TurnedAllyRules.TurnedAllyDamageCost`,
+     `TacticalEngine.Martial.cs`):** `CleaveValue` spares `ctx.TurnedAllies` as primary targets and charges
+     `TurnedAllyDamageCost` (`2×` dmg capped at HP left + `AllyWorth` if lethal) when cleaving onto dominated allies;
+     `WeaponAbilityValue` (`OnlyMeleeAttack && IsAoE`) charges `TurnedAllyDamageCost` via `MeleeExpectedDamage`;
+     `MeleeAttackValue` (`SelectNewTarget`) returns `0` when the natively picked victim in reach is a dominated ally.
+  3. **`EvaluateGriffonAttack` (`TacticalEngine.Griffon.cs`):** skips `ctx.TurnedAllies` ahead of `CanTarget` and
+     bounded landing/weapon-quote budget consumption.
+  4. **Ranged 5-foot step-out (`AddMovementCandidates`, `TacticalEngine.cs`):** excludes `ctx.TurnedAllies` from
+     ranged `shotRange`, `keepsTarget`, and `followUp` shot pricing.
+- **Checks on `39fd7ae`:** Release `0` warnings; `1,383` unit tests (`+2` in `V060ReviewTests`) + `27/21/3` script tests;
+  ProfileAudit exit `0` (`V060-REVIEW` `7/7`, `V0580-REVIEW3` `15/15`, all `4,808` ability classifications byte-identical;
+  `fusion.diff`, `summon_kits.diff`, `sigs.diff` all `0` lines, SigDump `2,160`); harnesses `98/14/10` (`ToyBoxSpend.Native`
+  clean after one re-run of the known `BUFF-CONTEXT` offline GC flake). Package
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip`, MVID `785e18c1-0118-416b-ae4a-60b67e31eb33`.
+
+## 251. v0.6.0 review2: `Playtest v0.6.0` verification, `Detonate` harmful-`AddFactContextActions` guard, branch-and-bound approach pruning & per-row swarm drop-table caching (4 December 2026, Antigravity)
+
+Read [docs/V060_REVIEW1_PLAYTEST.md](V060_REVIEW1_PLAYTEST.md) and the
+[receipt](competence/V060_REVIEW2_CHECKS.json). Frozen code `9a29231` on `antigravity/v060-review5-playtest`,
+over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **played** in `Playtest v0.6.0` (`review2`, `gameplay_status: "played"`, see [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md)).
+
+- **Live session verification (`Playtest v0.6.0` Drive folder, `39fd7ae`):** `Log.txt` L3 recorded `[Build] v0.6.0
+  module=785e18c1-0118-416b-ae4a-60b67e31eb33` (`L4 Settings file not found, creating default` -> `AvoidFriendlyFire=false`).
+  Across `7` fights (`914` issued: `RT=731`, `TB=183`; `911` ended: `652` Success, `13` native ASF/concentration failures,
+  `246` Interrupt; `11` OOC `RT ApplyPermanentBuffsOutOfCombat`), `0` AI Control exceptions occurred. Across `6` dominations
+  (`Bandit Alchemist` F2/F6, `arcan` F2, `Bandit` F3, `Camellia` F6, `Seelah` F6), guards logged `11` skipped AoOs,
+  `9` redirected follow-ups, `3` stopped follow-ups, `0` Charges onto dominated allies, `0` `Aid Another` casts onto
+  dominated allies, and `Babau` dispelled `Camellia` and `Seelah`.
+- **Two issues fixed in `9a29231`:**
+  1. **Unread harmful-`AddFactContextActions` buffs (`AbilityProfile.HasHarmfulFactActions`, `ValueModel.BuffFallbackQuality` 7-arg overload, `TacticalEngine.BuffQuality`, `ToggleValue`, `ProfileAudit` `BuffVerdict`):**
+     `Shadow Demon` cast `Detonate - Acid`/`Cold` `11` times because `DetonateAcidBuff`'s `AddFactContextActions` periodic
+     contract was unread and fell back to `0.5 × casterLevel × 0.6` (`+0.7..+7.5`, max `7.7`), causing `172` ally friendly-fire
+     HP + `6` self HP (`9` F1, `157`+`6` F4, `6` F5). Now `HasHarmfulFactActions(BlueprintBuff)` (cached `s_HarmfulFactActions`)
+     flags unread `AddFactContextActions` buffs carrying damaging, save, negative-buff, kill, dispel, or harmful
+     `ContextActionSpawnAreaEffect` actions, dropping their unread fallback quality to `0` while keeping recognized buffs
+     (e.g., `StandartRageBuff`) untouched (`9` harmful abilities + `MaskTransfromGolemAbility` updated in ProfileAudit; `6/6`
+     helpful `AddFactContextActions` buffs preserved).
+  2. **Approach planning branch-and-bound & per-row ordinary swarm `DropModel` caching (`ApproachPruningRules`, `TacticalEngine.EvaluateAbility`, `CombatMath.InSwarmInnerCircle`, `ValueModel.SwarmRowChanged`/`SwarmRowTouchesAlly`, `TacticalEngine.DropModel.cs`):**
+     `Log.txt` had `40` slow decisions (`>250 ms`, max `737 ms`, `13,523 ms` total): `approaches planned` consumed `4,249.6 ms`
+     (`2,583.3 ms` in `spot searches`, led by `Aid Another` `1,224.2 ms` and `Light` `664.4 ms`), and `DropTable.HasSwarm` forced
+     `45,896` vs `1,982` ally walk re-reads (`0` skipped in `24/40`). Now `EvaluateAbility` scores in-range targets first,
+     defers walks passing `ShouldSkipWalkBelowBar(upperBound, minWalkBar)` (guarded by `!(ctx.DeathTriggerHarm > 0f)`), sorts
+     descending by `WalkUpperBound`, and prunes dominated walks with `CanImproveWalkTargets` before `FindApproach`; and
+     `DropModel` tracks readable ordinary area swarms (`Cast == null`) per row via `SwarmWaits`/`SwarmCovered`, reserving full
+     `DropTable.HasSwarm` invalidation for `Cast != null` or unreadable swarms.
+- **Checks on `9a29231`:** Release `0` warnings; `1,394` unit tests (`+11` in `V060Review2Tests`) + `27/21/3` script tests;
+  ProfileAudit exit `0` (`V060-REVIEW2` `7/7`, `V060-REVIEW` `7/7`, `V0580-REVIEW3` `15/15`, `AUDIT-V050` `43/43`, `V0370-FEATURES5` `10/10`);
+  `sigs.diff = 0` (`2,160`), `fusion.diff = 0`, `summon_kits.diff = 0`, `report.diff = 147` diff lines; native harnesses clean
+  on first pass (`ToggleCosts.Native 98/0`, `TomeBurn.Native 14/0`, `ToyBoxSpend.Native 10/0`). Package
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip`, MVID `ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1`.
+
+### 252. Playtest `v0.6.0` (`review2`) diagnosis & `v0.6.0-dev-review3` fixes (4 December 2026)
+
+Read [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md) and the
+[receipt](competence/V060_REVIEW3_CHECKS.json). Frozen code `fb1d351` on `antigravity/v060-review5-playtest`,
+over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`gameplay_status: "unplayed"`).
+
+- **Live session verification (`Playtest v0.6.0` Drive folder, `9a29231`):** `Log.txt` L3 recorded `[Build] v0.6.0
+  module=ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1`, `L4 Settings loaded successfully`, and all 13 Harmony patches (`L6..25`)
+  across `4` fights (`2` TB `53/52` & `161/161`, `2` RT `140/141` & `307/306`; `670` `ISSUED`, `668` `ENDED`, `0` AI Control
+  exceptions, `0` party deaths; `6` RT `Stuck command` recoveries). `Detonate` had `0` casts (`L4241 best 0 (no positive effect)`),
+  all `36` `Aid Another` and `3` `Charge` casts targeted real enemies, and slow decisions dropped from `40 (13,523 ms)` in
+  `review1` to `24 (8,929 ms)` (approaches `1,137 -> 535`, spot searches `583 -> 257`, ally re-reads `45,896 -> 15,027`).
+- **Stale post-domination friendly AoO cleanup & gate (`Bug #1`):** `combatLog.txt` logged `19` stale post-domination
+  friendly-on-friendly AoOs inflicting `158` FF HP (`135` on `Seelah[7335]`, `12` Sneak Attack on `arcan[23359]`, `11` on allied
+  `Babau[3E989]`, plus `3` misses and `3` concentration failures). Vanilla `ChangeFaction.OnTurnOff` raises
+  `IUnitFactionHandler.HandleFactionChanged` without clearing `m_EngagedUnits`/`m_EngagedBy`, and `AttackOfOpportunity` does
+  not check `IsEnemy`.
+  - [`Tactics/TurnedAllyRules.cs`](../Tactics/TurnedAllyRules.cs) (`SkipNonEnemyOpportunityAttack`),
+    [`GameInterface/TurnedAllyPatch.cs`](../GameInterface/TurnedAllyPatch.cs) (`Prefix` non-enemy gate, `SuppressNonEnemyAooLog`,
+    `ClearStaleNonEnemyEngagements` calling `UnitCombatState.Disengage`), and
+    [`GameInterface/CustomBrainPatch.cs`](../GameInterface/CustomBrainPatch.cs) (`CombatEventHandler` implementing
+    `IUnitFactionHandler.HandleFactionChanged`).
+- **Condition/SR context caching & cone raycast pre-check (`Perf #2`):** `Log.txt` recorded heap spikes up to `+46.6 MB`
+  (`L4798 +47,752 KB`, `L1731 +29,132 KB abHeap`, `L3158 +29,552 KB abHeap`) and `3` GC pauses (`L186 -180,996 KB`,
+  `L778 -121,768 KB`, `L3181 -153,684 KB`), driven by repeated `ConditionsChecker` evaluations, `AbilityExecutionContext`
+  allocations (`973`/`659`/`598`/`453` contexts), and `12,545` `SR_new` forecasts.
+  - [`Tactics/AbilityProfile.cs`](../Tactics/AbilityProfile.cs): aim-free `CheckerKey` caching for checkers that do not read
+    `MainTarget`/`ClickedTarget` or shared HD (`CheckerReadsMainTarget`, `CheckerHasSharedHitDice`) with a shared per-frame
+    `ConditionContext`, cleared in `ClearConditionCache`.
+  - [`Tactics/CombatMath.cs`](../Tactics/CombatMath.cs) & [`Analysis/HitChanceCalculator.cs`](../Analysis/HitChanceCalculator.cs):
+    shared per-frame `SrContext` (cleared in `ClearCombatCaches`/`InfusionStateChanged`) and zero-immunity non-SR fast-path
+    via `UnitPartSpellResistance.Immunities` (preserving `readPenetrationWithoutResistance`).
+  - [`Tactics/ProjectileCone.cs`](../Tactics/ProjectileCone.cs): `HorizontalDistance` pre-check inside `Query.Reaches` ahead of
+    native sight raycasts.
+- **Verification on `fb1d351`:** Unit tests `1400/1400` (`+6` new test cases in `V060Review3Tests`); script tests `27/21/3`;
+  Release build `0W/0E`; `ProfileAudit` exit `0` (`44,819` blueprints, `4,808` abilities, `V060-REVIEW3 7/7`, `0` FAILED lines;
+  `report.diff` `29` lines, `fusion.diff` `0`, `summon_kits.diff` `0`; `sigs.diff` `+2` `Disengage` & `get_Immunities`, `0` removed);
+  native harnesses `98/14/10` on first pass. Package
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review3-fb1d351-UMM-test.zip`, MVID `2a587fb6-a267-4940-9f7e-c9b664599e1d`.
+
+
+## 253. v0.6.0 review4: PR #136 reviewed; same-level fusions kept apart in per-cast caches, native no-attack flag in the faction cleanup (4 December 2026, Claude)
+
+Read [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md) section 7 and the
+[receipt](competence/V060_REVIEW4_CHECKS.json). Code commit `3425ea8` on `antigravity/v060-review5-playtest`. PR #136 was
+then merged into development at the author's request. **Not played.** Both modes.
+
+- **Review:** Antigravity's review1 to review3 match the game, with one defect.
+- **Defect (fixed):** the game's `AbilityData.Equals` and hash leave out `MagicHackData`, so two same-level fusions
+  compared equal.
+  - Their school and descriptor still differ, and Spell Focus reads `evt.AbilityData.SpellSchool`.
+  - Five caches keyed by ability could hand one fusion the other's context or parameters: `ParamsCache`,
+    `DamageContexts`, `SrContexts`, `ConditionContexts` and `LineUps`.
+  - They are now keyed by `SameCast` (`Tactics/AbilityKeys.cs`): the game's equality plus `MagicHackData.IsSameHack`,
+    the extra area and the potion hand-over flag.
+- **Faction cleanup:** `ClearStaleNonEnemyEngagements` sets the unit's own `PreventAttacksOfOpporunityNextFrame` while it
+  disengages, then restores it. The game then refuses those attacks itself, even without the prefix patch.
+- **Docs and packages:**
+  - The replay's log tags are corrected.
+  - The unplayed v0.5.80 review5 and v0.6.0 review3 packages are removed (in git history at `2b70148` and `6f5b264`).
+- **Checks** on `3425ea8`:
+  - Release 0 warnings; 1,400 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V060-REVIEW4` 7/7. Every other line equals `fb1d351`; Fusion matrix and summon detail
+    byte-identical.
+  - Harnesses 98/14/10. SigDump 2,165: +3 references, all in the supplied game assembly.
+- **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip`, MVID
+  `138670e9-a324-48ee-99b2-1b3715898fb2`, UMM 0.6.0.

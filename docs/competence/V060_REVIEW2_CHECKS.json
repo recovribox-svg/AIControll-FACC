@@ -1,0 +1,77 @@
+{
+  "review": "Playtest v0.6.0 analysis (v0.6.0-dev-review1 39fd7ae verified live) and v0.6.0-dev-review2 fixes (Detonate harmful-AddFactContextActions guard, branch-and-bound approach pruning, and per-row ordinary swarm drop-table caching)",
+  "date": "2026-12-04",
+  "reviewer": "Antigravity",
+  "inputs": {
+    "drive_folder": "https://drive.google.com/drive/folders/1sUV1zU67KIROLHqtpzOrGWORDUgKn6js",
+    "loaded_build_observed": "v0.6.0-dev-review1 (39fd7ae)",
+    "loaded_module_observed": "785e18c1-0118-416b-ae4a-60b67e31eb33",
+    "Log.txt": {
+      "size": 2064080,
+      "lines": 9178,
+      "sha256": "bf7d057f3456df855ba51e906c0cae910c177015797e072fa99c542064c01cb9"
+    },
+    "combatLog.txt": {
+      "size": 1969830,
+      "lines": 53784,
+      "sha256": "6af6e53192ca3a306d109b45fb9facf6952aee3d93268244f9a4d2a1e28912ef"
+    },
+    "fights": 7,
+    "commands_issued": 914,
+    "commands_ended": 911,
+    "tb_commands": 183,
+    "rt_commands": 731,
+    "ooc_commands": 11,
+    "ai_control_exceptions": 0,
+    "unrelated_mod_errors": "2 WrathPatches OwnerBlueprint errors (ChannelPositiveHarm L1383/L3246)",
+    "raw_inputs_committed": false
+  },
+  "checked_source": "9a29231",
+  "checked_source_full": "9a292313b53c140f270c594a1397958362971698",
+  "base": "32ae4fb (origin/claude/dreamy-pasteur-b9h3rn)",
+  "previous_review_baseline": "39fd7ae (v0.6.0-dev-review1)",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1394 passed, 0 failed, 0 skipped (+11 new tests in V060Review2Tests)",
+    "script_tests": "27/21/3 passed (BlueprintInventory 27, InvocationLedger 21, ProfileAudit 3)",
+    "profileaudit": "exit 0 (44819 blueprints loaded, 1 allowed failure AchaekekSacredWeaponFeature.jbp; abilities: 4808, errors: 0); new V060-REVIEW2 7/7; V060-REVIEW 7/7; V0580-REVIEW3 15/15; V0580-REVIEW2 24/24; V0580-REVIEW 28/28; AUDIT-V050 43/43; V0370-FEATURES5 10/10; GRAPPLE 58/0; GRIFFON-ATTACK 47/0; GRIFFON-MODES 29/0; STATIC-DEBUFF 17/17; COUP-REACH 32/32; TELEPORT-APPROACH 12/12; 0 FAILED lines",
+    "profileaudit_vs_review1": "9 unread harmful-AddFactContextActions buffs moved from GUESSED (unread 0.5) to nothing: unreadable buff with harmful fact actions (worth 0) (DecayingDaggerAbility, DretchKamikadze{Acid,Dispel,Electric}ExplosionStart, InstantRecovery, Invincibility, ModifiedMandragoraSuicideActivateAbility, NaturesAgonyAbility, SarenraeLifeSourceScalemailAbility), MaskTransfromGolemAbility secondary unread buff moved from unread 0.5 to marker 0.05; ITEMS Other 9->8 guessed (138->139 unread), ITEMS Potion 15->14 guessed (1->2 unread); +V060-REVIEW2 7/7 block and BLOCKLIST timing variance (147 diff lines total)",
+    "fusion_matrix": "byte-identical to 39fd7ae (0 diff lines)",
+    "summon_detail": "byte-identical to 39fd7ae (0 diff lines)",
+    "native_harnesses": "98/14/10 on first pass (ToggleCosts.Native 98/0 + PSIONICS-SCOPE, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0)",
+    "sigdump": "2160 (39fd7ae: 2160); +0 added, 0 removed (sigs.diff 0 lines)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip",
+    "mvid": "ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1",
+    "dll_sha256": "5c3ed6d88f7dd9e4e06c74b1734cc0b631095182fbd79757a539b7c5fc90c896",
+    "dll_size": 1574400,
+    "zip_sha256": "9c94d08ff9828926cf6d3fa39dbd2f5a79c5bc1a30cfdd4bde3e726121ac909c",
+    "zip_size": 640325,
+    "manifest_sha256": "bc7f12718550ca5457c1ca057026978e771b94b7140ba41e0fa92280b759ff68",
+    "umm_version": "0.6.0",
+    "gameplay": "unplayed"
+  },
+  "toolchain": {
+    "recorded_at_utc": "2026-12-04T17:10:12+00:00",
+    "dotnet_sdk": "10.0.115",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    }
+  },
+  "limits": [
+    "v0.6.0-dev-review2 (9a29231) has not been played in-game yet (gameplay_status: unplayed)",
+    "Verify Log.txt startup logs [Build] v0.6.0 module=ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1",
+    "Note that v0.6.0-dev-review1 ran under freshly created default settings (Log.txt L4: Settings file not found, creating default), so AvoidFriendlyFire=false was active during Playtest v0.6.0"
+  ]
+}

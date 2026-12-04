@@ -22,11 +22,12 @@ namespace CompanionAI_Pathfinder.Tactics
             public UnitEntityData Enemy;
             public bool Skip;
             public CombatMath.SwarmSpace Swarm;
+            public bool SwarmWaits;
             public bool Ranged;
             public float Zone, Reach = -1f;
             /// <summary>Per ally: how easily this enemy hits it (ValueModel.HitWeight past concealment and mirror images).</summary>
             public float[] Weight;
-            public bool[] InReach, InZone;
+            public bool[] InReach, InZone, SwarmCovered;
             public float WeightSum, ReachSum, ZoneSum;
             /// <summary>CombatMath.Threat × the fight's danger scale.</summary>
             public float Threat;
@@ -66,7 +67,10 @@ namespace CompanionAI_Pathfinder.Tactics
             public Dictionary<UnitEntityData, int> Index;
             public float[] Corpulence;
             public DropRow[] Rows;
-            /// <summary>★ features5 review: a swarm row reads where the walker stands (SwarmDrop): PartyShift reads every ally.</summary>
+            /// <summary>
+            /// ★ features5 review / v0.6.0 review2: a cast-based or unread swarm reads where the walker stands
+            /// (SwarmDrop): PartyShift reads every ally. Ordinary area swarms track zone + inner circle per row.
+            /// </summary>
             public bool HasSwarm;
             /// <summary>★ features5 review: PartyShift's rows whose choice the walk changes, and StandingDropChance's lists.</summary>
             public readonly List<int> Changed = new List<int>();
@@ -112,7 +116,39 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (enemy == null || CombatMath.IsDisabled(enemy)) { row.Skip = true; continue; }
                 // ★ v0.3.28 test 15 (author-approved): a swarm strikes everyone in its space, it picks nobody.
                 row.Swarm = CombatMath.SwarmSpaceOf(enemy);
-                if (row.Swarm != null) { table.HasSwarm = true; continue; }
+                if (row.Swarm != null)
+                {
+                    if (row.Swarm.Cast != null) { table.HasSwarm = true; continue; }
+                    try
+                    {
+                        row.Zone = SwarmZone(enemy);
+                        row.SwarmWaits = CombatMath.SwarmWaitsForCentre(enemy);
+                        row.InZone = new bool[n];
+                        row.InReach = new bool[n];
+                        if (row.SwarmWaits) row.SwarmCovered = new bool[n];
+                        for (int i = 0; i < n; i++)
+                        {
+                            var a = ctx.Allies[i];
+                            if (a == null) continue;
+                            var p = a.Position;
+                            row.InZone[i] = Vector3.Distance(enemy.Position, p) <= row.Zone + table.Corpulence[i];
+                            if (row.SwarmWaits)
+                            {
+                                bool covered = Analysis.AoeDangerAnalyzer.CoversPoint(row.Swarm.Area, p, table.Corpulence[i]);
+                                row.SwarmCovered[i] = covered;
+                                row.InReach[i] = covered && CombatMath.InSwarmInnerCircle(enemy, p, table.Corpulence[i]);
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        row.InZone = null;
+                        row.InReach = null;
+                        row.SwarmCovered = null;
+                        table.HasSwarm = true;
+                    }
+                    continue;
+                }
                 ReadStrike(row, enemy);
                 int attack = 0;
                 try
@@ -264,7 +300,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// ★ features5 review (performance): the rows whose choice of target a walk of <paramref name="mover"/> to
         /// <paramref name="to"/> changes - the enemies whose reach or wider zone it leaves or enters. An ally in neither of
         /// those enemies' reach or zone has the same chance to drop before and after (<see cref="StandingDropChance"/> differs
-        /// only through those rows' weight sums). Null when a swarm is in the fight: its row reads where the walker stands.
+        /// only through those rows' weight sums). Null when a cast-based or unread swarm is in the fight.
+        /// ★ v0.6.0 review2: ordinary area swarms track zone and inner-circle membership per row so allies outside them keep skipping.
         /// </summary>
         private static List<int> MoverChangedRows(DropTable table, UnitEntityData mover, Vector3 to)
         {
@@ -277,7 +314,25 @@ namespace CompanionAI_Pathfinder.Tactics
             for (int r = 0; r < table.Rows.Length; r++)
             {
                 var row = table.Rows[r];
-                if (row.Skip || row.Swarm != null) continue;
+                if (row.Skip) continue;
+                if (row.Swarm != null)
+                {
+                    if (row.InZone == null || row.InReach == null) return null;
+                    bool inSwarmZone = Vector3.Distance(row.Enemy.Position, to) <= row.Zone + body;
+                    bool inSwarmCentre = false;
+                    if (row.SwarmWaits)
+                    {
+                        try
+                        {
+                            inSwarmCentre = Analysis.AoeDangerAnalyzer.CoversPoint(row.Swarm.Area, to, body) &&
+                                            CombatMath.InSwarmInnerCircle(row.Enemy, to, body);
+                        }
+                        catch { return null; }
+                    }
+                    if (ValueModel.SwarmRowChanged(row.InZone[m], inSwarmZone, row.SwarmWaits, row.InReach[m], inSwarmCentre))
+                        changed.Add(r);
+                    continue;
+                }
                 bool inReach = row.Reach > 0f && HorizontalDistance(row.Enemy.Position, to) <= row.Reach + body;
                 bool inZone = Vector3.Distance(row.Enemy.Position, to) <= row.Zone + body;
                 if (inReach != row.InReach[m] || inZone != row.InZone[m]) changed.Add(r);
@@ -292,6 +347,13 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (int r in changed)
             {
                 var row = table.Rows[r];
+                if (row.Swarm != null)
+                {
+                    if (ValueModel.SwarmRowTouchesAlly(row.InZone[index], row.SwarmWaits,
+                            row.SwarmCovered != null && row.SwarmCovered[index]))
+                        return true;
+                    continue;
+                }
                 if (row.InReach[index] || row.InZone[index]) return true;
             }
             return false;

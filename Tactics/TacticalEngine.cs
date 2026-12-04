@@ -282,7 +282,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.17: approaches planned in this decision (TacticalEngine.PlanApproach), by target and range.</summary>
         internal readonly Dictionary<string, TacticalEngine.Approach> Approaches = new Dictionary<string, TacticalEngine.Approach>();
         /// <summary>★ Fusion coverage C4: lined-up spots per line ability, once per decision (TacticalEngine.LineAim.cs).</summary>
-        internal readonly Dictionary<AbilityData, List<TacticalEngine.LineUp>> LineUps = new Dictionary<AbilityData, List<TacticalEngine.LineUp>>();
+        internal readonly Dictionary<AbilityData, List<TacticalEngine.LineUp>> LineUps =
+            new Dictionary<AbilityData, List<TacticalEngine.LineUp>>(SameCast.Instance);   // ★ v0.6.0 review4: fusions apart
         /// <summary>★ v0.3.29 test 4: the other units' bodies - or, walking, where their walks end - read once (TacticalEngine.Spots.cs).</summary>
         internal List<TacticalEngine.Body> Bodies;
         /// <summary>★ burst aim: the ground-aimed burst being scored (TacticalEngine.Burst.cs), set around one ScoreAbility call.</summary>
@@ -2769,6 +2770,29 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var unit = ctx.Unit;
             var held = CombatMath.ReadHold(unit);
+            var rawVictim = CombatMath.GrappleVictim(unit);
+            if (rawVictim != null)
+            {
+                bool victimIsEnemy = unit.IsEnemy(rawVictim);
+                bool victimIsTurned = victimIsEnemy && IsTurnedAlly(rawVictim);
+                if (!victimIsEnemy || victimIsTurned)
+                {
+                    float holderWorth = ValueModel.PerRound(Level(unit));
+                    float victimWorth = ValueModel.PerRound(Level(rawVictim));
+                    float freeDmg = held?.FreeDamage ?? 0f;
+                    bool damaging = freeDmg > 0f || CombatMath.HasDamagingGrappleHold(unit);
+                    float forced = TurnedAllyRules.NonEnemyGrappleReleaseValue(
+                        victimIsEnemy, victimIsTurned, damaging, holderWorth, victimWorth, freeDmg, out string forcedWhy);
+                    if (forced > 0f)
+                    {
+                        why = forcedWhy;
+                        AbilityDiscovery.ReportOnce(
+                            $"grapplekeep|{CombatMemory.Fight}|{unit.UniqueId}|{rawVictim.UniqueId}|2",
+                            () => $"[Grapple] {unit.CharacterName}: release offer {forced:F1}: {forcedWhy} ({rawVictim.CharacterName})");
+                        return forced;
+                    }
+                }
+            }
             if (held == null) { why = "holds nothing it reads"; return 0f; }
             var victim = held.Victim;
             float persist = ValueModel.GrapplePersists(held.Maintain, held.BreakFree);
@@ -3561,10 +3585,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 // by the ability's actions (Spirit Weapon Enchantment: "Components=[NoComponents]", valued 0.1 in 0.3.3).
                 // ★ v0.3.28 (codex review): share the existing fallback with ProfileAudit. Keep resource queries lazy:
                 // recognized effects/enchant carriers do not need one, nor an unread component on an item.
-                bool limited = !analysis.Recognized && !profile.Enchants && !(analysis.OnlyUnrecognized && item) &&
-                               SpendsLimitedUse(ability);
+                bool harmfulFactActions = !analysis.Recognized && !profile.Enchants &&
+                                          AbilityProfile.HasHarmfulFactActions(buff);
+                bool limited = !analysis.Recognized && !profile.Enchants && !harmfulFactActions &&
+                               !(analysis.OnlyUnrecognized && item) && SpendsLimitedUse(ability);
                 float q = ValueModel.BuffFallbackQuality(analysis.Recognized, analysis.CombatValue, profile.Enchants,
-                                                         analysis.OnlyUnrecognized, limited, item);
+                                                         analysis.OnlyUnrecognized, limited, item, harmfulFactActions);
                 // ★ v0.3.18 (test10): Strength helps weapon attacks in melee and carrying; little for an archer or caster
                 // whose weapon does not add it (a composite bow does: the game's weapon rule decides).
                 // ★ v0.3.18 (test11): and for an archer whose bow does add it, when the buff also costs Dexterity: Enlarge
@@ -3894,6 +3920,29 @@ namespace CompanionAI_Pathfinder.Tactics
             catch { } // Diagnostic availability must not change the calculated chance.
         }
 
+        private struct DeferredWalk
+        {
+            public UnitEntityData Target;
+            public TargetWrapper Wrapper;
+            public float CastRange;
+            public bool GuardedTouch;
+            public float PreScore, WalkUpperBound;
+            public string Why, InfusionNote, FriendlyFireNote;
+            public bool FriendlyFireVeto, AimCounted;
+            public float DeathTriggerHarm;
+            public IReadOnlyCollection<UnitEntityData> GeometryRecipients;
+            public float? GeometryChance;
+            public List<InfusionHit> ScoredInfusionHits;
+            public bool AimAffected, IsOffensive, HitsBoss;
+            public int Order;
+        }
+
+        private static int CompareDeferredWalks(DeferredWalk a, DeferredWalk b)
+        {
+            int byBound = b.WalkUpperBound.CompareTo(a.WalkUpperBound);
+            return byBound != 0 ? byBound : a.Order.CompareTo(b.Order);
+        }
+
         /// <summary>
         /// The best target for this ability. ★ v0.3.7: with the Progressive policy also the best target the spell has a
         /// fair chance against and the best one that hits a boss, since the tier gate judges those (a spell whose
@@ -4062,60 +4111,24 @@ namespace CompanionAI_Pathfinder.Tactics
                 : spentMaterial || IsSpentItem(ability) ? MinSpentItemValue : QuickBar(slot, ability);
             bool hasCasterAura = profile.Auras.Count > 0;
             bool hasFearsomeness = profile.Intimidation != null && (ctx.Unit.Descriptor?.State?.Features?.HellknightFearsomeness ?? false);
-            foreach (var target in targets.Distinct())
+            float minWalkBar = ignorePolicy ? itemBar : Math.Max(itemBar, MinMainValue);
+            var distinctTargets = targets.Distinct().ToList();
+            List<DeferredWalk> deferredWalks = null;
+            int targetOrder = 0;
+            for (int pass = 0; pass < 2; pass++)
             {
-                if (onlyTarget != null && target != onlyTarget) continue;
-                if (handoff && !CanReceivePotion(ctx.Unit, target))
+                if (pass == 1)
                 {
-                    unused?.Record(witness, IsSummon(target) ? UnusedReason.ItemOnSummon : UnusedReason.NoTarget);
-                    continue;
+                    if (deferredWalks == null || deferredWalks.Count == 0) break;
+                    if (deferredWalks.Count > 1) deferredWalks.Sort(CompareDeferredWalks);
                 }
-                if (keepLastHealPotion &&
-                    PotionHandoffRules.KeepLastHealPotionForSelf(1, recipientDowned: ctx.DownedAllies.Contains(target)))
-                {
-                    unused?.Record(witness, UnusedReason.LastHealPotionReserved);
-                    continue;
-                }
-                // ★ v0.5.50 review (author request): not to an ally that holds the same potion and can drink it.
-                if (handoff && RecipientDrinksOwn(target, ability))
-                {
-                    unused?.Record(witness, UnusedReason.RecipientHoldsOwn);
-                    continue;
-                }
-                // ★ v0.3.18 (test10) + v0.5.0 audit (PERF-01): no consumables on a summon - checked before PlanBurst
-                // and PlanApproach so wasted 16-ring SpotSearch never runs for a rejected summon target.
-                if (ability.SourceItem != null && target != ctx.Unit && !ctx.Unit.IsEnemy(target) && IsSummon(target))
-                { unused?.Record(witness, UnusedReason.ItemOnSummon); continue; }
-                // Native factory uses a weapon only for an enemy. Helpful held touches retain normal ally delivery.
-                if (nativeWeaponCharge && ctx.Unit.IsEnemy(target)) continue;
-                bool guardedTouch = PureMagePolicy.IsActive(ctx.Settings) && SpellDelivery.IsPhysicalTouch(ability);
-                if (guardedTouch && ctx.Unit.IsEnemy(target))
-                { unused?.Record(witness, UnusedReason.PureMage); continue; }
-                var wrapper = summonPoint.HasValue ? new TargetWrapper(summonPoint.Value) : AbilityProfile.TargetOn(ability, target);
-                if (wrapper == null || handoff && wrapper.Unit != target)
-                {
-                    unused?.Record(witness, UnusedReason.NoTarget);
-                    controlAims?.Record(target, null, "no native target wrapper");
-                    continue;
-                }
-                // ★ burst aim (A1-A2): a burst that can hurt allies and lands after the cast goes off is aimed at the ground
-                // where this enemy will be when it lands (TacticalEngine.Burst.cs). The native point check decides.
+                int passCount = pass == 0 ? distinctTargets.Count : deferredWalks.Count;
+                for (int ti = 0; ti < passCount; ti++)
+            {
+                UnitEntityData target;
+                TargetWrapper wrapper;
                 BurstPlan burst = null;
-                if (!summonPoint.HasValue && wrapper.Unit != null && target != ctx.Unit && ctx.Unit.IsEnemy(target) &&
-                    GroundAimBurst(ability, profile))
-                {
-                    bool burstLos = abilityNeedsLos ?? (abilityNeedsLos = new UnitUseAbility(ability, wrapper).NeedLoS).Value;
-                    burst = PlanBurst(ctx, ability, profile, target, burstLos);
-                    var ground = new TargetWrapper(burst.Point);
-                    if (ability.CanTarget(ground)) wrapper = ground;
-                    else burst = null;
-                    if (burst != null && BurstWatch.Refused(ctx.Unit, ability, burst.Point))
-                    {
-                        controlAims?.Record(target, null, "burst cancelled at this spot moments ago");
-                        continue;
-                    }
-                }
-
+                bool guardedTouch = false;
                 bool needsMove = false;
                 Disengage risk = null;
                 Approach approach = null;
@@ -4127,112 +4140,266 @@ namespace CompanionAI_Pathfinder.Tactics
                 string infusionNote = null;
                 IReadOnlyCollection<UnitEntityData> geometryRecipients = null;
                 float? geometryChance = null;
-                if (target != ctx.Unit && !summonPoint.HasValue)
+
+                if (pass == 0)
                 {
-                    float range;
-                    if (coup)
+                    target = distinctTargets[ti];
+                    if (onlyTarget != null && target != onlyTarget) continue;
+                    if (handoff && !CanReceivePotion(ctx.Unit, target))
                     {
-                        if (!CoupDeGraceDelivery.TryRadius(ctx.Unit, ability, wrapper.Unit, coupWeapon, out range)) continue;
+                        unused?.Record(witness, IsSummon(target) ? UnusedReason.ItemOnSummon : UnusedReason.NoTarget);
+                        continue;
                     }
-                    else range = ability.GetApproachDistance(wrapper.Unit);
-                    castRange = range;
-                    // ★ v0.3.25 (test2 logs): the command's own rule (UnitUseAbility: no ILineOfSightIgnore component), read
-                    // once per ability - a command was built for every target only to read it.
-                    bool needLos = abilityNeedsLos ?? (abilityNeedsLos = new UnitUseAbility(ability, wrapper).NeedLoS).Value;
-                    // ★ burst aim: a led ground point is where the cast is aimed; every other aim is at the target's spot.
-                    Vector3 aimAt = burst != null ? burst.Point : target.Position;
-                    if (!InRangeNow(ctx.Unit, aimAt, range, needLos) && !TouchFromHere(ctx, ability, target, range, needLos))
+                    if (keepLastHealPotion &&
+                        PotionHandoffRules.KeepLastHealPotionForSelf(1, recipientDowned: ctx.DownedAllies.Contains(target)))
                     {
-                        if (guardedTouch && !CriticalTouchHeal(ctx, ability, profile, target))
-                        { unused?.Record(witness, UnusedReason.PureMage); continue; }
-                        // ★ v0.3.16 (test3): the game measures range flat unless the height difference is over 1.5 m, then
-                        // by the larger of the flat distance and half the height (GeometryUtils.MechanicsDistance). Within
-                        // reach on the ground but not by that rule, the target is over twice the reach above or below (a
-                        // ledge): a touch cannot reach it from this level. Camellia stepped 0.5 m towards such a Corrupted
-                        // Mongrel and was still out of reach; in 0.3.15 a 0.0 m approach repeated until her turn ended.
-                        if (ability.Blueprint.StickyTouch != null && HorizontalDistance(ctx.Unit.Position, target.Position) <= range * 0.9f)
+                        unused?.Record(witness, UnusedReason.LastHealPotionReserved);
+                        continue;
+                    }
+                    // ★ v0.5.50 review (author request): not to an ally that holds the same potion and can drink it.
+                    if (handoff && RecipientDrinksOwn(target, ability))
+                    {
+                        unused?.Record(witness, UnusedReason.RecipientHoldsOwn);
+                        continue;
+                    }
+                    // ★ v0.3.18 (test10) + v0.5.0 audit (PERF-01): no consumables on a summon - checked before PlanBurst
+                    // and PlanApproach so wasted 16-ring SpotSearch never runs for a rejected summon target.
+                    if (ability.SourceItem != null && target != ctx.Unit && !ctx.Unit.IsEnemy(target) && IsSummon(target))
+                    { unused?.Record(witness, UnusedReason.ItemOnSummon); continue; }
+                    // Native factory uses a weapon only for an enemy. Helpful held touches retain normal ally delivery.
+                    if (nativeWeaponCharge && ctx.Unit.IsEnemy(target)) continue;
+                    guardedTouch = PureMagePolicy.IsActive(ctx.Settings) && SpellDelivery.IsPhysicalTouch(ability);
+                    if (guardedTouch && ctx.Unit.IsEnemy(target))
+                    { unused?.Record(witness, UnusedReason.PureMage); continue; }
+                    wrapper = summonPoint.HasValue ? new TargetWrapper(summonPoint.Value) : AbilityProfile.TargetOn(ability, target);
+                    if (wrapper == null || handoff && wrapper.Unit != target)
+                    {
+                        unused?.Record(witness, UnusedReason.NoTarget);
+                        controlAims?.Record(target, null, "no native target wrapper");
+                        continue;
+                    }
+                    // ★ burst aim (A1-A2): a burst that can hurt allies and lands after the cast goes off is aimed at the ground
+                    // where this enemy will be when it lands (TacticalEngine.Burst.cs). The native point check decides.
+                    if (!summonPoint.HasValue && wrapper.Unit != null && target != ctx.Unit && ctx.Unit.IsEnemy(target) &&
+                        GroundAimBurst(ability, profile))
+                    {
+                        bool burstLos = abilityNeedsLos ?? (abilityNeedsLos = new UnitUseAbility(ability, wrapper).NeedLoS).Value;
+                        burst = PlanBurst(ctx, ability, profile, target, burstLos);
+                        var ground = new TargetWrapper(burst.Point);
+                        if (ability.CanTarget(ground)) wrapper = ground;
+                        else burst = null;
+                        if (burst != null && BurstWatch.Refused(ctx.Unit, ability, burst.Point))
                         {
-                            controlAims?.Record(target, null, "touch height/reach restriction");
+                            controlAims?.Record(target, null, "burst cancelled at this spot moments ago");
                             continue;
                         }
-                        // ★ v0.3.23 (build2 logs): in real time walking is free (the game walks the unit to its target before
-                        // a full-round action too): Seelah and Camellia stood beside a sleeping Neophyte Fighter for a minute
-                        // with nothing better than 0.3 to do, their Coup de Grace never offered because it needed a walk.
-                        bool walkable = slot == ActionSlot.Standard || CombatMemory.IsRealTime && slot == ActionSlot.FullRound;
-                        if (!walkable || !ctx.HasMove || ctx.Distance(target) - range > ctx.MoveRange * 0.95f)
+                    }
+
+                    if (target != ctx.Unit && !summonPoint.HasValue)
+                    {
+                        float range;
+                        if (coup)
                         {
-                            unused?.Record(witness, UnusedReason.NoApproach);
-                            controlAims?.Record(target, null, "outside native range/LoS; no affordable approach");
-                            continue;
+                            if (!CoupDeGraceDelivery.TryRadius(ctx.Unit, ability, wrapper.Unit, coupWeapon, out range)) continue;
                         }
-                        if (EnemyMarkRules.BlockRangedMeleeMarkWalk(
-                                usesRangedWeapon: UsesRangedWeapon(ctx.Unit),
-                                targetIsEnemy: ctx.Unit.IsEnemy(target),
-                                castRangeMeters: range,
-                                dealsDamage: profile.DealsDamage,
-                                hasHardOrSoftControl: profile.ControlStrength >= ControlStrength.Soft || profile.Pit != null,
-                                hasManeuvers: profile.Maneuvers.Count > 0,
-                                dispels: profile.Dispels,
-                                isMarkOrMinorDebuff: profile.TargetBuffs.Count > 0 && profile.ControlStrength <= ControlStrength.Minor &&
-                                    (!profile.HarmfulEffects || profile.IsOneShot)))
+                        else range = ability.GetApproachDistance(wrapper.Unit);
+                        castRange = range;
+                        // ★ v0.3.25 (test2 logs): the command's own rule (UnitUseAbility: no ILineOfSightIgnore component), read
+                        // once per ability - a command was built for every target only to read it.
+                        bool needLos = abilityNeedsLos ?? (abilityNeedsLos = new UnitUseAbility(ability, wrapper).NeedLoS).Value;
+                        // ★ burst aim: a led ground point is where the cast is aimed; every other aim is at the target's spot.
+                        Vector3 aimAt = burst != null ? burst.Point : target.Position;
+                        if (!InRangeNow(ctx.Unit, aimAt, range, needLos) && !TouchFromHere(ctx, ability, target, range, needLos))
                         {
-                            unused?.Record(witness, UnusedReason.NoApproach);
-                            controlAims?.Record(target, null, "ranged unit will not walk into melee for a mark or minor debuff");
-                            continue;
-                        }
-                        // ★ v0.5.0 audit (PERF-01): when ScoreAbility is provably invariant to castOrigin and walk time,
-                        // score once before PlanApproach / 16-ring SpotSearch. Zero-gain, immune, friendly-fire-vetoed, and
-                        // sub-itemBar targets (e.g. Demoralize on shaken/immune targets, Aid Another) skip approach search
-                        // completely; positive targets reuse this exact score below with no second ScoreAbility call.
-                        bool rtDisruptPossible = CombatMemory.IsRealTime && profile.DealsDamage &&
-                            (profile.IsAoE || profile.Chain != null || CastingFor(ctx, target) != null);
-                        if (ApproachPruningRules.CanScoreBeforeApproach(
-                                profile.IsProjectileArea, burst != null, profile.IsWeaponAttack,
-                                profile.HealsBurn, hasCasterAura, hasFearsomeness, rtDisruptPossible))
-                        {
-                            ctx.ScoredInfusionHits = IsOwnBlast(ctx.Unit.Get<Kingmaker.UnitLogic.Class.Kineticist.UnitPartKineticist>(), ability)
-                                ? new List<InfusionHit>() : null;
-                            ctx.Burst = null;
-                            using (AbilityProfile.AimedAt(wrapper))
-                                value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, ctx.Unit.Position,
-                                    out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null);
-                            bool deathPreSuppressed = ctx.DeathTriggerHarm > 0f && value <= 0f &&
-                                value + ctx.DeathTriggerHarm >= MinMainValue;
-                            if (!deathPreSuppressed && ApproachPruningRules.ShouldSkipApproach(value, itemDelivery, itemBar))
+                            if (guardedTouch && !CriticalTouchHeal(ctx, ability, profile, target))
+                            { unused?.Record(witness, UnusedReason.PureMage); continue; }
+                            // ★ v0.3.16 (test3): the game measures range flat unless the height difference is over 1.5 m, then
+                            // by the larger of the flat distance and half the height (GeometryUtils.MechanicsDistance). Within
+                            // reach on the ground but not by that rule, the target is over twice the reach above or below (a
+                            // ledge): a touch cannot reach it from this level. Camellia stepped 0.5 m towards such a Corrupted
+                            // Mongrel and was still out of reach; in 0.3.15 a 0.0 m approach repeated until her turn ended.
+                            if (ability.Blueprint.StickyTouch != null && HorizontalDistance(ctx.Unit.Position, target.Position) <= range * 0.9f)
                             {
-                                if (value <= 0f)
-                                {
-                                    unused?.Record(witness, ctx.FriendlyFireVeto || ctx.FriendlyFireNote != null ? UnusedReason.FriendlyFire :
-                                        !profile.HasDetectableEffect ? UnusedReason.Unread : UnusedReason.NoGain, value);
-                                    controlAims?.Record(target, value, why, geometryRecipients, true);
-                                }
-                                else
-                                {
-                                    unused?.Record(witness, UnusedReason.ItemBar, value * itemDelivery);
-                                    controlAims?.Record(target, value * itemDelivery, "below item threshold before risks", geometryRecipients, true);
-                                }
+                                controlAims?.Record(target, null, "touch height/reach restriction");
                                 continue;
                             }
-                            preScored = true;
+                            // ★ v0.3.23 (build2 logs): in real time walking is free (the game walks the unit to its target before
+                            // a full-round action too): Seelah and Camellia stood beside a sleeping Neophyte Fighter for a minute
+                            // with nothing better than 0.3 to do, their Coup de Grace never offered because it needed a walk.
+                            bool walkable = slot == ActionSlot.Standard || CombatMemory.IsRealTime && slot == ActionSlot.FullRound;
+                            if (!walkable || !ctx.HasMove || ctx.Distance(target) - range > ctx.MoveRange * 0.95f)
+                            {
+                                unused?.Record(witness, UnusedReason.NoApproach);
+                                controlAims?.Record(target, null, "outside native range/LoS; no affordable approach");
+                                continue;
+                            }
+                            if (EnemyMarkRules.BlockRangedMeleeMarkWalk(
+                                    usesRangedWeapon: UsesRangedWeapon(ctx.Unit),
+                                    targetIsEnemy: ctx.Unit.IsEnemy(target),
+                                    castRangeMeters: range,
+                                    dealsDamage: profile.DealsDamage,
+                                    hasHardOrSoftControl: profile.ControlStrength >= ControlStrength.Soft || profile.Pit != null,
+                                    hasManeuvers: profile.Maneuvers.Count > 0,
+                                    dispels: profile.Dispels,
+                                    isMarkOrMinorDebuff: profile.TargetBuffs.Count > 0 && profile.ControlStrength <= ControlStrength.Minor &&
+                                        (!profile.HarmfulEffects || profile.IsOneShot)))
+                            {
+                                unused?.Record(witness, UnusedReason.NoApproach);
+                                controlAims?.Record(target, null, "ranged unit will not walk into melee for a mark or minor debuff");
+                                continue;
+                            }
+                            // ★ v0.5.0 audit (PERF-01): when ScoreAbility is provably invariant to castOrigin and walk time,
+                            // score once before PlanApproach / 16-ring SpotSearch. Zero-gain, immune, friendly-fire-vetoed, and
+                            // sub-itemBar targets (e.g. Demoralize on shaken/immune targets, Aid Another) skip approach search
+                            // completely; positive targets reuse this exact score below with no second ScoreAbility call.
+                            bool rtDisruptPossible = CombatMemory.IsRealTime && profile.DealsDamage &&
+                                (profile.IsAoE || profile.Chain != null || CastingFor(ctx, target) != null);
+                            if (ApproachPruningRules.CanScoreBeforeApproach(
+                                    profile.IsProjectileArea, burst != null, profile.IsWeaponAttack,
+                                    profile.HealsBurn, hasCasterAura, hasFearsomeness, rtDisruptPossible))
+                            {
+                                ctx.ScoredInfusionHits = IsOwnBlast(ctx.Unit.Get<Kingmaker.UnitLogic.Class.Kineticist.UnitPartKineticist>(), ability)
+                                    ? new List<InfusionHit>() : null;
+                                ctx.Burst = null;
+                                using (AbilityProfile.AimedAt(wrapper))
+                                    value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, ctx.Unit.Position,
+                                        out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null);
+                                bool deathPreSuppressed = ctx.DeathTriggerHarm > 0f && value <= 0f &&
+                                    value + ctx.DeathTriggerHarm >= MinMainValue;
+                                if (!deathPreSuppressed && ApproachPruningRules.ShouldSkipApproach(value, itemDelivery, itemBar))
+                                {
+                                    if (value <= 0f)
+                                    {
+                                        unused?.Record(witness, ctx.FriendlyFireVeto || ctx.FriendlyFireNote != null ? UnusedReason.FriendlyFire :
+                                            !profile.HasDetectableEffect ? UnusedReason.Unread : UnusedReason.NoGain, value);
+                                        controlAims?.Record(target, value, why, geometryRecipients, true);
+                                    }
+                                    else
+                                    {
+                                        unused?.Record(witness, UnusedReason.ItemBar, value * itemDelivery);
+                                        controlAims?.Record(target, value * itemDelivery, "below item threshold before risks", geometryRecipients, true);
+                                    }
+                                    continue;
+                                }
+                                if (!(ctx.DeathTriggerHarm > 0f))
+                                {
+                                    if (!arcaneChance.HasValue) arcaneChance = ArcaneDeliveryChance(ctx, ability, captureControlAims);
+                                    bool archerTouchPre = ctx.HasRangedWeapon && SpellDelivery.IsPhysicalTouch(ability) && ctx.Unit.IsEnemy(target);
+                                    float walkUpper = ApproachPruningRules.WalkUpperBound(value, itemDelivery, arcaneChance.Value, archerTouchPre);
+                                    if (ApproachPruningRules.ShouldSkipWalkBelowBar(walkUpper, minWalkBar))
+                                    {
+                                        if (itemBar > 0f && walkUpper < itemBar)
+                                        {
+                                            unused?.Record(witness, UnusedReason.ItemBar, walkUpper);
+                                            controlAims?.Record(target, walkUpper, "below item threshold before risks", geometryRecipients, true);
+                                        }
+                                        else
+                                        {
+                                            unused?.Score(witness, walkUpper);
+                                            controlAims?.Record(target, walkUpper, "below main threshold after walk discount", geometryRecipients, true);
+                                        }
+                                        continue;
+                                    }
+                                    bool preAimAffected = !(profile.IsAoE && target != ctx.Unit && ctx.Unit.IsEnemy(target)) || ctx.AimCounted;
+                                    bool preOffensive = IsOffensive(why);
+                                    bool preHitsBoss = progressive && bosses.Count > 0 && preOffensive &&
+                                        ThreatAssessment.HitsBoss(wrapper.Unit, wrapper.Unit == null ? wrapper.Point : (Vector3?)null,
+                                            profile, bosses, geometryRecipients);
+                                    if (controlAims == null && !ApproachPruningRules.CanImproveWalkTargets(
+                                            walkUpper, preAimAffected,
+                                            best != null, best?.Value ?? 0f, best?.AimAffected ?? true,
+                                            progressive, preOffensive,
+                                            bestViable != null, bestViable?.Value ?? 0f, bestViable?.AimAffected ?? true,
+                                            MinMainValue,
+                                            preHitsBoss, bestBoss != null, bestBoss?.Value ?? 0f, bestBoss?.AimAffected ?? true))
+                                        continue;
+                                    (deferredWalks ?? (deferredWalks = new List<DeferredWalk>())).Add(new DeferredWalk
+                                    {
+                                        Target = target,
+                                        Wrapper = wrapper,
+                                        CastRange = range,
+                                        GuardedTouch = guardedTouch,
+                                        PreScore = value,
+                                        WalkUpperBound = walkUpper,
+                                        Why = why,
+                                        InfusionNote = infusionNote,
+                                        FriendlyFireNote = ctx.FriendlyFireNote,
+                                        FriendlyFireVeto = ctx.FriendlyFireVeto,
+                                        AimCounted = ctx.AimCounted,
+                                        DeathTriggerHarm = ctx.DeathTriggerHarm,
+                                        GeometryRecipients = geometryRecipients,
+                                        GeometryChance = geometryChance,
+                                        ScoredInfusionHits = ctx.ScoredInfusionHits,
+                                        AimAffected = preAimAffected,
+                                        IsOffensive = preOffensive,
+                                        HitsBoss = preHitsBoss,
+                                        Order = targetOrder++
+                                    });
+                                    continue;
+                                }
+                                preScored = true;
+                            }
+                            needsMove = true;
+                            // ★ v0.5.80 review2 (author request): healing scrolls and wands used on an ally walk as hand-overs do.
+                            bool healHandoff = IsGuardedHealItemUse(ctx, ability, profile, target);
+                            // ★ v0.3.13: walking up to cast can provoke too.
+                            // ★ v0.3.17: around a harmful area when the straight approach walks into it (PlanApproach).
+                            // ★ v0.5.80 review: healing-potion handoffs search for an unexposed side and are refused when unsafe.
+                            approach = PlanApproach(ctx, target, range, alwaysExposure: true, avoidExposure: healHandoff);
+                            // ★ v0.3.23 (build3 logs): real time, the walk's time and the enemies who step into it (RealTimeWalk).
+                            walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
+                            risk = MergeRisk(approach.Risk?.Copy(), intercept);
+                            if (healHandoff && !AllowHealItemApproach(ctx, target, risk, approach.Point))
+                            {
+                                unused?.Record(witness, UnusedReason.HandoffTooRisky);
+                                controlAims?.Record(target, 0f, "healing item approach too risky", geometryRecipients, true);
+                                continue;
+                            }
+                            if (guardedTouch && !SafeTouchApproach(ctx, approach, risk)) continue;
                         }
-                        needsMove = true;
-                        // ★ v0.5.80 review2 (author request): healing scrolls and wands used on an ally walk as hand-overs do.
-                        bool healHandoff = IsGuardedHealItemUse(ctx, ability, profile, target);
-                        // ★ v0.3.13: walking up to cast can provoke too.
-                        // ★ v0.3.17: around a harmful area when the straight approach walks into it (PlanApproach).
-                        // ★ v0.5.80 review: healing-potion handoffs search for an unexposed side and are refused when unsafe.
-                        approach = PlanApproach(ctx, target, range, alwaysExposure: true, avoidExposure: healHandoff);
-                        // ★ v0.3.23 (build3 logs): real time, the walk's time and the enemies who step into it (RealTimeWalk).
-                        walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
-                        risk = MergeRisk(approach.Risk?.Copy(), intercept);
-                        if (healHandoff && !AllowHealItemApproach(ctx, target, risk, approach.Point))
-                        {
-                            unused?.Record(witness, UnusedReason.HandoffTooRisky);
-                            controlAims?.Record(target, 0f, "healing item approach too risky", geometryRecipients, true);
-                            continue;
-                        }
-                        if (guardedTouch && !SafeTouchApproach(ctx, approach, risk)) continue;
                     }
+                }
+                else
+                {
+                    var dw = deferredWalks[ti];
+                    if (controlAims == null && !ApproachPruningRules.CanImproveWalkTargets(
+                            dw.WalkUpperBound, dw.AimAffected,
+                            best != null, best?.Value ?? 0f, best?.AimAffected ?? true,
+                            progressive, dw.IsOffensive,
+                            bestViable != null, bestViable?.Value ?? 0f, bestViable?.AimAffected ?? true,
+                            MinMainValue,
+                            dw.HitsBoss, bestBoss != null, bestBoss?.Value ?? 0f, bestBoss?.AimAffected ?? true))
+                    {
+                        if (!progressive && best != null && best.AimAffected) break;
+                        continue;
+                    }
+                    target = dw.Target;
+                    wrapper = dw.Wrapper;
+                    castRange = dw.CastRange;
+                    guardedTouch = dw.GuardedTouch;
+                    preScored = true;
+                    value = dw.PreScore;
+                    why = dw.Why;
+                    infusionNote = dw.InfusionNote;
+                    geometryRecipients = dw.GeometryRecipients;
+                    geometryChance = dw.GeometryChance;
+                    ctx.FriendlyFireNote = dw.FriendlyFireNote;
+                    ctx.FriendlyFireVeto = dw.FriendlyFireVeto;
+                    ctx.AimCounted = dw.AimCounted;
+                    ctx.DeathTriggerHarm = dw.DeathTriggerHarm;
+                    ctx.ScoredInfusionHits = dw.ScoredInfusionHits;
+                    needsMove = true;
+                    bool healHandoff = IsGuardedHealItemUse(ctx, ability, profile, target);
+                    approach = PlanApproach(ctx, target, castRange, alwaysExposure: true, avoidExposure: healHandoff);
+                    walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
+                    risk = MergeRisk(approach.Risk?.Copy(), intercept);
+                    if (healHandoff && !AllowHealItemApproach(ctx, target, risk, approach.Point))
+                    {
+                        unused?.Record(witness, UnusedReason.HandoffTooRisky);
+                        controlAims?.Record(target, 0f, "healing item approach too risky", geometryRecipients, true);
+                        continue;
+                    }
+                    if (guardedTouch && !SafeTouchApproach(ctx, approach, risk)) continue;
                 }
 
                 // ★ burst aim: a cast that walks first lands that much later (real time; turn-based counts no walk time).
@@ -4558,6 +4725,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (bosses.Count > 0 && ThreatAssessment.HitsBoss(candidate.Target, candidate.Point, profile, bosses, candidate.GeometryRecipients) &&
                     Better(candidate, bestBoss))
                     bestBoss = candidate;
+            }
             }
             return new[] { best, bestViable, bestBoss }.Where(c => c != null).Distinct();
         }
@@ -6210,11 +6378,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 if (ctx.HasRangedWeapon && ctx.PureMageWeapon && !castsInMelee)
                 {
-                    float shotRange = ctx.Enemies.Select(e => CombatMath.EstimateWeaponAttack(unit, e, false))
+                    float shotRange = ctx.Enemies.Where(e => !ctx.TurnedAllies.Contains(e))
+                                                 .Select(e => CombatMath.EstimateWeaponAttack(unit, e, false))
                                                  .FirstOrDefault(x => x != null && x.IsRanged)?.Reach ?? 0f;
                     Vector3 eyeOffset = unit.EyePosition - unit.Position;
                     if (shotRange > 0f)
-                        keepsTarget = p => ctx.Enemies.Any(e => UnitCommand.IsUnitCloseEnough(e.Position, p, p + eyeOffset, shotRange * 0.95f, true, 0f));
+                        keepsTarget = p => ctx.Enemies.Any(e => !ctx.TurnedAllies.Contains(e) &&
+                            UnitCommand.IsUnitCloseEnough(e.Position, p, p + eyeOffset, shotRange * 0.95f, true, 0f));
                 }
                 // ★ v0.3.14: the step is worth no more than what it makes possible. Aeiluvetar stepped out of melee
                 // (valued 7.7, from the engagers' threat) and then had nothing better than a 0.5 shot: turn wasted.
@@ -6228,6 +6398,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     followUp = 0f;
                     foreach (var e in ctx.Enemies)
                     {
+                        if (ctx.TurnedAllies.Contains(e)) continue;
                         var est = CombatMath.EstimateWeaponAttack(unit, e, full: ctx.CanFullAttack && !PureMagePolicy.IsActive(ctx.Settings));
                         if (est == null || !est.IsRanged) continue;
                         // ★ v0.3.22 (fixes2 review, author-approved): a shot that would only wake a sleeper is no reason to step.

@@ -479,6 +479,44 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        /// <summary>
+        /// ★ v0.6.0 review1: Current grapple victim held by <paramref name="holder"/> when the reciprocal
+        /// <see cref="UnitPartGrappleTarget"/> link matches, regardless of victim consciousness or holder buff type.
+        /// </summary>
+        internal static UnitEntityData GrappleVictim(UnitEntityData holder)
+        {
+            try
+            {
+                var victim = holder?.Get<UnitPartGrappleInitiator>()?.Target.Value;
+                var held = victim?.Get<UnitPartGrappleTarget>();
+                return held == null || held.Initiator != holder ? null : victim;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// ★ v0.6.0 review1: True when <paramref name="holder"/> carries an active <see cref="ShifterGrabInitiatorBuff"/>,
+        /// whose <c>HandleNewRound</c> automatically queues <c>UnitGrappleInitiatorAttack</c> without checking <c>IsEnemy</c>.
+        /// </summary>
+        internal static bool HasDamagingGrappleHold(UnitEntityData holder)
+        {
+            try
+            {
+                if (holder == null) return false;
+                foreach (var buff in holder.Buffs)
+                    if (buff?.Blueprint != null && buff.Active && buff.Blueprint.GetComponent<ShifterGrabInitiatorBuff>() != null)
+                        return true;
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         internal static HeldGrapple ReadHold(UnitEntityData holder)
         {
             try

@@ -24,7 +24,7 @@ namespace CompanionAI_Pathfinder.Tactics
             private static readonly JointCostBudget.Charge[] Free = Array.Empty<JointCostBudget.Charge>();
             private readonly UnitEntityData unit;
             private readonly JointCostBudget budget = new JointCostBudget();
-            private readonly Dictionary<AbilityData, CostQuote> quotes = new Dictionary<AbilityData, CostQuote>(BoostAbilityIdentity.Instance);
+            private readonly Dictionary<AbilityData, CostQuote> quotes = new Dictionary<AbilityData, CostQuote>(AbilityIdentity.Instance);
             internal string LastReason { get; private set; }
 
             internal SpellCostReader(UnitEntityData unit) { this.unit = unit; }

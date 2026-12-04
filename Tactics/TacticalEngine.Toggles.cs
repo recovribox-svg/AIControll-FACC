@@ -719,7 +719,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var r in useful)
                 {
                     var analysis = BuffEffectAnalyzer.Analyze(r.Buff);
-                    float q = analysis.Recognized ? analysis.CombatValue : analysis.OnlyUnrecognized ? 0.3f : 0f;
+                    float q = analysis.Recognized ? analysis.CombatValue
+                        : analysis.OnlyUnrecognized && !AbilityProfile.HasHarmfulFactActions(r.Buff) ? 0.3f : 0f;
                     best = Math.Max(best, q * r.Weight);
                 }
                 if (best <= 0f) continue;

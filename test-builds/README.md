@@ -1,13 +1,60 @@
 # Test builds
 
+## v0.6.0 review4: Claude's review of PR #136; same-level fusions kept apart, native no-attack flag in the faction cleanup (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.sha256)
+ · [Review and replay](../docs/V060_REVIEW2_PLAYTEST.md#7-claudes-review-and-review4-4-december-2026-claude) · [Checks](../docs/competence/V060_REVIEW4_CHECKS.json).
+
+UMM **0.6.0**, checked source `3425ea8`, startup module `138670e9-a324-48ee-99b2-1b3715898fb2`, DLL SHA-256
+`14b88d8245b1968e1194141a4c5677f7e0091a6c0c10994634ebdf05b524b345`, **unplayed**. It replaces the unplayed review3
+(`fb1d351`, in git history at `6f5b264`) and contains all of it. Both modes:
+- Magic Deceiver fusions of the same level are no longer taken for one ability by the caches of parameters, damage,
+  spell-resistance and condition contexts, and line-ups. The game's own equality leaves the fusion out, and Spell Focus
+  can give such fusions different DCs.
+- When a dominated ally returns to the party, the stale engagements are cleared with the game's own "no attack of
+  opportunity" flag set on that unit, so no swing comes from the cleanup even if the patch did not load.
+
+## v0.6.0 review3: `Playtest v0.6.0` (`review2`) verification, post-domination engagement cleanup & AoO gate, condition/SR context sharing & cone raycast guard (4 December 2026)
+
+[Review and replay](../docs/V060_REVIEW2_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW3_CHECKS.json).
+The package (`fb1d351`, MVID `2a587fb6-a267-4940-9f7e-c9b664599e1d`) was removed unplayed when review4 replaced it; it
+is in git history at `6f5b264`. Built on top of `v0.6.0 review2` (`9a29231`, **played**) on
+`antigravity/v060-review5-playtest` (over `32ae4fb`).
+
+## v0.6.0 review2: `Playtest v0.6.0` verification, `Detonate` harmful-`AddFactContextActions` guard, branch-and-bound approach pruning & per-row swarm drop-table caching (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.sha256)
+ · [Review (`review1`)](../docs/V060_REVIEW1_PLAYTEST.md) · [Playtest (`review2`)](../docs/V060_REVIEW2_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW2_CHECKS.json).
+
+UMM **0.6.0**, checked source `9a29231`, startup module `ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1`, DLL SHA-256
+`5c3ed6d88f7dd9e4e06c74b1734cc0b631095182fbd79757a539b7c5fc90c896`, **played** (see
+[Playtest v0.6.0 review2](../docs/V060_REVIEW2_PLAYTEST.md)). Built on top of `v0.6.0 review1` (`39fd7ae`, also **played**) on
+`antigravity/v060-review5-playtest` (over `32ae4fb`).
+
+## v0.6.0 review1: `review3` vs `review5` diagnosis, friendly/turned-ally grapple release, Cleave/Blade Whirlwind/SelectNewTarget, Griffon leap & ranged step guards (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.sha256)
+ · [Review and replay](../docs/V060_REVIEW5_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW1_CHECKS.json) · [Playtest result](../docs/V060_REVIEW1_PLAYTEST.md).
+
+UMM **0.6.0**, checked source `39fd7ae`, startup module `785e18c1-0118-416b-ae4a-60b67e31eb33`, DLL SHA-256
+`e4ae7b155715c214efa584537cbb95003e75fc716055b9cb8b38720fc6c4f18f`, **played** (`Playtest v0.6.0`). Built on top of `v0.5.80 review5`
+(`32ae4fb`); bumped to `0.6.0` per author request so UMM cleanly upgrades past `0.5.80 review3` (`bd57f847`, which the
+uploaded playtest session still loaded). Both modes:
+- Friendly & damaging turned-ally grapples (`Wenduag` vs `Bandit Alchemist` Fight 4 bug): immediately releases holds on
+  friendly allies (including allies whose Domination just expired, since native `ShifterGrabInitiatorBuff.HandleNewRound`
+  queues `UnitGrappleInitiatorAttack` without checking `IsEnemy`) and automatic-damage holds on dominated allies.
+- Melee AoE/chain/retarget vs dominated allies: `Cleave` / `Great Cleave` spare dominated primary targets and charge
+  `coverage3` `TurnedAllyDamageCost` on dominated chain victims; `OnlyMeleeAttack` AoEs (`Blade Whirlwind`) charge
+  `TurnedAllyDamageCost`; `SelectNewTarget` stops instead of striking a dominated companion in reach.
+- `Death from Above` & ranged step-out: `EvaluateGriffonAttack` skips dominated allies ahead of landing/quote budgets;
+  ranged 5-foot step-out excludes dominated allies from follow-up shot range and valuation.
+
 ## v0.5.80 review5: PR #135 reviewed; dominated-ally protection, Aid Another guards, Shaken Demoralize; mark cap for one-round marks only (4 December 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.sha256)
- · [Review and replay](../docs/V0580_REVIEW3_PLAYTEST.md#6-claudes-review-and-review5-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json).
-
-UMM **0.5.80**, checked source `b889137`, startup module `00ca4f94-0f6e-4846-8110-dbdac2429557`, DLL SHA-256
-`0623097d142e7d1f03540fe007f6487fdd11fb6492de7e8a26a5589ab780fbbd`, **unplayed**. It replaces the unplayed review4
-(`65b66b9`, in git history at `57db692`) and contains all of it. Both modes:
+[Review and replay](../docs/V0580_REVIEW3_PLAYTEST.md#6-claudes-review-and-review5-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json).
+The package (`b889137`, MVID `00ca4f94-0f6e-4846-8110-dbdac2429557`) was removed unplayed when the v0.6.0 builds, which
+contain it, replaced it; it is in git history at `2b70148`. It replaced the unplayed review4 (`65b66b9`, in git history
+at `57db692`) and contains all of it. Both modes:
 - Dominated companions & driven summons (Antigravity, review4): no attack of opportunity against a dominated ally, no
   mid-full-attack switch onto one (the next real enemy in reach, or the attack ends), and no charge, closing walk or
   too-far advance aimed at one. Claude's `coverage3` area-of-effect cost for dominated allies is unchanged.

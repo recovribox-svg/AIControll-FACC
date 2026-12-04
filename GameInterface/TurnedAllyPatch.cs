@@ -23,15 +23,27 @@ namespace CompanionAI_Pathfinder.GameInterface
     [HarmonyPatch(typeof(UnitCombatState), nameof(UnitCombatState.AttackOfOpportunity))]
     public static class TurnedAllyOpportunityAttackPatch
     {
+        [ThreadStatic] internal static bool SuppressNonEnemyAooLog;
+
         [HarmonyPrefix]
         public static bool Prefix(UnitCombatState __instance, UnitEntityData target, bool simulate, ref bool __result)
         {
             if (__instance == null || target == null || !Main.Enabled) return true;
             try
             {
-                if (!TacticalEngine.IsTurnedAlly(target)) return true;
                 var attacker = __instance.Unit;
                 if (attacker == null) return true;
+                if (attacker.Group != null && target.Group != null &&
+                    TurnedAllyRules.SkipNonEnemyOpportunityAttack(attacker.IsEnemy(target)))
+                {
+                    if (!simulate && !SuppressNonEnemyAooLog &&
+                        CombatMemory.FirstThisFight($"nonenemy-aoo|{attacker.UniqueId}|{target.UniqueId}"))
+                        Main.Log($"[Tactics] {attacker.CharacterName} skipped stale non-enemy attack of opportunity against {target.CharacterName} (first per fight)");
+
+                    __result = false;
+                    return false;
+                }
+                if (!TacticalEngine.IsTurnedAlly(target)) return true;
                 if (!TurnedAllyRules.SkipOpportunityAttack(CustomBrainPatch.DrivesUnitNow(attacker), true)) return true;
 
                 if (!simulate && CombatMemory.FirstThisFight($"turned-aoo|{attacker.UniqueId}|{target.UniqueId}"))
@@ -44,6 +56,65 @@ namespace CompanionAI_Pathfinder.GameInterface
             {
                 return true;
             }
+        }
+
+        internal static int ClearStaleNonEnemyEngagements(UnitEntityData unit)
+        {
+            var combatState = unit?.CombatState;
+            if (combatState == null || unit.Group == null) return 0;
+
+            List<UnitEntityData> outgoing = null;
+            foreach (var other in combatState.EngagedUnits)
+            {
+                if (other != null && other.Group != null && !unit.IsEnemy(other))
+                    (outgoing ?? (outgoing = new List<UnitEntityData>())).Add(other);
+            }
+
+            List<UnitEntityData> incoming = null;
+            foreach (var other in combatState.EngagedBy)
+            {
+                if (other != null && other.Group != null && !other.IsEnemy(unit))
+                    (incoming ?? (incoming = new List<UnitEntityData>())).Add(other);
+            }
+
+            if (outgoing == null && incoming == null) return 0;
+
+            int cleared = 0;
+            bool prev = SuppressNonEnemyAooLog;
+            SuppressNonEnemyAooLog = true;
+            // ★ v0.6.0 review4 (Claude): native Disengage calls AttackOfOpportunity(disengaging: true) from the
+            // engager, and AttackOfOpportunity refuses when either side has PreventAttacksOfOpporunityNextFrame
+            // set. The unit is one side of every pair cleared here, so setting its flag refuses those swings
+            // natively even if the prefix above failed to load. The previous value is restored at once, so the
+            // unit's own attacks of opportunity later in this frame are unchanged (the game clears the flag
+            // every tick in UnitCombatEngagementController).
+            bool prevPrevent = combatState.PreventAttacksOfOpporunityNextFrame;
+            combatState.PreventAttacksOfOpporunityNextFrame = true;
+            try
+            {
+                if (outgoing != null)
+                {
+                    foreach (var other in outgoing)
+                    {
+                        try { combatState.Disengage(other); cleared++; }
+                        catch { }
+                    }
+                }
+                if (incoming != null)
+                {
+                    foreach (var other in incoming)
+                    {
+                        try { other.CombatState?.Disengage(unit); cleared++; }
+                        catch { }
+                    }
+                }
+            }
+            finally
+            {
+                combatState.PreventAttacksOfOpporunityNextFrame = prevPrevent;
+                SuppressNonEnemyAooLog = prev;
+            }
+            return cleared;
         }
     }
 

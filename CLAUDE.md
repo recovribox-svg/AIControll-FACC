@@ -13,7 +13,34 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Claude): item reading plan for Antigravity, at the author's request.
+**Current handover (4 December 2026, Claude): PR #136 reviewed; review4 on its branch `antigravity/v060-review5-playtest`,
+code commit `3425ea8`, then merged into development at the author's request. Not played.** Read
+[docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md) section 7, `docs/TACTICAL_AI.md` §253 and the
+[receipt](docs/competence/V060_REVIEW4_CHECKS.json). Both modes.
+- **Review:** Antigravity's review1 to review3 match the game, with one defect.
+- **Defect (fixed):** the game's `AbilityData.Equals` and hash leave out the fusion (`MagicHackData`), so two Magic Deceiver
+  fusions of the same level compared equal. Five caches keyed by ability could give one fusion the other's context or
+  parameters: parameters, damage, spell-resistance and condition contexts, and line-ups. They are now keyed by
+  `SameCast` (`Tactics/AbilityKeys.cs`): the game's equality plus `MagicHackData.IsSameHack`, the extra area and the potion
+  hand-over flag.
+- **Changes:**
+  - The faction-change cleanup sets the game's own `PreventAttacksOfOpporunityNextFrame` on the unit while it
+    disengages, then restores it.
+  - The replay's log tags are corrected (`[Faction]`, `[Tactics]`).
+  - The unplayed v0.5.80 review5 and v0.6.0 review3 packages are removed (in git history at `2b70148` and `6f5b264`).
+- **Checks** on `3425ea8`:
+  - Release 0 warnings; 1,400 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V060-REVIEW4` 7/7. Every other line equals `fb1d351`; Fusion matrix and summon detail
+    byte-identical.
+  - Harnesses 98/14/10. SigDump 2,165: +3 references, all in the supplied game assembly.
+- **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip`, MVID
+  `138670e9-a324-48ee-99b2-1b3715898fb2`, UMM 0.6.0. It replaces review3 and contains it.
+- **Next:**
+  - The author plays review4 (replay in section 7.4 of the review page).
+  - Antigravity follows the item reading plan, from development.
+  - No `main`, tag or release.
+
+**Earlier handover (4 December 2026, Claude): item reading plan for Antigravity, at the author's request.
 Documentation only.** Read [docs/ITEM_READING_PLAN.md](docs/ITEM_READING_PLAN.md) and the worklist
 [docs/competence/ITEM_READING_INVENTORY.json](docs/competence/ITEM_READING_INVENTORY.json).
 - **Why:** an item whose effect is unread is worth 0 in play, or keeps a flat guess. Of 1,204 usable items, 150 are not
@@ -28,7 +55,49 @@ Documentation only.** Read [docs/ITEM_READING_PLAN.md](docs/ITEM_READING_PLAN.md
 
   Resurrection and movement items come later. 38 items stay unread on purpose.
 - **Base:** development after PR #136 is merged, or stacked on its branch.
-- **PR #136:** reviewed by Claude; it waits on the author's go for Claude's fixes and the merge.
+- **PR #136:** reviewed by Claude, fixed in review4 and merged into development (handover above).
+
+**Earlier handover (4 December 2026, Antigravity): `Playtest v0.6.0` (`review2`) verification & `v0.6.0-dev-review3` fixes
+(stale post-domination friendly engagement cleanup & non-enemy AoO gate, aim-free `CheckerKey` & shared `ConditionContext`,
+shared `SrContext` & zero-immunity non-SR fast-path, `ProjectileCone` horizontal distance pre-check) on Draft PR branch
+`antigravity/v060-review5-playtest` (frozen code `fb1d351`, based on `32ae4fb` on `claude/dreamy-pasteur-b9h3rn`).
+Not played.** Read [docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md), `docs/TACTICAL_AI.md` §252, and the
+[receipt](docs/competence/V060_REVIEW3_CHECKS.json). Both modes.
+
+Previous handover (4 December 2026, Antigravity): `Playtest v0.6.0` verification & `v0.6.0-dev-review2` fixes
+(`Detonate` harmful-`AddFactContextActions` guard, 2-pass approach pruning, per-row swarm drop-table caching) on Draft PR
+branch `antigravity/v060-review5-playtest` (frozen code `9a29231`, based on `32ae4fb` on `claude/dreamy-pasteur-b9h3rn`).
+**Played in `Playtest v0.6.0` (`review2`)** (see [docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md)),
+`docs/TACTICAL_AI.md` §251, and [receipt](docs/competence/V060_REVIEW2_CHECKS.json). Both modes.
+
+Earlier handover (4 December 2026, Antigravity): `Playtest v0.5.80` diagnosis (`review3` vs `review5` mismatch) &
+`v0.6.0-dev-review1` fixes on `antigravity/v060-review5-playtest` (frozen code `39fd7ae`). **Played in `Playtest v0.6.0`**
+(see [docs/V060_REVIEW1_PLAYTEST.md](docs/V060_REVIEW1_PLAYTEST.md)), `docs/TACTICAL_AI.md` §250, and
+[receipt](docs/competence/V060_REVIEW1_CHECKS.json). Both modes.
+- **Playtest finding (critical):** `Log.txt` L6 loaded `[Build] v0.5.80 module=bd57f847-a97d-44d8-90eb-dcd65d0548de`
+  (`review3` `2ddd5e7`), NOT `review5` (`00ca4f94`), explaining all `feedback.txt` events (`Seelah` Charge on dominated
+  `Camellia`, standing-up AoOs on `Camellia`, `Drow Magus` `UpdateTarget` retargets onto `arcan`, `Aid Another = 5.4` — all
+  fixed in `review4`/`review5`). `6` fights (`516/516` commands, `tb=249`, `rt=267`), `0` AI Control exceptions. `Info.json`
+  bumped to `"0.6.0"` per author request so UMM cleanly upgrades past `0.5.80`.
+- **Fixes in `39fd7ae`:**
+  1. `TurnedAllyRules.NonEnemyGrappleReleaseValue`, `CombatMath.GrappleVictim`/`HasDamagingGrappleHold`,
+     `TacticalEngine.GrappleReleaseValue`: immediately release grapples holding friendly allies (`Bandit Alchemist[1E2A6]`
+     recovered at `Log L3983` yet `Wenduag`'s `ShifterGrabInitiatorBuff` kept clawing him across 3 rounds for `40` dmg) or
+     damaging `ShifterGrabInitiatorBuff` holds on dominated allies (`GrappleCheck`/`V0370ReleaseReviewCheck` preserved).
+  2. `TurnedAllyRules.TurnedAllyDamageCost` + `TacticalEngine.Martial.cs`: `CleaveValue` spares `ctx.TurnedAllies` as
+     primary targets and charges `coverage3` `TurnedAllyDamageCost` on secondary cleave hits; `WeaponAbilityValue`
+     (`OnlyMeleeAttack && IsAoE`, e.g. `Blade Whirlwind`) charges `TurnedAllyDamageCost`; `MeleeAttackValue` (`SelectNewTarget`)
+     stops if the natively picked target is a dominated ally.
+  3. `TacticalEngine.Griffon.cs` (`EvaluateGriffonAttack`): skips `ctx.TurnedAllies` before `CanTarget` / budget queries.
+  4. `TacticalEngine.cs` (`AddMovementCandidates`): excludes `ctx.TurnedAllies` from ranged 5-foot step-out reach and follow-up.
+- **Checks on `39fd7ae`:** Release `0` warnings; `1,383` unit tests (`+2` in `V060ReviewTests`) + `27/21/3` script tests;
+  ProfileAudit exit `0` (`V060-REVIEW` `7/7`, `V0580-REVIEW3` `15/15`, all `4,808` ability classifications byte-identical;
+  `fusion.diff`, `summon_kits.diff`, `sigs.diff` all `0` lines; SigDump `2,160`); harnesses `98/14/10` (`ToyBoxSpend.Native`
+  clean after one re-run of the known `BUFF-CONTEXT` GC flake).
+- **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip`, MVID
+  `785e18c1-0118-416b-ae4a-60b67e31eb33`, UMM `0.6.0`, **unplayed**.
+- **Next:** Author installs `v0.6.0` (verify `[Build] v0.6.0 module=785e18c1-0118-416b-ae4a-60b67e31eb33` in `Log.txt`),
+  runs in-game replay (`docs/V060_REVIEW5_PLAYTEST.md` §5), and Claude reviews Draft PR. No `main`, tag, or release.
 
 **Earlier handover (4 December 2026, Claude): PR #135 reviewed; review5 on its branch `antigravity/v0580-review3-playtest`,
 code commit `b889137` and docs commit `2b70148`. Merged into development at the author's request (merge commit `53dc121`;
