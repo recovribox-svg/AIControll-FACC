@@ -8334,7 +8334,8 @@ Code `b889137` over §248's `65b66b9`; author-approved; both modes; not played.
 
 Read [docs/V060_REVIEW5_PLAYTEST.md](V060_REVIEW5_PLAYTEST.md) and the
 [receipt](competence/V060_REVIEW1_CHECKS.json). Code `39fd7ae` on `antigravity/v060-review5-playtest`,
-over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`gameplay_status: "unplayed"`).
+over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **played** in `Playtest v0.6.0` (see §251 and
+[docs/V060_REVIEW1_PLAYTEST.md](V060_REVIEW1_PLAYTEST.md)).
 
 - **Playtest diagnosis (`Playtest v0.5.80` Drive folder):** `Log.txt` L6 recorded `[Build] v0.5.80
   module=bd57f847-a97d-44d8-90eb-dcd65d0548de` (`review3` `2ddd5e7`, not `review5`'s `00ca4f94`), explaining all
@@ -8364,4 +8365,41 @@ over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`ga
   `fusion.diff`, `summon_kits.diff`, `sigs.diff` all `0` lines, SigDump `2,160`); harnesses `98/14/10` (`ToyBoxSpend.Native`
   clean after one re-run of the known `BUFF-CONTEXT` offline GC flake). Package
   `test-builds/AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip`, MVID `785e18c1-0118-416b-ae4a-60b67e31eb33`.
+
+## 251. v0.6.0 review2: `Playtest v0.6.0` verification, `Detonate` harmful-`AddFactContextActions` guard, branch-and-bound approach pruning & per-row swarm drop-table caching (4 December 2026, Antigravity)
+
+Read [docs/V060_REVIEW1_PLAYTEST.md](V060_REVIEW1_PLAYTEST.md) and the
+[receipt](competence/V060_REVIEW2_CHECKS.json). Frozen code `9a29231` on `antigravity/v060-review5-playtest`,
+over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`gameplay_status: "unplayed"`).
+
+- **Live session verification (`Playtest v0.6.0` Drive folder, `39fd7ae`):** `Log.txt` L3 recorded `[Build] v0.6.0
+  module=785e18c1-0118-416b-ae4a-60b67e31eb33` (`L4 Settings file not found, creating default` -> `AvoidFriendlyFire=false`).
+  Across `7` fights (`914` issued: `RT=731`, `TB=183`; `911` ended: `652` Success, `13` native ASF/concentration failures,
+  `246` Interrupt; `11` OOC `RT ApplyPermanentBuffsOutOfCombat`), `0` AI Control exceptions occurred. Across `6` dominations
+  (`Bandit Alchemist` F2/F6, `arcan` F2, `Bandit` F3, `Camellia` F6, `Seelah` F6), guards logged `11` skipped AoOs,
+  `9` redirected follow-ups, `3` stopped follow-ups, `0` Charges onto dominated allies, `0` `Aid Another` casts onto
+  dominated allies, and `Babau` dispelled `Camellia` and `Seelah`.
+- **Two issues fixed in `9a29231`:**
+  1. **Unread harmful-`AddFactContextActions` buffs (`AbilityProfile.HasHarmfulFactActions`, `ValueModel.BuffFallbackQuality` 7-arg overload, `TacticalEngine.BuffQuality`, `ToggleValue`, `ProfileAudit` `BuffVerdict`):**
+     `Shadow Demon` cast `Detonate - Acid`/`Cold` `11` times because `DetonateAcidBuff`'s `AddFactContextActions` periodic
+     contract was unread and fell back to `0.5 × casterLevel × 0.6` (`+0.7..+7.5`, max `7.7`), causing `172` ally friendly-fire
+     HP + `6` self HP (`9` F1, `157`+`6` F4, `6` F5). Now `HasHarmfulFactActions(BlueprintBuff)` (cached `s_HarmfulFactActions`)
+     flags unread `AddFactContextActions` buffs carrying damaging, save, negative-buff, kill, dispel, or harmful
+     `ContextActionSpawnAreaEffect` actions, dropping their unread fallback quality to `0` while keeping recognized buffs
+     (e.g., `StandartRageBuff`) untouched (`9` harmful abilities + `MaskTransfromGolemAbility` updated in ProfileAudit; `6/6`
+     helpful `AddFactContextActions` buffs preserved).
+  2. **Approach planning branch-and-bound & per-row ordinary swarm `DropModel` caching (`ApproachPruningRules`, `TacticalEngine.EvaluateAbility`, `CombatMath.InSwarmInnerCircle`, `ValueModel.SwarmRowChanged`/`SwarmRowTouchesAlly`, `TacticalEngine.DropModel.cs`):**
+     `Log.txt` had `40` slow decisions (`>250 ms`, max `737 ms`, `13,523 ms` total): `approaches planned` consumed `4,249.6 ms`
+     (`2,583.3 ms` in `spot searches`, led by `Aid Another` `1,224.2 ms` and `Light` `664.4 ms`), and `DropTable.HasSwarm` forced
+     `45,896` vs `1,982` ally walk re-reads (`0` skipped in `24/40`). Now `EvaluateAbility` scores in-range targets first,
+     defers walks passing `ShouldSkipWalkBelowBar(upperBound, minWalkBar)` (guarded by `!(ctx.DeathTriggerHarm > 0f)`), sorts
+     descending by `WalkUpperBound`, and prunes dominated walks with `CanImproveWalkTargets` before `FindApproach`; and
+     `DropModel` tracks readable ordinary area swarms (`Cast == null`) per row via `SwarmWaits`/`SwarmCovered`, reserving full
+     `DropTable.HasSwarm` invalidation for `Cast != null` or unreadable swarms.
+- **Checks on `9a29231`:** Release `0` warnings; `1,394` unit tests (`+11` in `V060Review2Tests`) + `27/21/3` script tests;
+  ProfileAudit exit `0` (`V060-REVIEW2` `7/7`, `V060-REVIEW` `7/7`, `V0580-REVIEW3` `15/15`, `AUDIT-V050` `43/43`, `V0370-FEATURES5` `10/10`);
+  `sigs.diff = 0` (`2,160`), `fusion.diff = 0`, `summon_kits.diff = 0`, `report.diff = 147` diff lines; native harnesses clean
+  on first pass (`ToggleCosts.Native 98/0`, `TomeBurn.Native 14/0`, `ToyBoxSpend.Native 10/0`). Package
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip`, MVID `ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1`.
+
 

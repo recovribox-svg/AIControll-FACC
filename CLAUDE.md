@@ -13,10 +13,16 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Antigravity): `Playtest v0.5.80` diagnosis (`review3` vs `review5` mismatch) &
-`v0.6.0-dev-review1` fixes on Draft PR branch `antigravity/v060-review5-playtest` (frozen code `39fd7ae`, based on `32ae4fb`
-on `claude/dreamy-pasteur-b9h3rn`). Not played.** Read [docs/V060_REVIEW5_PLAYTEST.md](docs/V060_REVIEW5_PLAYTEST.md),
-`docs/TACTICAL_AI.md` §250, and the [receipt](docs/competence/V060_REVIEW1_CHECKS.json). Both modes.
+**Current handover (4 December 2026, Antigravity): `Playtest v0.6.0` verification & `v0.6.0-dev-review2` fixes
+(`Detonate` harmful-`AddFactContextActions` guard, 2-pass approach pruning, per-row swarm drop-table caching) on Draft PR
+branch `antigravity/v060-review5-playtest` (frozen code `9a29231`, based on `32ae4fb` on `claude/dreamy-pasteur-b9h3rn`).
+Not played.** Read [docs/V060_REVIEW1_PLAYTEST.md](docs/V060_REVIEW1_PLAYTEST.md), `docs/TACTICAL_AI.md` §251, and the
+[receipt](docs/competence/V060_REVIEW2_CHECKS.json). Both modes.
+
+Previous handover (4 December 2026, Antigravity): `Playtest v0.5.80` diagnosis (`review3` vs `review5` mismatch) &
+`v0.6.0-dev-review1` fixes on `antigravity/v060-review5-playtest` (frozen code `39fd7ae`). **Played in `Playtest v0.6.0`**
+(see [docs/V060_REVIEW1_PLAYTEST.md](docs/V060_REVIEW1_PLAYTEST.md)), `docs/TACTICAL_AI.md` §250, and
+[receipt](docs/competence/V060_REVIEW1_CHECKS.json). Both modes.
 - **Playtest finding (critical):** `Log.txt` L6 loaded `[Build] v0.5.80 module=bd57f847-a97d-44d8-90eb-dcd65d0548de`
   (`review3` `2ddd5e7`), NOT `review5` (`00ca4f94`), explaining all `feedback.txt` events (`Seelah` Charge on dominated
   `Camellia`, standing-up AoOs on `Camellia`, `Drow Magus` `UpdateTarget` retargets onto `arcan`, `Aid Another = 5.4` — all

@@ -1,12 +1,21 @@
 # Test builds
 
+## v0.6.0 review2: `Playtest v0.6.0` verification, `Detonate` harmful-`AddFactContextActions` guard, branch-and-bound approach pruning & per-row swarm drop-table caching (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.sha256)
+ · [Review and replay](../docs/V060_REVIEW1_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW2_CHECKS.json).
+
+UMM **0.6.0**, checked source `9a29231`, startup module `ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1`, DLL SHA-256
+`5c3ed6d88f7dd9e4e06c74b1734cc0b631095182fbd79757a539b7c5fc90c896`, **unplayed**. Built on top of `v0.6.0 review1`
+(`39fd7ae`, which is now **played**) on `antigravity/v060-review5-playtest` (over `32ae4fb`).
+
 ## v0.6.0 review1: `review3` vs `review5` diagnosis, friendly/turned-ally grapple release, Cleave/Blade Whirlwind/SelectNewTarget, Griffon leap & ranged step guards (4 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.sha256)
- · [Review and replay](../docs/V060_REVIEW5_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW1_CHECKS.json).
+ · [Review and replay](../docs/V060_REVIEW5_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW1_CHECKS.json) · [Playtest result](../docs/V060_REVIEW1_PLAYTEST.md).
 
 UMM **0.6.0**, checked source `39fd7ae`, startup module `785e18c1-0118-416b-ae4a-60b67e31eb33`, DLL SHA-256
-`e4ae7b155715c214efa584537cbb95003e75fc716055b9cb8b38720fc6c4f18f`, **unplayed**. Built on top of `v0.5.80 review5`
+`e4ae7b155715c214efa584537cbb95003e75fc716055b9cb8b38720fc6c4f18f`, **played** (`Playtest v0.6.0`). Built on top of `v0.5.80 review5`
 (`32ae4fb`); bumped to `0.6.0` per author request so UMM cleanly upgrades past `0.5.80 review3` (`bd57f847`, which the
 uploaded playtest session still loaded). Both modes:
 - Friendly & damaging turned-ally grapples (`Wenduag` vs `Bandit Alchemist` Fight 4 bug): immediately releases holds on
