@@ -1,5 +1,23 @@
 # Test builds
 
+## v0.6.0 review1: `review3` vs `review5` diagnosis, friendly/turned-ally grapple release, Cleave/Blade Whirlwind/SelectNewTarget, Griffon leap & ranged step guards (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.sha256)
+ · [Review and replay](../docs/V060_REVIEW5_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW1_CHECKS.json).
+
+UMM **0.6.0**, checked source `39fd7ae`, startup module `785e18c1-0118-416b-ae4a-60b67e31eb33`, DLL SHA-256
+`e4ae7b155715c214efa584537cbb95003e75fc716055b9cb8b38720fc6c4f18f`, **unplayed**. Built on top of `v0.5.80 review5`
+(`32ae4fb`); bumped to `0.6.0` per author request so UMM cleanly upgrades past `0.5.80 review3` (`bd57f847`, which the
+uploaded playtest session still loaded). Both modes:
+- Friendly & damaging turned-ally grapples (`Wenduag` vs `Bandit Alchemist` Fight 4 bug): immediately releases holds on
+  friendly allies (including allies whose Domination just expired, since native `ShifterGrabInitiatorBuff.HandleNewRound`
+  queues `UnitGrappleInitiatorAttack` without checking `IsEnemy`) and automatic-damage holds on dominated allies.
+- Melee AoE/chain/retarget vs dominated allies: `Cleave` / `Great Cleave` spare dominated primary targets and charge
+  `coverage3` `TurnedAllyDamageCost` on dominated chain victims; `OnlyMeleeAttack` AoEs (`Blade Whirlwind`) charge
+  `TurnedAllyDamageCost`; `SelectNewTarget` stops instead of striking a dominated companion in reach.
+- `Death from Above` & ranged step-out: `EvaluateGriffonAttack` skips dominated allies ahead of landing/quote budgets;
+  ranged 5-foot step-out excludes dominated allies from follow-up shot range and valuation.
+
 ## v0.5.80 review5: PR #135 reviewed; dominated-ally protection, Aid Another guards, Shaken Demoralize; mark cap for one-round marks only (4 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.sha256)

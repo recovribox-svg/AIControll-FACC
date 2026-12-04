@@ -8329,3 +8329,39 @@ Code `b889137` over §248's `65b66b9`; author-approved; both modes; not played.
   - Harnesses 98/14/10; SigDump unchanged.
   - Package `test-builds/AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip`, MVID
     `00ca4f94-0f6e-4846-8110-dbdac2429557`; it replaces the unplayed review4.
+
+## 250. v0.6.0 review1: `review3` vs `review5` playtest diagnosis, friendly/turned-ally grapple release, melee Cleave/Whirlwind/SelectNewTarget, Griffon leap & ranged step guards (4 December 2026, Antigravity)
+
+Read [docs/V060_REVIEW5_PLAYTEST.md](V060_REVIEW5_PLAYTEST.md) and the
+[receipt](competence/V060_REVIEW1_CHECKS.json). Code `39fd7ae` on `antigravity/v060-review5-playtest`,
+over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`gameplay_status: "unplayed"`).
+
+- **Playtest diagnosis (`Playtest v0.5.80` Drive folder):** `Log.txt` L6 recorded `[Build] v0.5.80
+  module=bd57f847-a97d-44d8-90eb-dcd65d0548de` (`review3` `2ddd5e7`, not `review5`'s `00ca4f94`), explaining all
+  reported `feedback.txt` events (`Seelah` Charge on dominated `Camellia`, stand-up AoOs on `Camellia`, `Drow Magus`
+  `UnitAttack.UpdateTarget` retargeting onto `arcan`, `Aid Another = 5.4` — all fixed in `review4`/`review5`). Across
+  6 fights (`516` issued / `516` ended, `tb=249`, `rt=267`), there were `0` AI Control exceptions. `Info.json` is bumped
+  to `"0.6.0"` per author request so UMM cleanly upgrades off `0.5.80`.
+- **Unfixed gaps fixed in `39fd7ae`:**
+  1. **Friendly / damaging turned-ally grapples (`TurnedAllyRules.NonEnemyGrappleReleaseValue`,
+     `CombatMath.GrappleVictim`/`HasDamagingGrappleHold`, `TacticalEngine.GrappleReleaseValue`):** in Fight 4, `Wenduag`
+     pinned and clawed `Bandit Alchemist[1E2A6]` across 3 rounds (`40` maintenance-attack dmg) including after
+     `[Faction] Bandit Alchemist[1E2A6] back` (`Log L3983`), because `ShifterGrabInitiatorBuff.HandleNewRound()` queues
+     `UnitGrappleInitiatorAttack` without checking `IsEnemy`. Now immediately releases grapples holding friendly
+     allies (`"release friendly ally"`) or automatic-damage holds on dominated allies (`"release damaging hold on turned ally"`),
+     while preserving all `GrappleCheck` and `V0370ReleaseReviewCheck` contracts.
+  2. **`Cleave` / `Great Cleave`, `OnlyMeleeAttack` AoEs (`Blade Whirlwind`), and `SelectNewTarget` (`TurnedAllyRules.TurnedAllyDamageCost`,
+     `TacticalEngine.Martial.cs`):** `CleaveValue` spares `ctx.TurnedAllies` as primary targets and charges
+     `TurnedAllyDamageCost` (`2×` dmg capped at HP left + `AllyWorth` if lethal) when cleaving onto dominated allies;
+     `WeaponAbilityValue` (`OnlyMeleeAttack && IsAoE`) charges `TurnedAllyDamageCost` via `MeleeExpectedDamage`;
+     `MeleeAttackValue` (`SelectNewTarget`) returns `0` when the natively picked victim in reach is a dominated ally.
+  3. **`EvaluateGriffonAttack` (`TacticalEngine.Griffon.cs`):** skips `ctx.TurnedAllies` ahead of `CanTarget` and
+     bounded landing/weapon-quote budget consumption.
+  4. **Ranged 5-foot step-out (`AddMovementCandidates`, `TacticalEngine.cs`):** excludes `ctx.TurnedAllies` from
+     ranged `shotRange`, `keepsTarget`, and `followUp` shot pricing.
+- **Checks on `39fd7ae`:** Release `0` warnings; `1,383` unit tests (`+2` in `V060ReviewTests`) + `27/21/3` script tests;
+  ProfileAudit exit `0` (`V060-REVIEW` `7/7`, `V0580-REVIEW3` `15/15`, all `4,808` ability classifications byte-identical;
+  `fusion.diff`, `summon_kits.diff`, `sigs.diff` all `0` lines, SigDump `2,160`); harnesses `98/14/10` (`ToyBoxSpend.Native`
+  clean after one re-run of the known `BUFF-CONTEXT` offline GC flake). Package
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip`, MVID `785e18c1-0118-416b-ae4a-60b67e31eb33`.
+

@@ -13,7 +13,36 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Claude): PR #135 reviewed; review5 on its branch `antigravity/v0580-review3-playtest`,
+**Current handover (4 December 2026, Antigravity): `Playtest v0.5.80` diagnosis (`review3` vs `review5` mismatch) &
+`v0.6.0-dev-review1` fixes on Draft PR branch `antigravity/v060-review5-playtest` (frozen code `39fd7ae`, based on `32ae4fb`
+on `claude/dreamy-pasteur-b9h3rn`). Not played.** Read [docs/V060_REVIEW5_PLAYTEST.md](docs/V060_REVIEW5_PLAYTEST.md),
+`docs/TACTICAL_AI.md` §250, and the [receipt](docs/competence/V060_REVIEW1_CHECKS.json). Both modes.
+- **Playtest finding (critical):** `Log.txt` L6 loaded `[Build] v0.5.80 module=bd57f847-a97d-44d8-90eb-dcd65d0548de`
+  (`review3` `2ddd5e7`), NOT `review5` (`00ca4f94`), explaining all `feedback.txt` events (`Seelah` Charge on dominated
+  `Camellia`, standing-up AoOs on `Camellia`, `Drow Magus` `UpdateTarget` retargets onto `arcan`, `Aid Another = 5.4` — all
+  fixed in `review4`/`review5`). `6` fights (`516/516` commands, `tb=249`, `rt=267`), `0` AI Control exceptions. `Info.json`
+  bumped to `"0.6.0"` per author request so UMM cleanly upgrades past `0.5.80`.
+- **Fixes in `39fd7ae`:**
+  1. `TurnedAllyRules.NonEnemyGrappleReleaseValue`, `CombatMath.GrappleVictim`/`HasDamagingGrappleHold`,
+     `TacticalEngine.GrappleReleaseValue`: immediately release grapples holding friendly allies (`Bandit Alchemist[1E2A6]`
+     recovered at `Log L3983` yet `Wenduag`'s `ShifterGrabInitiatorBuff` kept clawing him across 3 rounds for `40` dmg) or
+     damaging `ShifterGrabInitiatorBuff` holds on dominated allies (`GrappleCheck`/`V0370ReleaseReviewCheck` preserved).
+  2. `TurnedAllyRules.TurnedAllyDamageCost` + `TacticalEngine.Martial.cs`: `CleaveValue` spares `ctx.TurnedAllies` as
+     primary targets and charges `coverage3` `TurnedAllyDamageCost` on secondary cleave hits; `WeaponAbilityValue`
+     (`OnlyMeleeAttack && IsAoE`, e.g. `Blade Whirlwind`) charges `TurnedAllyDamageCost`; `MeleeAttackValue` (`SelectNewTarget`)
+     stops if the natively picked target is a dominated ally.
+  3. `TacticalEngine.Griffon.cs` (`EvaluateGriffonAttack`): skips `ctx.TurnedAllies` before `CanTarget` / budget queries.
+  4. `TacticalEngine.cs` (`AddMovementCandidates`): excludes `ctx.TurnedAllies` from ranged 5-foot step-out reach and follow-up.
+- **Checks on `39fd7ae`:** Release `0` warnings; `1,383` unit tests (`+2` in `V060ReviewTests`) + `27/21/3` script tests;
+  ProfileAudit exit `0` (`V060-REVIEW` `7/7`, `V0580-REVIEW3` `15/15`, all `4,808` ability classifications byte-identical;
+  `fusion.diff`, `summon_kits.diff`, `sigs.diff` all `0` lines; SigDump `2,160`); harnesses `98/14/10` (`ToyBoxSpend.Native`
+  clean after one re-run of the known `BUFF-CONTEXT` GC flake).
+- **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review1-39fd7ae-UMM-test.zip`, MVID
+  `785e18c1-0118-416b-ae4a-60b67e31eb33`, UMM `0.6.0`, **unplayed**.
+- **Next:** Author installs `v0.6.0` (verify `[Build] v0.6.0 module=785e18c1-0118-416b-ae4a-60b67e31eb33` in `Log.txt`),
+  runs in-game replay (`docs/V060_REVIEW5_PLAYTEST.md` §5), and Claude reviews Draft PR. No `main`, tag, or release.
+
+**Earlier handover (4 December 2026, Claude): PR #135 reviewed; review5 on its branch `antigravity/v0580-review3-playtest`,
 code commit `b889137` and docs commit `2b70148`. Merged into development at the author's request (merge commit `53dc121`;
 its tree equals the checked head `2b70148`). Not played.** Read [docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md)
 section 6, `docs/TACTICAL_AI.md` §249 and the [receipt](docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json) (`review5`).
