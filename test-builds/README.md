@@ -1,13 +1,22 @@
 # Test builds
 
+## v0.5.80 review3: area heals counted as on their way, Mobility only for a walk that fits (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.sha256)
+ · [Review and replay](../docs/V0580_PLAYTEST_REVIEW.md#7-review3-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW2_CHECKS.json).
+
+UMM **0.5.80**, checked source `2ddd5e7`, startup module `bd57f847-a97d-44d8-90eb-dcd65d0548de`, DLL SHA-256
+`f4bb2433342f25e325252a9b0fe25448624ff73a8d78e7237074d9e4aa484729`, **unplayed**. It replaces the unplayed review2
+(`e42586f`, in git history at `c2ee4c8`) and contains all of it. Added (author request):
+- Real time: an area heal (Channel Positive Energy, Mass Cure) counts as on its way to every hurt ally it reaches, so
+  other companions do not heal them again before it lands.
+- Both modes: Mobility is switched on only when the real path of the walk it protects fits at Mobility's speed.
+
 ## v0.5.80 review2: Claude's review of PR #134, heal order, healing items on allies, undead recipients (4 December 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.sha256)
- · [Review and replay](../docs/V0580_PLAYTEST_REVIEW.md#6-review2-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW2_CHECKS.json).
-
-UMM **0.5.80**, checked source `e42586f`, startup module `f12bd263-7eb1-4ac5-8cdd-954164e64165`, DLL SHA-256
-`9f80718546c51a0f36bf87d19226cd18a5e8c654af6a9ccb5dc406b6ef730424`, **unplayed**. It replaces the unplayed review1
-(`c2e2d4e`, in git history at `8925610`) and contains all of it. Added, in both modes:
+[Review and replay](../docs/V0580_PLAYTEST_REVIEW.md#6-review2-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW2_CHECKS.json).
+The package (`e42586f`, MVID `f12bd263-7eb1-4ac5-8cdd-954164e64165`) was removed unplayed when review3 replaced it; it
+is in git history at `c2ee4c8`. Both modes:
 - Healing an ally: spells first, abilities second, potions third, scrolls fourth, wands last (author request).
 - Healing scrolls and wands used on an ally walk with the potion hand-over's safety rules (author request).
 - Healing is read per recipient: Cure items heal living companions, Inflict items undead ones.

@@ -8246,3 +8246,26 @@ Read [docs/V0580_PLAYTEST_REVIEW.md](V0580_PLAYTEST_REVIEW.md#6-review2-4-decemb
   - Harnesses 98/14/10. SigDump 2,159: `+1` `BlueprintItemEquipment.RestoreChargesOnRest`, defined in the supplied
     game assembly.
 
+
+## 247. v0.5.80 review3: area heals pending, Mobility on the real path (4 December 2026, Claude)
+
+Read [docs/V0580_PLAYTEST_REVIEW.md](V0580_PLAYTEST_REVIEW.md#7-review3-4-december-2026-claude). Code `2ddd5e7` over §246;
+author request; not played.
+
+- **Real time, area heals:**
+  - `NotePendingHeal` now also notes an area heal, through `AreaHealRecipients` and `CombatMemory.NotePendingHeals`. Each
+    hurt party member the area reaches is noted with its expected heal: within its radius of the aim, past
+    `AreaReaches` and `HealsRecipient`.
+  - The other units' heal valuation (`HealPendingByOthers`) counts it as already on its way.
+  - Projectile-shaped areas are left out.
+- **Both modes, Mobility:**
+  - `AddMobilityCandidate` switches Mobility on only when the protected walk's native path fits at Mobility's speed
+    (`MobilityWalkFits`, pure `ToggleLockRules.MobilityWalkFits`, 0.3 m slack as the dispatcher's one-move check).
+  - The path comes from `CommandDispatcher.CanPrepareMeasured`, the preparation `CanPrepare` runs, with the path's
+    length. It is not run in a preview.
+- **Checks on `2ddd5e7`:**
+  - Release 0 warnings; 1,373 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: `V0580-REVIEW2` 24/24, `COUP-REACH` 29/29. Every other line equals `c2e2d4e`; the Fusion
+    matrix and summon detail are byte-identical.
+  - Harnesses 98/14/10.
+

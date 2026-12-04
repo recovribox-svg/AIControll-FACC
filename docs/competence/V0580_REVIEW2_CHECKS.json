@@ -102,12 +102,104 @@
     "archive": "test-builds/AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.zip",
     "zip_sha256": "e190b626f7dd914640539ea11b50b0559834951d24d4e36714ea473de163991b",
     "umm_version": "0.5.80",
-    "replaces": "review1 c2e2d4e (unplayed, removed; in git history at 8925610)"
+    "replaces": "review1 c2e2d4e (unplayed, removed; in git history at 8925610)",
+    "superseded_by": "review3 2ddd5e7 (review2 removed unplayed; in git history at c2ee4c8)"
   },
   "gameplay_status": "unplayed",
   "limits": [
     "The heal order is per unit: one unit's spell does not hold back another unit's potion.",
     "Area heals are grouped as one recipient for the order.",
     "Not played: the heal order, the scroll and wand walks, the downed-ally hand-over and the undead reading are offline-checked only."
-  ]
+  ],
+  "review3": {
+    "date": "2026-12-04",
+    "author_requests": [
+      "area heals must not let several companions heal the same ally at once (real time)",
+      "Mobility switched on before a long walk must budget the halved speed (the real path)"
+    ],
+    "source_commit": "2ddd5e7a410a0f2c9404ea4134dafe67a6dbda56",
+    "base_commit": "e42586f",
+    "build": {
+      "configuration": "Release",
+      "warnings": 0,
+      "errors": 0,
+      "dll_sha256": "f4bb2433342f25e325252a9b0fe25448624ff73a8d78e7237074d9e4aa484729",
+      "mvid": "bd57f847-a97d-44d8-90eb-dcd65d0548de",
+      "dll_size": 1558528
+    },
+    "unit_tests": {
+      "passed": 1373,
+      "failed": 0,
+      "new_since_e42586f": 10
+    },
+    "script_tests": {
+      "blueprint_inventory": 27,
+      "invocation_ledger": 21,
+      "summon_kit_supplement": 3
+    },
+    "profile_audit": {
+      "exit": 0,
+      "V0580-REVIEW2": "24 checks, 0 failures",
+      "V0580-REVIEW": "28 checks, 0 failures",
+      "COUP-REACH": "29 checks, failures 0 (CanPrepare accepted through CanPrepareMeasured)",
+      "other_lines_vs_c2e2d4e_same_inputs": "identical",
+      "fusion_matrix_vs_c2e2d4e": "byte-identical",
+      "summon_detail_vs_c2e2d4e": "byte-identical",
+      "V0580-REVIEW2_lines": [
+        "V0580-REVIEW2 passed: HealOrderRules: spells, abilities, potions, scrolls, wands; an earlier source at half the best heal or more goes first",
+        "V0580-REVIEW2 passed: KeepLastHealPotionForSelf: the last healing potion is kept, except for a downed ally who cannot drink its own",
+        "V0580-REVIEW2 passed: AllowApproach (back line): an exposed revive of a downed ally only at a low drop chance and no attack of opportunity; never an exposed walk to a standing ally, an attack of opportunity or an area",
+        "V0580-REVIEW2 passed: heal order route: Decide orders each recipient's heals by source; used-up items read by the game's charge rules",
+        "V0580-REVIEW2 passed: heal item walk route: healing potions handed over, healing scrolls and healing wands used on an ally share the hand-over walking rules",
+        "V0580-REVIEW2 passed: healing is read per recipient as the heal value reads it: a Cure potion heals a living companion, an Inflict potion an undead one (AbilityProfile.AppliesTo; an undead recipient needs a branch that says it heals)",
+        "V0580-REVIEW2 passed: full-attack teleport payoff is read only when the unit holds a swift or free teleport",
+        "V0580-REVIEW2 passed: area heals (Channel Positive Energy, Mass Cure) note their expected heal on each hurt ally they reach, as single heals do",
+        "V0580-REVIEW2 passed: MobilityWalkFits: the real path against the move at Mobility's speed (the Cambion Bard's 10.9 m walk does not fit)",
+        "V0580-REVIEW2 passed: Mobility route: switched on only when the native path of the walk it protects fits at Mobility's speed",
+        "V0580-REVIEW2 passed: TacticalEngine.HealsRecipient exists",
+        "V0580-REVIEW2 items Other: 0 heal (0 only on a branch the recipient decides), 100 do not heal",
+        "V0580-REVIEW2 items Potion: 12 heal (12 only on a branch the recipient decides), 102 do not heal",
+        "V0580-REVIEW2 items Scroll: 24 heal (22 only on a branch the recipient decides), 626 do not heal",
+        "V0580-REVIEW2 items Utility: 0 heal (0 only on a branch the recipient decides), 1 do not heal",
+        "V0580-REVIEW2 items Wand: 16 heal (16 only on a branch the recipient decides), 212 do not heal",
+        "V0580-REVIEW2 items whose heal has no branch (counted as healing the living only, as the heal value reads it): ScrollOfCleanse, ScrollOfSoothingMud",
+        "V0580-REVIEW2 passed: usable items: 1093 read, healing exactly when the ability reads a heal (0 errors)",
+        "V0580-REVIEW2 passed: PotionOfCureLightWounds: heals, on the living branch the recipient decides (an undead is hurt)",
+        "V0580-REVIEW2 passed: PotionOfCureCriticalWounds: heals, on the living branch the recipient decides (an undead is hurt)",
+        "V0580-REVIEW2 passed: ScrollOfCureLightWounds: heals, on the living branch the recipient decides (an undead is hurt)",
+        "V0580-REVIEW2 passed: ScrollOfCureCriticalWounds: heals, on the living branch the recipient decides (an undead is hurt)",
+        "V0580-REVIEW2 passed: WandOfCureLightWounds: heals, on the living branch the recipient decides (an undead is hurt)",
+        "V0580-REVIEW2 passed: ScrollOfCureLightWoundsMass: heals, on the living branch the recipient decides (an undead is hurt)",
+        "V0580-REVIEW2 passed: PotionOfInflictLightWounds: its heal is only on the undead branch: no heal of a living recipient",
+        "V0580-REVIEW2 passed: PotionOfInflictCriticalWounds: its heal is only on the undead branch: no heal of a living recipient",
+        "V0580-REVIEW2 passed: ScrollOfInflictLightWounds: its heal is only on the undead branch: no heal of a living recipient",
+        "V0580-REVIEW2 passed: WandOfInflictLightWounds: its heal is only on the undead branch: no heal of a living recipient",
+        "V0580-REVIEW2 passed: Heal potion, scroll and wand read as heals",
+        "V0580-REVIEW2 passed: 22 named non-healing potions, scrolls and wands take none of the heal rules (missing: none; read as healing: none)",
+        "V0580-REVIEW2 24 checks, 0 failures"
+      ]
+    },
+    "native_harnesses": {
+      "ToggleCosts": 98,
+      "TomeBurn": 14,
+      "ToyBoxSpend": 10,
+      "failures": 0
+    },
+    "sigdump": {
+      "count": 2159,
+      "added_since_e42586f": [],
+      "removed_since_e42586f": []
+    },
+    "package": {
+      "archive": "test-builds/AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.zip",
+      "zip_sha256": "911331579338de8eb8019d3fe5b7286ac7fd8fcb7e4e8a965d2b1d3b71085c44",
+      "umm_version": "0.5.80",
+      "replaces": "review2 e42586f (unplayed, removed; in git history at c2ee4c8)"
+    },
+    "gameplay_status": "unplayed",
+    "limits": [
+      "Area heals: cone- and line-shaped heals are not noted; recipients are read once, when the order is issued.",
+      "Mobility: one native path query, only when Mobility is about to be switched on; not run in a preview."
+    ]
+  }
 }

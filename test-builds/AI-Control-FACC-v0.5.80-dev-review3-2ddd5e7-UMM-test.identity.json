@@ -1,0 +1,27 @@
+{
+  "build_label": "v0.5.80-dev-review3",
+  "kind": "development-test",
+  "version": "0.5.80",
+  "source_branch": "antigravity/v0580-playtest-review",
+  "source_commit": "2ddd5e7",
+  "source_commit_full": "2ddd5e7a410a0f2c9404ea4134dafe67a6dbda56",
+  "base_commit": "e42586f",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "bd57f847-a97d-44d8-90eb-dcd65d0548de",
+    "sha256": "f4bb2433342f25e325252a9b0fe25448624ff73a8d78e7237074d9e4aa484729",
+    "size": 1558528
+  },
+  "archive": "AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.zip",
+  "zip_sha256": "911331579338de8eb8019d3fe5b7286ac7fd8fcb7e4e8a965d2b1d3b71085c44",
+  "zip_size": 636406,
+  "manifest_sha256": "60a183c2477805c3bbac4d216968914866d9141d706b1e8e4a4d9868e9e2fa30",
+  "checks_receipt": "docs/competence/V0580_REVIEW2_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "replaces": "v0.5.80 review2 e42586f (unplayed, removed; in git history at c2ee4c8)"
+}

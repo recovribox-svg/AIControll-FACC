@@ -4,11 +4,12 @@ Review of the played `v0.5.80 dance1` test build (`4992c27`) across the author's
 
 **Not played.** Test package: `test-builds/AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.zip`, MVID `e93cd901-82cb-427b-8814-24d31b8a073a`, UMM **0.5.80**. Verification receipt: [checks](competence/V0580_PLAYTEST_CHECKS.json).
 
-> **4 December 2026 (Claude):** review1 is replaced, unplayed, by **review2** (`e42586f`): Claude's review of this pull
-> request, the author's decisions and the heal order. Read [section 6](#6-review2-4-december-2026-claude) first; the
-> package is `test-builds/AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.zip`, MVID
-> `f12bd263-7eb1-4ac5-8cdd-954164e64165`. Sections 1–5 describe review1 as Antigravity wrote it; where section 6
-> changes a rule (the back-line hand-over, the last potion), section 6 holds.
+> **4 December 2026 (Claude):** review1 is replaced, unplayed, by **review3** (`2ddd5e7`): Claude's review of this pull
+> request, the author's decisions and the heal order (review2, [section 6](#6-review2-4-december-2026-claude)), then area
+> heals and Mobility ([section 7](#7-review3-4-december-2026-claude)). The package is
+> `test-builds/AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.zip`, MVID `bd57f847-a97d-44d8-90eb-dcd65d0548de`.
+> Sections 1–5 describe review1 as Antigravity wrote it; where sections 6–7 change a rule (the back-line hand-over, the
+> last potion, Mobility), they hold.
 
 ---
 
@@ -356,3 +357,62 @@ Evidence (ProfileAudit `V0580-REVIEW2`, on the exported game data):
    revives the ally when its walk provokes nothing and the spot is not dangerous; it keeps the potion for a standing ally.
 5. **Undead companion:** with an undead companion (or a Lich) in the party, give the healers Cure and Inflict potions.
    Confirm the undead companion gets Inflict potions and never Cure, and living companions get Cure and never Inflict.
+
+---
+
+## 7. Review3 (4 December 2026, Claude)
+
+The author asked for two follow-ups after review2. Code `2ddd5e7`, on top of review2. **Not played.**
+
+### 7.1 Area heals count as on their way (real time)
+
+Since v0.5.50, a single-target heal ordered in real time is recorded with its expected HP while it runs. The other
+companions' heals then count that HP as already on its way, so none of them heals the same ally a second time.
+
+Area heals were left out. Two healers could both channel, or one could hand a potion to an ally a channel was about to
+heal. Now an area heal, when ordered, records its expected heal for each hurt party member it reaches
+(`AreaHealRecipients`, `CombatMemory.NotePendingHeals`). An ally counts when it:
+
+- is inside the area's radius around where it is aimed;
+- passes the area's target filter;
+- is on a branch that heals it (an undead companion in a positive-energy burst is not counted);
+- is missing HP, downed allies included.
+
+Cone- and line-shaped heals are left out. Turn-based needs none of this: companions act one at a time.
+
+### 7.2 Mobility only for a walk that fits (both modes)
+
+Mobility is switched on before a walk that would provoke attacks of opportunity, when the walk still fits at
+Mobility's (half) speed. That check measured the straight line to the spot. The real path around bodies and obstacles
+can be much longer: in the v0.5.80 playtest the Cambion Bard switched Mobility on for a 10.9 m walk, stopped at 6.8 m
+and took four attacks of opportunity.
+
+Mobility is now switched on only when the walk's native path also fits at Mobility's speed (`MobilityWalkFits`,
+`ToggleLockRules.MobilityWalkFits`):
+
+- The path is prepared as the dispatcher would for the order, then released (`CommandDispatcher.CanPrepareMeasured`).
+  This costs one path query, and only when Mobility is about to be switched on.
+- A walk the dispatcher would refuse gets no Mobility either.
+- The `[Modes]` line says why when it is withheld, for example "its real path (10.9m) would not fit at 50% speed (6.8m)".
+- A Trickster's fast Mobility keeps full speed, as before.
+
+### 7.3 Checks on `2ddd5e7`
+
+- Release build: 0 warnings. Unit tests: 1,373 pass (10 new for `MobilityWalkFits`). Script tests: 27/21/3.
+- ProfileAudit: exit 0; `V0580-REVIEW2` 24/24 (3 new); `V0580-REVIEW` 28/28; `COUP-REACH` 29/29.
+  - `COUP-REACH` now accepts `CanPrepare` reaching the shared preparation through `CanPrepareMeasured`.
+  - Every other report line equals the pull request's head (`c2e2d4e`); the Fusion matrix and summon detail are
+    byte-identical.
+- Native harnesses: 98/14/10. SigDump: 2,159, no external reference added since review2.
+- Package: `test-builds/AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.zip`, MVID
+  `bd57f847-a97d-44d8-90eb-dcd65d0548de`, UMM 0.5.80. It replaces review2 (unplayed; in git history at `c2ee4c8`).
+
+### 7.4 Replay
+
+1. **Area heal, real time:** let two allies take damage near each other while a cleric with Channel Positive Energy
+   and another healer are free. Confirm the second healer does not heal an ally the channel is about to heal, and heals
+   someone outside it instead.
+2. **Mobility:** in turn-based, let a companion with Mobility walk to an enemy around a body or an obstacle, provoking
+   on the way. With a long path, confirm the `[Modes]` line explains that Mobility was withheld; with a short one,
+   confirm Mobility goes on and the walk reaches its target.
+
