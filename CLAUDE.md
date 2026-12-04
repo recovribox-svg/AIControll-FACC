@@ -13,7 +13,31 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Antigravity): `v0.5.80 review3` playtest reviewed and `review4` fixes built on Draft PR branch
+**Current handover (4 December 2026, Claude): PR #135 reviewed; review5 on its branch `antigravity/v0580-review3-playtest`,
+code commit `b889137` and docs commit `2b70148`. Merged into development at the author's request (merge commit `53dc121`;
+its tree equals the checked head `2b70148`). Not played.** Read [docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md)
+section 6, `docs/TACTICAL_AI.md` §249 and the [receipt](docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json) (`review5`).
+Both modes.
+- **Review:** Antigravity's review4 matches the game:
+  - attacks of opportunity are skipped only for attackers AI Control drives, against dominated party members;
+  - the retarget postfix repeats `UnitAttack.UpdateTarget`'s own search without dominated allies;
+  - Demoralize's extra Shaken adds no penalty in the game.
+  Its checks reproduce. The package was built with SDK 10 and gives the same audit as an SDK 8 build.
+- **Change (author-approved):** the 0.06 cap on costless unread Standard/FullRound marks covers one-round marks only
+  (`AbilityProfile.IsOneShot`). The played Aid Another variants read as "lasts 1 round". Camellia's Shaman hexes and the
+  Assassin's Mark of Death keep their earlier value; the one-round duration cap is removed.
+- **Speed:** the engagement scan runs only for one-round marks; the Demoralize upgrade is read only for an enemy already
+  Shaken or worse. `DebuffShareOf` forwards to `DebuffShareOfWithPenalties`.
+- **Checks** on `b889137`:
+  - Release 0 warnings; 1,381 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: `V0580-REVIEW3` 15/15. Every other line equals `65b66b9`; Fusion matrix and summon detail
+    byte-identical to `8cf1ec2`.
+  - Harnesses 98/14/10; SigDump 2,160 (+1 `UnitCombatState::Unit` from review4).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip`, MVID
+  `00ca4f94-0f6e-4846-8110-dbdac2429557`, UMM 0.5.80. It replaces the unplayed review4 (in git history at `57db692`).
+- **Next:** the author plays review5 (replays in sections 5 and 6.4 of the review page). No `main`, tag or release.
+
+**Earlier handover (4 December 2026, Antigravity): `v0.5.80 review3` playtest reviewed and `review4` fixes built on Draft PR branch
 `antigravity/v0580-review3-playtest` (frozen code `65b66b9`, based on `8cf1ec2` on `claude/dreamy-pasteur-b9h3rn`). Not played.**
 Read [docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md), `docs/TACTICAL_AI.md` §248, and the
 [receipt](docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json). Both modes.
@@ -42,8 +66,8 @@ Read [docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md), `docs/TAC
   `V0580-REVIEW2` `24/24`, `V0580-REVIEW` `28/28`, `STATIC-DEBUFF` `17/17`, `AUDIT-V050` `43/43`); `fusion.diff` & `summon_kits.diff`
   0 lines; all `4,808` ability classifications byte-identical to `8cf1ec2`; harnesses `98/14/10`; SigDump `2,160` (`+1` `UnitCombatState::Unit`).
 - **Package:** `test-builds/AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.zip`, MVID
-  `0640f130-fb7d-485f-92f5-7a5f482e678a`, UMM 0.5.80 (**unplayed**; `review3` `2ddd5e7` and `dance1` `4992c27` kept intact).
-- **Next:** review & integrate Draft PR, then playtest `review4` in both TB and RT (replays in [docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md)).
+  `0640f130-fb7d-485f-92f5-7a5f482e678a`, UMM 0.5.80 (unplayed; replaced by review5, in git history at `57db692`).
+- **Next:** Claude reviewed and merged it (above).
 
 **Earlier handover (4 December 2026, Claude): PR #134 reviewed; review2 and review3 on its branch
 `antigravity/v0580-playtest-review`, code commits `e42586f` and `2ddd5e7`, each followed by a docs commit. Merged into
