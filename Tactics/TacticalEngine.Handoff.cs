@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using CompanionAI_Pathfinder.Analysis;
 using CompanionAI_Pathfinder.Settings;
 using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.EntitySystem.Entities;
@@ -14,17 +15,45 @@ namespace CompanionAI_Pathfinder.Tactics
 {
     public static partial class TacticalEngine
     {
-        // ★ v0.5.80 review: whether a potion blueprint restores HP (used to reserve last heal potion and avoid
+        /// <summary>
+        /// ★ v0.5.80 review2 (author request): <paramref name="ability"/> heals <paramref name="recipient"/>, read as the heal
+        /// value reads it (ScoreAbility's healing block): one of its heals is on no branch the game rules out for that unit
+        /// (AbilityProfile.AppliesTo), and an undead or construct recipient needs a branch that says it heals them (positive
+        /// energy harms the undead). A Cure potion heals a living companion, an Inflict potion an undead one (a Lich, an undead
+        /// companion), never the other way round. Without a recipient or an ability to read the branch with, a heal counts.
+        /// </summary>
+        internal static bool HealsRecipient(AbilityData ability, AbilityProfile profile, UnitEntityData recipient)
+        {
+            if (profile == null || profile.Heals.Count == 0) return false;
+            if (recipient == null || ability == null) return true;
+            bool any = false, branchSaysYes = false;
+            foreach (var heal in profile.Heals)
+            {
+                var applies = profile.AppliesTo(heal, ability, recipient);
+                if (applies == EffectApplies.No) continue;
+                any = true;
+                if (applies == EffectApplies.Yes) branchSaysYes = true;
+            }
+            if (!any) return false;
+            return branchSaysYes || !AbilityClassifier.IsUndeadOrConstruct(recipient);
+        }
+
+        // ★ v0.5.80 review: whether a quick-slot potion restores HP (used to reserve the last heal potion and to avoid
         // handing a healing potion to an ally that still has one in its own belt).
-        private static bool IsHealingPotion(BlueprintItemEquipmentUsable blueprint) =>
-            blueprint != null && blueprint.Type == UsableItemType.Potion && blueprint.Ability != null &&
-            (AbilityProfile.Get(blueprint.Ability)?.Heals.Count ?? 0) > 0;
+        // ★ v0.5.80 review2: one that heals its holder (HealsRecipient: an Inflict potion is no healing potion for the living).
+        private static bool IsHealingPotion(ItemEntityUsable item, UnitEntityData holder)
+        {
+            var blueprint = item?.Blueprint;
+            if (blueprint == null || blueprint.Type != UsableItemType.Potion || blueprint.Ability == null) return false;
+            return HealsRecipient(item.Ability?.Data, AbilityProfile.Get(blueprint.Ability), holder);
+        }
 
         /// <summary>
         /// ★ v0.5.50 review (author request): <paramref name="target"/> holds the potion a hand-over would give (the same item,
         /// another potion of the same ability, or ★ v0.5.80: any healing potion when giving a healing potion) in one of its
         /// quick slots, and can drink it itself (PotionHandoffRules.RecipientDrinksOwn). A downed or helpless ally cannot
         /// drink: the hand-over stays. Read only: the recipient's quick slots, no list built.
+        /// ★ v0.5.80 review2: "healing" for that recipient (HealsRecipient), on both sides.
         /// </summary>
         private static bool RecipientDrinksOwn(UnitEntityData target, AbilityData handoff)
         {
@@ -32,7 +61,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (target == null || handoff?.Blueprint == null) return false;
                 var given = (handoff.SourceItem as ItemEntityUsable)?.Blueprint;
-                bool isHeal = (AbilityProfile.Get(handoff.Blueprint)?.Heals.Count ?? 0) > 0;
+                bool isHeal = HealsRecipient(handoff, AbilityProfile.Get(handoff.Blueprint), target);
                 bool holds = false;
                 var slots = target.Body?.QuickSlots;
                 if (slots != null)
@@ -42,7 +71,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         var blueprint = item.Blueprint;
                         if (blueprint == null || blueprint.Type != UsableItemType.Potion) continue;
                         if (blueprint == given || blueprint.Ability == handoff.Blueprint ||
-                            (isHeal && IsHealingPotion(blueprint))) { holds = true; break; }
+                            (isHeal && IsHealingPotion(item, target))) { holds = true; break; }
                     }
                 return PotionHandoffRules.RecipientDrinksOwn(holds, holds && CanDrinkOwnPotion(target));
             }
@@ -50,6 +79,7 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         // ★ v0.5.80 review: count total healing potion charges in quick slots so a companion keeps at least its last one.
+        // ★ v0.5.80 review2: potions that heal this unit (IsHealingPotion).
         private static int CountQuickSlotHealingPotions(UnitEntityData unit)
         {
             try
@@ -60,15 +90,32 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var slot in slots)
                 {
                     if (!(slot?.MaybeItem is ItemEntityUsable item) || item.Count <= 0) continue;
-                    if (IsHealingPotion(item.Blueprint)) total += item.Count;
+                    if (IsHealingPotion(item, unit)) total += item.Count;
                 }
                 return total;
             }
             catch { return 0; }
         }
 
-        private static bool IsHealingPotionHandoff(AbilityData ability, AbilityProfile profile) =>
-            ability != null && ability.PotionForOther && profile != null && profile.Heals.Count > 0;
+        // ★ v0.5.80 review2: the hand-over gives away a potion that heals the giver (the one the reserve keeps).
+        private static bool IsHealingPotionHandoff(AbilityData ability, AbilityProfile profile, UnitEntityData giver) =>
+            ability != null && ability.PotionForOther && HealsRecipient(ability, profile, giver);
+
+        /// <summary>
+        /// ★ v0.5.80 review2 (author request): healing an ally with an item the giver must walk up to use: a potion handed
+        /// over, a healing scroll or a healing wand (a scroll's Cure is a touch spell, as is a wand's). These take the hand-over's
+        /// walking rules (AllowHealItemApproach, the unexposed-side search, no Mobility for them). Not on an enemy (a Cure scroll
+        /// used against undead is an attack), not on the giver itself (no walk). Spellbook spells and abilities are not items:
+        /// their walks keep the ordinary risk price.
+        /// </summary>
+        private static bool IsGuardedHealItemUse(TacticalContext ctx, AbilityData ability, AbilityProfile profile, UnitEntityData target)
+        {
+            if (ability == null || target == null || target == ctx.Unit || ctx.Unit.IsEnemy(target)) return false;
+            if (!HealsRecipient(ability, profile, target)) return false;
+            if (ability.PotionForOther) return true;
+            var type = (ability.SourceItem as ItemEntityUsable)?.Blueprint?.Type;
+            return type == UsableItemType.Scroll || type == UsableItemType.Wand;
+        }
 
         // ★ v0.5.80 review: backline/ranged/support/badly-hurt companions must not wade into melee to hand off a potion.
         private static bool IsBacklineOrSquishyForHandoff(TacticalContext ctx) =>
@@ -77,7 +124,8 @@ namespace CompanionAI_Pathfinder.Tactics
             ctx.Settings.Role == AIRole.Support || BadlyHurt(ctx);
 
         // ★ v0.5.80 review: gate healing-potion handoff approaches (pre-candidate and after RepriceRealPaths).
-        private static bool AllowPotionHandoffApproach(TacticalContext ctx, UnitEntityData target, Disengage risk, Vector3 spot)
+        // ★ v0.5.80 review2 (author request): and healing scrolls and wands used on an ally (IsGuardedHealItemUse).
+        private static bool AllowHealItemApproach(TacticalContext ctx, UnitEntityData target, Disengage risk, Vector3 spot)
         {
             bool backlineOrSquishy = IsBacklineOrSquishyForHandoff(ctx);
             bool targetDowned = ctx.DownedAllies.Contains(target);

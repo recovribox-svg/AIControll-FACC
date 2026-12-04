@@ -68,7 +68,8 @@ namespace ProfileAudit
             Check(PotionHandoffRules.KeepLastHealPotionForSelf(1) && !PotionHandoffRules.KeepLastHealPotionForSelf(2) &&
                   PotionHandoffRules.AllowApproach(true, backlineOrSquishy: true, targetDowned: false, provokeAttacks: 0, exposed: false, inArea: false, 0.1f, 1f) &&
                   !PotionHandoffRules.AllowApproach(true, backlineOrSquishy: true, targetDowned: true, provokeAttacks: 1, exposed: false, inArea: false, 0.1f, 1f) &&
-                  !PotionHandoffRules.AllowApproach(true, backlineOrSquishy: true, targetDowned: true, provokeAttacks: 0, exposed: true, inArea: false, 0.1f, 1f) &&
+                  !PotionHandoffRules.AllowApproach(true, backlineOrSquishy: true, targetDowned: true, provokeAttacks: 0, exposed: true, inArea: false, 0.3f, 1f) &&
+                  !PotionHandoffRules.AllowApproach(true, backlineOrSquishy: true, targetDowned: false, provokeAttacks: 0, exposed: true, inArea: false, 0.1f, 1f) &&
                   !PotionHandoffRules.AllowApproach(true, backlineOrSquishy: false, targetDowned: false, provokeAttacks: 1, exposed: false, inArea: false, 0.1f, 1f) &&
                   PotionHandoffRules.AllowApproach(true, backlineOrSquishy: false, targetDowned: true, provokeAttacks: 1, exposed: true, inArea: false, 0.4f, 0.6f) &&
                   !PotionHandoffRules.AllowApproach(true, backlineOrSquishy: false, targetDowned: true, provokeAttacks: 0, exposed: false, inArea: true, 0.0f, 1.0f),
@@ -167,9 +168,9 @@ namespace ProfileAudit
             // --- 3. Compiled routes ---
             Check(Calls(engine, "EvaluateAbility", "CountQuickSlotHealingPotions") &&
                   Calls(engine, "EvaluateAbility", "KeepLastHealPotionForSelf") &&
-                  Calls(engine, "EvaluateAbility", "AllowPotionHandoffApproach") &&
-                  Calls(engine, "RepriceRealPaths", "AllowPotionHandoffApproach") &&
-                  Calls(engine, "AddMobilityCandidate", "IsHealingPotionHandoff") &&
+                  Calls(engine, "EvaluateAbility", "AllowHealItemApproach") &&
+                  Calls(engine, "RepriceRealPaths", "AllowHealItemApproach") &&
+                  Calls(engine, "AddMobilityCandidate", "IsGuardedHealItemUse") &&
                   Calls(engine, "RecipientDrinksOwn", "IsHealingPotion"),
                   "potion handoff route: reserves last heal potion, widens own-belt heal check, and gates risky approaches pre/post-path & in Mobility");
 

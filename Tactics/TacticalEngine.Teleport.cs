@@ -84,6 +84,23 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.70 P3: a used-up item (a scroll, a wand charge) needs the item bar; others only a positive value.</summary>
         private static bool BelowItemBar(AbilityData ability, float value) => IsSpentItem(ability) && value < MinSpentItemValue;
 
+        /// <summary>
+        /// ★ v0.5.80 review2: the unit holds a usable swift or free teleport (ctx.TeleportAbilities, built with the context
+        /// before any candidate), the only kind that keeps the full attack after it (AddTeleportApproach, keepsFullAttack).
+        /// The full-attack payoff of an approach is read only then: it costs a full attack routine read per enemy.
+        /// </summary>
+        internal static bool HoldsQuickTeleport(TacticalContext ctx)
+        {
+            var teleports = ctx?.TeleportAbilities;
+            if (teleports == null) return false;
+            foreach (var teleport in teleports)
+            {
+                var slot = SlotOf(teleport);
+                if (slot == ActionSlot.Swift || slot == ActionSlot.Free) return true;
+            }
+            return false;
+        }
+
         private static bool TeleportSlotAvailable(UnitEntityData unit, ActionSlot slot)
         {
             switch (slot)

@@ -67,6 +67,16 @@ namespace CompanionAI.Tests
         }
 
         [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void TheLastHealingPotionMayReviveADownedAlly(int healPotionCount)
+        {
+            // ★ v0.5.80 review2 (author decision): a downed ally cannot drink its own; the revive price decides.
+            Assert.False(PotionHandoffRules.KeepLastHealPotionForSelf(healPotionCount, recipientDowned: true));
+        }
+
+        [Theory]
         // Non-healing handoffs stay unrestricted by healing approach guard
         [InlineData(false, true, false, 2, true, true, 0.9f, 1.0f, true)]
         // Harmful area always refused for healing handoffs
@@ -75,10 +85,14 @@ namespace CompanionAI.Tests
         [InlineData(true, false, true, 0, false, false, 0.65f, 0.6f, false)]
         // NaN drop chance or tolerance fails closed
         [InlineData(true, false, true, 0, false, false, float.NaN, 1.0f, false)]
-        // Backline/ranged/support/badly-hurt: safe unexposed walk allowed; AoO or exposed spot refused even for downed ally
+        // Backline/ranged/support/badly-hurt: safe unexposed walk allowed; AoO refused even for downed ally
         [InlineData(true, true, false, 0, false, false, 0.05f, 1.0f, true)]
         [InlineData(true, true, true, 1, false, false, 0.05f, 1.0f, false)]
-        [InlineData(true, true, true, 0, true, false, 0.05f, 1.0f, false)]
+        // ★ review2 (author decision): an exposed spot only to revive a downed ally, with no AoO and a low drop chance
+        [InlineData(true, true, true, 0, true, false, 0.05f, 1.0f, true)]
+        [InlineData(true, true, true, 0, true, false, 0.25f, 1.0f, true)]
+        [InlineData(true, true, true, 0, true, false, 0.3f, 1.0f, false)]
+        [InlineData(true, true, false, 0, true, false, 0.05f, 1.0f, false)]
         // Healthy frontline: standing ally refuses AoO and heavy exposure (> 0.5 * RiskTolerance), allows low exposure/unthreatened
         [InlineData(true, false, false, 1, false, false, 0.05f, 1.0f, false)]
         [InlineData(true, false, false, 0, true, false, 0.55f, 1.0f, false)]

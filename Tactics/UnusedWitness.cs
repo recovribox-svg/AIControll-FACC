@@ -213,7 +213,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 case UnusedReason.TeleportWithheld: return "teleport route withheld (cost, mount, held charge or crowd)";
                 case UnusedReason.RecipientHoldsOwn: return "the ally holds a matching or healing potion and can drink it";
                 case UnusedReason.LastHealPotionReserved: return "kept last healing potion for self-emergency";
-                case UnusedReason.HandoffTooRisky: return "walking to hand over a healing potion is too risky";
+                case UnusedReason.HandoffTooRisky: return "walking to heal an ally with a potion, scroll or wand is too risky";
                 case UnusedReason.Scored: return "scored, not chosen";
                 default: return best > 0f ? "scored but never issued" : "no score recorded";
             }

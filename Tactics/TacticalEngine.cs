@@ -569,6 +569,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 // suppress shadowed consumables only when a dominating spellbook copy actually survived.
                 usable = FilterDeferredBookCopyItems(ctx, usable);
             }
+            // ★ v0.5.80 review2 (author request): healing a party member, spells first, abilities second, potions third,
+            // scrolls fourth, wands last (HealOrderRules), among the heals that survived every policy above.
+            try { usable = ApplyHealOrder(ctx, usable, preview); }
+            catch (Exception ex) { Main.Error($"[Heal] {unit.CharacterName}: heal order skipped: {ex.Message}"); }
             var beforeMarks = usable;
             timings?.Mark(DecisionStage.Preparation);
             try { usable = CoupleOwnAttackMarks(ctx, usable, memory); }
@@ -2196,12 +2200,13 @@ namespace CompanionAI_Pathfinder.Tactics
                     c.Risk = risk;
                     c.Label += $" [its path: AoO {real.Count}]";
                     // ★ v0.5.80 review: if the real path introduces AoOs/exposure, drop the healing potion handoff.
+                    // ★ v0.5.80 review2: and a healing scroll or wand used on an ally (IsGuardedHealItemUse).
                     if (c.Kind == CandidateKind.Ability && c.NeedsMove && c.Target != null &&
-                        IsHealingPotionHandoff(c.Ability, AbilityProfile.Get(c.Ability)) &&
-                        !AllowPotionHandoffApproach(ctx, c.Target, c.Risk, c.RiskAt.Value))
+                        IsGuardedHealItemUse(ctx, c.Ability, AbilityProfile.Get(c.Ability), c.Target) &&
+                        !AllowHealItemApproach(ctx, c.Target, c.Risk, c.RiskAt.Value))
                     {
                         c.Value = 0f;
-                        c.Label += " [handoff too risky]";
+                        c.Label += " [heal walk too risky]";
                     }
                 }
                 catch (Exception ex)
@@ -2459,6 +2464,10 @@ namespace CompanionAI_Pathfinder.Tactics
             int directAttacks = plan.Risk?.Attacks ?? 0;
             // Only the spot is in question: the nearest free sides are priced, a few at most (SpotRules.PricedSpots).
             bool onlyTaken = takenNote != null && directArea == null && directSwarm == null && !provokes && !exposedDirect;
+            // ★ v0.5.80 review2: searched only for an unexposed side. A spot still exposed is not a detour (the walk goes
+            // straight to the ally, Detours false), so only an unexposed spot may replace the straight one - otherwise the
+            // hand-over would be priced and judged at a spot it never walks to.
+            bool exposureOnly = exposedDirect && directArea == null && directSwarm == null && !provokes && takenNote == null;
             // Real time reads other bodies' claims on every spot; turn-based only while it looks for a free side.
             bool spotClaims = realTime ? claims : takenNote != null;
             if (takenNote != null) s_FreeSideSearches++;
@@ -2515,7 +2524,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (risk?.Area != null) { inArea++; continue; }
                         if (directSwarm != null && StruckBySwarm(ctx, point) != null) { inSwarm++; continue; }
                         bool spotExposed = avoidExposure && ((risk?.Exposed ?? false) || ctx.Enemies.Any(e => Threatens(e, unit, point)));
-                        if (avoidExposure && bestUnexposed && spotExposed) { dearer++; continue; }
+                        if (avoidExposure && (bestUnexposed || exposureOnly) && spotExposed) { dearer++; continue; }
                         // Cheapest by risk; a shorter walk breaks ties (an unexposed spot beats an exposed direct path).
                         float cost = (risk?.Cost ?? 0f) + 0.05f * walk;
                         if (!(avoidExposure && !bestUnexposed && !spotExposed) && cost >= best) { dearer++; continue; }
@@ -2527,7 +2536,7 @@ namespace CompanionAI_Pathfinder.Tactics
                             // ★ v0.3.29 test 4: the attacks it saves only when they were why the search ran (they were then).
                             AttacksBefore = directArea == null && directSwarm == null && provokes ? directAttacks : 0,
                             Beside = takenNote,
-                            ExposureDetour = exposedDirect && !spotExposed && directArea == null && directSwarm == null && !provokes && takenNote == null,
+                            ExposureDetour = exposureOnly,
                             Arrival = cellSpots ? SpotRules.CellArrival : ring < range ? Mathf.Clamp(range - ring, 0.1f, 0.3f) : 0.3f
                         };
                     }
@@ -3170,8 +3179,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 else if (ctx.HasMove && dist - reach <= ctx.MoveRange * 0.95f)
                 {
                     // ★ v0.5.80 review: estimate full-attack payoff for Swift/Free teleports before single attack resets s_LastDeathHarm.
+                    // ★ v0.5.80 review2: only for a unit holding such a teleport (the full routine is read per enemy).
                     float fullPayoff = 0f;
-                    if (ctx.CanFullAttack && !PureMagePolicy.IsActive(ctx.Settings))
+                    if (ctx.CanFullAttack && HoldsQuickTeleport(ctx) && !PureMagePolicy.IsActive(ctx.Settings))
                     {
                         var moveFull = CombatMath.EstimateWeaponAttack(unit, enemy, full: true);
                         if (moveFull != null && moveFull.Attacks > 1)
@@ -3960,8 +3970,10 @@ namespace CompanionAI_Pathfinder.Tactics
             var targets = new List<UnitEntityData>();
             bool handoff = ability.PotionForOther;
             // ★ v0.5.80 review: keep at least one quick-slot healing potion for the companion's own self-emergency.
-            if (IsHealingPotionHandoff(ability, profile) &&
-                PotionHandoffRules.KeepLastHealPotionForSelf(CountQuickSlotHealingPotions(ctx.Unit)))
+            // ★ v0.5.80 review2 (author decision): except for a downed ally, who cannot drink its own (per target below).
+            bool keepLastHealPotion = IsHealingPotionHandoff(ability, profile, ctx.Unit) &&
+                PotionHandoffRules.KeepLastHealPotionForSelf(CountQuickSlotHealingPotions(ctx.Unit));
+            if (keepLastHealPotion && ctx.DownedAllies.Count == 0)
             {
                 unused?.Record(witness, UnusedReason.LastHealPotionReserved);
                 return none;
@@ -4056,6 +4068,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (handoff && !CanReceivePotion(ctx.Unit, target))
                 {
                     unused?.Record(witness, IsSummon(target) ? UnusedReason.ItemOnSummon : UnusedReason.NoTarget);
+                    continue;
+                }
+                if (keepLastHealPotion &&
+                    PotionHandoffRules.KeepLastHealPotionForSelf(1, recipientDowned: ctx.DownedAllies.Contains(target)))
+                {
+                    unused?.Record(witness, UnusedReason.LastHealPotionReserved);
                     continue;
                 }
                 // ★ v0.5.50 review (author request): not to an ally that holds the same potion and can drink it.
@@ -4183,7 +4201,8 @@ namespace CompanionAI_Pathfinder.Tactics
                             preScored = true;
                         }
                         needsMove = true;
-                        bool healHandoff = IsHealingPotionHandoff(ability, profile);
+                        // ★ v0.5.80 review2 (author request): healing scrolls and wands used on an ally walk as hand-overs do.
+                        bool healHandoff = IsGuardedHealItemUse(ctx, ability, profile, target);
                         // ★ v0.3.13: walking up to cast can provoke too.
                         // ★ v0.3.17: around a harmful area when the straight approach walks into it (PlanApproach).
                         // ★ v0.5.80 review: healing-potion handoffs search for an unexposed side and are refused when unsafe.
@@ -4191,10 +4210,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         // ★ v0.3.23 (build3 logs): real time, the walk's time and the enemies who step into it (RealTimeWalk).
                         walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
                         risk = MergeRisk(approach.Risk?.Copy(), intercept);
-                        if (healHandoff && !AllowPotionHandoffApproach(ctx, target, risk, approach.Point))
+                        if (healHandoff && !AllowHealItemApproach(ctx, target, risk, approach.Point))
                         {
                             unused?.Record(witness, UnusedReason.HandoffTooRisky);
-                            controlAims?.Record(target, 0f, "potion handoff approach too risky", geometryRecipients, true);
+                            controlAims?.Record(target, 0f, "healing item approach too risky", geometryRecipients, true);
                             continue;
                         }
                         if (guardedTouch && !SafeTouchApproach(ctx, approach, risk)) continue;
@@ -6377,7 +6396,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float weaponWorth = DamageValue(enemy, est);
             // ★ v0.5.80 review: expose Full Attack payoff so Swift/Free teleports (Liquid Leap, Shrouded Step) credit full attacks.
             float fullWeaponWorth = 0f;
-            if (ctx.CanFullAttack && !est.IsRanged && !PureMagePolicy.IsActive(ctx.Settings))
+            if (ctx.CanFullAttack && HoldsQuickTeleport(ctx) && !est.IsRanged && !PureMagePolicy.IsActive(ctx.Settings))
             {
                 var fullEst = CombatMath.EstimateWeaponAttack(unit, enemy, true);
                 if (fullEst != null && fullEst.Attacks > 1)

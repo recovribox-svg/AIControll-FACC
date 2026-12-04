@@ -9,7 +9,8 @@ namespace CompanionAI_Pathfinder.Tactics
         RecipientHoldsOwn,
         /// <summary>★ v0.5.80 review: last quick-slot healing potion kept for self-emergency.</summary>
         LastHealPotionReserved,
-        /// <summary>★ v0.5.80 review: walking to hand over a healing potion is too risky.</summary>
+        /// <summary>★ v0.5.80 review: walking to hand over a healing potion is too risky (★ review2: or to heal an ally with a
+        /// scroll or wand).</summary>
         HandoffTooRisky,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored

@@ -997,8 +997,10 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.5.0 audit (LOGIC-02): also mirror Decide's PolicyBlocks / PointlessAgainstHelpless / SparesTurnedAlly
             // filters so Mobility is never switched on (halving speed) for a candidate Decide will discard.
             // ★ v0.5.80 review: never switch on Mobility (halving speed) just to walk into danger for a healing potion handoff.
+            // ★ v0.5.80 review2: nor for a healing scroll or wand used on an ally (IsGuardedHealItemUse).
             Func<Candidate, bool> takeable = c => c.Value > 0f && c.Slot != ActionSlot.Free && c.Slot != ActionSlot.Swift &&
-                                                  !IsHealingPotionHandoff(c.Ability, c.Ability != null ? AbilityProfile.Get(c.Ability) : null) &&
+                                                  !(c.Kind == CandidateKind.Ability &&
+                                                    IsGuardedHealItemUse(ctx, c.Ability, c.Ability != null ? AbilityProfile.Get(c.Ability) : null, c.Target)) &&
                                                   Affordable(ctx, c) && !memory.Failed.Contains(c.Key) && !SilentlyFailing(ctx, c) &&
                                                   !(c.Target != null && ctx.Unreachable.Contains(c.Target.UniqueId)) &&
                                                   !PolicyBlocks(ctx, c) && !PointlessAgainstHelpless(ctx, c, false) &&
