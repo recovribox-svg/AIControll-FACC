@@ -14,7 +14,8 @@ author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
 **Current handover (4 December 2026, Claude): PR #136 reviewed; review4 on its branch `antigravity/v060-review5-playtest`,
-code commit `3425ea8`, then merged into development at the author's request. Not played.** Read
+code commit `3425ea8` and docs commit `a2b0c91`. Merged into development at the author's request (merge commit `d701281`;
+its tree equals the checked head `a2b0c91`). Not played.** Read
 [docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md) section 7, `docs/TACTICAL_AI.md` §253 and the
 [receipt](docs/competence/V060_REVIEW4_CHECKS.json). Both modes.
 - **Review:** Antigravity's review1 to review3 match the game, with one defect.

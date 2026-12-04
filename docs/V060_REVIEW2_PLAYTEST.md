@@ -120,8 +120,9 @@ All offline & static verification checks passed on the frozen commit `fb1d351` (
 ## 7. Claude's review and review4 (4 December 2026, Claude)
 
 Claude reviewed PR #136 (review1, review2 and review3) against the decompiled game. The changes match the game, with
-one defect, fixed here with three smaller changes. At the author's request PR #136 is then merged into development.
-Code commit `3425ea8`, package `v0.6.0-dev-review4`. **Not played.** Both modes.
+one defect, fixed here with three smaller changes. Code commit `3425ea8`, package `v0.6.0-dev-review4`. At the author's
+request PR #136 was then merged into development (merge commit `d701281`; its tree equals the checked head `a2b0c91`).
+**Not played.** Both modes.
 
 ### 7.1 Defect: same-level fusions taken for one ability (fixed)
 

@@ -8447,7 +8447,8 @@ over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`ga
 
 Read [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md) section 7 and the
 [receipt](competence/V060_REVIEW4_CHECKS.json). Code commit `3425ea8` on `antigravity/v060-review5-playtest`. PR #136 was
-then merged into development at the author's request. **Not played.** Both modes.
+then merged into development at the author's request (merge commit `d701281`, tree equal to the checked head `a2b0c91`).
+**Not played.** Both modes.
 
 - **Review:** Antigravity's review1 to review3 match the game, with one defect.
 - **Defect (fixed):** the game's `AbilityData.Equals` and hash leave out `MagicHackData`, so two same-level fusions
