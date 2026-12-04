@@ -26,24 +26,18 @@ namespace ProfileAudit
                 var verdicts = new Dictionary<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, string>();
                 foreach (var group in items.GroupBy(item => item.Type))
                 {
-                    int read = 0, guessed = 0, unread = 0;
+                    int read = 0, guessed = 0, unread = 0, noAction = 0;
                     foreach (var item in group)
                     {
                         var ability = item.Ability;
-                        if (ability == null) { unread++; continue; }
-                        if (!verdicts.TryGetValue(ability, out string verdict))
-                        {
-                            var profile = AbilityProfile.Get(ability);
-                            // A transport blueprint can be priced when cast directly while its item remains outside S2.
-                            verdicts[ability] = verdict = SummonEffectsCheck.Property(profile, "TeleportDelivery") != null
-                                ? "nothing: item teleport approach unsupported" : Audit.VerdictOf(ability).Verdict;
-                        }
-                        if (verdict != null && verdict.StartsWith("valued:", StringComparison.Ordinal)) read++;
-                        else if (verdict != null && verdict.StartsWith("GUESSED:", StringComparison.Ordinal)) guessed++;
+                        if (ability == null) { noAction++; continue; }
+                        string verdict = ItemReadingCheck.ResolveItemVerdict(ability, verdicts);
+                        if (ItemReadingCheck.IsReadVerdict(verdict)) read++;
+                        else if (ItemReadingCheck.IsGuessedVerdict(verdict)) guessed++;
                         else unread++;
                     }
                     const string price = "shared spend restraint; native UMD when required";
-                    lines.Add($"ITEMS {group.Key}: {read} read, {guessed} guessed, {unread} unread of {read + guessed + unread}; {price}");
+                    lines.Add($"ITEMS {group.Key}: {read} read, {guessed} guessed, {unread} unread, {noAction} no combat action of {read + guessed + unread + noAction}; {price}");
                 }
 
                 void Check(string name, UsableItemType type, Func<AbilityProfile, bool> predicate)
@@ -55,7 +49,11 @@ namespace ProfileAudit
                         bad++;
                         lines.Add("ITEMS FAILED: " + name);
                     }
-                    else lines.Add($"ITEMS {name}: {item.Ability.name}; {verdicts[item.Ability]}");
+                    else
+                    {
+                        string v = ItemReadingCheck.ResolveItemVerdict(item.Ability, verdicts);
+                        lines.Add($"ITEMS {name}: {item.Ability.name}; {v}");
+                    }
                 }
                 Check("PotionOfCureLightWounds", UsableItemType.Potion, p => p.Heals.Count > 0);
                 Check("PotionOfNeutralizePoison", UsableItemType.Potion, p => p.DispelActions.Any(d => (d.Descriptor.Value & Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.Poison) != 0));
