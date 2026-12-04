@@ -1,0 +1,1434 @@
+{
+ "title": "Item reading inventory",
+ "date": "2026-12-04",
+ "author": "Claude",
+ "plan": "docs/ITEM_READING_PLAN.md",
+ "source": "ProfileAudit report on the PR #136 code (fb1d351) with the author's blueprint exports and the missing-only BubblePrints stock fixtures; joined item -> ability -> verdict offline. No raw export data is included.",
+ "totals": {
+  "usable_items": 1204,
+  "usable_no_combat_action": 111,
+  "usable_read": 943,
+  "usable_not_read": 150,
+  "equipment_use_powers": 202,
+  "equipment_not_read": 19,
+  "feature_granted_weapon_powers_listed": 1,
+  "rows": 170,
+  "used_in_play_on_a_flat_guess": 42
+ },
+ "groups": {
+  "S0-read-in-play-audit-stale": {
+   "count": 18,
+   "meaning": "Read in play; the audit reports them as guessed because it uses an older rule (slice 0)."
+  },
+  "S0-triage-missing-data": {
+   "count": 8,
+   "meaning": "Ability not in the exports; load from BubblePrints stock data and classify (slice 0)."
+  },
+  "S1-misread-attack": {
+   "count": 3,
+   "meaning": "Attack items read on the wrong side (slice 1a-1c)."
+  },
+  "S1-drawback": {
+   "count": 2,
+   "meaning": "Items with a strong effect and a self-harming drawback (slice 1d-1e)."
+  },
+  "S2-shadow": {
+   "count": 5,
+   "meaning": "Shadow spell scrolls: the container is judged instead of its conversions (slice 2a)."
+  },
+  "S2-debuff": {
+   "count": 14,
+   "meaning": "Enemy debuffs priced at a flat quarter of the target (slice 2b)."
+  },
+  "S3-shape": {
+   "count": 22,
+   "meaning": "Shape-changing (Polymorph) and animal aspects (slice 3)."
+  },
+  "S4-hit-crit-defence": {
+   "count": 40,
+   "meaning": "Buffs that act on hits, crits and defences, plus equipment rows to triage (slice 4)."
+  },
+  "later-resurrection": {
+   "count": 6,
+   "meaning": "Resurrection; needs dead allies as targets (later)."
+  },
+  "later-movement-exploration": {
+   "count": 14,
+   "meaning": "Movement and exploration buffs; little fight value (later)."
+  },
+  "keep-unread": {
+   "count": 38,
+   "meaning": "Must stay worth 0: permanent, slot-restore, day-long, drug and story items."
+  }
+ },
+ "fields": {
+  "item": "item blueprint name",
+  "type": "usable item type, or Equipment use power",
+  "ability": "the ability the item uses",
+  "verdict": "ProfileAudit verdict (item scored as a non-item, see plan slice 0)",
+  "group": "plan slice",
+  "in_play_today": "how the live engine values it now"
+ },
+ "items": [
+  {
+   "item": "PotionOfCharisma",
+   "type": "Potion",
+   "ability": "EaglesSplendor",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "PotionOfEaglesSplendor",
+   "type": "Potion",
+   "ability": "EaglesSplendor",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "PotionOfFoxsCunning",
+   "type": "Potion",
+   "ability": "FoxsCunning",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "PotionOfMagicalVestmentArmor",
+   "type": "Potion",
+   "ability": "MagicalVestmentArmor",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.8)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (ArmorEnchantParts, v0.3.25; audit uses an older rule)"
+  },
+  {
+   "item": "PotionOfMagicalVestmentShield",
+   "type": "Potion",
+   "ability": "MagicalVestmentShield",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.8)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (ArmorEnchantParts, v0.3.25; audit uses an older rule)"
+  },
+  {
+   "item": "PotionOfOwlsWisdom",
+   "type": "Potion",
+   "ability": "OwlsWisdom",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "ScrollOfEaglesSplendor",
+   "type": "Scroll",
+   "ability": "EaglesSplendor",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "ScrollOfEaglesSplendorMass",
+   "type": "Scroll",
+   "ability": "EaglesSplendorMass",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "ScrollOfFoxsCunning",
+   "type": "Scroll",
+   "ability": "FoxsCunning",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "ScrollOfFoxsCunningMass",
+   "type": "Scroll",
+   "ability": "FoxsCunningMass",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "ScrollOfMagicalVestmentArmor",
+   "type": "Scroll",
+   "ability": "MagicalVestmentArmor",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.8)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (ArmorEnchantParts, v0.3.25; audit uses an older rule)"
+  },
+  {
+   "item": "ScrollOfMagicalVestmentShield",
+   "type": "Scroll",
+   "ability": "MagicalVestmentShield",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.8)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (ArmorEnchantParts, v0.3.25; audit uses an older rule)"
+  },
+  {
+   "item": "ScrollOfOwlsWisdom",
+   "type": "Scroll",
+   "ability": "OwlsWisdom",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "ScrollOfOwlsWisdomMass",
+   "type": "Scroll",
+   "ability": "OwlsWisdomMass",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "WandOfEaglesSplendor",
+   "type": "Wand",
+   "ability": "EaglesSplendor",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "WandOfFoxsCunning",
+   "type": "Wand",
+   "ability": "FoxsCunning",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "WandOfFoxsCunning7ChargesCL15",
+   "type": "Wand",
+   "ability": "FoxsCunning",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "WandOfOwlsWisdom",
+   "type": "Wand",
+   "ability": "OwlsWisdom",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S0-read-in-play-audit-stale",
+   "in_play_today": "read in play (audit uses an older rule)"
+  },
+  {
+   "item": "BardicheRodOfRazors",
+   "type": "Equipment use power",
+   "ability": "",
+   "verdict": "ability not in exports",
+   "group": "S0-triage-missing-data",
+   "in_play_today": "unknown (ability not in the exports)"
+  },
+  {
+   "item": "RingofMagicDevices",
+   "type": "Equipment use power",
+   "ability": "DispelMagic",
+   "verdict": "ability not in exports",
+   "group": "S0-triage-missing-data",
+   "in_play_today": "unknown (ability not in the exports)"
+  },
+  {
+   "item": "RunelordsHatefulRanseur",
+   "type": "Equipment use power",
+   "ability": "ProtectionFromEnergy",
+   "verdict": "ability not in exports",
+   "group": "S0-triage-missing-data",
+   "in_play_today": "unknown (ability not in the exports)"
+  },
+  {
+   "item": "XavornsCrossItem",
+   "type": "Equipment use power",
+   "ability": "CreateUndeadBase",
+   "verdict": "ability not in exports",
+   "group": "S0-triage-missing-data",
+   "in_play_today": "unknown (ability not in the exports)"
+  },
+  {
+   "item": "SignetOfHouseVespertilioItem",
+   "type": "Other",
+   "ability": "SignetOfHouseVespertilioAbilityBase",
+   "verdict": "ability not in exports",
+   "group": "S0-triage-missing-data",
+   "in_play_today": "unknown (ability not in the exports)"
+  },
+  {
+   "item": "ScrollOfProtectionFromChaosEvilCommunal",
+   "type": "Scroll",
+   "ability": "ProtectionFromChaosEvilCommunal",
+   "verdict": "ability not in exports",
+   "group": "S0-triage-missing-data",
+   "in_play_today": "unknown (ability not in the exports)"
+  },
+  {
+   "item": "ScrollOfTidalSurge",
+   "type": "Scroll",
+   "ability": "TidalSurge",
+   "verdict": "ability not in exports",
+   "group": "S0-triage-missing-data",
+   "in_play_today": "unknown (ability not in the exports)"
+  },
+  {
+   "item": "WandOfDimensionDoor",
+   "type": "Wand",
+   "ability": "DimensionDoorBase",
+   "verdict": "ability not in exports",
+   "group": "S0-triage-missing-data",
+   "in_play_today": "unknown (ability not in the exports)"
+  },
+  {
+   "item": "DecayingDaggerItem",
+   "type": "Equipment use power",
+   "ability": "DecayingDaggerAbility",
+   "verdict": "nothing: unreadable buff with harmful fact actions (worth 0)",
+   "group": "S1-misread-attack",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "NaturesAgony weapon (feature-granted ability)",
+   "type": "Equipment use power",
+   "ability": "NaturesAgonyAbility",
+   "verdict": "nothing: unreadable buff with harmful fact actions (worth 0)",
+   "group": "S1-misread-attack",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ParalyzingBombItem",
+   "type": "Other",
+   "ability": "ParalyzingBombAbility",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S1-misread-attack",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfInstantRecovery",
+   "type": "Other",
+   "ability": "InstantRecovery",
+   "verdict": "nothing: unreadable buff with harmful fact actions (worth 0)",
+   "group": "S1-drawback",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfInvincibility",
+   "type": "Potion",
+   "ability": "Invincibility",
+   "verdict": "nothing: unreadable buff with harmful fact actions (worth 0)",
+   "group": "S1-drawback",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfShades",
+   "type": "Scroll",
+   "ability": "Shades",
+   "verdict": "nothing: effect not understood",
+   "group": "S2-shadow",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfShadowConjuration",
+   "type": "Scroll",
+   "ability": "ShadowConjuration",
+   "verdict": "nothing: effect not understood",
+   "group": "S2-shadow",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfShadowConjurationGreater",
+   "type": "Scroll",
+   "ability": "ShadowConjurationGreater",
+   "verdict": "nothing: effect not understood",
+   "group": "S2-shadow",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfShadowEvocation",
+   "type": "Scroll",
+   "ability": "ShadowEvocation",
+   "verdict": "nothing: effect not understood",
+   "group": "S2-shadow",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfShadowEvocationGreater",
+   "type": "Scroll",
+   "ability": "ShadowEvocationGreater",
+   "verdict": "nothing: effect not understood",
+   "group": "S2-shadow",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "Briar",
+   "type": "Other",
+   "ability": "BriarAbility",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfCloudkill",
+   "type": "Scroll",
+   "ability": "Cloudkill",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfFaerieFire",
+   "type": "Scroll",
+   "ability": "FaerieFire",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfFester",
+   "type": "Scroll",
+   "ability": "Fester",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfFesterMass",
+   "type": "Scroll",
+   "ability": "FesterMass",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfGlitterdust",
+   "type": "Scroll",
+   "ability": "Glitterdust",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfJoltingPortent",
+   "type": "Scroll",
+   "ability": "JoltingPortent",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfResonatingWord",
+   "type": "Scroll",
+   "ability": "ResonatingWord",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfSymbolOfRevelation",
+   "type": "Scroll",
+   "ability": "SymbolOfRevelation",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "ScrollOfTouchOfSlime",
+   "type": "Scroll",
+   "ability": "TouchOfSlimeCast",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "WandOfGlitterdust",
+   "type": "Wand",
+   "ability": "Glitterdust",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "WandOfInstantEnemyCL13",
+   "type": "Wand",
+   "ability": "InstantEnemy",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "WandOfSymbolOfRevelation",
+   "type": "Wand",
+   "ability": "SymbolOfRevelation",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "WandOfTouchOfSlime",
+   "type": "Wand",
+   "ability": "TouchOfSlimeCast",
+   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "group": "S2-debuff",
+   "in_play_today": "flat guess: 0.25 of the target"
+  },
+  {
+   "item": "Artifact_TigerArmorItem",
+   "type": "Equipment use power",
+   "ability": "Artifact_TigerArmorSmilodon",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfAnimalAspectGorilla",
+   "type": "Scroll",
+   "ability": "AnimalAspectGorilla",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.3)",
+   "group": "S3-shape",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfAnimalAspectGreaterMonkey",
+   "type": "Scroll",
+   "ability": "AnimalAspectGreaterMonkey",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "S3-shape",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfAnimalAspectGreaterRacoon",
+   "type": "Scroll",
+   "ability": "AnimalAspectGreaterRacoon",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "S3-shape",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfAnimalAspectGreaterRaptor",
+   "type": "Scroll",
+   "ability": "AnimalAspectGreaterRaptor",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfAnimalAspectMonkey",
+   "type": "Scroll",
+   "ability": "AnimalAspectMonkey",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "S3-shape",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfAnimalAspectRacoon",
+   "type": "Scroll",
+   "ability": "AnimalAspectRacoon",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "S3-shape",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfAnimalAspectRaptor",
+   "type": "Scroll",
+   "ability": "AnimalAspectRaptor",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfAnimalShapes",
+   "type": "Scroll",
+   "ability": "AnimalShapes",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfAspectOfTheStag",
+   "type": "Scroll",
+   "ability": "AspectOfTheStag",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfBeastShapeI",
+   "type": "Scroll",
+   "ability": "BeastShapeI",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfBeastShapeII",
+   "type": "Scroll",
+   "ability": "BeastShapeII",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfBeastShapeIII",
+   "type": "Scroll",
+   "ability": "BeastShapeIII",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfBeastShapeIVSmilodon",
+   "type": "Scroll",
+   "ability": "BeastShapeIVSmilodon",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfBeastShapeIVWyvern",
+   "type": "Scroll",
+   "ability": "BeastShapeIVWyvern",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfPolymorphAnimal",
+   "type": "Scroll",
+   "ability": "PolymorphAnimal",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfPolymorphGreaterSmilodon",
+   "type": "Scroll",
+   "ability": "PolymorphGreaterSmilodon",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfPolymorphGreaterWyvern",
+   "type": "Scroll",
+   "ability": "PolymorphGreaterWyvern",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfShapechangeShapeSmilodon",
+   "type": "Scroll",
+   "ability": "ShapechangeShapeSmilodon",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfShapechangeShapeWevern",
+   "type": "Scroll",
+   "ability": "ShapechangeShapeWyvern",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "WandOfBeastShapeI",
+   "type": "Wand",
+   "ability": "BeastShapeI",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "WandOfBeastShapeII",
+   "type": "Wand",
+   "ability": "BeastShapeII",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S3-shape",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "BladeOfBloodKnightFalcionItem",
+   "type": "Equipment use power",
+   "ability": "RuinsRaidGalluBlastCorpseAbility",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_TangibleShadow",
+   "type": "Equipment use power",
+   "ability": "ShadowEvocation",
+   "verdict": "nothing: effect not understood",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "GogglesOfPureSightItem",
+   "type": "Equipment use power",
+   "ability": "GogglesOfPureSightAbility",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 0.7"
+  },
+  {
+   "item": "KnightsEmblemSunsetShortswordItem",
+   "type": "Equipment use power",
+   "ability": "KnightsEmblemSunsetShortswordAbility",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.8)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 0.8"
+  },
+  {
+   "item": "RingOfFoeFocusItem",
+   "type": "Equipment use power",
+   "ability": "RingOfFoeFocusAbility",
+   "verdict": "GUESSED: mark (0.15 of worth)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess: 0.15 of the target"
+  },
+  {
+   "item": "RobeOfRunes",
+   "type": "Equipment use power",
+   "ability": "RobeOfRunesAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "RoguesCompanionItem",
+   "type": "Equipment use power",
+   "ability": "ExpeditiousRetreat",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "RovagugSpawnCloakItem",
+   "type": "Equipment use power",
+   "ability": "RovagugSpawnCloakCorruptAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "StoicWolfLeathArmorItem",
+   "type": "Equipment use power",
+   "ability": "BeastShapeI",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "WhiteWindsCloakItem",
+   "type": "Equipment use power",
+   "ability": "SacredNimbus",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_MinorNightglassItem",
+   "type": "Other",
+   "ability": "DLC5_MinorNightglassAbility",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfResourcefulRageItem",
+   "type": "Other",
+   "ability": "ScrollOfResourcefulRageAbility",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "SecretIngredientItem",
+   "type": "Other",
+   "ability": "SecretIngredientAbility",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfDisruptingWeapon",
+   "type": "Potion",
+   "ability": "DisruptingWeaponCast",
+   "verdict": "GUESSED: buff by old quality (enchant carrier 0.8)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 0.8"
+  },
+  {
+   "item": "PotionOfLifeKiss",
+   "type": "Potion",
+   "ability": "LifeKiss",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfSharpRazor",
+   "type": "Potion",
+   "ability": "SharpRazor",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfShieldOfDawn",
+   "type": "Potion",
+   "ability": "ShieldOfDawn",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfSwiftDeath",
+   "type": "Potion",
+   "ability": "SwiftDeath",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfThirdEye",
+   "type": "Potion",
+   "ability": "ThirdEye",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfBestowGrace",
+   "type": "Scroll",
+   "ability": "BestowGraceCast",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfBombersEye",
+   "type": "Scroll",
+   "ability": "BombersEye",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfCaveFangsStalactites",
+   "type": "Scroll",
+   "ability": "CaveFangsStalactites",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfCaveFangsStalagmites",
+   "type": "Scroll",
+   "ability": "CaveFangsStalagmites",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfDisruptingWeapon",
+   "type": "Scroll",
+   "ability": "DisruptingWeaponCast",
+   "verdict": "GUESSED: buff by old quality (enchant carrier 0.8)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 0.8"
+  },
+  {
+   "item": "ScrollOfEffortlessArmor",
+   "type": "Scroll",
+   "ability": "EffortlessArmor",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfGrace",
+   "type": "Scroll",
+   "ability": "Grace",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfHurricaneBow",
+   "type": "Scroll",
+   "ability": "HurricaneBow",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfNaturalRythm",
+   "type": "Scroll",
+   "ability": "NaturalRythm",
+   "verdict": "GUESSED: buff by old quality (analyzer 1)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 1"
+  },
+  {
+   "item": "ScrollOfProfaneNimbus",
+   "type": "Scroll",
+   "ability": "ProfaneNimbus",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfSacredNimbus",
+   "type": "Scroll",
+   "ability": "SacredNimbus",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfSenseVitals",
+   "type": "Scroll",
+   "ability": "SenseVitals",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.3)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfShieldOfDawn",
+   "type": "Scroll",
+   "ability": "ShieldOfDawn",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfStrandOfTheTangledKnot",
+   "type": "Scroll",
+   "ability": "StrandOfTheTangledKnot",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 0.7"
+  },
+  {
+   "item": "ScrollOfTargetedBombAdmixture",
+   "type": "Scroll",
+   "ability": "TargetedBombAdmixture",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfVampiricShadowShield",
+   "type": "Scroll",
+   "ability": "VampiricShadowShield",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfVampiricShadowShield",
+   "type": "Scroll",
+   "ability": "VampiricShadowShield",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfVeilOfHeaven",
+   "type": "Scroll",
+   "ability": "VeilOfHeaven",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.2)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfVeilOfPositiveEnergy",
+   "type": "Scroll",
+   "ability": "VeilOfPositiveEnergy",
+   "verdict": "GUESSED: buff by old quality (analyzer 1)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "flat guess 1"
+  },
+  {
+   "item": "WandOfHurricaneBow",
+   "type": "Wand",
+   "ability": "HurricaneBow",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "WandOfSenseVitals",
+   "type": "Wand",
+   "ability": "SenseVitals",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.3)",
+   "group": "S4-hit-crit-defence",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "SarenraeLifeSourceScalemailItem",
+   "type": "Equipment use power",
+   "ability": "SarenraeLifeSourceScalemailAbility",
+   "verdict": "nothing: unreadable buff with harmful fact actions (worth 0)",
+   "group": "later-resurrection",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "TerendelevScaleItem",
+   "type": "Other",
+   "ability": "RaiseDead",
+   "verdict": "NEVER OFFERED: no side to aim at",
+   "group": "later-resurrection",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfRaiseDead",
+   "type": "Potion",
+   "ability": "RaiseDead",
+   "verdict": "NEVER OFFERED: no side to aim at",
+   "group": "later-resurrection",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfRaiseAnimalCompanion",
+   "type": "Scroll",
+   "ability": "RaiseAnimalCompanion",
+   "verdict": "nothing: effect not understood",
+   "group": "later-resurrection",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfRaiseDead",
+   "type": "Scroll",
+   "ability": "RaiseDead",
+   "verdict": "NEVER OFFERED: no side to aim at",
+   "group": "later-resurrection",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfResurrection",
+   "type": "Scroll",
+   "ability": "Resurrection",
+   "verdict": "nothing: effect not understood",
+   "group": "later-resurrection",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "StaffofMovement",
+   "type": "Equipment use power",
+   "ability": "FeatherStepMass",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "DLC5_LiquidShadow",
+   "type": "Potion",
+   "ability": "DLC5_LiquidShadowAbility",
+   "verdict": "GUESSED: buff worth ~0 (marker 0.05)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfFeatherStep",
+   "type": "Potion",
+   "ability": "FeatherStep",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfDayLight",
+   "type": "Scroll",
+   "ability": "DayLight",
+   "verdict": "GUESSED: buff worth ~0 (marker 0.05)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfExpeditiousRetreat",
+   "type": "Scroll",
+   "ability": "ExpeditiousRetreat",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "later-movement-exploration",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfFeatherStep",
+   "type": "Scroll",
+   "ability": "FeatherStep",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfFeatherStepMass",
+   "type": "Scroll",
+   "ability": "FeatherStepMass",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfFindTraps",
+   "type": "Scroll",
+   "ability": "FindTraps",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfLongstrider",
+   "type": "Scroll",
+   "ability": "Longstrider",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "later-movement-exploration",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfLongstriderGreater",
+   "type": "Scroll",
+   "ability": "LongstriderGreater",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "later-movement-exploration",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "ScrollOfWalkThroughSpace",
+   "type": "Scroll",
+   "ability": "WalkThroughSpace",
+   "verdict": "GUESSED: buff worth ~0 (marker 0.05)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "WandOfExpeditiousRetreat",
+   "type": "Wand",
+   "ability": "ExpeditiousRetreat",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "group": "later-movement-exploration",
+   "in_play_today": "flat guess 0.5"
+  },
+  {
+   "item": "WandOfFindTraps",
+   "type": "Wand",
+   "ability": "FindTraps",
+   "verdict": "GUESSED: buff by old quality (unread 0.5)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "WandOfMageLight",
+   "type": "Wand",
+   "ability": "MageLight",
+   "verdict": "GUESSED: buff worth ~0 (marker 0.05)",
+   "group": "later-movement-exploration",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "SeelahWeddingShinyRingItem",
+   "type": "Equipment use power",
+   "ability": "SeelahWeddingShinyRingAbility",
+   "verdict": "GUESSED: buff worth ~0 (marker 0.05)",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "BloodyMeatItem",
+   "type": "Other",
+   "ability": "BloodyMeatAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerEighthLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerEighthLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerFirstLevelDoubleItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerFirstLevelDoubleAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerFirstLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerFirstLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerFithLevelDoubleItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerFithLevelDoubleAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerFithLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerFithLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerFourthLevelDoubleItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerFourthLevelDoubleAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerFourthLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerFourthLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerNinthLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerNinthLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerSecondLevelDoubleItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerSecondLevelDoubleAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerSecondLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerSecondLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerSeventhLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerSeventhLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerSixthLevelDoubleItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerSixthLevelDoubleAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerSixthLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerSixthLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerThirdLevelDoubleItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerThirdLevelDoubleAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_PearlOfPowerThirdLevelItem",
+   "type": "Other",
+   "ability": "DLC5_PearlOfPowerThirdLevelAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "DLC5_Storasta_WildFlower",
+   "type": "Other",
+   "ability": "Storasta_WildFlower_Ability",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ElixirMasterpiece",
+   "type": "Other",
+   "ability": "ElixirMasterpieceAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "FlayleafItem",
+   "type": "Other",
+   "ability": "FlayleafAbility",
+   "verdict": "NEVER OFFERED: no side to aim at",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "GrandOwlOfWisdomItem",
+   "type": "Other",
+   "ability": "GrandOwlOfWisdomAbility",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "keep-unread",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "LuckyDicesItem",
+   "type": "Other",
+   "ability": "LuckyDicesAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ManualOfBodilyHealthPlus2",
+   "type": "Other",
+   "ability": "ManualOfBodilyHealthPlus2_Ability",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ManualOfGainfulExercisePlus2",
+   "type": "Other",
+   "ability": "ManualOfGainfulExercisePlus2_Ability",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ManualOfQuicknessOfActionPlus2",
+   "type": "Other",
+   "ability": "ManualOfQuicknessOfActionPlus2_Ability",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "MhakaraccasMaleficManuscriptItem",
+   "type": "Other",
+   "ability": "MhakaraccasMaleficManuscriptAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "PotionOfHumanityItem",
+   "type": "Other",
+   "ability": "PotionOfHumanityAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "SacredStatuetteItem",
+   "type": "Other",
+   "ability": "SacredStatuetteAbiility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfAngelicKnowledgeItem",
+   "type": "Other",
+   "ability": "ScrollOfAngelicKnowledgeAbility",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "keep-unread",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfAtonement",
+   "type": "Other",
+   "ability": "Atonement",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfDarkLore",
+   "type": "Other",
+   "ability": "DarkLore",
+   "verdict": "nothing: its effects are on a side it is not aimed at",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ScrollOfDemonicIntimidationItem",
+   "type": "Other",
+   "ability": "ScrollOfDemonicIntimidationAbility",
+   "verdict": "GUESSED: buff by old quality (analyzer 0.1)",
+   "group": "keep-unread",
+   "in_play_today": "worth 0 (item rule)"
+  },
+  {
+   "item": "ScrollOfResourcefulSmiteItem",
+   "type": "Other",
+   "ability": "ScrollOfResourcefulSmiteAbility",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "ShadowBloodItem",
+   "type": "Other",
+   "ability": "ShadowBloodAbility",
+   "verdict": "NEVER OFFERED: no side to aim at",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "TomeOfClearThoughtPlus2",
+   "type": "Other",
+   "ability": "TomeOfClearThoughtPlus2_Ability",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "TomeOfLeadershipAndInfluencePlus2",
+   "type": "Other",
+   "ability": "TomeOfLeadershipAndInfluencePlus2_Ability",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "TomeOfPerfection",
+   "type": "Other",
+   "ability": "TomeOfPerfection_Ability",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  },
+  {
+   "item": "TomeOfUnderstandingPlus2",
+   "type": "Other",
+   "ability": "TomeOfUnderstandingPlus2_Ability",
+   "verdict": "nothing: effect not understood",
+   "group": "keep-unread",
+   "in_play_today": "worth 0"
+  }
+ ]
+}
