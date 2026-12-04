@@ -892,8 +892,19 @@ namespace CompanionAI_Pathfinder.Tactics
         /// carry effects the reader does not value (★ audit review: the share read is then a floor, not the whole worth).
         /// </summary>
         private static float DebuffShareOf(TacticalContext ctx, AbilityData ability, UnitEntityData enemy, List<BlueprintBuff> buffs,
-                                           out bool partial)
+                                           out bool partial) =>
+            DebuffShareOfWithPenalties(ctx, ability, enemy, buffs, out partial, out _, out _, out _, out _);
+
+        /// <summary>★ v0.5.80 review4: <see cref="DebuffShareOf"/> with the penalties it read (attack, damage, armour,
+        /// saves), for the dominated-ally debuff rule (TurnedAllyRules.SkipEnemyBuffOnTurnedAlly).</summary>
+        private static float DebuffShareOfWithPenalties(TacticalContext ctx, AbilityData ability, UnitEntityData enemy, List<BlueprintBuff> buffs,
+                                                        out bool partial, out float attackPenalty, out float damagePenalty,
+                                                        out float armorPenalty, out float savesPenalty)
         {
+            attackPenalty = 0f;
+            damagePenalty = 0f;
+            armorPenalty = 0f;
+            savesPenalty = 0f;
             // An immutable empty parts list cannot gain numbers from a source context. Preserve the old unknown
             // result without constructing a native context for each recipient (e.g. unread marks/debuff carriers).
             bool anyParts = false, needsContext = false;
@@ -913,7 +924,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     abilityCtx = CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(enemy));
             }
             catch { }
-            return DebuffShareIn(ctx, abilityCtx, enemy, buffs, out partial);
+            return DebuffShareInWithPenalties(ctx, abilityCtx, enemy, buffs, out partial,
+                out attackPenalty, out damagePenalty, out armorPenalty, out savesPenalty);
         }
 
         private static bool BuffAmountNeedsContext(BuffPart part) =>
@@ -922,9 +934,18 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>★ v0.3.21: the same with a given source context (a buff's on-hit debuff: the buff's context).</summary>
         private static float DebuffShareIn(TacticalContext ctx, MechanicsContext abilityCtx, UnitEntityData enemy, List<BlueprintBuff> buffs,
-                                           out bool partial)
+                                           out bool partial) =>
+            DebuffShareInWithPenalties(ctx, abilityCtx, enemy, buffs, out partial, out _, out _, out _, out _);
+
+        private static float DebuffShareInWithPenalties(TacticalContext ctx, MechanicsContext abilityCtx, UnitEntityData enemy, List<BlueprintBuff> buffs,
+                                                        out bool partial, out float attackPenalty, out float damagePenalty,
+                                                        out float armorPenalty, out float savesPenalty)
         {
             partial = false;
+            attackPenalty = 0f;
+            damagePenalty = 0f;
+            armorPenalty = 0f;
+            savesPenalty = 0f;
             try
             {
                 var lists = buffs.Select(BuffPartsReader.Read).ToList();
@@ -960,7 +981,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         case BuffPartKind.MentalStat: saves += taken * 0.25f; any = true; break;
                     }
                 }
-                return any ? ValueModel.DebuffShare(attack, damage, armor, saves, strength, dexterity) : -1f;
+                if (!any) return -1f;
+                attackPenalty = attack + Math.Max(0f, strength) * 0.5f;
+                damagePenalty = damage + Math.Max(0f, strength) * 0.5f;
+                armorPenalty = armor + Math.Max(0f, dexterity) * 0.5f;
+                savesPenalty = saves + Math.Max(0f, dexterity) * 0.16f;
+                return ValueModel.DebuffShare(attack, damage, armor, saves, strength, dexterity);
             }
             catch
             {

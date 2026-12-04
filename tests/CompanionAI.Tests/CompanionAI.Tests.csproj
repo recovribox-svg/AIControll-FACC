@@ -96,6 +96,9 @@
     <Compile Include="..\..\Tactics\DeathTriggerRules.cs" Link="DeathTriggerRules.cs" />
     <Compile Include="..\..\Tactics\ClearSightStepRules.cs" Link="ClearSightStepRules.cs" />
     <Compile Include="..\..\Tactics\DrainAndPounceRules.cs" Link="DrainAndPounceRules.cs" />
+    <Compile Include="..\..\Tactics\TurnedAllyRules.cs" Link="TurnedAllyRules.cs" />
+    <Compile Include="..\..\Tactics\EnemyMarkRules.cs" Link="EnemyMarkRules.cs" />
+    <Compile Include="..\..\Tactics\DemoralizeRules.cs" Link="DemoralizeRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

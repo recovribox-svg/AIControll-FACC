@@ -8269,3 +8269,63 @@ author request; not played.
     matrix and summon detail are byte-identical.
   - Harnesses 98/14/10.
 
+
+## 248. v0.5.80 review4: dominated-ally protection (companions & driven summons), Aid Another mark guards, Demoralize already-shaken guard (4 December 2026, Antigravity)
+
+Read [docs/V0580_REVIEW3_PLAYTEST.md](V0580_REVIEW3_PLAYTEST.md) and the
+[receipt](competence/V0580_REVIEW3_PLAYTEST_CHECKS.json). Code `65b66b9` on `antigravity/v0580-review3-playtest`,
+over `8cf1ec2`; both modes; **not played** (`gameplay_status: "unplayed"`).
+
+- **Dominated companions & driven summons (`TurnedAllyRules`, `GameInterface/TurnedAllyPatch.cs`, `CustomBrainPatch.DrivesUnitNow`):**
+  - `TurnedAllyAttackRetargetPatch` (`UnitAttack.UpdateTarget` prefix/postfix): when an AI-driven unit (companion or
+    driven summon under non-player orders) kills its target mid-full-attack and native `UpdateTarget()` retargets onto an
+    `IsTurnedAlly` companion, swaps to the nearest conscious non-sleeping non-turned enemy in reach or stops remaining
+    iterative swings (`BlockFollowUpRetarget`).
+  - `TurnedAllyOpportunityAttackPatch` (`UnitCombatState.AttackOfOpportunity` prefix): skips Attacks of Opportunity
+    against `IsTurnedAlly` companions when `CustomBrainPatch.DrivesUnitNow(attacker)` is true (author decision #2, revised).
+  - `TacticalEngine.TurnedAllies`: `EvaluateCharge`, `AddClosingCandidates`, `AddTooFarAdvances`, and
+    `SparesTurnedAlly` (`profile.IsCharge`) exclude `ctx.TurnedAllies`.
+  - `ScoreAbility` + `TurnedAllyRules.SkipEnemyBuffOnTurnedAlly`: skips pure `-AC` debuffs (using
+    `DebuffShareOfWithPenalties`) and unread marks on dominated companions while keeping crowd control and `-Atk`/`-Dmg`/`-Save`
+    debuffs. Claude's `coverage3` `turnedCost` AoE rule (`TacticalEngine.cs:5144`) is preserved untouched per author decision #3.
+- **`Aid Another` & enemy mark guards (`EnemyMarkRules`, `TacticalEngine.Buffs.cs`, `TacticalEngine.cs`):**
+  - `DebuffShareOfWithPenalties` / `DebuffShareInWithPenalties` evaluate readable enemy marks while keeping unique `DebuffShareOf`
+    for `StaticDebuffCheck`.
+  - Costless unread Standard/FullRound marks cap at `CostlessStandardMarkShare` (`0.06` per round, `0.03` unengaged) and
+    `1` round without double-halving unengaged marks (`UnreadStandardMarkShare`, `UnreadStandardMarkRounds`).
+  - `EvaluateAbility`: `BlockRangedMeleeMarkWalk` keeps ranged companions out of melee (`<= 2.5 m`) for marks or minor
+    1-shot debuffs; `AllowTeleportForMark` disallows teleport approaches solely for costless enemy marks.
+- **`Demoralize` (`DemoralizeRules.SkipAlreadyShaken`, `TacticalEngine.Martial.cs`, `TacticalEngine.cs`):**
+  - `AlreadyShakenOrWorse` + `HasDemoralizeUpgrade`: skips scoring bare Shaken against enemies already afflicted by
+    `UnitCondition.Shaken`, `Frightened`, or `Cowering` from any source unless the caster has an applicable Demoralize
+    upgrade (`HellknightFearsomeness`, `FrighteningThug`, `ShatterConfidence`, `TricksterPersuasionParalyze`).
+- **Checks on `65b66b9`:**
+  - Release build 0 warnings; `1,381` unit tests (`+8`) + `27/21/3` script tests.
+  - ProfileAudit exit 0 (`44,819` blueprints, `1` allowed failure): `V0580-REVIEW3` `14/14`, `V0580-REVIEW2` `24/24`,
+    `V0580-REVIEW` `28/28`, `STATIC-DEBUFF` `17/17`, `AUDIT-V050` `43/43`; `fusion.diff` and `summon_kits.diff` 0 lines;
+    `4,808` ability classifications byte-identical to `8cf1ec2`.
+  - Harnesses `98/14/10`; SigDump `2,160` (`+1` `UnitCombatState::Unit`, `0` removed).
+  - Package: `test-builds/AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.zip`, MVID `0640f130-fb7d-485f-92f5-7a5f482e678a`.
+
+## 249. v0.5.80 review5: Claude's review of PR #135, one-round mark cap (4 December 2026, Claude)
+
+Read [docs/V0580_REVIEW3_PLAYTEST.md](V0580_REVIEW3_PLAYTEST.md#6-claudes-review-and-review5-4-december-2026-claude).
+Code `b889137` over §248's `65b66b9`; author-approved; both modes; not played.
+
+- **Review:** §248's patches and rules match the game.
+  - The attack-of-opportunity prefix affects only units AI Control drives, against dominated party members.
+  - The retarget postfix repeats `UnitAttack.UpdateTarget`'s own search without dominated allies.
+  - Demoralize's extra Shaken adds no penalty in the game.
+- **Change:** the 0.06 cap on costless unread Standard/FullRound marks (`EnemyMarkRules.UnreadStandardMarkShare`) applies
+  only to one-round marks (`AbilityProfile.IsOneShot`). That covers the played Aid Another variants, read as "lasts 1
+  round". The one-round duration cap (`UnreadStandardMarkRounds`) is removed. It did nothing for one-round marks and cut
+  the Shaman hexes and the Assassin's Mark of Death to a third.
+- **Speed:** the engagement scan runs only for one-round marks; the Demoralize upgrade is read only for an enemy already
+  Shaken or worse. `DebuffShareOf` forwards to `DebuffShareOfWithPenalties`.
+- **Checks on `b889137`:**
+  - Release 0 warnings; 1,381 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: `V0580-REVIEW3` 15/15; every other line equals `65b66b9`; Fusion matrix and summon detail
+    byte-identical.
+  - Harnesses 98/14/10; SigDump unchanged.
+  - Package `test-builds/AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip`, MVID
+    `00ca4f94-0f6e-4846-8110-dbdac2429557`; it replaces the unplayed review4.

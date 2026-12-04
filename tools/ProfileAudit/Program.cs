@@ -548,6 +548,10 @@ namespace ProfileAudit
             foreach (var line in v0580r2Lines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, v0580r2Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v0580r2Failures;
+            var v0580r3Lines = V0580Review3Check.Run(loaded.Values, out int v0580r3Failures);
+            foreach (var line in v0580r3Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, v0580r3Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += v0580r3Failures;
 
             var danceLines = DanceFlashCheck.Run(loaded.Values, out int danceFailures);
             foreach (var line in danceLines) Console.WriteLine(line);

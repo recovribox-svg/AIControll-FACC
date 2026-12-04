@@ -4165,6 +4165,21 @@ namespace CompanionAI_Pathfinder.Tactics
                             controlAims?.Record(target, null, "outside native range/LoS; no affordable approach");
                             continue;
                         }
+                        if (EnemyMarkRules.BlockRangedMeleeMarkWalk(
+                                usesRangedWeapon: UsesRangedWeapon(ctx.Unit),
+                                targetIsEnemy: ctx.Unit.IsEnemy(target),
+                                castRangeMeters: range,
+                                dealsDamage: profile.DealsDamage,
+                                hasHardOrSoftControl: profile.ControlStrength >= ControlStrength.Soft || profile.Pit != null,
+                                hasManeuvers: profile.Maneuvers.Count > 0,
+                                dispels: profile.Dispels,
+                                isMarkOrMinorDebuff: profile.TargetBuffs.Count > 0 && profile.ControlStrength <= ControlStrength.Minor &&
+                                    (!profile.HarmfulEffects || profile.IsOneShot)))
+                        {
+                            unused?.Record(witness, UnusedReason.NoApproach);
+                            controlAims?.Record(target, null, "ranged unit will not walk into melee for a mark or minor debuff");
+                            continue;
+                        }
                         // ★ v0.5.0 audit (PERF-01): when ScoreAbility is provably invariant to castOrigin and walk time,
                         // score once before PlanApproach / 16-ring SpotSearch. Zero-gain, immune, friendly-fire-vetoed, and
                         // sub-itemBar targets (e.g. Demoralize on shaken/immune targets, Aid Another) skip approach search
@@ -4505,7 +4520,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 // recipient, and for a cone or a line the recipients it was valued on. Not a burst (its landing time is the
                 // walk's), nor a cast aimed at a point.
                 if (needsMove && approach != null && burst == null && wrapper.Unit != null && target != ctx.Unit &&
-                    castRange > 0f && (!coneWalk || geometryRecipients != null))
+                    castRange > 0f && (!coneWalk || geometryRecipients != null) &&
+                    EnemyMarkRules.AllowTeleportForMark(
+                        targetIsEnemy: ctx.Unit.IsEnemy(target),
+                        isMark: !profile.HarmfulEffects && profile.ControlStrength == ControlStrength.None,
+                        costsNothing: CostsNothing(ability),
+                        dealsDamage: profile.DealsDamage,
+                        hasControl: profile.ControlStrength != ControlStrength.None,
+                        hasManeuvers: profile.Maneuvers.Count > 0,
+                        hasAttackMark: profile.AttackMark != null))
                 {
                     candidate.TeleportReach = castRange;
                     candidate.TeleportPayoff = preRisk;
@@ -4692,6 +4715,7 @@ namespace CompanionAI_Pathfinder.Tactics
             Candidate best = null;
             foreach (var enemy in ctx.Enemies)
             {
+                if (ctx.TurnedAllies.Contains(enemy)) continue;
                 if (!charge.CanTarget(new TargetWrapper(enemy))) continue;
                 var single = CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, full: false);
                 if (single == null || InRangeNow(ctx.Unit, enemy.Position, single.Reach, true)) continue;
@@ -5490,6 +5514,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.3.13: already inside an active copy of this area from our side.
                     if (profile.IsAoE && profile.InOwnSideArea(unit, enemy)) continue;
                     if (profile.Control != CCType.None && AbilityClassifier.HasCCImmunity(enemy, profile.Control)) continue;
+                    // ★ v0.5.80 review5: the upgrade (buff and immunity reads) only for an enemy already Shaken or worse.
+                    if (profile.Intimidation != null && buffs.Count == 1 && buffs[0] == profile.Intimidation.Buff &&
+                        AlreadyShakenOrWorse(enemy) &&
+                        DemoralizeRules.SkipAlreadyShaken(true, HasDemoralizeUpgrade(ctx, ability, profile.Intimidation, enemy, castOrigin)))
+                        continue;
                     // Spell resistance and spell immunity: in the effect chance below (0 when immune).
                     float p = CombatMath.EffectChance(unit, enemy, ability, profile, damage: false);
                     // ★ Fusion coverage C9: a buff behind a nested save lands only when that save fails too (Banshee Blast).
@@ -5531,11 +5560,37 @@ namespace CompanionAI_Pathfinder.Tactics
                         ticked = true;
                     }
                     bool revealOnly = buffs.Count > 0 && buffs.All(OnlyRevealUtility);
-                    if (!ticked && !revealOnly && !isMark && profile.ControlStrength == ControlStrength.None)
+                    float atkPen = 0f, dmgPen = 0f, acPen = 0f, savePen = 0f;
+                    float byParts = -1f;
+                    if (!ticked && !revealOnly && profile.AttackMark == null &&
+                        profile.WorstOfTwoAttacks == null && profile.RedirectCarrier == null &&
+                        profile.ControlStrength == ControlStrength.None)
                     {
-                        float byParts = DebuffShareOf(ctx, ability, enemy, buffs, out bool partial);
+                        byParts = DebuffShareOfWithPenalties(ctx, ability, enemy, buffs, out bool partial,
+                            out atkPen, out dmgPen, out acPen, out savePen);
                         if (byParts >= 0f) share = partial ? Math.Max(byParts * repeat, strength) : byParts * repeat;
                     }
+                    if (ctx.TurnedAllies.Contains(enemy) &&
+                        TurnedAllyRules.SkipEnemyBuffOnTurnedAlly(
+                            targetIsTurnedAlly: true,
+                            hasControl: profile.ControlStrength >= ControlStrength.Soft || profile.Pit != null,
+                            isMark: isMark || profile.AttackMark != null,
+                            readParts: byParts >= 0f,
+                            attackPenalty: atkPen,
+                            damagePenalty: dmgPen,
+                            armorPenalty: acPen,
+                            savesPenalty: savePen))
+                        continue;
+                    // ★ v0.5.80 review5: only a one-round mark reads the engagement (the cap below and the unengaged halving
+                    // both need oneShotMark), so the other debuffs and controls skip the scan.
+                    bool otherAllyEngaging = oneShotMark && (enemy.CombatState?.EngagedUnits?.Any(u => u != unit && !unit.IsEnemy(u)) ?? false);
+                    // ★ v0.5.80 review5: the cap is for one-round marks (Aid Another); a lasting unread mark keeps its value.
+                    bool costlessUnreadMark = oneShotMark && !ticked && !revealOnly && byParts < 0f &&
+                        profile.AttackMark == null && profile.WorstOfTwoAttacks == null &&
+                        profile.RedirectCarrier == null && CostsNothing(ability) &&
+                        (slot == ActionSlot.Standard || slot == ActionSlot.FullRound);
+                    if (costlessUnreadMark)
+                        share = EnemyMarkRules.UnreadStandardMarkShare(share, true, oneShotMark, otherAllyEngaging);
                     float enemyValue = revealOnly ? p * RevealCombatGain(ctx, enemy) * rounds * repeat
                                                  : p * CombatMath.ControlWorth(enemy) * share * rounds;
                     if (profile.WorstOfTwoAttacks != null || profile.RedirectCarrier != null)
@@ -5562,7 +5617,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     // meant; the two discounts together had made it 0.025.
                     if (CombatMath.IsDisabled(enemy)) enemyValue *= 0.4f;
                     // A one-round mark only pays off when someone else in the party is fighting that enemy now.
-                    if (oneShotMark && !(enemy.CombatState?.EngagedUnits?.Any(u => u != unit && !unit.IsEnemy(u)) ?? false))
+                    if (oneShotMark && !costlessUnreadMark && !otherAllyEngaging)
                         enemyValue *= 0.5f;
                     if (geometryChance.HasValue && enemyValue > 0f) geometryChance = Math.Max(geometryChance.Value, p);
                     controlValue += enemyValue;
@@ -6320,6 +6375,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (ctx.TooFar.Count == 0 || ctx.Permissions.MovementOnly || !ctx.PureMageWeapon) return;
             foreach (var enemy in ctx.Enemies)
             {
+                if (ctx.TurnedAllies.Contains(enemy)) continue;
                 if (!ctx.TooFar.TryGetValue(enemy.UniqueId, out float refused) || ctx.Unreachable.Contains(enemy.UniqueId) ||
                     (skip != null && skip.Contains(enemy.UniqueId))) continue;
                 var est = CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, false);
@@ -6337,7 +6393,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // in Grease, walked into it, while other enemies stood clear of it.
             var unit = ctx.Unit;
             var estimated = ctx.Enemies
-                .Where(e => !ctx.Unreachable.Contains(e.UniqueId))
+                .Where(e => !ctx.Unreachable.Contains(e.UniqueId) && !ctx.TurnedAllies.Contains(e))
                 .Select(e => new { Enemy = e, Est = CombatMath.EstimateWeaponAttack(unit, e, false) })
                 .Where(x => x.Est != null).ToList();
             var ranked = estimated

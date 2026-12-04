@@ -388,5 +388,57 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             return share;
         }
+
+        /// <summary>
+        /// ★ v0.5.80 review4: Any active Shaken, Frightened, or Cowering condition on <paramref name="enemy"/>
+        /// regardless of source blueprint (Dirge of Doom, Frightful Presence, earlier Shaken).
+        /// </summary>
+        private static bool AlreadyShakenOrWorse(UnitEntityData enemy)
+        {
+            try
+            {
+                var state = enemy?.Descriptor?.State;
+                return state != null &&
+                       (state.HasCondition(UnitCondition.Shaken) ||
+                        state.HasCondition(UnitCondition.Frightened) ||
+                        state.HasCondition(UnitCondition.Cowering));
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// ★ v0.5.80 review4: True when the caster has an applicable Demoralize fear upgrade (Hellknight Fearsomeness
+        /// within 3 m, Frightening Thug, Shatter Confidence, or Trickster Persuasion paralysis) whose effect the target
+        /// does not already bear and is not immune to.
+        /// </summary>
+        private static bool HasDemoralizeUpgrade(TacticalContext ctx, AbilityData ability, Demoralize action,
+                                                 UnitEntityData enemy, Vector3 castOrigin)
+        {
+            if (ctx?.Unit == null || action == null || enemy == null) return false;
+            try
+            {
+                var features = ctx.Unit.Descriptor?.State?.Features;
+                if (features == null) return false;
+                var greater = action.GreaterBuff;
+                bool greaterWorks = greater != null && !enemy.Buffs.HasFact(greater) && !CombatMath.BuffImmune(enemy, greater, ability);
+                if (greaterWorks && features.HellknightFearsomeness &&
+                    Owlcat.Runtime.Core.Utils.GeometryUtils.MechanicsDistance(castOrigin, enemy.Position) < 3f)
+                    return true;
+                if (greaterWorks && features.FrighteningThug) return true;
+                if (action.ShatterConfidenceFeature != null && action.ShatterConfidenceBuff != null &&
+                    ctx.Unit.Descriptor.HasFact(action.ShatterConfidenceFeature) &&
+                    !enemy.Buffs.HasFact(action.ShatterConfidenceBuff) &&
+                    !CombatMath.BuffImmune(enemy, action.ShatterConfidenceBuff, ability))
+                    return true;
+                if (features.TricksterPersuasionParalyze)
+                {
+                    var paralysis = Kingmaker.Blueprints.Root.BlueprintRoot.Instance?.SystemMechanics?.ParalyzedBuffMindAffectingSaveEachTurn;
+                    if (paralysis != null && !enemy.Buffs.HasFact(paralysis) && !CombatMath.BuffImmune(enemy, paralysis, ability))
+                        return true;
+                }
+            }
+            catch { }
+            return false;
+        }
     }
 }
