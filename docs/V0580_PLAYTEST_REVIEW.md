@@ -1,0 +1,182 @@
+# v0.5.80 playtest review (3 December 2026, Antigravity)
+
+Review of the played `v0.5.80 dance1` test build (`4992c27`) across the author's Mastermind and Overlord sessions, plus fixes on branch `antigravity/v0580-playtest-review` at frozen source commit `c2e2d4e` (based on `5308c92` on `claude/dreamy-pasteur-b9h3rn`).
+
+**Not played.** Test package: `test-builds/AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.zip`, MVID `e93cd901-82cb-427b-8814-24d31b8a073a`, UMM **0.5.80**. Verification receipt: [checks](competence/V0580_PLAYTEST_CHECKS.json).
+
+---
+
+## 1. Session & Logs
+
+- **Played build:** `v0.5.80 dance1` (`4992c27`), startup module `ec33488d-86c9-4150-a3df-7efb735cd0e3`.
+- **Mastermind save:** 5 fights (`L45–1788` TB, `L1815–2398` TB, `L2420–3361` RT, `L3378–4827` RT, `L4843–5521` RT). 561 commands issued, 559 ended; **0 AI Control exceptions** (4 unrelated mod errors: 2 `WrathPatches` `ChannelPositiveHarm`, 1 `WrathPatches` `ClashingRocks`, 1 `VisualAdjustments2` NRE).
+- **Overlord save:** 4 fights (`L8–1165` mixed TB/RT, `L1196–2189` RT, `L2197–2651` RT, `L2664–3933` TB where the author used a ToyBox kill-all cheat near the end to avoid a party wipe). 377 commands issued, 377 ended; **0 AI Control exceptions** (1 `VisualAdjustments2` NRE).
+- **Combat log:** 42,334 lines (4 dispels by `CR6_BabauStandard`, 66 `Cure` entries, 3 `Shadow Demon` spawns; 0 logged casts of `Dimension Door`, `Corrupt Magic`, `Omox_Ability_LiquidLeap`, or `Shrouded Step`).
+
+| Input file (not committed) | Size (bytes) | SHA-256 |
+|---|---|---|
+| `Log-mastermindsave.txt` | 1,252,276 | `abd4cc5c10bf87c8fd444d292ba04f46bbd10186d8ea2beab9422b19d785fc73` |
+| `Log-overlordsave.txt` | 787,700 | `6559a07b6d1863ddb75ca3d54ba8b06831112553a491102595a8733ab4b63276` |
+| `combatLog.txt` | 1,530,889 | `8e8e883c7d794c64b4586cad03b9643a1993d983646c841e790a04ad6d78628a` |
+| `Playtest_feedback-concerns.txt` | 3,306 | `f0bfed77581eee7f1ae19f49324919a5c330144649da053c71e2a91abf7f0824` |
+
+---
+
+## 2. Author Feedback & Log Findings (both TB & RT)
+
+### 2.1 Ally potion healing overhaul
+
+**Evidence from the logs:** Across both saves (`=> Item:(heal)`: Mastermind 38 self / 29 ally; Overlord 7 self / 13 ally), two failure modes stood out:
+
+1. **Squishy, ranged, and support companions walking into frontline danger:**
+   - Mastermind `L915`: `Aeiluvetar` walked `12.2m` to touch-heal `Camellia` (`[AoO 2] [exposed]`).
+   - Mastermind `L1000`: `Cambion Bard` walked `10.9m` to touch-heal `Camellia` (`[AoO 2] [its path: AoO 4]`).
+   - Mastermind `L1141`: `Lann` walked `11.1m` (`[AoO 2]`) and `L1161` `Seelah` walked `11.1m` (`[AoO 1] [exposed]`) to heal `Bandit Alchemist`.
+   - Mastermind `L4107`, `L4243`: `Bandit` walked `[into Grease]` to heal `Tripper` and `Camellia`.
+   - Overlord `L3543` (`Woljif` `5.1m` `[exposed] -> Seelah`), `L3700` (`Lann` `6.1m` `[AoO 1, 10% down] -> Ulbrig`), and `L3711` (`Nenio` `7.4m -> Albedo`).
+2. **Handing potions to allies who still held healing potions on their own belt:**
+   - `v0.5.50` skipped hand-over only when the recipient held the *exact same* potion/ability (`SamePotion`). When `Bandit Alchemist` carried and drank `Cure Critical Wounds` (`L1252`, `L1437`), `Camellia` (`L1259`, `Cure Moderate Wounds`) and `Aeiluvetar` (`L1298`, `Cure Serious Wounds`) still walked up to hand him weaker/different cure potions.
+   - Likewise `Cambion Bard` (`L1193`), `Bandit` (`L4277`), and `Wenduag` (`L4297`) handed cure potions to `Camellia` while she repeatedly drank her own `Cure Critical Wounds` (`L3643`, `L3977`, `L4310`, `L4329`).
+
+**Fixes implemented (`Tactics/PotionHandoffRules.cs`, `Tactics/TacticalEngine.Handoff.cs`, `Tactics/TacticalEngine.cs`, `Tactics/UnusedState.cs`, `Tactics/UnusedWitness.cs`):**
+
+1. **Reserve last quick-slot healing potion for self (`KeepLastHealPotionForSelf`, `CountQuickSlotHealingPotions`):**
+   - Counts total charges of healing potions across the unit's quick slots (`IsHealingPotion`).
+   - If `quickSlotHealPotions <= 1`, ally hand-over is withheld (`UnusedReason.LastHealPotionReserved`: `"kept last healing potion for self-emergency"`), keeping the last healing potion available for self-emergency.
+2. **Any quick-slot healing potion blocks unnecessary hand-over (`RecipientDrinksOwn`, `IsHealingPotion`):**
+   - When the offered hand-over is a healing potion and the conscious, able-to-drink recipient holds *any* quick-slot healing potion (not just an identical match), hand-over is skipped (`UnusedReason.RecipientHoldsOwn`: `"the ally holds a matching or healing potion and can drink it"`). Downed or incapacitated allies who cannot drink still receive help if safe.
+3. **Avoid exposure & veto risky potion approaches (`PotionHandoffRules.AllowApproach`, `IsBacklineOrSquishyForHandoff`, `AllowPotionHandoffApproach`, `Approach.ExposureDetour`, `PlanApproach` / `PlanApproachMiss` `avoidExposure`):**
+   - Healing potion hand-overs set `avoidExposure = true` in path planning so they prefer safe/unexposed spots around the ally when reachable within budget.
+   - Pre-candidate (`EvaluateAbility`) and post-path (`RepriceRealPaths`) gates reject risky approaches (`UnusedReason.HandoffTooRisky`: `"walking to hand over a healing potion is too risky"`):
+     - **Any unit:** blocks approaches entering harmful areas (`inArea`), approaches exceeding `RiskTolerance`, and non-downed approaches that provoke AoOs (`provokeAttacks > 0 && !targetDowned`) or stay exposed at high drop risk (`clampedDrop > RiskTolerance * 0.5f`).
+     - **Backline / ranged / support / badly-hurt givers (`IsBacklineOrSquishyForHandoff`):** blocks *any* AoO (`provokeAttacks > 0`) or exposed landing spot (`exposed`, including landing adjacent to threatening enemies or positive exposure cost), even for a downed target.
+   - `AddMobilityCandidate` also excludes healing potion hand-overs (`IsHealingPotionHandoff`) so toggling `Acrobatics (Mobility)` does not bypass the AoO safety gate.
+
+---
+
+### 2.2 Orvath's `Dimension Door, Single`
+
+**Why Orvath never cast it in Mastermind or Overlord (no bug in ability execution or teleport reader):**
+
+- **Recognized and offered:** `[Coverage]` lists `Dimension Door, Single (teleport: approach and escape)` in both Mastermind (`L64`) and Overlord (`L16`).
+- **Mastermind `[Unused]` after every fight:**
+  - `L1751` (F1): `best 0 (action unavailable)`
+  - `L2369` (F2): `best 82.7 (scored earlier, not chosen; last: action unavailable)`
+  - `L3331` (F3): `best 3 (scored earlier, not chosen; last: teleport route withheld (cost, mount, held charge or crowd))`
+  - `L4797` (F4): `best 34.9 (scored earlier, not chosen; last: action unavailable)`
+  - `L5493` (F5): `best 62.2 (scored earlier, not chosen; last: action unavailable)`
+- **Why it lost:** `Dimension Door, Single` uses a **Standard action** (`Radius=0`). Whenever Orvath had a Standard action free in Mastermind, his offensive Standard blasts and crowd-control spells scored higher (e.g., `Torrent=182.0` at `L5230`, `Magma Blast=116.2` at `L5386`). When Orvath dropped hurt in RT (`L3845` HP 62%, `L4029` HP 54%, `L4097` HP 40%, `L4208` HP 57%), his action flags were `[-MW--]` — his Standard action was already on cooldown, leaving only a Move-action self-heal potion or walk.
+- **Overlord:** Across all 26 decision rows for Orvath, his HP stayed `HP100%` (taking a free 5-ft step out of melee once at `L2941`), so neither an emergency escape nor a chasm teleport was needed.
+- **Manual RT cast:** Manual casts worked cleanly because the game's teleport delivery itself had no defect.
+
+---
+
+### 2.3 Teleports (party companions + Demonology demons)
+
+Audited teleport coverage across Demonology demons and companion classes:
+
+- **Demonology demons:**
+  - `CR10_DerakniStandard` (`DimensionDoorHell`): point-capable teleport (`approach and escape`).
+  - `CR9_VrockStandard` (`Vrock_Ability_GreaterTeleport`): unit-targeted teleport (`approach`).
+  - `CR12_OmoxStandard` (`Omox_Ability_LiquidLeap`): Swift unit-targeted teleport (`approach`).
+- **Companion / Mythic abilities:** `Shrouded Step`, `Dimensional Slide`, `Demonic Charge`, `Spell Dance`, and `Flash Step` are all read and routed through the shared teleport engine.
+- **Fixes implemented (`Tactics/TacticalEngine.Teleport.cs`, `Tactics/TacticalEngine.cs`, `Tactics/CoverageReport.cs`):**
+  1. **Swift/Free teleport Full Attack credit (`Candidate.TeleportFullPayoff`):** Swift and Free teleports (`Omox_Ability_LiquidLeap`, `WitchOfTheVeilShroudedStepAbility8`, `SpellDanceDimensionDoorCasterOnly`) preserve the caster's Full-Round attack. `AddWeaponCandidates` (computed prior to `s_LastDeathHarm = 0f` for the single attack) and `AddAdvanceCandidate` now store `TeleportFullPayoff`, and `AddTeleportApproach` credits `TeleportFullPayoff` when `ctx.CanFullAttack` and the teleport slot is `Swift` or `Free`.
+  2. **Accurate `[Coverage]` label:** Unit-targeted teleports (`!ability.CanTargetPoint`, e.g., Vrock and Omox) now report `(teleport: approach)` rather than claiming `(teleport: approach and escape)`; point-capable teleports continue reporting `(teleport: approach and escape)`.
+
+---
+
+### 2.4 All 5 Dispel Magic variants (companions & summons)
+
+| Variant | Blueprint / Level | Prior state (`5308c92`) | Fix (`c2e2d4e`) | Verified status |
+|---|---|---|---|---|
+| **Dispel Magic (Target)** | `DispelMagicTarget` (Lv 3) | Read; targeted enemies & allies (`sides: enemy ally self`) | Verified via `V0580-REVIEW` | `valued: dispel [sides: enemy ally self]` |
+| **Dispel Magic (Point)** | `DispelMagicPoint` (Lv 3) | Read; targeted area effects at point (`sides: enemy`) | Verified via `V0580-REVIEW` | `valued: dispel [sides: enemy ]` |
+| **Dispel Magic, Greater (Target)** | `DispelMagicGreaterTarget` (Lv 6) | Read; targeted enemies & allies (`sides: enemy ally self`) | Verified via `V0580-REVIEW` | `valued: dispel [sides: enemy ally self]` |
+| **Dispel Magic, Greater (Area)** | `DispelMagicGreaterArea` (Lv 6, 20-ft burst) | Blueprint has `EffectOnAlly=Helpful`, `EffectOnEnemy=None` -> `helpfulOnly=true` blocked enemy targeting (`sides: ally self`) | `helpfulOnly` in `TacticalEngine.cs` and `tools/ProfileAudit/Audit.cs` excludes `profile.Dispels` (`NeutralizePoison`, `RemoveCurse`, `BreakEnchantment` still have `CanTargetEnemies=false`) | `valued: dispel [sides: enemy ally self]`; Nalfeshnee & 4 other summons now use it against enemies |
+| **Corrupt Magic** | `CorruptMagic` (Lich Lv 9) | Rejected at runtime by `DispelUnsupported` (`OnSuccess` runs `ContextActionChangeSharedValue(Damage, Add +1)`), and `CorruptMagicBuff` `Shared * -1` read as a positive buff + guessed mark | Negative `Multiplier` on non-Simple `ContextValue` classified as penalty; `DispelUnsupported` reads `ContextActionChangeSharedValue` `Add > 0`; `ValueModel.ExpectedDispelCount` + `DispelSharedDebuffWorth` score cumulative `-1` per dispelled buff to Attack, Damage, AC & Saves | `valued: debuff by its penalties, dispel [sides: enemy ]` |
+
+- **Bonus improvements from the same `helpfulOnly` & `Multiplier < 0` fixes:**
+  - `DivineDismissalDispelMagicGreaterArea`, `DivineDismissalDispelMagicGreaterTarget`, `DispelMagicRadianceAbility`, and `TricksterTrickeryTier1/2AbilityTarget` & `AbilityPoint` now target enemies properly (`TricksterTrickeryTier1/2AbilityPoint` moved out of `NEVER OFFERED`).
+  - `CrushingBlowAbility` (`CrushingBlowBuff` uses the same `AddContextStatBonus` `Shared` `Multiplier=-1` layout) moved out of `nothing (unreadable buff)` to `valued: buff parts [parts: OnHitBuff 0 | sides: enemy ]`.
+
+---
+
+### 2.5 All 29 Demonology mod summons (`docs/competence/SUMMON_KITS_DEMONOLOGY_UNITS.txt`)
+
+Audited every ability and toggle across all 29 units summoned by Demonology (`Demonic Art`) in `v0.5.80_review_c2e2d4e/summon_kits.txt` + game exports:
+
+| # | Demon | Blueprint (`summon_kits.txt`) | Abilities (read/total) | Teleports / Dispels / Special notes |
+|---|---|---|---|---|
+| 1 | Dretch | `CR2_DretchStandard` | 2 / 2 read | All read |
+| 2 | Cambion | `CR2_CambionStandard_Ranged` | 5 / 7 read | `SinfrenzyBasic` passive on-by-default toggle; `PointBlankShotAbility` off-by-default passive toggle |
+| 3 | Quasit | `CR2_QuasitStandard` | 2 / 2 read | All read |
+| 4 | Abricandilu | `CR3_AbrikandiluStandard` | 3 / 3 read | All read |
+| 5 | Vermlek | `CR3_VermlekStandard` | 2 / 2 read | All read |
+| 6 | Schir | `CR4_SchirStandard` | 2 / 3 read | `ExpeditiousRetreat` guessed 0.5 (`BuffMovementSpeed`) |
+| 7 | Brimorak | `CR5_BrimorakStandard` | 4 / 4 read | `DispelMagicTarget`, `DispelMagicPoint` |
+| 8 | Babau | `CR6_BabauStandard` | 2 / 2 read | `DispelMagicTarget`, `DispelMagicPoint` (used in Overlord `combatLog.txt`) |
+| 9 | Incubus | `CR6_IncubusStandard` | 2 / 2 read | All read |
+| 10 | ShadowDemon | `CR7_ShadowDemonStandard` | 1 / 3 blueprint facts | **Fixed:** `ShadowConjuration` & `ShadowEvocation` are `AbilityShadowSpell` containers (`Log-overlordsave.txt` L261); `AbilityDiscovery.AddOne` now expands only their native castable conversions (27 spells on bar in Overlord) and skips the uncastable bare containers |
+| 11 | Succubus | `CR7_SuccubusStandard` | 3 / 3 read | All read |
+| 12 | Nabasu | `CR8_NabasuStandard` | 4 / 5 read | `NabasuDeathStealingGazeAbility` on by default (game-managed aura) |
+| 13 | Vrock | `CR9_VrockStandard` | 6 / 6 read | `Vrock_Ability_GreaterTeleport` (unit-targeted teleport approach) |
+| 14 | Derakni | `CR10_DerakniStandard` | 4 / 4 read | `DimensionDoorHell` (point-capable teleport approach & escape) |
+| 15 | Kalavakus | `CR10_KalavakusStandard` | 15 / 16 read | `Kalavakus_Ability_EnslaveSoul` read Soft CC + guessed 0.5 buff part |
+| 16 | Gibrileth | `CR11_GibrilethStandard` | 10 / 10 read | All read |
+| 17 | Retriever | `CR11_RetrieverStandard` | 4 / 5 read offline | `RetrieverEyerRay_Petrify` applies stock `Common/Petrified` (`ea0361160ee769242b6de33b4e82c093`); absent from offline export folder, loads natively in-game as Hard CC (`UnitCondition.Petrified`) |
+| 18 | Coloxus | `CR12_ColoxusStandard` | 10 / 11 blueprint facts | **Fixed:** `ShadowEvocation` (`AbilityShadowSpell` bare container) skipped in `AbilityDiscovery` while keeping all castable conversions |
+| 19 | Omox | `CR12_OmoxStandard` | 3 / 3 read | **Improved:** `Omox_Ability_LiquidLeap` (Swift unit-targeted teleport) now receives Full Attack payoff (`TeleportFullPayoff`) |
+| 20 | Glabrezu | `CR13_GlabrezuStandard` | 8 / 8 read | `DispelMagicTarget`, `DispelMagicPoint` |
+| 21 | Olioodro | `CR13_OolioddrooStandard` | 5 / 5 read | All read |
+| 22 | Nalfeshnee | `CR14_NalfeshneeStandard` | 8 / 9 read | **Fixed:** `DispelMagicGreaterArea` now targets enemies (`[sides: enemy ally self]`) alongside `DispelMagicGreaterTarget`. `UnholyNimbusCast` intentionally withheld (1-round delayed expiration callback; `UnholyNimbusBlast` read as Hard CC) |
+| 23 | Painajai | `CR14_PainajaiStandard` | 7 / 7 read | All read |
+| 24 | Lilitu | `CR17_LilituStandard` | 3 / 4 read | `StaggeringCriticalToggleAbility` passive on-by-default toggle |
+| 25 | Marilith | `CR17_MarilithStandard` | 2 / 3 read | `StaggeringCriticalToggleAbility` passive on-by-default toggle |
+| 26 | Vavakia | `CR18_VavakiaStandard` | 8 / 9 read | `Vavakia_ToggleAbility_FrightfulPresence` on by default (game-managed aura) |
+| 27 | Balor | `CR20_BalorStandard` | 2 / 2 read | All read |
+| 28 | Gallu | `CR19_GalluStandard` | 10 / 12 read | `Gallu_ActivatableAbility_AuraOfHavoc` (game-managed aura) & `StaggeringCriticalToggleAbility` on by default |
+| 29 | Vrolikai | `CR19_VrolikaiStanard` | 4 / 5 read | `Vrolikai_Ability_DeathStealingGaze` on by default (game-managed aura) |
+
+---
+
+### 2.6 Bonus log bug: `Acrobatics (Mobility)` `WithUnitCommand` pending `MoveRange` halving
+
+- **Evidence (`Log-mastermindsave.txt` L996–1002):** `Cambion Bard` turned on `Acrobatics (Mobility)` (`L998`, `WithUnitCommand`) for a `10.9m` walk (`L1000`). When the toggle activated, the game halved movement speed, so the walk ended short at `6.8m` (`L1001`) while provoking 4 AoOs (HP 100% -> 38%), and the turn ended (`L1002`) without reaching the target.
+- **Fix (`Tactics/ToggleLockRules.cs`, `Tactics/TacticalEngine.Modes.cs`, `Tactics/TacticalEngine.cs`, `GameInterface/CommandDispatcher.cs`):** Added `ToggleLockRules.EffectiveMoveRange` (clamped at `scale <= 1f` for Trickster `1.5f` safety) and `ApplyPendingMobilityMoveRange`, wired into `BuildContext` (TB/RT/fallback `MoveRange`) and `CommandDispatcher.TryPrepare` (`oneMove`), so movement budgeting accounts for the pending Mobility speed reduction whenever `toggle.IsOn && !toggle.IsStarted`.
+
+---
+
+## 3. Verification Summary (`c2e2d4e`, offline vs in-game)
+
+- **In-game playtest (`review1`):** **Unplayed.** All runtime fixes above remain to be confirmed in-game.
+- **Release build (`CompanionAI_Pathfinder.csproj`):** 0 warnings, 0 errors (`1,551,872` bytes, SHA-256 `f3765ebd...`, MVID `e93cd901-82cb-427b-8814-24d31b8a073a`).
+- **Automated unit tests (`CompanionAI.Tests` Release):** **1,338 passed, 0 failed, 0 skipped** (extended `PotionHandoffTests`; added `V0580ReviewTests`).
+- **Script tests:** **27 / 21 / 3 passed**.
+- **ProfileAudit:** Exit **0** (`44,819` blueprints loaded, `1` allowed failure `AchaekekSacredWeaponFeature.jbp`; `4,808` abilities, `0` errors; `V0580-REVIEW` **28/28**, `DANCE-FLASH` **29/29**, `V0550-REVIEW` **44/44**, `AUDIT-V050` **43/43**, `TELEPORT-APPROACH` **12/12**).
+- **Diffs vs `5308c92`:** `fusion.json` byte-identical (0 lines); `summon_kits.txt` only the 5 `DispelMagicGreaterArea` upgrade rows; `sigs.txt` 2,158 (`+1` verified `ContextActionChangeSharedValue::AddValue`, `0` removed).
+- **Native harnesses:** **98 / 14 / 10** (`0` failures).
+
+---
+
+## 4. Limits
+
+- `review1` (`c2e2d4e`) has not yet been playtested in Wrath of the Righteous.
+- `Nalfeshnee_Ability_UnholyNimbusCast` remains withheld because `UnholyNimbusCast` applies a 1-round delayed expiration callback (`UnholyNimbusBlast` is read as Hard CC).
+- `RetrieverEyerRay_Petrify` appears `unread` offline only because stock `Common/Petrified` (`ea0361160ee769242b6de33b4e82c093`) is missing from the offline export folder; in-game it loads and reads `UnitCondition.Petrified`.
+- `ExpeditiousRetreat` on `Schir` keeps the 0.5 movement-speed guess; `Kalavakus_Ability_EnslaveSoul` reads Soft CC plus a 0.5 guessed buff part.
+
+---
+
+## 5. Replay / Focused In-Game Test Steps (TB & RT)
+
+1. **Ally potion healing (TB & RT):**
+   - Put a single `Cure` potion on a backline companion's belt and have a frontline ally injured while the ally still holds a different healing potion in its belt. Confirm `[Unused]` logs `"kept last healing potion for self-emergency"` or `"the ally holds a matching or healing potion and can drink it"`.
+   - Injure an ally with an empty belt near enemies while a backline/ranged/support companion holds >= 2 healing potions and only exposed / AoO walks exist. Confirm `[Unused]` logs `"walking to hand over a healing potion is too risky"`, and that safe/unexposed paths still heal.
+2. **All 5 Dispel Magic variants (especially `Dispel Magic, Greater (Area)` & `Corrupt Magic`):**
+   - Fight buffed enemies with a Lich (`Corrupt Magic`), Nalfeshnee summon (`Dispel Magic, Greater (Area)`), and a caster with `Dispel Magic (Target/Point)` and `Dispel Magic, Greater (Target)`. Confirm enemy-targeted dispels are scored and cast, and `Corrupt Magic` values both stripped buffs and the cumulative penalty.
+3. **Swift/Free teleports & Demonology summons:**
+   - Summon `Omox` (`Liquid Leap`), `Derakni` (`Dimension Door`), `Vrock` (`Greater Teleport`), and `Nalfeshnee`; confirm `[Coverage]` shows `(teleport: approach)` for Vrock/Omox vs `(teleport: approach and escape)` for Derakni, and Omox uses `Liquid Leap` into a full attack when adjacent reach is worth it.
+   - Summon `Shadow Demon` or `Coloxus` and confirm `[Coverage]` no longer reports bare `Shadow Conjuration` / `Shadow Evocation` as `effect not understood` while keeping their shadow spells usable.
+4. **Pending `Acrobatics (Mobility)` walks:**
+   - Have a companion toggle `Acrobatics (Mobility)` on before moving toward a distant target and confirm it respects the halved move distance rather than undershooting and wasting its turn after provoking AoOs.

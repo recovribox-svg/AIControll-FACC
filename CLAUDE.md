@@ -13,7 +13,44 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (3 December 2026, Claude): Flash Step and Spell Dance implemented at the author's request; test build
+**Current handover (3 December 2026, Antigravity): v0.5.80 playtest reviewed and fixed on Draft PR branch
+`antigravity/v0.5.80-playtest-review` (frozen code `c2e2d4e`, based on `5308c92`). Not played.** Read
+[docs/V0580_PLAYTEST_REVIEW.md](docs/V0580_PLAYTEST_REVIEW.md) (diagnosis, fixes, and replay), `docs/TACTICAL_AI.md` §245,
+and the [receipt](docs/competence/V0580_PLAYTEST_CHECKS.json). Both modes.
+- **Session:** played v0.5.80 `dance1` (`ec33488d`) across Mastermind (5 fights: TB 1–2, RT 3–5; 561/559 commands) and
+  Overlord (4 fights; 377/377 commands; author ToyBox kill-all near end of fight 9); 0 AI Control exceptions.
+- **Orvath `Dimension Door, Single`:** already recognized and priced; lost to higher-value Standard blasts/CC in
+  Mastermind (`[-MW--]` when hurt in RT) and Orvath stayed `HP100%` across all 26 Overlord decisions. No bug.
+- **Fixes (both modes):**
+  1. **Ally potion healing (`PotionHandoffRules`, `TacticalEngine.Handoff.cs`, `TacticalEngine.cs`, `UnusedState.cs`):**
+     reserves a companion's last quick-slot healing potion for self (`<= 1`); blocks healing potion hand-overs when the
+     conscious recipient holds any quick-slot healing potion (`RecipientDrinksOwn`); avoids exposure during path planning
+     (`avoidExposure`) and rejects risky approaches pre-candidate, post-path, and in Mobility (`AllowApproach` /
+     `HandoffTooRisky` — no AoOs or exposed landings for backline/ranged/support/badly-hurt units).
+  2. **All 5 Dispel Magic variants:** `helpfulOnly` excludes `profile.Dispels` so `DispelMagicGreaterArea` (20-ft
+     creature burst, `Nalfeshnee` and party casters) and related dispels target enemies while `NeutralizePoison`,
+     `RemoveCurse`, and `BreakEnchantment` remain non-enemy; `CorruptMagic` (`CorruptMagicBuff` `Shared * -1` penalty +
+     `OnSuccess` `ContextActionChangeSharedValue` increment) is priced end-to-end via `ExpectedDispelCount` and
+     `DispelSharedDebuffWorth` (also lifting `CrushingBlowAbility` and `TricksterTrickeryTier1/2*`).
+  3. **Teleports:** Swift/Free teleports (`Omox_Ability_LiquidLeap`, `ShroudedStep`, Spell Dance Door) credit
+     `TeleportFullPayoff` when `ctx.CanFullAttack`; `[Coverage]` labels `!CanTargetPoint` teleports as
+     `(teleport: approach)`.
+  4. **Demonology 29 summons:** audited all 29 units in `SUMMON_KITS_DEMONOLOGY_UNITS.txt`; `AbilityDiscovery` expands
+     `AbilityShadowSpell` containers (`ShadowConjuration` / `ShadowEvocation` on `ShadowDemon` / `Coloxus`) without
+     adding uncastable bare containers.
+  5. **Bonus fix (`ToggleLockRules.EffectiveMoveRange`, `TacticalEngine.Modes.cs`, `CommandDispatcher.cs`):** scales
+     pending `Acrobatics (Mobility)` `MoveRange` when `toggle.IsOn && !toggle.IsStarted`.
+- **Checks** on `c2e2d4e`:
+  - Release 0 warnings; **1,338 unit** + **27/21/3 script tests**.
+  - ProfileAudit exit 0 (`V0580-REVIEW` **28/28**, `DANCE-FLASH` **29/29**, `V0550-REVIEW` **44/44**, `AUDIT-V050`
+    **43/43**, `TELEPORT-APPROACH` **12/12**); `fusion.json` byte-identical; `summon_kits.txt` only the 5
+    `DispelMagicGreaterArea` enemy-target rows.
+  - Harnesses **98/14/10**; SigDump **2,158** (`+1` verified `ContextActionChangeSharedValue::AddValue`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.zip`, MVID
+  `e93cd901-82cb-427b-8814-24d31b8a073a`, UMM 0.5.80 (**unplayed**; played `dance1` preserved).
+- **Next:** Claude reviews/integrates Draft PR, then author plays `review1` (replay steps in `docs/V0580_PLAYTEST_REVIEW.md`).
+
+**Earlier handover (3 December 2026, Claude): Flash Step and Spell Dance implemented at the author's request; test build
 v0.5.80 on development, commits `5c4e252..c6e5288` (code `4992c27`). Not played.** Read [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](docs/SPELL_DANCE_FLASH_STEP_PLAN.md)
 (implementation, limits and replay), `docs/TACTICAL_AI.md` §244 and the [receipt](docs/competence/V0580_DANCE_FLASH_CHECKS.json).
 Both modes.

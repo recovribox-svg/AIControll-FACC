@@ -1,11 +1,23 @@
 # Test builds
 
+## v0.5.80 review1: safe ally potion healing, all 5 Dispel Magic variants (incl. Corrupt Magic), Swift/Free teleport Full Attack, Demonology summons, Mobility budget (3 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.sha256)
+ · [Review and replay](../docs/V0580_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V0580_PLAYTEST_CHECKS.json).
+
+UMM **0.5.80**, checked source `c2e2d4e`, startup module `e93cd901-82cb-427b-8814-24d31b8a073a`, DLL SHA-256 `f3765ebd11779affae57a40b19266aabc82b021da0765121867b1440a1fb6651`, **unplayed**. Built on `dance1` (preserved below), both modes:
+- Ally potion healing: reserves a companion's last quick-slot healing potion for self (`<= 1`), skips hand-overs when a conscious recipient holds *any* quick-slot healing potion, prefers non-exposed detour approaches, and rejects risky AoO/exposed hand-over walks for backline/ranged/support/badly-hurt units (`HandoffTooRisky`).
+- All 5 Dispel Magic variants: allows `DispelMagicGreaterArea` (20-ft burst, companions & Nalfeshnee) and related helpful-flagged dispels to target enemies while keeping `NeutralizePoison`, `RemoveCurse`, and `BreakEnchantment` ally-only; adds full runtime and penalty scoring for Lich `CorruptMagic` (`Shared * -1` debuff per expected dispel).
+- Teleports: Swift/Free teleports (`Omox_Ability_LiquidLeap`, `ShroudedStep`, Spell Dance Door) receive Full Attack payoff when `CanFullAttack` holds; unit-targeted teleports log `(teleport: approach)`.
+- Demonology 29 summons: verified all 29 units (`Vrock`, `Derakni`, `Omox`, `Nalfeshnee`, etc.) and expanded `AbilityShadowSpell` containers (`ShadowDemon`, `Coloxus`) without adding uncastable bare containers.
+- Bonus fix: scales pending `Acrobatics (Mobility)` `MoveRange` before starting so companions do not overshoot halved speed and eat AoOs.
+
 ## v0.5.80 dance1: Flash Step and Spell Dance (3 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.sha256)
  · [Implementation and replay](../docs/SPELL_DANCE_FLASH_STEP_PLAN.md) · [Checks](../docs/competence/V0580_DANCE_FLASH_CHECKS.json).
 
-UMM **0.5.80**, checked source `4992c27`, startup module `ec33488d-86c9-4150-a3df-7efb735cd0e3`, **unplayed**. It
+UMM **0.5.80**, checked source `4992c27`, startup module `ec33488d-86c9-4150-a3df-7efb735cd0e3`, **played** (9 fights across Mastermind & Overlord saves, [V0580_PLAYTEST_REVIEW.md](../docs/V0580_PLAYTEST_REVIEW.md)). It
 replaces the unplayed v0.5.50 review2 (below) and contains all of it. Added, in both modes:
 - Flash Step (Stormwalker Ranger): used to approach and to escape, its attack priced on the enemy the game picks from the
   landing.

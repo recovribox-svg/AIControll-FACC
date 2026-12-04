@@ -1,0 +1,75 @@
+{
+  "review": "v0.5.80 playtest review (safe ally potion healing, all 5 Dispel Magic variants incl. Corrupt Magic, Swift/Free teleport Full Attack, Demonology 29-demon audit & AbilityShadowSpell, Mobility pending move-range budget)",
+  "date": "2026-12-03",
+  "reviewer": "Antigravity",
+  "inputs": {
+    "played_build": "v0.5.80-dev-dance1 (4992c27)",
+    "played_module": "ec33488d-86c9-4150-a3df-7efb735cd0e3",
+    "Log-mastermindsave.txt_sha256": "abd4cc5c10bf87c8fd444d292ba04f46bbd10186d8ea2beab9422b19d785fc73",
+    "Log-overlordsave.txt_sha256": "6559a07b6d1863ddb75ca3d54ba8b06831112553a491102595a8733ab4b63276",
+    "combatLog.txt_sha256": "8e8e883c7d794c64b4586cad03b9643a1993d983646c841e790a04ad6d78628a",
+    "Playtest_feedback-concerns.txt_sha256": "f0bfed77581eee7f1ae19f49324919a5c330144649da053c71e2a91abf7f0824",
+    "fights": 9,
+    "mastermind_save_fights": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "overlord_save_fights": [
+      6,
+      7,
+      8,
+      9
+    ],
+    "mastermind_turn_based_fights": [
+      1,
+      2
+    ],
+    "mastermind_real_time_fights": [
+      3,
+      4,
+      5
+    ],
+    "overlord_note": "Fight 6 ran mixed TB+RT, fights 7-8 ran RT, and fight 9 ran TB with author ToyBox kill-all cheat used near the end to avoid a party wipe",
+    "mastermind_commands_issued": 561,
+    "mastermind_commands_ended": 559,
+    "overlord_commands_issued": 377,
+    "overlord_commands_ended": 377,
+    "ai_control_exceptions": 0,
+    "unrelated_mod_errors": "4 in Mastermind (2 WrathPatches ChannelPositiveHarm, 1 WrathPatches ClashingRocks, 1 VisualAdjustments2 NRE); 1 VisualAdjustments2 NRE in Overlord",
+    "raw_inputs_committed": false
+  },
+  "checked_source": "c2e2d4e",
+  "checked_source_full": "c2e2d4e6be9c2bcf376cdb8fc2110d5641efa6dc",
+  "base": "5308c92 (origin/claude/dreamy-pasteur-b9h3rn)",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1338 passed, 0 failed, 0 skipped (extended PotionHandoffTests; added V0580ReviewTests)",
+    "script_tests": "27/21/3 passed",
+    "profileaudit": "exit 0 (44819 blueprints loaded, 1 allowed failure AchaekekSacredWeaponFeature.jbp; abilities: 4808, errors: 0); new V0580-REVIEW 28/28; DANCE-FLASH 29/29; V0550-REVIEW 44/44 plus 80-component teleport inventory; AUDIT-V050 43/43; TELEPORT-APPROACH 12/12; 0 FAILED lines",
+    "profileaudit_vs_base": "valued 3189 -> 3192, NEVER OFFERED 46 -> 44, nothing 291 -> 290; CorruptMagic changed from 'buff parts, dispel (+ guessed mark)' [enemy ally self] to 'debuff by its penalties, dispel' [enemy]; DispelMagicGreaterArea, DispelMagicGreaterArea_GreatFreedomScroll, DispelMagicRadianceAbility, DivineDismissalDispelMagicGreaterArea/Target, and TricksterTrickeryTier1/2AbilityTarget gained enemy targeting; TricksterTrickeryTier1/2AbilityPoint moved from NEVER OFFERED to valued dispel [enemy]; CrushingBlowAbility moved from nothing (unreadable buff) to valued buff parts [OnHitBuff]",
+    "fusion_matrix": "byte-identical to 5308c92 (0 diff lines)",
+    "summon_detail": "5 expected diffs vs 5308c92: WildHunt_MonarchStandartSummon, CR14_NalfeshneeStandard, SilverDragonSummonedHuge, CR17_ProteanKeketarStandard, and DLC6_InsanedLillendAzata gained [sides: enemy ally self] on DispelMagicGreaterArea; all other summon rows identical",
+    "native_harnesses": "98/14/10 (ToggleCosts.Native 98/0 + PSIONICS-SCOPE, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0)",
+    "sigdump": "2158 (5308c92: 2157); +1 Assembly-CSharp reference added (ContextActionChangeSharedValue::AddValue), 0 removed, all compiled against the supplied game assembly"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.zip",
+    "mvid": "e93cd901-82cb-427b-8814-24d31b8a073a",
+    "dll_sha256": "f3765ebd11779affae57a40b19266aabc82b021da0765121867b1440a1fb6651",
+    "dll_size": 1551872,
+    "zip_sha256": "c087585c6075097be77b98dba95758a0b5e4b9e44eb07a680914b450955050fe",
+    "zip_size": 633596,
+    "umm_version": "0.5.80",
+    "gameplay": "unplayed"
+  },
+  "limits": [
+    "review1 (c2e2d4e) has not been played in-game yet; all runtime behavior fixes await author playtesting",
+    "Nalfeshnee_Ability_UnholyNimbusCast remains intentionally withheld because UnholyNimbusCast applies a 1-round delayed expiration callback (Nalfeshnee_Ability_UnholyNimbusBlast is read as Hard CC)",
+    "RetrieverEyerRay_Petrify shows unread in offline summon_kits.txt because stock Common/Petrified (ea0361160ee769242b6de33b4e82c093) is absent from the offline blueprint export directory; in-game it loads natively and reads UnitCondition.Petrified as Hard CC",
+    "ExpeditiousRetreat on Schir remains guessed 0.5 for BuffMovementSpeed, and Kalavakus_Ability_EnslaveSoul reads Soft CC with a guessed 0.5 buff part",
+    "Runtime AbilityShadowSpell bare-container suppression in AbilityDiscovery is verified by IL/route audit and unit tests rather than offline summon_kits.txt, which inspects raw unit blueprints"
+  ]
+}

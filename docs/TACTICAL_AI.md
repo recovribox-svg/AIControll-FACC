@@ -8167,3 +8167,42 @@ Read [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](SPELL_DANCE_FLASH_STEP_PLAN.md) (impl
   - Every attack-of-opportunity price lowers the hit chance by the unit's active bonus (the dance, Woodland Grace).
   - Recluse's Stride's +20 ends with the first attack of opportunity, so it counts for one attacker.
 - `Info.json` 0.5.80.
+
+
+## 245. v0.5.80 playtest review: safe potion hand-over, all five Dispel Magic variants, Swift/Free teleport Full Attack, Demonology summons, Mobility move budget (3 December 2026, Antigravity)
+
+Read [docs/V0580_PLAYTEST_REVIEW.md](V0580_PLAYTEST_REVIEW.md) and the [receipt](competence/V0580_PLAYTEST_CHECKS.json). Frozen code
+`c2e2d4e` on branch `antigravity/v0.5.80-playtest-review`; both modes; not played.
+
+- **Ally potion healing:**
+  - `PotionHandoffRules.KeepLastHealPotionForSelf` and `CountQuickSlotHealingPotions` reserve a companion's last
+    quick-slot healing potion (`<= 1` total charge) for self-emergency (`UnusedReason.LastHealPotionReserved`).
+  - `TacticalEngine.RecipientDrinksOwn` and `IsHealingPotion` block healing potion hand-overs whenever a conscious,
+    able-to-drink ally holds *any* quick-slot healing potion (`UnusedReason.RecipientHoldsOwn`).
+  - `PotionHandoffRules.AllowApproach`, `IsBacklineOrSquishyForHandoff`, `AllowPotionHandoffApproach`,
+    `Approach.ExposureDetour`, and `PlanApproach`/`PlanApproachMiss` (`avoidExposure`) prefer non-exposed spots around
+    the recipient and veto risky hand-over approaches pre-candidate, post-path (`RepriceRealPaths`), and in
+    `AddMobilityCandidate` (`UnusedReason.HandoffTooRisky` — zero AoOs and zero exposed landings for backline, ranged,
+    support, or badly-hurt units).
+- **All 5 Dispel Magic variants:**
+  - `TacticalEngine.EvaluateAbility` and `tools/ProfileAudit/Audit.cs` exclude `profile.Dispels` from `helpfulOnly`,
+    enabling `DispelMagicGreaterArea` (20-ft creature burst, companions & Nalfeshnee) and related helpful-flagged
+    dispels to target enemies while keeping `NeutralizePoison`, `RemoveCurse`, and `BreakEnchantment` ally-only.
+  - Negative `Multiplier` on non-Simple `ContextValue` (e.g., `Shared` in `CorruptMagicBuff` and `CrushingBlowBuff`)
+    now classifies as a penalty (`BuffEffectAnalyzer.cs`, `AbilityProfile.cs`).
+  - `DispelUnsupported` accepts `OnSuccess` `ContextActionChangeSharedValue` (`Add > 0`), and
+    `ValueModel.ExpectedDispelCount` + `TacticalEngine.DispelSharedDebuffWorth` price cumulative per-dispel penalties
+    (`CorruptMagic`).
+- **Teleports & Demonology summons:**
+  - `Candidate.TeleportFullPayoff` (populated in `AddWeaponCandidates` and `AddAdvanceCandidate`) credits Full Attack
+    payoff in `AddTeleportApproach` for `Swift` and `Free` teleports (`Omox_Ability_LiquidLeap`, `ShroudedStep`, Spell
+    Dance Door) when `ctx.CanFullAttack`.
+  - `CoverageReport.ReportAbilities` emits `(teleport: approach)` when `!ability.CanTargetPoint`.
+  - `AbilityDiscovery.AddOne` expands `AbilityShadowSpell` conversions (`ShadowConjuration`, `ShadowEvocation`) without
+    adding the uncastable bare container.
+- **Pending `Acrobatics (Mobility)` move budget:** `ToggleLockRules.EffectiveMoveRange` (clamped `<= 1f`) and
+  `ApplyPendingMobilityMoveRange` scale `MoveRange` in `BuildContext` and `CommandDispatcher.TryPrepare` (`oneMove`)
+  when `toggle.IsOn && !toggle.IsStarted`.
+- **Checks on `c2e2d4e`:** Release `0` warnings; `1,338` unit tests; `27/21/3` script tests; `ProfileAudit` exit `0`
+  (`V0580-REVIEW` `28/28`, `DANCE-FLASH` `29/29`, `V0550-REVIEW` `44/44`, `AUDIT-V050` `43/43`, `TELEPORT-APPROACH`
+  `12/12`); harnesses `98/14/10`; `SigDump` `2,158` (`+1` verified `ContextActionChangeSharedValue::AddValue`).
