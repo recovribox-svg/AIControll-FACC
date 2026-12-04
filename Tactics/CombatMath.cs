@@ -398,9 +398,10 @@ namespace CompanionAI_Pathfinder.Tactics
         // per decision for Orvath (v0.3.25-test2 logs: +4-10 MB a decision, collections inside the slowest ones). The
         // parameters depend on the caster and the ability only (AbilityData's own equality); the game's contexts clone what
         // they are given (AbilityExecutionContext: @params.Clone()), so sharing the object is exact. Forgotten at every
-        // decision and every frame.
+        // decision and every frame. ★ v0.6.0 review4: keyed by SameCast - the game's equality took two same-level fusions
+        // for one ability, and Spell Focus gives them different DCs by school.
         private static readonly Dictionary<AbilityData, Kingmaker.UnitLogic.Abilities.AbilityParams> ParamsCache =
-            new Dictionary<AbilityData, Kingmaker.UnitLogic.Abilities.AbilityParams>();
+            new Dictionary<AbilityData, Kingmaker.UnitLogic.Abilities.AbilityParams>(SameCast.Instance);
         private static int s_ParamsFrame = -1;
 
         internal static Kingmaker.UnitLogic.Abilities.AbilityParams ParamsOf(AbilityData ability)
@@ -999,7 +1000,9 @@ namespace CompanionAI_Pathfinder.Tactics
         // decisions grew the heap by 4-6 MB (test 10: Fire Blast +232 KB, 5 contexts) - the garbage collections behind
         // the 0.7-1 s decisions. Only the dice and shared values read it here, so sharing it is exact when nothing they
         // read depends on the target (ContextIsTargetFree); otherwise every estimate still makes its own.
-        private static readonly Dictionary<AbilityData, MechanicsContext> DamageContexts = new Dictionary<AbilityData, MechanicsContext>();
+        // ★ v0.6.0 review4: keyed by SameCast (a shared context carries the fusion's school, descriptor and parameters).
+        private static readonly Dictionary<AbilityData, MechanicsContext> DamageContexts =
+            new Dictionary<AbilityData, MechanicsContext>(SameCast.Instance);
         private static int s_DamageContextFrame = -1;
         private static readonly Dictionary<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, bool> TargetFreeDamage =
             new Dictionary<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, bool>();
@@ -1021,8 +1024,10 @@ namespace CompanionAI_Pathfinder.Tactics
             return ctx;
         }
 
+        // ★ v0.6.0 review4: keyed by SameCast - spell resistance and immunity read the context's school and descriptor,
+        // which come from the fusion.
         private static readonly Dictionary<AbilityData, Kingmaker.UnitLogic.Abilities.AbilityExecutionContext> SrContexts =
-            new Dictionary<AbilityData, Kingmaker.UnitLogic.Abilities.AbilityExecutionContext>();
+            new Dictionary<AbilityData, Kingmaker.UnitLogic.Abilities.AbilityExecutionContext>(SameCast.Instance);
         private static int s_SrContextFrame = -1;
 
         internal static Kingmaker.UnitLogic.Abilities.AbilityExecutionContext SrContext(AbilityData ability)

@@ -82,6 +82,14 @@ namespace CompanionAI_Pathfinder.GameInterface
             int cleared = 0;
             bool prev = SuppressNonEnemyAooLog;
             SuppressNonEnemyAooLog = true;
+            // ★ v0.6.0 review4 (Claude): native Disengage calls AttackOfOpportunity(disengaging: true) from the
+            // engager, and AttackOfOpportunity refuses when either side has PreventAttacksOfOpporunityNextFrame
+            // set. The unit is one side of every pair cleared here, so setting its flag refuses those swings
+            // natively even if the prefix above failed to load. The previous value is restored at once, so the
+            // unit's own attacks of opportunity later in this frame are unchanged (the game clears the flag
+            // every tick in UnitCombatEngagementController).
+            bool prevPrevent = combatState.PreventAttacksOfOpporunityNextFrame;
+            combatState.PreventAttacksOfOpporunityNextFrame = true;
             try
             {
                 if (outgoing != null)
@@ -103,6 +111,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
             finally
             {
+                combatState.PreventAttacksOfOpporunityNextFrame = prevPrevent;
                 SuppressNonEnemyAooLog = prev;
             }
             return cleared;

@@ -282,7 +282,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.17: approaches planned in this decision (TacticalEngine.PlanApproach), by target and range.</summary>
         internal readonly Dictionary<string, TacticalEngine.Approach> Approaches = new Dictionary<string, TacticalEngine.Approach>();
         /// <summary>★ Fusion coverage C4: lined-up spots per line ability, once per decision (TacticalEngine.LineAim.cs).</summary>
-        internal readonly Dictionary<AbilityData, List<TacticalEngine.LineUp>> LineUps = new Dictionary<AbilityData, List<TacticalEngine.LineUp>>();
+        internal readonly Dictionary<AbilityData, List<TacticalEngine.LineUp>> LineUps =
+            new Dictionary<AbilityData, List<TacticalEngine.LineUp>>(SameCast.Instance);   // ★ v0.6.0 review4: fusions apart
         /// <summary>★ v0.3.29 test 4: the other units' bodies - or, walking, where their walks end - read once (TacticalEngine.Spots.cs).</summary>
         internal List<TacticalEngine.Body> Bodies;
         /// <summary>★ burst aim: the ground-aimed burst being scored (TacticalEngine.Burst.cs), set around one ScoreAbility call.</summary>

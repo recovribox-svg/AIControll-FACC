@@ -2009,8 +2009,9 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly Dictionary<ConditionsChecker, bool> s_CheckerReadsMainTarget =
             new Dictionary<ConditionsChecker, bool>();
 
+        // ★ v0.6.0 review4: keyed by SameCast - same-level fusions share the game's AbilityData equality.
         private static readonly Dictionary<AbilityData, AbilityExecutionContext> ConditionContexts =
-            new Dictionary<AbilityData, AbilityExecutionContext>();
+            new Dictionary<AbilityData, AbilityExecutionContext>(SameCast.Instance);
         private static int s_ConditionContextFrame = -1;
 
         internal static bool CheckerReadsMainTarget(ConditionsChecker checker)

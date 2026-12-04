@@ -129,13 +129,6 @@ namespace CompanionAI_Pathfinder.Tactics
         private static int SimpleValue(Kingmaker.UnitLogic.Mechanics.ContextValue value) =>
             value == null ? 0 : value.IsValueSimple ? value.Value : 1;
 
-        private sealed class BoostAbilityIdentity : IEqualityComparer<AbilityData>
-        {
-            internal static readonly BoostAbilityIdentity Instance = new BoostAbilityIdentity();
-            public bool Equals(AbilityData left, AbilityData right) => ReferenceEquals(left, right);
-            public int GetHashCode(AbilityData ability) => RuntimeHelpers.GetHashCode(ability);
-        }
-
         /// <summary>
         /// Next-spell boosts keep only what they add to the best main action, when that is a spell they apply to; dropped
         /// otherwise. Free actions, so this is the whole decision about them.
@@ -152,7 +145,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // Preserve the original structural fast exit without adding a dictionary entry for every ordinary
                 // spell/aim. Only possible boost shapes allocate this small call-local memo.
                 if (profile == null || !profile.BuffsSpentByCast && profile.CasterBuffs.Count == 0) return null;
-                if (boosts == null) boosts = new Dictionary<AbilityData, SpellBoost>(BoostAbilityIdentity.Instance);
+                if (boosts == null) boosts = new Dictionary<AbilityData, SpellBoost>(AbilityIdentity.Instance);
                 if (!boosts.TryGetValue(c.Ability, out var boost))
                     boosts[c.Ability] = boost = SpellBoostOf(profile, c.Ability, ctx.Unit);
                 return boost;
