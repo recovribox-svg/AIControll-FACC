@@ -13,9 +13,41 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Claude): PR #134 reviewed; review2 and review3 on its branch
+**Current handover (4 December 2026, Antigravity): `v0.5.80 review3` playtest reviewed and `review4` fixes built on Draft PR branch
+`antigravity/v0580-review3-playtest` (frozen code `65b66b9`, based on `8cf1ec2` on `claude/dreamy-pasteur-b9h3rn`). Not played.**
+Read [docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md), `docs/TACTICAL_AI.md` §248, and the
+[receipt](docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json). Both modes.
+- **Playtest findings (`review3` `2ddd5e7`, module `bd57f847-a97d-44d8-90eb-dcd65d0548de`):**
+  - 0 AI Control exceptions across `Log-session1` (`412/412`), `Log-session2-part1` (`285/285`), and `Log-session2-part2` (`682/682`);
+    `MobilityWalkFits` withheld Mobility (`18x`/`37x`/`54x`), `HealOrder` worked live (`s2p2 L2791`), and `Shadow Demon`
+    dropped unread `Shadow Conjuration`/`Shadow Evocation` (`s1 L205`).
+  - `s2p1` 66 `[SM...] => END TURN` skips: 44 sub-threshold (`0.0–0.7`) fallback turns against AC 32 `Kerdrin` (`CL2 L6523–6543`)
+    and Incorporeal `Greater Shadow Demon` (`CL2 L9342–9361`) immune to Masterwork weapons; 22 empty-candidate hazard/crowded turns
+    (23 `Corrosive Bomb` + 4 `Grease` casts).
+  - Driven summons already share `TurnedAllies`, except 5 gaps led to `161` friendly dmg on dominated `Aeiluvetar` (`CL2 L36280` died)
+    and `166` total friendly dmg on dominated `Camellia`: native `UnitAttack.UpdateTarget()` retargeting, native
+    `UnitCombatState.AttackOfOpportunity`, unread `-AC` `Aid Another` marks, `Charge`/`Closing`/`TooFar`, plus `Vrock Spores`.
+- **Fixes (`65b66b9`, preserving `review2`/`review3` and Claude's `coverage3` `turnedCost` AoE rule per author decision #3):**
+  1. `TurnedAllyPatch.cs` + `TurnedAllyRules` + `CustomBrainPatch.DrivesUnitNow`: skip AoOs (`AttackOfOpportunity` prefix, author
+     decision #2) and redirect/stop mid-full-attack retargets onto dominated allies (`UnitAttack.UpdateTarget` prefix/postfix,
+     author decision #1) for both AI-driven companions and AI-driven summons.
+  2. `EvaluateCharge`, `SparesTurnedAlly` (`IsCharge`), `AddClosingCandidates`, and `AddTooFarAdvances` skip `ctx.TurnedAllies`.
+  3. `EnemyMarkRules`, `TurnedAllyRules.SkipEnemyBuffOnTurnedAlly`, and `DebuffShareOfWithPenalties` (`DebuffShareOf` kept unique
+     for `StaticDebuffCheck`): skip `-AC`-only debuffs/unread marks on dominated allies, cap costless unread Standard/FullRound
+     marks (`0.06`, `0.03` unengaged, `1` rd), block ranged companions from walking into melee (`<= 2.5 m`) for marks/minor 1-shot
+     debuffs, and disallow mark-only teleports.
+  4. `DemoralizeRules.SkipAlreadyShaken` + `AlreadyShakenOrWorse`/`HasDemoralizeUpgrade`: skip redundant bare `Shaken` when target
+     already has `Shaken`/`Frightened`/`Cowering` from any source and caster has no Demoralize upgrade.
+- **Checks on `65b66b9`:** Release 0 warnings; `1,381` unit + `27/21/3` script tests; ProfileAudit exit 0 (`V0580-REVIEW3` `14/14`,
+  `V0580-REVIEW2` `24/24`, `V0580-REVIEW` `28/28`, `STATIC-DEBUFF` `17/17`, `AUDIT-V050` `43/43`); `fusion.diff` & `summon_kits.diff`
+  0 lines; all `4,808` ability classifications byte-identical to `8cf1ec2`; harnesses `98/14/10`; SigDump `2,160` (`+1` `UnitCombatState::Unit`).
+- **Package:** `test-builds/AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.zip`, MVID
+  `0640f130-fb7d-485f-92f5-7a5f482e678a`, UMM 0.5.80 (**unplayed**; `review3` `2ddd5e7` and `dance1` `4992c27` kept intact).
+- **Next:** review & integrate Draft PR, then playtest `review4` in both TB and RT (replays in [docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md)).
+
+**Earlier handover (4 December 2026, Claude): PR #134 reviewed; review2 and review3 on its branch
 `antigravity/v0580-playtest-review`, code commits `e42586f` and `2ddd5e7`, each followed by a docs commit. Merged into
-development at the author's request (merge commit `f52421c`; its tree equals the checked head `33ad57f`). Not played.** Read [docs/V0580_PLAYTEST_REVIEW.md](docs/V0580_PLAYTEST_REVIEW.md) sections 6 and 7, `docs/TACTICAL_AI.md`
+development at the author's request (merge commit `f52421c`; its tree equals the checked head `33ad57f`). Played in `review3` Mastermind sessions ([docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md)).** Read [docs/V0580_PLAYTEST_REVIEW.md](docs/V0580_PLAYTEST_REVIEW.md) sections 6 and 7, `docs/TACTICAL_AI.md`
 §246–§247 and the [receipt](docs/competence/V0580_REVIEW2_CHECKS.json). Both modes.
 - **Review:** Antigravity's changes match the game. Two defects fixed:
   - the safer-spot search priced a hand-over at a spot it never walked to (`PlanApproachMiss`, `exposureOnly`);

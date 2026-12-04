@@ -1,0 +1,88 @@
+{
+  "review": "v0.5.80 review3 playtest review and review4 fixes (dominated-ally AoO/retarget/charge/closing/TooFar/-AC-mark protection for companions & driven summons, Aid Another mark valuation/melee/teleport guards, Demoralize already-shaken guard)",
+  "date": "2026-12-04",
+  "reviewer": "Antigravity",
+  "inputs": {
+    "played_build": "v0.5.80-dev-review3 (2ddd5e7)",
+    "played_module": "bd57f847-a97d-44d8-90eb-dcd65d0548de",
+    "Log-session1-mastermindsave.txt": {
+      "size": 927849,
+      "sha256": "02c424b7ee161877b4e25c84b98b39f28218bbb750c31fa1e6002a54c751aaa9"
+    },
+    "Log-session2-part1-mastermindsave-manyturnskips+aidanother.txt": {
+      "size": 639445,
+      "sha256": "24f9bdf273107a4c40a659055d96962d3697e6694d642cc616c9f32b1e501ed8"
+    },
+    "Log-session2-part2-mastermind.txt": {
+      "size": 1523854,
+      "sha256": "5d6b00b4f70309cca2466034b9ce8ff5e2df413c05ab1fd6c4ef59ad22503da5"
+    },
+    "CombatLog-session1-mastermindsave.txt": {
+      "size": 863080,
+      "sha256": "44eaa28eac8500e71e89d22ae3e63a75eb82e2c3e8bb5bb897ac72f73ee64d41"
+    },
+    "combatLog-session2.txt": {
+      "size": 1788263,
+      "sha256": "52d1f741dd0e594b80478d28e82a3a047658e2adb838f973909ebfaabb9c5c49"
+    },
+    "feedback.txt": {
+      "size": 1788,
+      "sha256": "f4f32d4de1e215d9902a3afd821735c7190fb62e05b72735747b2a7bdb9ec0dc"
+    },
+    "session1_commands_issued": 412,
+    "session1_commands_ended": 412,
+    "session2_part1_commands_issued": 285,
+    "session2_part1_commands_ended": 285,
+    "session2_part2_commands_issued": 682,
+    "session2_part2_commands_ended": 682,
+    "ai_control_exceptions": 0,
+    "unrelated_mod_errors": "2 WrathPatches ChannelPositiveHarm in session1; 2 WrathPatches ChannelPositiveHarm in session2_part1; 0 in session2_part2",
+    "raw_inputs_committed": false
+  },
+  "checked_source": "65b66b9",
+  "checked_source_full": "65b66b9de0d8346e0e7105e37beeccd303a32741",
+  "base": "8cf1ec2 (origin/claude/dreamy-pasteur-b9h3rn)",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1381 passed, 0 failed, 0 skipped (+8 new tests in V0580Review3Tests)",
+    "script_tests": "27/21/3 passed (BlueprintInventory 27, InvocationLedger 21, ProfileAudit 3)",
+    "profileaudit": "exit 0 (44819 blueprints loaded, 1 allowed failure AchaekekSacredWeaponFeature.jbp; abilities: 4808, errors: 0); new V0580-REVIEW3 14/14; V0580-REVIEW2 24/24; V0580-REVIEW 28/28; DANCE-FLASH 29/29; V0550-REVIEW 44/44; AUDIT-V050 43/43; STATIC-DEBUFF 17/17; COUP-REACH 32/32; TELEPORT-APPROACH 12/12; 0 FAILED lines",
+    "profileaudit_vs_base": "all 4808 ability classifications byte-identical; report.diff shows only +V0580-REVIEW3 block (14/14) plus BLOCKLIST cost microsecond benchmark timing variance",
+    "fusion_matrix": "byte-identical to 8cf1ec2 (0 diff lines)",
+    "summon_detail": "byte-identical to 8cf1ec2 (0 diff lines)",
+    "native_harnesses": "98/14/10 (ToggleCosts.Native 98/0 + PSIONICS-SCOPE, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0)",
+    "sigdump": "2160 (8cf1ec2: 2159); +1 Assembly-CSharp reference added (Kingmaker.Controllers.Combat.UnitCombatState::Unit), 0 removed, compiled against the supplied game assembly"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.zip",
+    "mvid": "0640f130-fb7d-485f-92f5-7a5f482e678a",
+    "dll_sha256": "862a8e746bc1d6509c52434c076426311df7b0f27d49adaa89f09aa92fcefa2a",
+    "dll_size": 1566208,
+    "zip_sha256": "09583292a617e8d8efba6e9e8e4ac591db250fff3729e0afd7be071e596ae512",
+    "zip_size": 637748,
+    "umm_version": "0.5.80",
+    "gameplay": "unplayed"
+  },
+  "toolchain": {
+    "recorded_at_utc": "2026-12-04T12:36:46.796465+00:00",
+    "dotnet_sdk": "10.0.115",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    }
+  },
+  "limits": [
+    "review4 (65b66b9) has not been played in-game yet (gameplay_status: unplayed); Harmony runtime patches (TurnedAllyOpportunityAttackPatch, TurnedAllyAttackRetargetPatch) and in-combat scoring await author playtesting",
+    "Mod-added Aid Another components (?ACBonusAgainstNotCaster, ?AddTargetAttackRollTrigger) remain unread semantically by BuffEffectAnalyzer; costless unread Standard/FullRound marks rely on EnemyMarkRules bounds and TurnedAllyRules mark filtering",
+    "Harmful AoEs catching a dominated companion (e.g. Vrock Spores) intentionally keep Claude's coverage3 turnedCost friendly-fire pricing rule per author decision #3"
+  ]
+}

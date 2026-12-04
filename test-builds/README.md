@@ -1,12 +1,30 @@
 # Test builds
 
+## v0.5.80 review4: dominated-ally AoO/retarget/charge/mark protection (companions & driven summons), Aid Another & Shaken Demoralize fixes (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.sha256)
+ · [Review and replay](../docs/V0580_REVIEW3_PLAYTEST.md) · [Checks](../docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json).
+
+UMM **0.5.80**, checked source `65b66b9`, startup module `0640f130-fb7d-485f-92f5-7a5f482e678a`, DLL SHA-256
+`862a8e746bc1d6509c52434c076426311df7b0f27d49adaa89f09aa92fcefa2a`, **unplayed** (keeps `review3` `2ddd5e7` and `dance1` `4992c27` intact). Added across both modes:
+- Dominated companions & driven summons: skip Attacks of Opportunity (`TurnedAllyOpportunityAttackPatch`), redirect or stop
+  mid-full-attack retargeting onto dominated allies (`TurnedAllyAttackRetargetPatch`), filter dominated allies out of
+  `EvaluateCharge`, `AddClosingCandidates`, `AddTooFarAdvances`, and `SparesTurnedAlly`, and keep Claude's `coverage3`
+  `turnedCost` AoE rule intact.
+- Enemy marks & `-AC` debuffs: read `DebuffShareOfWithPenalties` on readable marks, skip `-AC`-only debuffs and unread
+  marks on dominated allies, cap costless unread Standard/FullRound marks at `0.06` (`0.03` unengaged) for `1` round, stop
+  ranged companions walking into melee (`<= 2.5 m`) solely for marks or minor 1-shot debuffs, and block mark-only teleports.
+- `Demoralize`: skip bare `Shaken` against targets already suffering `Shaken`/`Frightened`/`Cowering` from any source when
+  the caster has no Demoralize upgrade.
+
 ## v0.5.80 review3: area heals counted as on their way, Mobility only for a walk that fits (4 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.sha256)
- · [Review and replay](../docs/V0580_PLAYTEST_REVIEW.md#7-review3-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW2_CHECKS.json).
+ · [Review and replay](../docs/V0580_PLAYTEST_REVIEW.md#7-review3-4-december-2026-claude) · [Playtest findings](../docs/V0580_REVIEW3_PLAYTEST.md) · [Checks](../docs/competence/V0580_REVIEW2_CHECKS.json).
 
 UMM **0.5.80**, checked source `2ddd5e7`, startup module `bd57f847-a97d-44d8-90eb-dcd65d0548de`, DLL SHA-256
-`f4bb2433342f25e325252a9b0fe25448624ff73a8d78e7237074d9e4aa484729`, **unplayed**. It replaces the unplayed review2
+`f4bb2433342f25e325252a9b0fe25448624ff73a8d78e7237074d9e4aa484729`, **played** (Mastermind sessions, 0 AI Control
+exceptions, [V0580_REVIEW3_PLAYTEST.md](../docs/V0580_REVIEW3_PLAYTEST.md)). It replaces the unplayed review2
 (`e42586f`, in git history at `c2ee4c8`) and contains all of it. Added (author request):
 - Real time: an area heal (Channel Positive Energy, Mass Cure) counts as on its way to every hurt ally it reaches, so
   other companions do not heal them again before it lands.
