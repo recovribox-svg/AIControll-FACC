@@ -1,16 +1,26 @@
 # Test builds
 
+## v0.5.80 review2: Claude's review of PR #134, heal order, healing items on allies, undead recipients (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.sha256)
+ · [Review and replay](../docs/V0580_PLAYTEST_REVIEW.md#6-review2-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW2_CHECKS.json).
+
+UMM **0.5.80**, checked source `e42586f`, startup module `f12bd263-7eb1-4ac5-8cdd-954164e64165`, DLL SHA-256
+`9f80718546c51a0f36bf87d19226cd18a5e8c654af6a9ccb5dc406b6ef730424`, **unplayed**. It replaces the unplayed review1
+(`c2e2d4e`, in git history at `8925610`) and contains all of it. Added, in both modes:
+- Healing an ally: spells first, abilities second, potions third, scrolls fourth, wands last (author request).
+- Healing scrolls and wands used on an ally walk with the potion hand-over's safety rules (author request).
+- Healing is read per recipient: Cure items heal living companions, Inflict items undead ones.
+- The last healing potion may go to a downed ally; a back-line giver may revive from a spot in an enemy's reach when
+  its walk provokes nothing and its drop chance is low.
+- Review fixes: the safer-spot search no longer prices a hand-over at a spot it never walks to; the full-attack teleport
+  payoff is read only for units holding a swift or free teleport.
+
 ## v0.5.80 review1: safe ally potion healing, all 5 Dispel Magic variants (incl. Corrupt Magic), Swift/Free teleport Full Attack, Demonology summons, Mobility budget (3 December 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review1-c2e2d4e-UMM-test.sha256)
- · [Review and replay](../docs/V0580_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V0580_PLAYTEST_CHECKS.json).
-
-UMM **0.5.80**, checked source `c2e2d4e`, startup module `e93cd901-82cb-427b-8814-24d31b8a073a`, DLL SHA-256 `f3765ebd11779affae57a40b19266aabc82b021da0765121867b1440a1fb6651`, **unplayed**. Built on `dance1` (preserved below), both modes:
-- Ally potion healing: reserves a companion's last quick-slot healing potion for self (`<= 1`), skips hand-overs when a conscious recipient holds *any* quick-slot healing potion, prefers non-exposed detour approaches, and rejects risky AoO/exposed hand-over walks for backline/ranged/support/badly-hurt units (`HandoffTooRisky`).
-- All 5 Dispel Magic variants: allows `DispelMagicGreaterArea` (20-ft burst, companions & Nalfeshnee) and related helpful-flagged dispels to target enemies while keeping `NeutralizePoison`, `RemoveCurse`, and `BreakEnchantment` ally-only; adds full runtime and penalty scoring for Lich `CorruptMagic` (`Shared * -1` debuff per expected dispel).
-- Teleports: Swift/Free teleports (`Omox_Ability_LiquidLeap`, `ShroudedStep`, Spell Dance Door) receive Full Attack payoff when `CanFullAttack` holds; unit-targeted teleports log `(teleport: approach)`.
-- Demonology 29 summons: verified all 29 units (`Vrock`, `Derakni`, `Omox`, `Nalfeshnee`, etc.) and expanded `AbilityShadowSpell` containers (`ShadowDemon`, `Coloxus`) without adding uncastable bare containers.
-- Bonus fix: scales pending `Acrobatics (Mobility)` `MoveRange` before starting so companions do not overshoot halved speed and eat AoOs.
+[Review and replay](../docs/V0580_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V0580_PLAYTEST_CHECKS.json). The package
+(`c2e2d4e`, MVID `e93cd901-82cb-427b-8814-24d31b8a073a`) was removed unplayed when review2 replaced it; it is in git
+history at `8925610`.
 
 ## v0.5.80 dance1: Flash Step and Spell Dance (3 December 2026)
 

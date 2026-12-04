@@ -13,7 +13,34 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (3 December 2026, Antigravity): v0.5.80 playtest reviewed and fixed on Draft PR branch
+**Current handover (4 December 2026, Claude): PR #134 reviewed; review2 on its branch `antigravity/v0580-playtest-review`,
+commits `e42586f` (code) and the docs commit after it. Not played, not merged.** Read
+[docs/V0580_PLAYTEST_REVIEW.md](docs/V0580_PLAYTEST_REVIEW.md) section 6, `docs/TACTICAL_AI.md` §246 and the
+[receipt](docs/competence/V0580_REVIEW2_CHECKS.json). Both modes.
+- **Review:** Antigravity's changes match the game. Two defects fixed:
+  - the safer-spot search priced a hand-over at a spot it never walked to (`PlanApproachMiss`, `exposureOnly`);
+  - every unit read every enemy's full attack for the swift-teleport payoff (`HoldsQuickTeleport`).
+- **Author decisions and requests:**
+  1. The last healing potion may go to a downed ally.
+  2. A back-line giver may revive from a spot in an enemy's reach: no attack of opportunity, drop chance at most a
+     quarter of its tolerance (`BacklineReviveDropShare`).
+  3. Heal order: spells, abilities, potions, scrolls, wands (`HealOrderRules`, `ApplyHealOrder`). Per unit and recipient,
+     the earliest source with a heal worth at least half the best is used, ranked at the best value.
+  4. Healing scrolls and wands used on an ally walk with the hand-over's rules (`IsGuardedHealItemUse`,
+     `AllowHealItemApproach`).
+  5. Healing is read per recipient (`HealsRecipient`): Cure items heal living companions, Inflict items undead ones.
+- **Non-healing items:** every gate keys on a heal. Of 1,093 usable items, 52 heal; the `ITEMS` lines are unchanged.
+- **Checks** on `e42586f`:
+  - Release 0 warnings; 1,363 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: new `V0580-REVIEW2` 21/21; `V0580-REVIEW` 28/28. Every other line equals `c2e2d4e`; Fusion
+    matrix and summon detail byte-identical.
+  - Harnesses 98/14/10. One external reference added (`BlueprintItemEquipment.RestoreChargesOnRest`), defined in the
+    supplied game assembly.
+- **Package:** `test-builds/AI-Control-FACC-v0.5.80-dev-review2-e42586f-UMM-test.zip`, MVID
+  `f12bd263-7eb1-4ac5-8cdd-954164e64165`, UMM 0.5.80. It replaces review1 (unplayed, in git history at `8925610`).
+- **Next:** the author decides on merging PR #134 into development and plays review2 (replay in section 6.8).
+
+**Earlier handover (3 December 2026, Antigravity): v0.5.80 playtest reviewed and fixed on Draft PR branch
 `antigravity/v0.5.80-playtest-review` (frozen code `c2e2d4e`, based on `5308c92`). Not played.** Read
 [docs/V0580_PLAYTEST_REVIEW.md](docs/V0580_PLAYTEST_REVIEW.md) (diagnosis, fixes, and replay), `docs/TACTICAL_AI.md` §245,
 and the [receipt](docs/competence/V0580_PLAYTEST_CHECKS.json). Both modes.

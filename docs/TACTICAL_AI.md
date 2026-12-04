@@ -8206,3 +8206,43 @@ Read [docs/V0580_PLAYTEST_REVIEW.md](V0580_PLAYTEST_REVIEW.md) and the [receipt]
 - **Checks on `c2e2d4e`:** Release `0` warnings; `1,338` unit tests; `27/21/3` script tests; `ProfileAudit` exit `0`
   (`V0580-REVIEW` `28/28`, `DANCE-FLASH` `29/29`, `V0550-REVIEW` `44/44`, `AUDIT-V050` `43/43`, `TELEPORT-APPROACH`
   `12/12`); harnesses `98/14/10`; `SigDump` `2,158` (`+1` verified `ContextActionChangeSharedValue::AddValue`).
+
+
+## 246. v0.5.80 review2: Claude's review of PR #134, heal order, healing items on allies, undead recipients (4 December 2026, Claude)
+
+Read [docs/V0580_PLAYTEST_REVIEW.md](V0580_PLAYTEST_REVIEW.md#6-review2-4-december-2026-claude) and the
+[receipt](competence/V0580_REVIEW2_CHECKS.json). Code `e42586f` on `antigravity/v0580-playtest-review`, over §245's
+`c2e2d4e`; both modes; not played.
+
+- **Review fixes:**
+  - `PlanApproachMiss` (`exposureOnly`): a search run only because the straight spot is exposed may replace it only with
+    an unexposed spot. Before, an exposed spot could be priced while the walk went straight to the ally.
+  - `HoldsQuickTeleport`: the full-attack payoff for swift and free teleports (`AddWeaponCandidates`,
+    `AddAdvanceCandidate`) is read only for a unit that holds one. Before, every unit read every enemy's full routine.
+- **Hand-over rules (author decisions):**
+  - `PotionHandoffRules.KeepLastHealPotionForSelf(…, recipientDowned)`: the last healing potion may go to a downed ally.
+  - `AllowApproach`: a back-line giver may revive a downed ally from a spot in an enemy's reach, with no attack of
+    opportunity and a drop chance at most `BacklineReviveDropShare` (0.25) of its tolerance. A standing ally never.
+- **Heal order (author request):**
+  - `HealOrderRules` (pure, unit-tested) and `TacticalEngine.ApplyHealOrder` (after the Progressive and item filters in
+    `Decide`): spells, abilities, potions, scrolls, wands.
+  - Per unit and recipient, the earliest source whose best heal is worth at least half the best heal of any source is
+    used, ranked at that best value. The later sources' heals of that recipient wait.
+  - `HealSourceOf`: items that spend no charge, or whose charges come back with a rest (`ItemEntity.RestoreCharges`:
+    `IsSpendCharges && RestoreChargesOnRest`), count as abilities. Other used-up items count as potions.
+- **Healing items on allies (author request):** `IsGuardedHealItemUse` and `AllowHealItemApproach` (renamed from
+  `AllowPotionHandoffApproach`) give healing scrolls and wands used on an ally the hand-over's walking rules: the
+  unexposed-side search, the pre- and post-path gates, and no Mobility.
+- **Per-recipient healing:** `HealsRecipient` reads each heal's branch for the recipient (`AbilityProfile.AppliesTo`).
+  An undead or construct recipient needs a branch that says it heals, as `ScoreAbility`'s healing block reads it.
+  - It is used by `IsHealingPotion`, `CountQuickSlotHealingPotions`, `RecipientDrinksOwn`, `IsHealingPotionHandoff`,
+    `IsGuardedHealItemUse` and `IsPartyHeal`.
+  - Cure items heal living companions and Inflict items undead ones; before, the hand-over rules counted Inflict
+    potions as healing for anyone.
+- **Checks on `e42586f`:**
+  - Release 0 warnings; 1,363 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: `V0580-REVIEW2` 21/21; `V0580-REVIEW` 28/28. Every other line equals `c2e2d4e`; the Fusion
+    matrix and summon detail are byte-identical.
+  - Harnesses 98/14/10. SigDump 2,159: `+1` `BlueprintItemEquipment.RestoreChargesOnRest`, defined in the supplied
+    game assembly.
+
