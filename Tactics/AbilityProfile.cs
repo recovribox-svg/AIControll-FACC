@@ -842,8 +842,13 @@ namespace CompanionAI_Pathfinder.Tactics
         private static bool IsPenalty(BuffPart part)
         {
             if (part.Descriptor == Kingmaker.Enums.ModifierDescriptor.Penalty) return true;
-            int sign = part.Value != null && part.Value.ValueType == ContextValueType.Simple ? part.Value.Value : part.Value == null ? part.Fixed : 0;
-            return sign * part.Multiplier < 0;
+            // ★ v0.5.80 review: non-Simple ContextValues (Shared, Rank, Property...) multiplied by a negative
+            // Multiplier (e.g. CorruptMagicBuff's -1 per dispelled effect) are penalties even though static Value is 0.
+            if (part.Value != null)
+                return part.Value.ValueType == ContextValueType.Simple
+                    ? part.Value.Value * part.Multiplier < 0
+                    : part.Multiplier < 0;
+            return part.Fixed * part.Multiplier < 0;
         }
 
         private void AnalyzeAbility(BlueprintAbility bp, HashSet<BlueprintAbility> visited, int depth, EffectSubject subject)

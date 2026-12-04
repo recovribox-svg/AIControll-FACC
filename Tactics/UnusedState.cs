@@ -7,6 +7,11 @@ namespace CompanionAI_Pathfinder.Tactics
         NoApproach, ItemOnSummon, FriendlyFire, NoGain, ItemBar, SlotCopy, DelayedDelivery, TeleportLanding, TeleportWithheld,
         /// <summary>★ v0.5.50 review: a potion hand-over to an ally that holds the same potion and can drink it itself.</summary>
         RecipientHoldsOwn,
+        /// <summary>★ v0.5.80 review: last quick-slot healing potion kept for self-emergency.</summary>
+        LastHealPotionReserved,
+        /// <summary>★ v0.5.80 review: walking to hand over a healing potion is too risky (★ review2: or to heal an ally with a
+        /// scroll or wand).</summary>
+        HandoffTooRisky,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }
@@ -52,6 +57,8 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static bool IsSubstantiveTargetReason(UnusedReason reason) =>
             reason == UnusedReason.NoGain || reason == UnusedReason.ItemBar ||
-            reason == UnusedReason.FriendlyFire || reason == UnusedReason.NoApproach || reason == UnusedReason.RecipientHoldsOwn;
+            reason == UnusedReason.FriendlyFire || reason == UnusedReason.NoApproach ||
+            reason == UnusedReason.RecipientHoldsOwn || reason == UnusedReason.LastHealPotionReserved ||
+            reason == UnusedReason.HandoffTooRisky;
     }
 }

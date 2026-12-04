@@ -1,11 +1,42 @@
 # Test builds
 
+## v0.5.80 review3: area heals counted as on their way, Mobility only for a walk that fits (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.sha256)
+ · [Review and replay](../docs/V0580_PLAYTEST_REVIEW.md#7-review3-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW2_CHECKS.json).
+
+UMM **0.5.80**, checked source `2ddd5e7`, startup module `bd57f847-a97d-44d8-90eb-dcd65d0548de`, DLL SHA-256
+`f4bb2433342f25e325252a9b0fe25448624ff73a8d78e7237074d9e4aa484729`, **unplayed**. It replaces the unplayed review2
+(`e42586f`, in git history at `c2ee4c8`) and contains all of it. Added (author request):
+- Real time: an area heal (Channel Positive Energy, Mass Cure) counts as on its way to every hurt ally it reaches, so
+  other companions do not heal them again before it lands.
+- Both modes: Mobility is switched on only when the real path of the walk it protects fits at Mobility's speed.
+
+## v0.5.80 review2: Claude's review of PR #134, heal order, healing items on allies, undead recipients (4 December 2026)
+
+[Review and replay](../docs/V0580_PLAYTEST_REVIEW.md#6-review2-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW2_CHECKS.json).
+The package (`e42586f`, MVID `f12bd263-7eb1-4ac5-8cdd-954164e64165`) was removed unplayed when review3 replaced it; it
+is in git history at `c2ee4c8`. Both modes:
+- Healing an ally: spells first, abilities second, potions third, scrolls fourth, wands last (author request).
+- Healing scrolls and wands used on an ally walk with the potion hand-over's safety rules (author request).
+- Healing is read per recipient: Cure items heal living companions, Inflict items undead ones.
+- The last healing potion may go to a downed ally; a back-line giver may revive from a spot in an enemy's reach when
+  its walk provokes nothing and its drop chance is low.
+- Review fixes: the safer-spot search no longer prices a hand-over at a spot it never walks to; the full-attack teleport
+  payoff is read only for units holding a swift or free teleport.
+
+## v0.5.80 review1: safe ally potion healing, all 5 Dispel Magic variants (incl. Corrupt Magic), Swift/Free teleport Full Attack, Demonology summons, Mobility budget (3 December 2026)
+
+[Review and replay](../docs/V0580_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V0580_PLAYTEST_CHECKS.json). The package
+(`c2e2d4e`, MVID `e93cd901-82cb-427b-8814-24d31b8a073a`) was removed unplayed when review2 replaced it; it is in git
+history at `8925610`.
+
 ## v0.5.80 dance1: Flash Step and Spell Dance (3 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-dance1-4992c27-UMM-test.sha256)
  · [Implementation and replay](../docs/SPELL_DANCE_FLASH_STEP_PLAN.md) · [Checks](../docs/competence/V0580_DANCE_FLASH_CHECKS.json).
 
-UMM **0.5.80**, checked source `4992c27`, startup module `ec33488d-86c9-4150-a3df-7efb735cd0e3`, **unplayed**. It
+UMM **0.5.80**, checked source `4992c27`, startup module `ec33488d-86c9-4150-a3df-7efb735cd0e3`, **played** (9 fights across Mastermind & Overlord saves, [V0580_PLAYTEST_REVIEW.md](../docs/V0580_PLAYTEST_REVIEW.md)). It
 replaces the unplayed v0.5.50 review2 (below) and contains all of it. Added, in both modes:
 - Flash Step (Stormwalker Ranger): used to approach and to escape, its attack priced on the enemy the game picks from the
   landing.

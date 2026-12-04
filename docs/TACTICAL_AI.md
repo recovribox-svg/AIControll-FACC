@@ -8167,3 +8167,105 @@ Read [docs/SPELL_DANCE_FLASH_STEP_PLAN.md](SPELL_DANCE_FLASH_STEP_PLAN.md) (impl
   - Every attack-of-opportunity price lowers the hit chance by the unit's active bonus (the dance, Woodland Grace).
   - Recluse's Stride's +20 ends with the first attack of opportunity, so it counts for one attacker.
 - `Info.json` 0.5.80.
+
+
+## 245. v0.5.80 playtest review: safe potion hand-over, all five Dispel Magic variants, Swift/Free teleport Full Attack, Demonology summons, Mobility move budget (3 December 2026, Antigravity)
+
+Read [docs/V0580_PLAYTEST_REVIEW.md](V0580_PLAYTEST_REVIEW.md) and the [receipt](competence/V0580_PLAYTEST_CHECKS.json). Frozen code
+`c2e2d4e` on branch `antigravity/v0.5.80-playtest-review`; both modes; not played.
+
+- **Ally potion healing:**
+  - `PotionHandoffRules.KeepLastHealPotionForSelf` and `CountQuickSlotHealingPotions` reserve a companion's last
+    quick-slot healing potion (`<= 1` total charge) for self-emergency (`UnusedReason.LastHealPotionReserved`).
+  - `TacticalEngine.RecipientDrinksOwn` and `IsHealingPotion` block healing potion hand-overs whenever a conscious,
+    able-to-drink ally holds *any* quick-slot healing potion (`UnusedReason.RecipientHoldsOwn`).
+  - `PotionHandoffRules.AllowApproach`, `IsBacklineOrSquishyForHandoff`, `AllowPotionHandoffApproach`,
+    `Approach.ExposureDetour`, and `PlanApproach`/`PlanApproachMiss` (`avoidExposure`) prefer non-exposed spots around
+    the recipient and veto risky hand-over approaches pre-candidate, post-path (`RepriceRealPaths`), and in
+    `AddMobilityCandidate` (`UnusedReason.HandoffTooRisky` — zero AoOs and zero exposed landings for backline, ranged,
+    support, or badly-hurt units).
+- **All 5 Dispel Magic variants:**
+  - `TacticalEngine.EvaluateAbility` and `tools/ProfileAudit/Audit.cs` exclude `profile.Dispels` from `helpfulOnly`,
+    enabling `DispelMagicGreaterArea` (20-ft creature burst, companions & Nalfeshnee) and related helpful-flagged
+    dispels to target enemies while keeping `NeutralizePoison`, `RemoveCurse`, and `BreakEnchantment` ally-only.
+  - Negative `Multiplier` on non-Simple `ContextValue` (e.g., `Shared` in `CorruptMagicBuff` and `CrushingBlowBuff`)
+    now classifies as a penalty (`BuffEffectAnalyzer.cs`, `AbilityProfile.cs`).
+  - `DispelUnsupported` accepts `OnSuccess` `ContextActionChangeSharedValue` (`Add > 0`), and
+    `ValueModel.ExpectedDispelCount` + `TacticalEngine.DispelSharedDebuffWorth` price cumulative per-dispel penalties
+    (`CorruptMagic`).
+- **Teleports & Demonology summons:**
+  - `Candidate.TeleportFullPayoff` (populated in `AddWeaponCandidates` and `AddAdvanceCandidate`) credits Full Attack
+    payoff in `AddTeleportApproach` for `Swift` and `Free` teleports (`Omox_Ability_LiquidLeap`, `ShroudedStep`, Spell
+    Dance Door) when `ctx.CanFullAttack`.
+  - `CoverageReport.ReportAbilities` emits `(teleport: approach)` when `!ability.CanTargetPoint`.
+  - `AbilityDiscovery.AddOne` expands `AbilityShadowSpell` conversions (`ShadowConjuration`, `ShadowEvocation`) without
+    adding the uncastable bare container.
+- **Pending `Acrobatics (Mobility)` move budget:** `ToggleLockRules.EffectiveMoveRange` (clamped `<= 1f`) and
+  `ApplyPendingMobilityMoveRange` scale `MoveRange` in `BuildContext` and `CommandDispatcher.TryPrepare` (`oneMove`)
+  when `toggle.IsOn && !toggle.IsStarted`.
+- **Checks on `c2e2d4e`:** Release `0` warnings; `1,338` unit tests; `27/21/3` script tests; `ProfileAudit` exit `0`
+  (`V0580-REVIEW` `28/28`, `DANCE-FLASH` `29/29`, `V0550-REVIEW` `44/44`, `AUDIT-V050` `43/43`, `TELEPORT-APPROACH`
+  `12/12`); harnesses `98/14/10`; `SigDump` `2,158` (`+1` verified `ContextActionChangeSharedValue::AddValue`).
+
+
+## 246. v0.5.80 review2: Claude's review of PR #134, heal order, healing items on allies, undead recipients (4 December 2026, Claude)
+
+Read [docs/V0580_PLAYTEST_REVIEW.md](V0580_PLAYTEST_REVIEW.md#6-review2-4-december-2026-claude) and the
+[receipt](competence/V0580_REVIEW2_CHECKS.json). Code `e42586f` on `antigravity/v0580-playtest-review`, over §245's
+`c2e2d4e`; both modes; not played.
+
+- **Review fixes:**
+  - `PlanApproachMiss` (`exposureOnly`): a search run only because the straight spot is exposed may replace it only with
+    an unexposed spot. Before, an exposed spot could be priced while the walk went straight to the ally.
+  - `HoldsQuickTeleport`: the full-attack payoff for swift and free teleports (`AddWeaponCandidates`,
+    `AddAdvanceCandidate`) is read only for a unit that holds one. Before, every unit read every enemy's full routine.
+- **Hand-over rules (author decisions):**
+  - `PotionHandoffRules.KeepLastHealPotionForSelf(…, recipientDowned)`: the last healing potion may go to a downed ally.
+  - `AllowApproach`: a back-line giver may revive a downed ally from a spot in an enemy's reach, with no attack of
+    opportunity and a drop chance at most `BacklineReviveDropShare` (0.25) of its tolerance. A standing ally never.
+- **Heal order (author request):**
+  - `HealOrderRules` (pure, unit-tested) and `TacticalEngine.ApplyHealOrder` (after the Progressive and item filters in
+    `Decide`): spells, abilities, potions, scrolls, wands.
+  - Per unit and recipient, the earliest source whose best heal is worth at least half the best heal of any source is
+    used, ranked at that best value. The later sources' heals of that recipient wait.
+  - `HealSourceOf`: items that spend no charge, or whose charges come back with a rest (`ItemEntity.RestoreCharges`:
+    `IsSpendCharges && RestoreChargesOnRest`), count as abilities. Other used-up items count as potions.
+- **Healing items on allies (author request):** `IsGuardedHealItemUse` and `AllowHealItemApproach` (renamed from
+  `AllowPotionHandoffApproach`) give healing scrolls and wands used on an ally the hand-over's walking rules: the
+  unexposed-side search, the pre- and post-path gates, and no Mobility.
+- **Per-recipient healing:** `HealsRecipient` reads each heal's branch for the recipient (`AbilityProfile.AppliesTo`).
+  An undead or construct recipient needs a branch that says it heals, as `ScoreAbility`'s healing block reads it.
+  - It is used by `IsHealingPotion`, `CountQuickSlotHealingPotions`, `RecipientDrinksOwn`, `IsHealingPotionHandoff`,
+    `IsGuardedHealItemUse` and `IsPartyHeal`.
+  - Cure items heal living companions and Inflict items undead ones; before, the hand-over rules counted Inflict
+    potions as healing for anyone.
+- **Checks on `e42586f`:**
+  - Release 0 warnings; 1,363 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: `V0580-REVIEW2` 21/21; `V0580-REVIEW` 28/28. Every other line equals `c2e2d4e`; the Fusion
+    matrix and summon detail are byte-identical.
+  - Harnesses 98/14/10. SigDump 2,159: `+1` `BlueprintItemEquipment.RestoreChargesOnRest`, defined in the supplied
+    game assembly.
+
+
+## 247. v0.5.80 review3: area heals pending, Mobility on the real path (4 December 2026, Claude)
+
+Read [docs/V0580_PLAYTEST_REVIEW.md](V0580_PLAYTEST_REVIEW.md#7-review3-4-december-2026-claude). Code `2ddd5e7` over §246;
+author request; not played.
+
+- **Real time, area heals:**
+  - `NotePendingHeal` now also notes an area heal, through `AreaHealRecipients` and `CombatMemory.NotePendingHeals`. Each
+    hurt party member the area reaches is noted with its expected heal: within its radius of the aim, past
+    `AreaReaches` and `HealsRecipient`.
+  - The other units' heal valuation (`HealPendingByOthers`) counts it as already on its way.
+  - Projectile-shaped areas are left out.
+- **Both modes, Mobility:**
+  - `AddMobilityCandidate` switches Mobility on only when the protected walk's native path fits at Mobility's speed
+    (`MobilityWalkFits`, pure `ToggleLockRules.MobilityWalkFits`, 0.3 m slack as the dispatcher's one-move check).
+  - The path comes from `CommandDispatcher.CanPrepareMeasured`, the preparation `CanPrepare` runs, with the path's
+    length. It is not run in a preview.
+- **Checks on `2ddd5e7`:**
+  - Release 0 warnings; 1,373 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: `V0580-REVIEW2` 24/24, `COUP-REACH` 29/29. Every other line equals `c2e2d4e`; the Fusion
+    matrix and summon detail are byte-identical.
+  - Harnesses 98/14/10.
+

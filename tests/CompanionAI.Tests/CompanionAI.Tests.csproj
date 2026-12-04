@@ -54,6 +54,7 @@
     <Compile Include="..\..\Tactics\RemovalRules.cs" Link="RemovalRules.cs" />
     <Compile Include="..\..\Tactics\OnHitRules.cs" Link="OnHitRules.cs" />
     <Compile Include="../../Tactics/PotionHandoffRules.cs" Link="PotionHandoffRules.cs" />
+    <Compile Include="../../Tactics/HealOrderRules.cs" Link="HealOrderRules.cs" />
     <Compile Include="../../Tactics/SummonCapRules.cs" Link="SummonCapRules.cs" />
     <Compile Include="../../Tactics/FlashStepRules.cs" Link="FlashStepRules.cs" />
     <Compile Include="../../Tactics/SpellDanceRules.cs" Link="SpellDanceRules.cs" />

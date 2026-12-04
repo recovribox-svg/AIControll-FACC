@@ -84,6 +84,23 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.70 P3: a used-up item (a scroll, a wand charge) needs the item bar; others only a positive value.</summary>
         private static bool BelowItemBar(AbilityData ability, float value) => IsSpentItem(ability) && value < MinSpentItemValue;
 
+        /// <summary>
+        /// ★ v0.5.80 review2: the unit holds a usable swift or free teleport (ctx.TeleportAbilities, built with the context
+        /// before any candidate), the only kind that keeps the full attack after it (AddTeleportApproach, keepsFullAttack).
+        /// The full-attack payoff of an approach is read only then: it costs a full attack routine read per enemy.
+        /// </summary>
+        internal static bool HoldsQuickTeleport(TacticalContext ctx)
+        {
+            var teleports = ctx?.TeleportAbilities;
+            if (teleports == null) return false;
+            foreach (var teleport in teleports)
+            {
+                var slot = SlotOf(teleport);
+                if (slot == ActionSlot.Swift || slot == ActionSlot.Free) return true;
+            }
+            return false;
+        }
+
         private static bool TeleportSlotAvailable(UnitEntityData unit, ActionSlot slot)
         {
             switch (slot)
@@ -107,7 +124,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var approaches = candidates.Where(c => c.TeleportReach > 0f && c.TeleportPayoff > 0f &&
                 c.RiskAt.HasValue && c.Target != null && !ctx.TurnedAllies.Contains(c.Target) &&
                 !CombatMath.IsDisabled(c.Target))
-                .OrderByDescending(c => c.TeleportPayoff).Take(SpotRules.PricedSpots).ToArray();
+                .OrderByDescending(c => Math.Max(c.TeleportPayoff, c.TeleportFullPayoff)).Take(SpotRules.PricedSpots).ToArray();
             if (approaches.Length == 0)
             {
                 if (ctx.Unused != null)
@@ -141,8 +158,11 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (why != null) why[ability] = UnusedReason.NoGain;
                 var slot = SlotOf(ability);
-                bool nextAttackNow = (slot == ActionSlot.Free || slot == ActionSlot.Swift ||
-                                      slot == ActionSlot.Move && unit.HasMoveAction()) && ctx.HasStandard;
+                // ★ v0.5.80 review: Swift/Free teleports (Liquid Leap, Shrouded Step, Spell Dance) preserve Full Attack when
+                // CanFullAttack is still available, whereas Move/Standard teleports at most leave a Standard action.
+                bool keepsFullAttack = (slot == ActionSlot.Free || slot == ActionSlot.Swift) && ctx.CanFullAttack;
+                bool nextAttackNow = ((slot == ActionSlot.Free || slot == ActionSlot.Swift ||
+                                       slot == ActionSlot.Move && unit.HasMoveAction()) && ctx.HasStandard) || keepsFullAttack;
                 var delivery = AbilityProfile.Get(ability).TeleportDelivery;
                 float reserve = TeleportReserve(ctx, ability);
                 bool strikes = AbilityProfile.Get(ability).TeleportStrike != null;
@@ -157,7 +177,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     float alternative = nextAttackNow ? Math.Max(here, Affordable(ctx, approach) ? approach.Value : 0f) : ctx.StayValue;
                     if (approach.Kind == CandidateKind.Move && nextAttackNow)
                         alternative = Math.Max(alternative, ctx.StayValue);
-                    float unpriced = ValueModel.TeleportApproachWorth(approach.TeleportPayoff, alternative, nextAttackNow, AdvanceShare) * reserve;
+                    float payoffWorth = keepsFullAttack && approach.TeleportFullPayoff > approach.TeleportPayoff
+                        ? approach.TeleportFullPayoff : approach.TeleportPayoff;
+                    float unpriced = ValueModel.TeleportApproachWorth(payoffWorth, alternative, nextAttackNow, AdvanceShare) * reserve;
                     // ★ v0.5.50 review: and what a strike (Demonic Charge) does on its way, whatever follows it.
                     if (strikes) unpriced += TeleportStrikeValue(ctx, ability, approach.Target, out _) * reserve;
                     // ★ Flash Step: and its attack on the enemy the game picks there (priced again at the relaxed landing).

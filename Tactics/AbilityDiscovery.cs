@@ -71,6 +71,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     return;
                 }
+                // ★ v0.5.80 review: shadow-spell containers (Shadow Conjuration, Shadow Evocation on Shadow Demon /
+                // Coloxus / party casters) cannot be cast directly; only their native conversions carry effects. Expand
+                // conversions without adding the uncastable bare container so [Coverage] does not report them as unread.
+                if (a.Blueprint.GetComponent<AbilityShadowSpell>() != null)
+                {
+                    if (withConversions) AddConversions(a);
+                    return;
+                }
                 AddOption(result, seen, conversionIndices, a);
                 if (withConversions) AddConversions(a);
             }

@@ -122,7 +122,12 @@ namespace ProfileAudit
                     "shared preview/issue cap is after Init and before any path preparation");
                 var runCommand = typeof(CommandDispatcher).GetMethods(all).Single(m => m.Name == "Run" && m.GetParameters().Length > 3 &&
                     m.GetParameters()[1].ParameterType == typeof(Kingmaker.UnitLogic.Commands.Base.UnitCommand));
-                Check(Calls(typeof(CommandDispatcher).GetMethod("CanPrepare", all), "TryPrepare") && Calls(runCommand, "TryPrepare") &&
+                // ★ v0.5.80 review2: CanPrepare forwards to CanPrepareMeasured (the same preview, with the path's length).
+                var canPrepare = typeof(CommandDispatcher).GetMethod("CanPrepare", all);
+                var canPrepareMeasured = typeof(CommandDispatcher).GetMethod("CanPrepareMeasured", all);
+                bool previewPrepares = Calls(canPrepare, "TryPrepare") ||
+                    canPrepareMeasured != null && Calls(canPrepare, "CanPrepareMeasured") && Calls(canPrepareMeasured, "TryPrepare");
+                Check(previewPrepares && Calls(runCommand, "TryPrepare") &&
                       Calls(runCommand, "NoteIssued"), "preview and final issue share preparation, with diagnostics only after command acceptance");
                 Check(Calls(typeof(TacticalEngine).GetMethod("EvaluateAbility", all), "TryWeapon") &&
                       Calls(typeof(TacticalEngine).GetMethod("EvaluateAbility", all), "TryRadius"), "both drivers' shared appraisal uses the actual delivery contract");

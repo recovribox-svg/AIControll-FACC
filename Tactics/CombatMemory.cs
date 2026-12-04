@@ -267,10 +267,28 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public static void NotePendingHeal(UnitEntityData caster, UnitEntityData target, float amount, UnitCommand command)
         {
-            if (!IsRealTime || caster == null || target == null || command == null || !(amount > 0f)) return;
+            if (target == null || !(amount > 0f)) return;
+            NotePendingHeals(caster, new[] { new KeyValuePair<UnitEntityData, float>(target, amount) }, command);
+        }
+
+        /// <summary>
+        /// ★ v0.5.80 review2 (author request): one order that heals several allies at once (an area heal: Channel Positive
+        /// Energy, Mass Cure), each with its expected amount. Before, area heals were not noted: two healers could both
+        /// channel, or one hand a potion to an ally a channel was about to heal. The caster's earlier notes go, as for one.
+        /// </summary>
+        public static void NotePendingHeals(UnitEntityData caster, IEnumerable<KeyValuePair<UnitEntityData, float>> heals,
+                                            UnitCommand command)
+        {
+            if (!IsRealTime || caster == null || command == null || heals == null) return;
+            List<KeyValuePair<UnitEntityData, float>> valid = null;
+            foreach (var heal in heals)
+                if (heal.Key != null && heal.Value > 0f)
+                    (valid ?? (valid = new List<KeyValuePair<UnitEntityData, float>>())).Add(heal);
+            if (valid == null) return;
             double now = GameSeconds;
             PendingHeals.RemoveAll(p => p.Command.IsFinished || now > p.Until || p.Caster == caster);
-            PendingHeals.Add(new PendingHeal { Caster = caster, Target = target, Amount = amount, Command = command, Until = now + 8d });
+            foreach (var heal in valid)
+                PendingHeals.Add(new PendingHeal { Caster = caster, Target = heal.Key, Amount = heal.Value, Command = command, Until = now + 8d });
         }
 
         /// <summary>The HP other units' running heal commands are expected to restore to <paramref name="target"/> (real time).</summary>

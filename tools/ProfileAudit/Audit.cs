@@ -212,7 +212,7 @@ namespace ProfileAudit
             // --- EvaluateAbility: the sides it may be aimed at ---
             if (p.IsCharge) { row.Verdict = "valued: by the rules (charge)"; return; }
             bool selfOnly = bp.Range == AbilityRange.Personal;
-            bool helpfulOnly = p.HelpfulToAllies && !p.HarmfulEffects && !p.DealsDamage;
+            bool helpfulOnly = p.HelpfulToAllies && !p.HarmfulEffects && !p.DealsDamage && !p.Dispels;
             bool harmfulOnly = (p.HarmfulEffects || p.DealsDamage || p.IsWeaponAttack || p.Maneuvers.Count > 0) && !p.HelpfulToAllies && p.Heals.Count == 0;
             bool enemies, allies, self;
             if (selfOnly)

@@ -206,8 +206,21 @@ namespace CompanionAI_Pathfinder.GameInterface
         public static bool CanPrepare(UnitEntityData unit, UnitCommand command, out string failure, bool avoidAreas = false,
                                       bool fiveFootOnly = false, Func<IList<Vector3>, List<UnitEntityData>> pathAttackers = null,
                                       int pricedAttacks = 0, Func<IList<Vector3>, string> pathConstraint = null,
-                                      bool oneMoveWalk = false)
+                                      bool oneMoveWalk = false) =>
+            CanPrepareMeasured(unit, command, out _, out failure, avoidAreas, fiveFootOnly, pathAttackers, pricedAttacks, pathConstraint,
+                               oneMoveWalk);
+
+        /// <summary>
+        /// ★ v0.5.80 review2: the same preview, with the length of the native path it prepared (0 when the command needs no
+        /// walk). For a check the walk must pass beyond this preparation's own rules (Mobility's half speed:
+        /// TacticalEngine.MobilityWalkFits).
+        /// </summary>
+        public static bool CanPrepareMeasured(UnitEntityData unit, UnitCommand command, out float pathLength, out string failure,
+                                              bool avoidAreas = false, bool fiveFootOnly = false,
+                                              Func<IList<Vector3>, List<UnitEntityData>> pathAttackers = null, int pricedAttacks = 0,
+                                              Func<IList<Vector3>, string> pathConstraint = null, bool oneMoveWalk = false)
         {
+            pathLength = 0f;
             failure = null;
             try
             {
@@ -220,7 +233,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                     attack.ApproachRadius = UnitAttack.GetApproachRadius(
                         attack.PlannedAttack?.Hand?.Weapon ?? unit.GetFirstWeapon(), unit, attack.Target);
                 }
-                return TryPrepare(unit, command, out _, out _, out failure,
+                return TryPrepare(unit, command, out pathLength, out _, out failure,
                                   avoidAreas, fiveFootOnly, pathAttackers, pricedAttacks, preflight: true, pathConstraint: pathConstraint,
                                   oneMoveWalk: oneMoveWalk);
             }
@@ -333,7 +346,8 @@ namespace CompanionAI_Pathfinder.GameInterface
                 if (turn != null && turn.Rider == unit && (actsAfterWalk || oneMoveWalk && command is UnitMoveTo) &&
                     !(turn.HasFiveFootStep(unit) && pathLength <= turn.GetRemainingFiveFootStepRange(unit) + 0.05f))
                 {
-                    float oneMove = turn.GetRemainingMovementTime(unit, false, true) * unit.CurrentSpeedMps;
+                    float oneMove = Tactics.TacticalEngine.ApplyPendingMobilityMoveRange(
+                        unit, turn.GetRemainingMovementTime(unit, false, true) * unit.CurrentSpeedMps);
                     if (pathLength > oneMove + 0.3f)
                     {
                         command.ForcedPath = null;

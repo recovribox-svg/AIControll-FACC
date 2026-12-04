@@ -87,6 +87,52 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v0.5.80 review: expected number of buffs/areas removed across ordered attempts (1 per removed entry), matching
+        /// <see cref="ExpectedDispelWorth"/> for both independent rolls and <paramref name="oneRollForAll"/>.
+        /// </summary>
+        public static float ExpectedDispelCount(IReadOnlyList<float> chances, int stopAfter, bool oneRollForAll)
+        {
+            if (chances == null || chances.Count == 0) return 0f;
+            if (stopAfter <= 0 || stopAfter >= chances.Count)
+            {
+                float all = 0f;
+                foreach (float c in chances) all += Clamp(c, 0f, 1f);
+                return all;
+            }
+            if (oneRollForAll)
+            {
+                float sum = 0f;
+                for (int outcome = 0; outcome < 20; outcome++)
+                {
+                    float quantile = (outcome + 0.5f) / 20f;
+                    int removed = 0;
+                    foreach (float c in chances)
+                    {
+                        if (!(quantile < Clamp(c, 0f, 1f))) continue;
+                        sum += 1f;
+                        if (++removed >= stopAfter) break;
+                    }
+                }
+                return sum / 20f;
+            }
+            var reach = new float[stopAfter + 1];
+            reach[0] = 1f;
+            float total = 0f;
+            foreach (float c in chances)
+            {
+                float p = Clamp(c, 0f, 1f);
+                for (int k = stopAfter - 1; k >= 0; k--)
+                {
+                    if (reach[k] <= 0f) continue;
+                    total += reach[k] * p;
+                    reach[k + 1] += reach[k] * p;
+                    reach[k] *= 1f - p;
+                }
+            }
+            return total;
+        }
+
+        /// <summary>
         /// ★ coverage4 (freeing an ally under an enemy's control): the rounds an effect still holds within a horizon of
         /// <paramref name="rounds"/> when its bearer re-saves each round and a pass ends it (Dominate's NewRound Will save,
         /// ContextActionRemoveSelf on success): round k counts while every save before it has failed, (1 - p)^k, for the share
