@@ -386,6 +386,8 @@ namespace CompanionAI_Pathfinder.Tactics
             ClearAttackCache();
             DamageContexts.Clear();
             s_DamageContextFrame = -1;
+            SrContexts.Clear();
+            s_SrContextFrame = -1;
             ImmunityComponents.Clear();
             DeliveryWeapons.Clear();
         }
@@ -420,6 +422,8 @@ namespace CompanionAI_Pathfinder.Tactics
             ClearAttackCache();
             FrameValues.Clear();
             DamageContexts.Clear();
+            SrContexts.Clear();
+            s_SrContextFrame = -1;
             AbilityProfile.ClearConditionCache();
         }
 
@@ -1013,6 +1017,24 @@ namespace CompanionAI_Pathfinder.Tactics
                 ctx = CreateContext(ability, new TargetWrapper(target));
                 if (DamageContexts.Count > 256) DamageContexts.Clear();
                 DamageContexts[ability] = ctx;
+            }
+            return ctx;
+        }
+
+        private static readonly Dictionary<AbilityData, Kingmaker.UnitLogic.Abilities.AbilityExecutionContext> SrContexts =
+            new Dictionary<AbilityData, Kingmaker.UnitLogic.Abilities.AbilityExecutionContext>();
+        private static int s_SrContextFrame = -1;
+
+        internal static Kingmaker.UnitLogic.Abilities.AbilityExecutionContext SrContext(AbilityData ability)
+        {
+            if (ability == null) return null;
+            int frame = Time.frameCount;
+            if (frame != s_SrContextFrame) { SrContexts.Clear(); s_SrContextFrame = frame; }
+            if (!SrContexts.TryGetValue(ability, out var ctx))
+            {
+                ctx = CreateContext(ability, new TargetWrapper(UnityEngine.Vector3.zero));
+                if (SrContexts.Count > 256) SrContexts.Clear();
+                SrContexts[ability] = ctx;
             }
             return ctx;
         }

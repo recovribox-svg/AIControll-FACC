@@ -26,6 +26,13 @@ namespace CompanionAI_Pathfinder.Tactics
             aiDriven && targetIsTurnedAlly;
 
         /// <summary>
+        /// ★ v0.6.0 review3: Vanilla <c>UnitCombatState.AttackOfOpportunity</c> and <c>UnitEngagementExtension.IsEngage</c>
+        /// never check <c>IsEnemy</c>, and <c>ChangeFaction.OnTurnOff</c> never clears <c>m_EngagedUnits</c>/<c>m_EngagedBy</c>.
+        /// Skip any AoO against a non-enemy so stale post-domination engagements never hit friendly allies.
+        /// </summary>
+        public static bool SkipNonEnemyOpportunityAttack(bool attackerIsEnemyOfTarget) => !attackerIsEnemyOfTarget;
+
+        /// <summary>
         /// Filter enemy-targeted buffs, debuffs, and marks aimed at a dominated companion:
         /// - Keep abilities with crowd control (<paramref name="hasControl"/>) so the turned ally is stopped.
         /// - When buff stat/save penalties were read (<paramref name="readParts"/>), skip debuffs that

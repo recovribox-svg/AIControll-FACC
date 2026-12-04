@@ -634,8 +634,28 @@ namespace CompanionAI_Pathfinder.GameInterface
     /// v0.2.2: 전투 이벤트 핸들러
     /// 유닛이 전투에서 빠져나올 때 영구 버프 적용
     /// </summary>
-    public class CombatEventHandler : IInCombatHandler, IPartyCombatHandler
+    public class CombatEventHandler : IInCombatHandler, IPartyCombatHandler, IUnitFactionHandler
     {
+        /// <summary>
+        /// ★ v0.6.0 review3: Vanilla <c>ChangeFaction.OnTurnOff</c> raises <c>IUnitFactionHandler.HandleFactionChanged</c>
+        /// without clearing <c>m_EngagedUnits</c>/<c>m_EngagedBy</c>. Disengage stale non-enemy pairs immediately so
+        /// recovered allies neither suffer friendly AoOs nor trigger fake <c>CastDefensively</c> checks next to teammates.
+        /// </summary>
+        public void HandleFactionChanged(UnitEntityData unit)
+        {
+            if (!Main.Enabled || unit == null) return;
+            try
+            {
+                int cleared = TurnedAllyOpportunityAttackPatch.ClearStaleNonEnemyEngagements(unit);
+                if (cleared > 0)
+                    Main.Log($"[Faction] {unit.CharacterName}: cleared {cleared} stale non-enemy engagement(s) on faction change");
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[CombatEventHandler] faction change cleanup failed: {ex.Message}");
+            }
+        }
+
         /// <summary>★ v0.3.14: the party's combat state changed (the game's own start/end of combat, both modes).</summary>
         public void HandlePartyCombatStateChanged(bool inCombat)
         {

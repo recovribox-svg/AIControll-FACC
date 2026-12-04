@@ -558,7 +558,12 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>Per-target condition results are keyed by unit id; drop them when a combat ends.</summary>
-        public static void ClearConditionCache() => CheckerCache.Clear();
+        public static void ClearConditionCache()
+        {
+            CheckerCache.Clear();
+            ConditionContexts.Clear();
+            s_ConditionContextFrame = -1;
+        }
 
         #endregion
 
@@ -1965,9 +1970,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 var data = ability.MetamagicData;
                 metamagic = data != null && (data.NotEmpty || data.HeightenLevel != 0) ? (int)data.MetamagicMask : 0;
                 heighten = data?.HeightenLevel ?? 0;
-                aimUnit = aim.Unit;
-                x = aimUnit != null ? 0 : (int)Math.Round(aim.Point.x * 10f);
-                z = aimUnit != null ? 0 : (int)Math.Round(aim.Point.z * 10f);
+                aimUnit = aim?.Unit;
+                x = aim == null || aimUnit != null ? 0 : (int)Math.Round(aim.Point.x * 10f);
+                z = aim == null || aimUnit != null ? 0 : (int)Math.Round(aim.Point.z * 10f);
             }
 
             public bool Equals(CheckerKey o) => caster == o.caster && target == o.target && blueprint == o.blueprint &&
@@ -2000,6 +2005,62 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Checker outcome per (checker, target) within one frame; a decision evaluates many candidates.</summary>
         private static readonly Dictionary<ConditionsChecker, CheckerResults> CheckerCache =
             new Dictionary<ConditionsChecker, CheckerResults>();
+
+        private static readonly Dictionary<ConditionsChecker, bool> s_CheckerReadsMainTarget =
+            new Dictionary<ConditionsChecker, bool>();
+
+        private static readonly Dictionary<AbilityData, AbilityExecutionContext> ConditionContexts =
+            new Dictionary<AbilityData, AbilityExecutionContext>();
+        private static int s_ConditionContextFrame = -1;
+
+        internal static bool CheckerReadsMainTarget(ConditionsChecker checker)
+        {
+            if (checker == null) return false;
+            if (s_CheckerReadsMainTarget.TryGetValue(checker, out bool reads)) return reads;
+            reads = CheckerReadsMainTargetCore(checker, 0);
+            if (s_CheckerReadsMainTarget.Count > 4096) s_CheckerReadsMainTarget.Clear();
+            s_CheckerReadsMainTarget[checker] = reads;
+            return reads;
+        }
+
+        private static bool CheckerReadsMainTargetCore(ConditionsChecker checker, int depth)
+        {
+            var conditions = checker?.Conditions;
+            if (conditions == null || depth > 8) return false;
+            for (int i = 0; i < conditions.Length; i++)
+            {
+                var c = conditions[i];
+                if (c is ContextConditionIsMainTarget) return true;
+                if (c is Kingmaker.Designers.EventConditionActionSystem.Conditions.OrAndLogic group &&
+                    CheckerReadsMainTargetCore(group.ConditionsChecker, depth + 1))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool CheckerHasSharedHitDice(ConditionsChecker checker)
+        {
+            var conditions = checker?.Conditions;
+            if (conditions == null) return false;
+            for (int i = 0; i < conditions.Length; i++)
+                if (conditions[i] is ContextConditionHitDice h && h.AddSharedValue)
+                    return true;
+            return false;
+        }
+
+        private static AbilityExecutionContext ConditionContext(AbilityData ability)
+        {
+            if (ability == null) return null;
+            int frame = Time.frameCount;
+            if (frame != s_ConditionContextFrame) { ConditionContexts.Clear(); s_ConditionContextFrame = frame; }
+            if (!ConditionContexts.TryGetValue(ability, out var ctx))
+            {
+                ctx = CombatMath.CreateContext(ability, new TargetWrapper(UnityEngine.Vector3.zero));
+                if (ConditionContexts.Count > 256) ConditionContexts.Clear();
+                ConditionContexts[ability] = ctx;
+            }
+            return ctx;
+        }
 
         private static readonly HashSet<string> ReportedUnknown = new HashSet<string>();
 
@@ -2193,14 +2254,13 @@ namespace CompanionAI_Pathfinder.Tactics
             // Caster-dependent conditions (IsAlly, CasterHasFact, HasBuffFromCaster...): key by caster and target.
             // ★ v0.3.18 (review): and by the ability itself (a scroll and the spell, metamagic copies: caster level and
             // shared values differ) - one checker is shared by every copy of the blueprint.
-            var aim = s_Aim ?? new TargetWrapper(target);
-            // ★ v0.3.25 (test2 logs, performance): a struct key - the same parts as before (caster, target, ability blueprint,
-            // metamagic, source item, spellbook, aim unit or its point to 0.1 m), without the string built for every
-            // lookup, cache hits included.
             // ★ Fusion coverage C8: a pool outcome in force for this ability is not a cached answer.
-            if (s_PoolAbility != null && ReferenceEquals(s_PoolAbility, ability) &&
-                (checker.Conditions ?? Array.Empty<Condition>()).Any(c => c is ContextConditionHitDice h && h.AddSharedValue))
-                return CheckUncached(checker, ability, target, aim);
+            if (s_PoolAbility != null && ReferenceEquals(s_PoolAbility, ability) && CheckerHasSharedHitDice(checker))
+                return CheckUncached(checker, ability, target, s_Aim ?? new TargetWrapper(target));
+            // ★ v0.6.0 review3: ContextConditionIsMainTarget is the only SafeCondition reading ClickedTarget/MainTarget.
+            // Aim-independent checkers omit aim from CheckerKey and reuse one per-(ability, frame) ConditionContext.
+            bool readsAim = CheckerReadsMainTarget(checker);
+            var aim = readsAim ? (s_Aim ?? new TargetWrapper(target)) : null;
             var key = new CheckerKey(caster, target, ability, aim);
             if (!CheckerCache.TryGetValue(checker, out var perUnit))
                 CheckerCache[checker] = perUnit = new CheckerResults { Frame = frame };
@@ -2227,7 +2287,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 else
                 {
-                    var context = CombatMath.CreateContext(ability, aim);
+                    var context = !readsAim && !CheckerHasSharedHitDice(checker)
+                        ? ConditionContext(ability)
+                        : CombatMath.CreateContext(ability, aim ?? new TargetWrapper(target));
                     if (context != null)
                     {
                         using (context.GetDataScope(new TargetWrapper(target)))

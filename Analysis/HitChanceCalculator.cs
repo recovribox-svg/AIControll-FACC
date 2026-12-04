@@ -215,7 +215,19 @@ namespace CompanionAI_Pathfinder.Analysis
                 // ★ v0.3.18 (review): with the cast's context, as RuleSpellResistanceCheck asks: the blueprint overloads
                 // leave out SR bonuses (AddBonusToResistance), SR penalties, Piercing metamagic and descriptors the cast
                 // carries.
-                var srContext = srPart != null ? CompanionAI_Pathfinder.Tactics.CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(target)) : null;
+                // ★ v0.6.0 review3: when SR does not apply and target has no SpellImmunities, skip native context creation;
+                // otherwise share one per-(ability, frame) SrContext across non-self targets (preserve readPenetrationWithoutResistance).
+                bool srApplies = result.AllowsSR && !(deliver != null && deliver.IgnoreSpellResistanceForAlly && !caster.IsEnemy(target));
+                if (!srApplies && (srPart == null || srPart.Immunities.Count == 0))
+                {
+                    result.PenetrationChance = 1.0f;
+                    return result;
+                }
+                var srContext = srPart != null
+                    ? (ReferenceEquals(target, caster)
+                        ? CompanionAI_Pathfinder.Tactics.CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(target))
+                        : CompanionAI_Pathfinder.Tactics.CombatMath.SrContext(ability))
+                    : null;
                 bool immune = srPart != null && (srContext != null ? srPart.IsImmune(srContext) : srPart.IsImmune(ability.Blueprint, caster));
                 if (immune)
                 {
