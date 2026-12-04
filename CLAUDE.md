@@ -13,11 +13,41 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Claude): PR #136 reviewed; review4 on its branch `antigravity/v060-review5-playtest`,
+**Current handover (4 December 2026, Antigravity): `Playtest v0.6.0` (`review4`, `3425ea8`) verification &
+`v0.6.0-dev-review5` fixes on Draft PR branch `antigravity/v060-review4-playtest` (code commit `f09027c`, based on `2fd808c`
+on `claude/dreamy-pasteur-b9h3rn` after PR `#136` merge `d701281`). Not played.** Read
+[docs/V060_REVIEW4_PLAYTEST.md](docs/V060_REVIEW4_PLAYTEST.md), `docs/TACTICAL_AI.md` §254 and the
+[receipt](docs/competence/V060_REVIEW5_CHECKS.json). Both modes.
+- **Live session verified (`3425ea8`):** across `7` fights (`4` TB + `3` RT, `841` commands, `0` AI Control exceptions),
+  `0` stale post-domination friendly-on-friendly AoOs occurred across `81` AoOs, `[Faction]` cleared stale non-enemy
+  engagements (`L4398`, `L5121`, `L8293`), `SameCast` separated `10` Magic Deceiver fusions on `Vescavor Swarm`
+  (`L365..L385`), `Detonate` stayed at `0` casts, and slow decisions dropped to `23` (`7,902 ms`).
+- **Fixes in `f09027c`:**
+  - **Permanent affliction veto (`Tactics/AbilityProfile.cs`, `TurnedAllyRules.cs`, `TacticalEngine.cs`, `BurstWatch.cs`):**
+    never cast permanent debilitating afflictions (e.g. `RetrieverEyerRay_Petrify`, `BalefulPolymorph`, `Insanity`,
+    `Blindness`, `PrismaticSpray` randomized branches) onto a non-summon companion, whether dominated or caught in AoE.
+  - **Turned-ally stat-damage scoring (`Tactics/TurnedAllyRules.cs`, `TacticalEngine.cs`):** `ScoreAbility` computes
+    `PoisonHpLoss` before `SkipEnemyBuffOnTurnedAlly`, penalizes `TurnedAllies` via `TurnedAllyStatDamageCost`, and
+    blocks positive credit.
+  - **`EstimateFusionDamage` memoization (`Tactics/CombatMath.EstimateMemo.cs`, `CombatMath.cs`, `CombatMath.Fusion.cs`,
+    `AbilityProfile.cs`):** caches fused damage estimates per frame via `FusionDamageMemo` and `DamageAimFlag` (keeping
+    main-target vs splash/ground aims separate for `AlchemistsFireAbility`/`MoltenOrb`), replaying `FusionChances`.
+- **Checks** on `f09027c`:
+  - Release `0` warnings; `1,411` unit tests (`+11` in `V060Review5Tests`) + `27/21/3` script tests.
+  - `ProfileAudit` exit `0` (`44,819` blueprints, `4,808` abilities, `V060-REVIEW5 7/7`, `0 FAILED`); `report.diff` `29`
+    lines (`+V060-REVIEW5 7/7` + timing noise), `fusion.diff = 0`, `summon_kits.diff = 0`.
+  - Harnesses `98/14/10` on first pass. `SigDump` `2,166`: `+1` (`ContextActionBreakFree::Success`), `0` removed.
+- **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip`, MVID
+  `a9ebcd36-6a8b-4be0-b86a-69f37fd53f7e`, UMM `0.6.0` (retains played `review4` archive).
+- **Next:** Claude reviews `antigravity/v060-review4-playtest`; author replays `v0.6.0-dev-review5` in TB & RT; Antigravity
+  begins the item reading programme (`docs/ITEM_READING_PLAN.md`) in parallel from `2fd808c` / stacked as directed. No
+  `main`, tag or release.
+
+**Earlier handover (4 December 2026, Claude): PR #136 reviewed; review4 on its branch `antigravity/v060-review5-playtest`,
 code commit `3425ea8` and docs commit `a2b0c91`. Merged into development at the author's request (merge commit `d701281`;
-its tree equals the checked head `a2b0c91`). Not played.** Read
-[docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md) section 7, `docs/TACTICAL_AI.md` §253 and the
-[receipt](docs/competence/V060_REVIEW4_CHECKS.json). Both modes.
+its tree equals the checked head `a2b0c91`). Played (`Playtest v0.6.0` `review4`).** Read
+[docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md) section 7, [docs/V060_REVIEW4_PLAYTEST.md](docs/V060_REVIEW4_PLAYTEST.md),
+`docs/TACTICAL_AI.md` §253 and the [receipt](docs/competence/V060_REVIEW4_CHECKS.json). Both modes.
 - **Review:** Antigravity's review1 to review3 match the game, with one defect.
 - **Defect (fixed):** the game's `AbilityData.Equals` and hash leave out the fusion (`MagicHackData`), so two Magic Deceiver
   fusions of the same level compared equal. Five caches keyed by ability could give one fusion the other's context or
@@ -37,8 +67,7 @@ its tree equals the checked head `a2b0c91`). Not played.** Read
 - **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip`, MVID
   `138670e9-a324-48ee-99b2-1b3715898fb2`, UMM 0.6.0. It replaces review3 and contains it.
 - **Next:**
-  - The author plays review4 (replay in section 7.4 of the review page).
-  - Antigravity follows the item reading plan, from development.
+  - Fixed in `v0.6.0-dev-review5` (`f09027c`); Antigravity follows the item reading plan from development.
   - No `main`, tag or release.
 
 **Earlier handover (4 December 2026, Claude): item reading plan for Antigravity, at the author's request.
