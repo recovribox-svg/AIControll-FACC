@@ -1,21 +1,23 @@
 # Test builds
 
-## v0.5.80 review4: dominated-ally AoO/retarget/charge/mark protection (companions & driven summons), Aid Another & Shaken Demoralize fixes (4 December 2026)
+## v0.5.80 review5: PR #135 reviewed; dominated-ally protection, Aid Another guards, Shaken Demoralize; mark cap for one-round marks only (4 December 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.sha256)
- · [Review and replay](../docs/V0580_REVIEW3_PLAYTEST.md) · [Checks](../docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json).
+[UMM ZIP](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.sha256)
+ · [Review and replay](../docs/V0580_REVIEW3_PLAYTEST.md#6-claudes-review-and-review5-4-december-2026-claude) · [Checks](../docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json).
 
-UMM **0.5.80**, checked source `65b66b9`, startup module `0640f130-fb7d-485f-92f5-7a5f482e678a`, DLL SHA-256
-`862a8e746bc1d6509c52434c076426311df7b0f27d49adaa89f09aa92fcefa2a`, **unplayed** (keeps `review3` `2ddd5e7` and `dance1` `4992c27` intact). Added across both modes:
-- Dominated companions & driven summons: skip Attacks of Opportunity (`TurnedAllyOpportunityAttackPatch`), redirect or stop
-  mid-full-attack retargeting onto dominated allies (`TurnedAllyAttackRetargetPatch`), filter dominated allies out of
-  `EvaluateCharge`, `AddClosingCandidates`, `AddTooFarAdvances`, and `SparesTurnedAlly`, and keep Claude's `coverage3`
-  `turnedCost` AoE rule intact.
-- Enemy marks & `-AC` debuffs: read `DebuffShareOfWithPenalties` on readable marks, skip `-AC`-only debuffs and unread
-  marks on dominated allies, cap costless unread Standard/FullRound marks at `0.06` (`0.03` unengaged) for `1` round, stop
-  ranged companions walking into melee (`<= 2.5 m`) solely for marks or minor 1-shot debuffs, and block mark-only teleports.
-- `Demoralize`: skip bare `Shaken` against targets already suffering `Shaken`/`Frightened`/`Cowering` from any source when
-  the caster has no Demoralize upgrade.
+UMM **0.5.80**, checked source `b889137`, startup module `00ca4f94-0f6e-4846-8110-dbdac2429557`, DLL SHA-256
+`0623097d142e7d1f03540fe007f6487fdd11fb6492de7e8a26a5589ab780fbbd`, **unplayed**. It replaces the unplayed review4
+(`65b66b9`, in git history at `57db692`) and contains all of it. Both modes:
+- Dominated companions & driven summons (Antigravity, review4): no attack of opportunity against a dominated ally, no
+  mid-full-attack switch onto one (the next real enemy in reach, or the attack ends), and no charge, closing walk or
+  too-far advance aimed at one. Claude's `coverage3` area-of-effect cost for dominated allies is unchanged.
+- Enemy marks (review4): no `-AC`-only debuff or unread mark on a dominated ally; ranged companions do not walk into
+  melee, or teleport, only to place a mark.
+- Review5 (Claude, author-approved): the `0.06` cap (`0.03` when no ally fights that enemy) covers costless unread marks
+  that last one round, such as Aid Another. Lasting unread marks (Shaman hexes, the Assassin's Mark of Death) keep their
+  earlier value.
+- `Demoralize` (review4): no bare `Shaken` on an enemy already Shaken, Frightened or Cowering from any source, unless the
+  caster has a Demoralize upgrade.
 
 ## v0.5.80 review3: area heals counted as on their way, Mobility only for a walk that fits (4 December 2026)
 

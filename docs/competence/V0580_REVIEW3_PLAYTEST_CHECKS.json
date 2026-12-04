@@ -84,5 +84,58 @@
     "review4 (65b66b9) has not been played in-game yet (gameplay_status: unplayed); Harmony runtime patches (TurnedAllyOpportunityAttackPatch, TurnedAllyAttackRetargetPatch) and in-combat scoring await author playtesting",
     "Mod-added Aid Another components (?ACBonusAgainstNotCaster, ?AddTargetAttackRollTrigger) remain unread semantically by BuffEffectAnalyzer; costless unread Standard/FullRound marks rely on EnemyMarkRules bounds and TurnedAllyRules mark filtering",
     "Harmful AoEs catching a dominated companion (e.g. Vrock Spores) intentionally keep Claude's coverage3 turnedCost friendly-fire pricing rule per author decision #3"
-  ]
+  ],
+  "review5": {
+    "reviewer": "Claude",
+    "date": "2026-12-04",
+    "checked_source": "b889137",
+    "checked_source_full": "b88913744b01421b08bb28e173bbc861126b23eb",
+    "base": "65b66b9",
+    "author_approved": true,
+    "review_of_65b66b9": {
+      "native": [
+        "UnitCombatState.AttackOfOpportunity: one overload; prefix only for dominated party targets and attackers AI Control drives now",
+        "UnitAttack.UpdateTarget: postfix repeats the native nearest-enemy search without dominated allies, same turn-based reach rule",
+        "Demoralize.RunAction extends its own Shaken only; Shaken penalty is the condition's; no fear stacking in Tabletop Tweaks",
+        "Hellknight Fearsomeness 3 m: UnitEntityData.DistanceTo is GeometryUtils.MechanicsDistance"
+      ],
+      "reproduced": {
+        "release_warnings": 0,
+        "unit_tests": 1381,
+        "audit": "V0580-REVIEW3 14/14; other lines equal 8cf1ec2; fusion and summon detail byte-identical",
+        "harnesses": "98/14/10 (TomeBurn after one re-run of the known BUFF-CONTEXT offline allocation flake, 3,760 bytes)",
+        "sigdump": "2,160 (+1 UnitCombatState::Unit)",
+        "package": "DLL matches its identity; packaged DLL gives the same audit report as a local build; built with SDK 10 / Roslyn 5"
+      }
+    },
+    "changes": [
+      "EnemyMarkRules.UnreadStandardMarkShare caps only one-round marks (AbilityProfile.IsOneShot); UnreadStandardMarkRounds removed",
+      "engagement scan only for one-round marks; Demoralize upgrade read only for an enemy already Shaken or worse",
+      "DebuffShareOf forwards to DebuffShareOfWithPenalties; STATIC-DEBUFF inspects the latter"
+    ],
+    "evidence": "Antigravity's [Profile] lines from the review3 session logs read both Aid Another variants as 'lasts 1 round'",
+    "checks": {
+      "release_warnings": 0,
+      "release_errors": 0,
+      "unit_tests": 1381,
+      "script_tests": "27/21/3",
+      "profile_audit": "exit 0; V0580-REVIEW3 15/15; STATIC-DEBUFF 17/17; other lines equal 65b66b9",
+      "fusion_matrix": "byte-identical to 8cf1ec2",
+      "summon_detail": "byte-identical to 8cf1ec2",
+      "harnesses": "ToggleCosts 98, TomeBurn 14, ToyBoxSpend 10",
+      "sigdump": "2,160, equal to 65b66b9"
+    },
+    "package": {
+      "zip": "test-builds/AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip",
+      "mvid": "00ca4f94-0f6e-4846-8110-dbdac2429557",
+      "dll_sha256": "0623097d142e7d1f03540fe007f6487fdd11fb6492de7e8a26a5589ab780fbbd",
+      "dll_size": 1565696,
+      "zip_sha256": "1c7ad2be90a48cd160c6a08d1f3d42183fe615bdba5d8bedefa3d1465ca0c663",
+      "zip_size": 638697,
+      "umm_version": "0.5.80",
+      "toolchain": ".NET SDK 8.0.428",
+      "gameplay": "unplayed",
+      "replaces": "review4 65b66b9 (unplayed; in git history at 57db692)"
+    }
+  }
 }

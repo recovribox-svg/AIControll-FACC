@@ -4,6 +4,9 @@ Review of the played `v0.5.80 review3` test build (`2ddd5e7`) across the author'
 
 **Not played (`gameplay: unplayed`).** Test package: `test-builds/AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.zip`, MVID `0640f130-fb7d-485f-92f5-7a5f482e678a`, UMM **0.5.80**. Verification receipt: [checks](competence/V0580_REVIEW3_PLAYTEST_CHECKS.json).
 
+**Claude's review (4 December 2026): see [section 6](#6-claudes-review-and-review5-4-december-2026-claude).** The `review5` package
+(code `b889137`) replaces the unplayed `review4`, which stays in git history at `57db692`.
+
 ---
 
 ## 1. Session & Logs (`review3`, `2ddd5e7`)
@@ -96,3 +99,66 @@ AI-driven summons already go through `TacticalEngine` (`TurnedAllies`), EXCEPT *
    - Have a ranged archer (e.g. `Aeiluvetar`) and driven `Shadow Demon` hold `Aid Another - Distracted Attacks/Defending`: confirm `Aeiluvetar` no longer walks into melee just to use `Aid Another`, neither uses `Aid Another` against a dominated companion, and attackers prefer real attacks over `0.03–0.06` unread `Aid Another` marks.
 3. **`Demoralize` with existing Shaken:**
    - Apply `Shaken` from another source (e.g. `Dirge of Doom`) on an enemy without Fearsome/Thug/Shatter Confidence/Trickster paralysis on the caster: confirm AI skips redundant bare `Demoralize` and uses useful attacks/debuffs instead.
+
+---
+
+## 6. Claude's review and review5 (4 December 2026, Claude)
+
+Code `b889137` over `65b66b9`, author-approved; both modes; **not played**. Package
+`test-builds/AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip`, MVID `00ca4f94-0f6e-4846-8110-dbdac2429557`, UMM **0.5.80**. It replaces the
+unplayed `review4` (in git history at `57db692`).
+
+### 6.1 Review against the game
+
+- **Attacks of opportunity:** the game's `UnitCombatState.AttackOfOpportunity` has one overload. The prefix leaves it
+  alone unless the target is a dominated party member (original faction the player's, current faction changed) and the
+  attacker is a unit AI Control drives now. Units the player controls, enemies and the dominated ally keep their attacks
+  of opportunity. The engine's own path-risk queries (`simulate: true`) aim at the party's own units, so they are unchanged.
+- **Retargeting:** the game's `UnitAttack.UpdateTarget` runs before each iterative attack and on every tick between
+  them. When the target dies, falls unconscious or leaves reach, it picks the nearest conscious, non-sleeping, targetable
+  remembered enemy within 5 ft of reach. The postfix repeats that search without dominated allies, with the same
+  turn-based reach rule, and otherwise ends the attack the way the game does. An attack the player ordered is left alone.
+- **Demoralize:** the game's `Demoralize.RunAction` only extends its own Shaken buff. The penalty comes from the Shaken
+  condition, so a second source adds none, and Tabletop Tweaks adds no fear stacking. Hellknight Fearsomeness's 3 m is
+  `UnitEntityData.DistanceTo`, which is `GeometryUtils.MechanicsDistance`, as used here.
+- **Marks read by their penalties:** of the 67 stock marks in the audit report, only the Assassin's Death Attack has a
+  readable penalty (-2 attack). Its share moves from 0.15 to 0.17.
+- **Checks on `65b66b9` reproduced:**
+  - Release 0 warnings; 1,381 unit tests.
+  - Audit report equal to `8cf1ec2` apart from the new section; Fusion matrix and summon detail byte-identical.
+  - Harnesses 98/14/10, after one re-run of the known BUFF-CONTEXT allocation flake (3,760 bytes in the offline host).
+  - SigDump +1 (`UnitCombatState::Unit`).
+- **Package:** the DLL matches its identity file and gives the same audit report as a local build of `65b66b9`. It was
+  built with SDK 10 (Roslyn 5), whose iterator code decompiles differently from SDK 8 builds.
+
+### 6.2 Changes (review5)
+
+1. **The mark cap covers one-round marks only (author-approved).**
+   - Before: the 0.06 cap reached every costless unread Standard mark, and its one-round duration limit cut lasting
+     ones. Shaman hexes (Beckoning Chill, Metal Curse, Flame Curse) and the Assassin's Mark of Death fell from up to
+     0.15 a round over three rounds to 0.06 for one.
+   - The played Aid Another variants are read as "lasts 1 round" (the `[Profile]` lines in the session 1 and session 2 part 1 logs), so the
+     duration limit did nothing for them.
+   - Now `EnemyMarkRules.UnreadStandardMarkShare` takes `oneShot` (`AbilityProfile.IsOneShot`), and
+     `UnreadStandardMarkRounds` is removed. Aid Another is worth 0.06 a round, or 0.03 when no other ally fights that
+     enemy (0.1 and 0.05 before PR #135). Lasting unread marks keep their earlier value.
+2. **Speed:** the engagement scan runs only for one-round marks, the only ones that use it. The Demoralize upgrade is
+   read only for an enemy already Shaken or worse.
+3. **One debuff reader:** `DebuffShareOf` forwards to `DebuffShareOfWithPenalties`. `STATIC-DEBUFF` inspects the latter.
+
+### 6.3 Checks on `b889137`
+
+- Release 0 warnings; 1,381 unit tests (one-round and lasting cases for `UnreadStandardMarkShare`; the duration test
+  went with its rule) + 27/21/3 script tests.
+- ProfileAudit exit 0: `V0580-REVIEW3` 15/15 (new: the stock Shaman hexes and Mark of Death read as lasting marks);
+  `STATIC-DEBUFF` 17/17. Every other line equals `65b66b9`; Fusion matrix and summon detail byte-identical to `8cf1ec2`.
+- Harnesses 98/14/10. SigDump 2,160, equal to `65b66b9`.
+- Package: DLL SHA-256 `0623097d142e7d1f03540fe007f6487fdd11fb6492de7e8a26a5589ab780fbbd`, ZIP SHA-256
+  `1c7ad2be90a48cd160c6a08d1f3d42183fe615bdba5d8bedefa3d1465ca0c663`, built with .NET SDK 8.0.428.
+
+### 6.4 Replay
+
+Section 5 applies. Also:
+- A Shaman (Camellia) with Beckoning Chill, Metal Curse or Flame Curse still uses them when nothing better is on offer.
+- Aid Another stays at 0.06 at most per round.
+

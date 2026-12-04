@@ -8306,3 +8306,26 @@ over `8cf1ec2`; both modes; **not played** (`gameplay_status: "unplayed"`).
     `4,808` ability classifications byte-identical to `8cf1ec2`.
   - Harnesses `98/14/10`; SigDump `2,160` (`+1` `UnitCombatState::Unit`, `0` removed).
   - Package: `test-builds/AI-Control-FACC-v0.5.80-dev-review4-65b66b9-UMM-test.zip`, MVID `0640f130-fb7d-485f-92f5-7a5f482e678a`.
+
+## 249. v0.5.80 review5: Claude's review of PR #135, one-round mark cap (4 December 2026, Claude)
+
+Read [docs/V0580_REVIEW3_PLAYTEST.md](V0580_REVIEW3_PLAYTEST.md#6-claudes-review-and-review5-4-december-2026-claude).
+Code `b889137` over §248's `65b66b9`; author-approved; both modes; not played.
+
+- **Review:** §248's patches and rules match the game.
+  - The attack-of-opportunity prefix affects only units AI Control drives, against dominated party members.
+  - The retarget postfix repeats `UnitAttack.UpdateTarget`'s own search without dominated allies.
+  - Demoralize's extra Shaken adds no penalty in the game.
+- **Change:** the 0.06 cap on costless unread Standard/FullRound marks (`EnemyMarkRules.UnreadStandardMarkShare`) applies
+  only to one-round marks (`AbilityProfile.IsOneShot`). That covers the played Aid Another variants, read as "lasts 1
+  round". The one-round duration cap (`UnreadStandardMarkRounds`) is removed. It did nothing for one-round marks and cut
+  the Shaman hexes and the Assassin's Mark of Death to a third.
+- **Speed:** the engagement scan runs only for one-round marks; the Demoralize upgrade is read only for an enemy already
+  Shaken or worse. `DebuffShareOf` forwards to `DebuffShareOfWithPenalties`.
+- **Checks on `b889137`:**
+  - Release 0 warnings; 1,381 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0: `V0580-REVIEW3` 15/15; every other line equals `65b66b9`; Fusion matrix and summon detail
+    byte-identical.
+  - Harnesses 98/14/10; SigDump unchanged.
+  - Package `test-builds/AI-Control-FACC-v0.5.80-dev-review5-b889137-UMM-test.zip`, MVID
+    `00ca4f94-0f6e-4846-8110-dbdac2429557`; it replaces the unplayed review4.
