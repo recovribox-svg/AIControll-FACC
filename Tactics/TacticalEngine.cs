@@ -5146,6 +5146,28 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
 
+            // ★ v0.6.0 review5: never cast permanent debilitating afflictions (e.g. Petrification, Baleful
+            // Polymorph, Insanity, Blindness) onto a non-summon companion, whether dominated or caught in AoE.
+            if (profile.HasPermanentAfflictions)
+            {
+                bool reachesAllies = (profile.IsAoE || chainCatchesAllies && affectedAllies.Count > 0) && !profile.SelectiveSparesAllies(ability);
+                IEnumerable<UnitEntityData> atRisk = ctx.TurnedAllies.Count > 0 ? affectedEnemies.Where(ctx.TurnedAllies.Contains) : Enumerable.Empty<UnitEntityData>();
+                if (reachesAllies) atRisk = atRisk.Concat(affectedAllies).Concat(DownedRecipients());
+                foreach (var ally in atRisk.Distinct())
+                {
+                    if (ally == null || IsSummon(ally) || (ally == unit && burst == null && !profile.IsAoE)) continue;
+                    if (TurnedAllyRules.VetoPermanentAfflictionOnCompanion(true, profile.AppliesPermanentAffliction(ability, ally)))
+                    {
+                        ctx.FriendlyFireVeto = true;
+                        why = $"could permanently afflict {ally.CharacterName}";
+                        ReportOnce($"permafflict|{CombatMemory.Fight}|{ability.Blueprint.AssetGuid}|{ally.UniqueId}",
+                            () => $"[Tactics] {ctx.Unit.CharacterName}: {ability.Name} not used - could permanently afflict {ally.CharacterName} " +
+                                  "(first per fight, ability and ally)");
+                        return 0f;
+                    }
+                }
+            }
+
             // ★ Fusion coverage C10: a fused cast's lingering area (Obsidian Flow, Haunting Mists) is left at its main target and
             // works on anyone in it; an ally it would cover, or a melee ally at its edge, refuses the cast (TacticalEngine.FusionLingering.cs).
             if (LingeringAreaCatches(ctx, profile, actualAim?.Point ?? target.Position, out string lingeringWhy) is UnitEntityData lingeringAlly)
@@ -5738,7 +5760,11 @@ namespace CompanionAI_Pathfinder.Tactics
                             out atkPen, out dmgPen, out acPen, out savePen);
                         if (byParts >= 0f) share = partial ? Math.Max(byParts * repeat, strength) : byParts * repeat;
                     }
-                    if (ctx.TurnedAllies.Contains(enemy) &&
+                    bool turnedEnemy = ctx.TurnedAllies.Contains(enemy);
+                    float poisonHp = buffs.Sum(b => CombatMath.PoisonHpLoss(ability, b, enemy, ctx.ExpectedRounds));
+                    if (turnedEnemy && poisonHp > 0f)
+                        allyControlCost += TurnedAllyRules.TurnedAllyStatDamageCost(p * poisonHp, enemy.HPLeft, AllyWorth(ctx, enemy));
+                    if (turnedEnemy &&
                         TurnedAllyRules.SkipEnemyBuffOnTurnedAlly(
                             targetIsTurnedAlly: true,
                             hasControl: profile.ControlStrength >= ControlStrength.Soft || profile.Pit != null,
@@ -5768,8 +5794,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (profile.StatDamageCarrier && profile.ControlStrength == ControlStrength.None &&
                         buffs.All(CombatMath.HasPoisonStatDamage)) enemyValue = 0f;
                     // Stat damage contributes damage-equivalent utility, never a hit-point kill quote.
-                    float poisonHp = buffs.Sum(b => CombatMath.PoisonHpLoss(ability, b, enemy, ctx.ExpectedRounds));
-                    if (poisonHp > 0f)
+                    if (poisonHp > 0f && !turnedEnemy)
                     {
                         float poisonValue = DamageValue(enemy, 0f, 0f, onHitUtility: p * poisonHp);
                         enemyValue = profile.ControlStrength == ControlStrength.None ? poisonValue : enemyValue + poisonValue;

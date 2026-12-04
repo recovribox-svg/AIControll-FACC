@@ -775,8 +775,9 @@ namespace CompanionAI_Pathfinder.Tactics
         public static float EstimateAbilityDamage(AbilityData ability, AbilityProfile profile, UnitEntityData target, ItemEntityWeapon bladeWeapon)
         {
             // ★ v0.3.70 features review: the same pair asked again in this frame (CombatMath.EstimateMemo.cs).
-            bool memo = ability != null && target != null && EstimateMemoUsable();
-            var key = memo ? new EstimateKey(ability, profile, target, bladeWeapon, 0) : default;
+            int aimFlag = AbilityProfile.DamageAimFlag(profile, target);
+            bool memo = aimFlag >= 0 && ability != null && target != null && EstimateMemoUsable();
+            var key = memo ? new EstimateKey(ability, profile, target, bladeWeapon, aimFlag) : default;
             if (memo && DamageMemo.TryGetValue(key, out float known)) { DamageMemoHits++; return known; }
             long heap = HeapMark();
             try

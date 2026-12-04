@@ -45,9 +45,47 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        private readonly struct FusionDamageEntry
+        {
+            internal readonly float Value;
+            internal readonly float Failed, Passed, FailChance;
+            internal readonly float FailedHitPoints, PassedHitPoints;
+            internal readonly bool Known, KillOnFailure, KillOnPass;
+            internal readonly bool HasDamageChance;
+            internal readonly float DamageChance;
+
+            internal FusionDamageEntry(float value, FusionDamageRead read, bool hasDamageChance, float damageChance)
+            {
+                Value = value;
+                Failed = read.Failed;
+                Passed = read.Passed;
+                FailChance = read.FailChance;
+                FailedHitPoints = read.FailedHitPoints;
+                PassedHitPoints = read.PassedHitPoints;
+                Known = read.Known;
+                KillOnFailure = read.KillOnFailure;
+                KillOnPass = read.KillOnPass;
+                HasDamageChance = hasDamageChance;
+                DamageChance = damageChance;
+            }
+
+            internal void CopyTo(FusionDamageRead read)
+            {
+                read.Failed = Failed;
+                read.Passed = Passed;
+                read.FailChance = FailChance;
+                read.FailedHitPoints = FailedHitPoints;
+                read.PassedHitPoints = PassedHitPoints;
+                read.Known = Known;
+                read.KillOnFailure = KillOnFailure;
+                read.KillOnPass = KillOnPass;
+            }
+        }
+
         private const int MaxEstimateMemo = 4096;
         private static readonly Dictionary<EstimateKey, float> DamageMemo = new Dictionary<EstimateKey, float>();
         private static readonly Dictionary<EstimateKey, float> ChanceMemo = new Dictionary<EstimateKey, float>();
+        private static readonly Dictionary<EstimateKey, FusionDamageEntry> FusionDamageMemo = new Dictionary<EstimateKey, FusionDamageEntry>();
         private static int s_EstimateMemoFrame = -1;
 
         /// <summary>Damage estimates and effect chances answered from the memo (slow-decision diagnostics only).</summary>
@@ -70,12 +108,19 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             DamageMemo.Clear();
             ChanceMemo.Clear();
+            FusionDamageMemo.Clear();
         }
 
         private static void Remember(Dictionary<EstimateKey, float> memo, EstimateKey key, float value)
         {
             if (memo.Count >= MaxEstimateMemo) memo.Clear();
             memo[key] = value;
+        }
+
+        private static void RememberFusion(EstimateKey key, FusionDamageEntry entry)
+        {
+            if (FusionDamageMemo.Count >= MaxEstimateMemo) FusionDamageMemo.Clear();
+            FusionDamageMemo[key] = entry;
         }
     }
 }

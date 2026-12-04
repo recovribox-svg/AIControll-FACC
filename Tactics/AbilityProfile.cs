@@ -427,6 +427,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Longest buff duration category we saw (rounds = short, minutes or longer = long).</summary>
         public bool HasLongBuff { get; private set; }
 
+        /// <summary>★ v0.6.0 review5: applies at least one permanent debilitating affliction buff (non-self-removing).</summary>
+        public bool HasPermanentAfflictions { get; private set; }
+
+        /// <summary>★ v0.6.0 review5: whether any damage action guard reads ContextConditionIsMainTarget.</summary>
+        internal bool DamageReadsMainTarget { get; private set; }
+
         /// <summary>★ v0.5.0 roadmap (Batch 7D): heals ability damage/drain or negative levels on its target.</summary>
         public bool RestoresStatsOrLevels => StatDamageHeals.Count > 0 || EnergyDrainHeals.Count > 0;
 
@@ -701,6 +707,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 // offers the spell only when that forecast and the joint outcome value both qualify.
                 if (UsesSharedHdBudget) FusionSharedHd = true;
             }
+            DamageReadsMainTarget = Damage.Any(d => m_Guards.TryGetValue(d, out var guards) &&
+                Array.Exists(guards, x => CheckerReadsMainTarget(x.Checker)));
         }
 
         /// <summary>
@@ -840,6 +848,246 @@ namespace CompanionAI_Pathfinder.Tactics
                     case ContextActionConditionalSaved cs when HasKill(cs.Failed?.Actions, depth + 1):
                         return true;
                 }
+            }
+            return false;
+        }
+
+        private static readonly Dictionary<BlueprintBuff, bool> s_PermanentAfflictionBuffs = new Dictionary<BlueprintBuff, bool>();
+
+        private static bool IsPermanentAfflictionBuff(BlueprintBuff buff)
+        {
+            if (buff == null) return false;
+            if (s_PermanentAfflictionBuffs.TryGetValue(buff, out bool cached)) return cached;
+
+            bool result = false;
+            if (!BuffEndsOnRoundSave(buff))
+            {
+                foreach (var cond in ConditionsOf(buff))
+                {
+                    if (IsPermanentDebilitatingCondition(cond))
+                    {
+                        result = true;
+                        break;
+                    }
+                }
+            }
+
+            s_PermanentAfflictionBuffs[buff] = result;
+            return result;
+        }
+
+        private static bool BuffEndsOnRoundSave(BlueprintBuff buff)
+        {
+            if (buff?.ComponentsArray == null) return false;
+            for (int i = 0; i < buff.ComponentsArray.Length; i++)
+            {
+                var comp = buff.ComponentsArray[i];
+                if (comp is Kingmaker.Designers.Mechanics.Buffs.BuffStatusCondition bsc && bsc.SaveEachRound)
+                    return true;
+                if (comp is AddFactContextActions factActions && HasRoundSaveRemoval(factActions.NewRound))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool HasRoundSaveRemoval(ActionList list)
+        {
+            if (list?.Actions == null) return false;
+            for (int i = 0; i < list.Actions.Length; i++)
+            {
+                var action = list.Actions[i];
+                if (action is ContextActionSavingThrow save)
+                {
+                    if (HasSavedRemoveSelf(save.Actions)) return true;
+                }
+                else if (action is ContextActionBreakFree bf)
+                {
+                    if (ContainsRemoveSelf(bf.Success)) return true;
+                }
+                else if (action is ContextActionConditionalSaved saved)
+                {
+                    if (ContainsRemoveSelf(saved.Succeed)) return true;
+                }
+                else if (action is Conditional cond)
+                {
+                    if (HasRoundSaveRemoval(cond.IfTrue) || HasRoundSaveRemoval(cond.IfFalse)) return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool HasSavedRemoveSelf(ActionList list)
+        {
+            if (list?.Actions == null) return false;
+            for (int i = 0; i < list.Actions.Length; i++)
+            {
+                var action = list.Actions[i];
+                if (action is ContextActionConditionalSaved saved)
+                {
+                    if (ContainsRemoveSelf(saved.Succeed)) return true;
+                }
+                else if (action is ContextActionSavingThrow nested)
+                {
+                    if (HasSavedRemoveSelf(nested.Actions)) return true;
+                }
+                else if (action is Conditional cond)
+                {
+                    if (HasSavedRemoveSelf(cond.IfTrue) || HasSavedRemoveSelf(cond.IfFalse)) return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool ContainsRemoveSelf(ActionList list)
+        {
+            if (list?.Actions == null) return false;
+            for (int i = 0; i < list.Actions.Length; i++)
+            {
+                var action = list.Actions[i];
+                if (action is ContextActionRemoveSelf) return true;
+                if (action is Conditional cond &&
+                    (ContainsRemoveSelf(cond.IfTrue) || ContainsRemoveSelf(cond.IfFalse)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsPermanentDebilitatingCondition(UnitCondition c)
+        {
+            switch (c)
+            {
+                case UnitCondition.Petrified:
+                case UnitCondition.Paralyzed:
+                case UnitCondition.Stunned:
+                case UnitCondition.Unconscious:
+                case UnitCondition.Sleeping:
+                case UnitCondition.Helpless:
+                case UnitCondition.Blindness:
+                case UnitCondition.Confusion:
+                case UnitCondition.Dazed:
+                case UnitCondition.Staggered:
+                case UnitCondition.Frightened:
+                case UnitCondition.Cowering:
+                case UnitCondition.CantAct:
+                case UnitCondition.CantMove:
+                case UnitCondition.CanNotAttack:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private List<BuffApplication> m_PermanentAfflictionApps;
+
+        private void RecordPermanentAffliction(ContextActionApplyBuff apply, EffectGuard[] guards)
+        {
+            HasPermanentAfflictions = true;
+            if (m_PermanentAfflictionApps == null) m_PermanentAfflictionApps = new List<BuffApplication>(2);
+            for (int i = 0; i < m_PermanentAfflictionApps.Count; i++)
+                if (ReferenceEquals(m_PermanentAfflictionApps[i].Action, apply)) return;
+            m_PermanentAfflictionApps.Add(new BuffApplication
+            {
+                Action = apply,
+                Buff = apply.Buff,
+                Guards = guards ?? NoGuards
+            });
+        }
+
+        private void ScanRandomPermanentAfflictions(ContextActionRandomize random, bool toCaster, int depth, EffectGuard[] guards)
+        {
+            if (random == null || depth > 12 || RandomBranches == null || BranchAction == null) return;
+            if (!(RandomBranches.GetValue(random) is Array branches)) return;
+            for (int i = 0; i < branches.Length; i++)
+            {
+                var branch = branches.GetValue(i);
+                if (branch == null) continue;
+                var list = BranchAction.GetValue(branch) as ActionList;
+                if (list?.Actions != null)
+                    ScanPermanentAfflictionActions(list.Actions, toCaster, depth + 1, guards);
+            }
+        }
+
+        private void ScanPermanentAfflictionActions(GameAction[] actions, bool toCaster, int depth, EffectGuard[] guards)
+        {
+            if (actions == null || depth > 12) return;
+            for (int i = 0; i < actions.Length; i++)
+            {
+                var action = actions[i];
+                if (action == null) continue;
+                if (action is ContextActionSpawnAreaEffect || action is ContextActionSpawnMonster) continue;
+                if (action is Conditional conditional)
+                {
+                    ScanPermanentAfflictionActions(conditional.IfTrue?.Actions, toCaster, depth + 1,
+                        With(guards, conditional.ConditionsChecker, true, toCaster));
+                    ScanPermanentAfflictionActions(conditional.IfFalse?.Actions, toCaster, depth + 1,
+                        With(guards, conditional.ConditionsChecker, false, toCaster));
+                    continue;
+                }
+                if (action is ContextActionRandomize nestedRandom)
+                {
+                    ScanRandomPermanentAfflictions(nestedRandom, toCaster, depth + 1, guards);
+                    continue;
+                }
+                if (action is ContextActionApplyBuff apply && apply.Buff != null)
+                {
+                    if (!(toCaster || apply.ToCaster) && apply.Permanent && !apply.SameDuration &&
+                        IsPermanentAfflictionBuff(apply.Buff))
+                    {
+                        RecordPermanentAffliction(apply, guards);
+                    }
+                    continue;
+                }
+                var childSubject = ChildSubject(toCaster ? EffectSubject.Caster : EffectSubject.Target, action);
+                if (childSubject == EffectSubject.Summoned || childSubject == EffectSubject.Other) continue;
+                bool childToCaster = childSubject == EffectSubject.Caster;
+                foreach (var child in ChildActionLists(action))
+                    ScanPermanentAfflictionActions(child, childToCaster, depth + 1, guards);
+            }
+        }
+
+        internal bool AppliesPermanentAffliction(AbilityData ability, UnitEntityData target)
+        {
+            if (!HasPermanentAfflictions || m_PermanentAfflictionApps == null || target == null) return false;
+            if (ability != null)
+            {
+                var caster = ability.Caster?.Unit;
+                if (caster != null && CombatMath.SpellResistancePass(caster, target, ability) <= 0f)
+                    return false;
+            }
+
+            var state = target.Descriptor?.State;
+            for (int i = 0; i < m_PermanentAfflictionApps.Count; i++)
+            {
+                var ba = m_PermanentAfflictionApps[i];
+                var apply = ba.Action;
+                var buff = ba.Buff;
+                if (apply == null || buff == null || apply.ToCaster || !apply.Permanent || apply.SameDuration)
+                    continue;
+                if (!IsPermanentAfflictionBuff(buff))
+                    continue;
+                if (ba.Applies(ability, target) == EffectApplies.No)
+                    continue;
+                if (CombatMath.BuffImmune(target, buff, ability))
+                    continue;
+
+                bool allConditionsImmune = true;
+                bool hadDebilitating = false;
+                foreach (var cond in ConditionsOf(buff))
+                {
+                    if (!IsPermanentDebilitatingCondition(cond)) continue;
+                    hadDebilitating = true;
+                    if (state == null || !state.HasConditionImmunity(cond))
+                    {
+                        allConditionsImmune = false;
+                        break;
+                    }
+                }
+                if (hadDebilitating && allConditionsImmune)
+                    continue;
+
+                return true;
             }
             return false;
         }
@@ -1163,6 +1411,11 @@ namespace CompanionAI_Pathfinder.Tactics
                                 Extendable = !apply.Permanent && !apply.SameDuration && !apply.UseDurationSeconds &&
                                              apply.DurationValue != null && apply.DurationValue.IsExtendable
                             });
+                        if (!(toCaster || apply.ToCaster) && !m_InArea && apply.Permanent && !apply.SameDuration &&
+                            IsPermanentAfflictionBuff(apply.Buff))
+                        {
+                            RecordPermanentAffliction(apply, guards);
+                        }
                         m_AllBuffs++;
                         if (LastsOneRound(apply)) m_ShortBuffs++;
                         // ★ v0.3.7: a buff applied by a spawned area is tied to the area, whatever its own duration.
@@ -1293,6 +1546,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         break;
                     case ContextActionConditionalSaved _:
                         HalfOnSave = HalfOnSave || DealsDamage;
+                        break;
+                    case ContextActionRandomize random when !m_InArea && subject == EffectSubject.Target:
+                        ScanRandomPermanentAfflictions(random, toCaster, depth, guards);
                         break;
                 }
 
@@ -2086,6 +2342,14 @@ namespace CompanionAI_Pathfinder.Tactics
             private readonly TargetWrapper m_Previous;
             public AimScope(TargetWrapper previous) { m_Previous = previous; }
             public void Dispose() => s_Aim = m_Previous;
+        }
+
+        internal static int DamageAimFlag(AbilityProfile profile, UnitEntityData target)
+        {
+            if (profile == null || !profile.DamageReadsMainTarget) return 0;
+            // Outside AimedAt (s_Aim == null), CheckFor uses new TargetWrapper(target) so target IS the main target (2).
+            // Inside AimedAt: s_Aim.Unit == target (non-null) -> main target (2); another unit or ground aim (Unit == null) -> splash (1).
+            return s_Aim == null || (target != null && ReferenceEquals(s_Aim.Unit, target)) ? 2 : 1;
         }
 
         public EffectApplies AppliesTo(GameAction effect, AbilityData ability, UnitEntityData target)

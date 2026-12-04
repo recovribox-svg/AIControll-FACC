@@ -88,6 +88,21 @@ namespace CompanionAI_Pathfinder.Tactics
             return Math.Min(expectedDamage, hp) * 2f + (expectedDamage >= hp ? worth : 0f);
         }
 
+        /// <summary>
+        /// ★ v0.6.0 review5: Never cast an ability that inflicts a permanent debilitating affliction
+        /// (e.g. permanent Petrified, Baleful Polymorph, Insanity, Blindness, Paralyzed) onto a non-summon
+        /// companion, whether dominated or caught in an area.
+        /// </summary>
+        public static bool VetoPermanentAfflictionOnCompanion(bool isNonSummonCompanion, bool appliesPermanentAffliction) =>
+            isNonSummonCompanion && appliesPermanentAffliction;
+
+        /// <summary>
+        /// ★ v0.6.0 review5: Stat-damage / ability-drain buffs (e.g. poison/disease stat drain) on a
+        /// dominated ally are friendly-fire harm, never positive offense.
+        /// </summary>
+        public static float TurnedAllyStatDamageCost(float expectedStatDamageHpEquivalent, float hpLeft, float allyWorth) =>
+            TurnedAllyDamageCost(expectedStatDamageHpEquivalent, hpLeft, allyWorth);
+
         private static float SafeNonNegative(float x) =>
             x > 0f && !float.IsNaN(x) && !float.IsInfinity(x) ? x : 0f;
     }
