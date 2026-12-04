@@ -20,6 +20,18 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v0.6.0 review2: unreadable non-enchanting buffs whose AddFactContextActions carry damaging, lethal,
+        /// saving-throw, or harmful-spell/area payloads must never earn the 0.5f / 0.05f fallback credit.
+        /// </summary>
+        public static float BuffFallbackQuality(bool recognized, float combatValue, bool enchants,
+                                                bool onlyUnrecognized, bool limitedUse, bool item,
+                                                bool harmfulFactActions)
+        {
+            if (!recognized && !enchants && harmfulFactActions) return 0f;
+            return BuffFallbackQuality(recognized, combatValue, enchants, onlyUnrecognized, limitedUse, item);
+        }
+
+        /// <summary>
         /// The share of a daily resource's damage and control that an easy fight takes off its value: levelled spell
         /// slots since v0.3.17, ★ v0.3.23 (bombs task) an Alchemist's daily bombs too. 1 - clamp(0.55 + 0.45 x difficulty,
         /// 0.55, 1): 41 % at the easiest fights (difficulty 0.1), 22.5 % at 0.5, nothing once the enemies' threat reaches the

@@ -353,6 +353,10 @@ namespace ProfileAudit
             typeof(CompanionAI_Pathfinder.Tactics.AbilityProfile).GetMethod("IsHarmfulBuff", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static,
                 null, new[] { typeof(Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff) }, null);
 
+        private static readonly System.Reflection.MethodInfo HasHarmfulFactActions =
+            typeof(CompanionAI_Pathfinder.Tactics.AbilityProfile).GetMethod("HasHarmfulFactActions", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static,
+                null, new[] { typeof(Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff) }, null);
+
         private static readonly System.Reflection.MethodInfo SpellBoostOf =
             typeof(CompanionAI_Pathfinder.Tactics.TacticalEngine).GetMethod("SpellBoostOf", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
@@ -380,11 +384,15 @@ namespace ProfileAudit
             bool unitBurn = bp.GetComponent<Kingmaker.UnitLogic.Class.Kineticist.AbilityKineticist>() != null && !limited;
             float best = 0f;
             string why = "";
+            bool anyHarmful = false;
             foreach (var b in buffs)
             {
                 var a = BuffEffectAnalyzer.Analyze(b);
                 if (!a.Recognized && p.IsDayLong(b)) continue;
-                float q = ValueModel.BuffFallbackQuality(a.Recognized, a.CombatValue, p.Enchants, a.OnlyUnrecognized, limited, false);
+                bool harmfulActions = !a.Recognized && !p.Enchants &&
+                                      HasHarmfulFactActions != null && (bool)HasHarmfulFactActions.Invoke(null, new object[] { b });
+                if (harmfulActions) anyHarmful = true;
+                float q = ValueModel.BuffFallbackQuality(a.Recognized, a.CombatValue, p.Enchants, a.OnlyUnrecognized, limited, false, harmfulActions);
                 if (q > best)
                 {
                     best = q;
@@ -398,7 +406,8 @@ namespace ProfileAudit
                                                             .Where(c => c != null).Select(c => c.GetType().Name).Distinct()));
             if (best >= 0.5f || (best > 0.05f)) guessed.Add($"buff by old quality ({why})");
             else if (best > 0f) guessed.Add($"buff worth ~0 ({why})");
-            else zeroBuff = limited ? "unreadable buff on a limited-use ability (worth 0)" : "buff worth 0";
+            else zeroBuff = limited ? "unreadable buff on a limited-use ability (worth 0)"
+                : anyHarmful ? "unreadable buff with harmful fact actions (worth 0)" : "buff worth 0";
         }
 
         private static List<string> EnchantmentParts(AbilityProfile p) => EnchantmentPartObjects(p).Select(x => x.ToString()).ToList();

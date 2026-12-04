@@ -175,5 +175,21 @@ namespace CompanionAI_Pathfinder.Tactics
             if (float.IsNaN(distanceToWay) || float.IsNaN(walkSeconds) || walkSeconds <= 0f) return false;
             return distanceToWay - Math.Max(0f, reach) <= Math.Max(0f, enemySpeedMps) * walkSeconds * 0.5f;
         }
+
+        /// <summary>
+        /// ★ v0.6.0 review2: an ordinary area swarm row's drop chances change for other allies only when the mover enters
+        /// or leaves the swarm's zone (changing sharedBy) or, for a centre-waiting swarm, enters or leaves its inner circle
+        /// (changing whether its strike fires).
+        /// </summary>
+        public static bool SwarmRowChanged(bool inZoneBefore, bool inZoneAfter, bool waitsForCentre,
+                                           bool inCentreBefore, bool inCentreAfter) =>
+            inZoneBefore != inZoneAfter || (waitsForCentre && inCentreBefore != inCentreAfter);
+
+        /// <summary>
+        /// ★ v0.6.0 review2: an ally is affected by a changed ordinary area swarm row only if it stands inside the swarm's
+        /// zone (sharedBy) or, for a centre-waiting swarm, inside the swarm's area.
+        /// </summary>
+        public static bool SwarmRowTouchesAlly(bool allyInZone, bool waitsForCentre, bool allyCovered) =>
+            allyInZone || (waitsForCentre && allyCovered);
     }
 }

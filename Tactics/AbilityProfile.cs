@@ -839,6 +839,107 @@ namespace CompanionAI_Pathfinder.Tactics
             return false;
         }
 
+        private static readonly Dictionary<BlueprintBuff, bool> s_HarmfulFactActions = new Dictionary<BlueprintBuff, bool>();
+
+        /// <summary>
+        /// ★ v0.6.0 review2 (Playtest v0.6.0: Detonate - Acid/Cold): a buff carrying AddFactContextActions (or
+        /// AddBuffActions) whose Activated/NewRound/Deactivated/Dispose actions deal damage, kill, force a saving throw,
+        /// spawn a harmful area, or cast a harmful/damaging/AoE spell must never receive the unread helpful-buff
+        /// fallback score (which had Shadow Demon repeatedly buffing itself with Detonate and hitting the party).
+        /// </summary>
+        internal static bool HasHarmfulFactActions(BlueprintBuff buff)
+        {
+            if (buff?.ComponentsArray == null) return false;
+            if (s_HarmfulFactActions.TryGetValue(buff, out bool cached)) return cached;
+            bool harmful;
+            try
+            {
+                harmful = HasHarmfulFactActionsCore(buff, new HashSet<BlueprintBuff>(), new HashSet<BlueprintAbility>());
+            }
+            catch
+            {
+                harmful = false;
+            }
+            if (s_HarmfulFactActions.Count > 4096) s_HarmfulFactActions.Clear();
+            s_HarmfulFactActions[buff] = harmful;
+            return harmful;
+        }
+
+        private static bool HasHarmfulFactActionsCore(BlueprintBuff buff, HashSet<BlueprintBuff> visitingBuffs,
+                                                      HashSet<BlueprintAbility> visitingAbilities)
+        {
+            if (buff?.ComponentsArray == null || !visitingBuffs.Add(buff)) return false;
+            foreach (var component in buff.ComponentsArray)
+            {
+                if (!(component is AddFactContextActions facts)) continue;
+                if (FactActionsAreHarmful(facts.Activated?.Actions, 0, visitingBuffs, visitingAbilities) ||
+                    FactActionsAreHarmful(facts.NewRound?.Actions, 0, visitingBuffs, visitingAbilities) ||
+                    FactActionsAreHarmful(facts.Deactivated?.Actions, 0, visitingBuffs, visitingAbilities) ||
+                    FactActionsAreHarmful(facts.Dispose?.Actions, 0, visitingBuffs, visitingAbilities))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool FactActionsAreHarmful(GameAction[] actions, int depth, HashSet<BlueprintBuff> visitingBuffs,
+                                                  HashSet<BlueprintAbility> visitingAbilities)
+        {
+            if (actions == null || depth > 6) return false;
+            foreach (var action in actions)
+            {
+                if (action == null) continue;
+                if (action is ContextActionDealDamage || action is IDealDamageProvider ||
+                    action is ContextActionKill || action is ContextActionSavingThrow)
+                    return true;
+                if (action is ContextActionSpawnAreaEffect spawn &&
+                    FactAreaIsHarmful(spawn.AreaEffect, depth + 1, visitingBuffs, visitingAbilities))
+                    return true;
+                if (action is ContextActionCastSpell cast && cast.Spell != null && visitingAbilities.Add(cast.Spell))
+                {
+                    var p = Get(cast.Spell);
+                    if (p != null && (p.DealsDamage || p.HarmfulEffects || p.Dispels ||
+                                      (p.IsAoE && p.AoETargets != Kingmaker.UnitLogic.Abilities.Components.TargetType.Ally)))
+                        return true;
+                }
+                foreach (var referenced in ReferencedAbilities(action))
+                {
+                    if (referenced == null || !visitingAbilities.Add(referenced)) continue;
+                    var p = Get(referenced);
+                    if (p != null && (p.DealsDamage || p.HarmfulEffects || p.Dispels ||
+                                      (p.IsAoE && p.AoETargets != Kingmaker.UnitLogic.Abilities.Components.TargetType.Ally)))
+                        return true;
+                }
+                foreach (var child in ChildActionLists(action))
+                {
+                    if (FactActionsAreHarmful(child, depth + 1, visitingBuffs, visitingAbilities))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool FactAreaIsHarmful(BlueprintAbilityAreaEffect area, int depth, HashSet<BlueprintBuff> visitingBuffs,
+                                                HashSet<BlueprintAbility> visitingAbilities)
+        {
+            if (area == null || depth > 6) return false;
+            if (area.CanTargetEnemies ||
+                area.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AreaEffectPit>() != null)
+                return true;
+            foreach (var run in area.GetComponents<Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectRunAction>())
+            {
+                if (FactActionsAreHarmful(run.UnitEnter?.Actions, depth + 1, visitingBuffs, visitingAbilities) ||
+                    FactActionsAreHarmful(run.Round?.Actions, depth + 1, visitingBuffs, visitingAbilities) ||
+                    FactActionsAreHarmful(run.UnitMove?.Actions, depth + 1, visitingBuffs, visitingAbilities))
+                    return true;
+            }
+            foreach (var areaBuff in area.GetComponents<Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectBuff>())
+            {
+                if (areaBuff.Buff != null && IsHarmfulBuff(areaBuff.Buff))
+                    return true;
+            }
+            return false;
+        }
+
         private static bool IsPenalty(BuffPart part)
         {
             if (part.Descriptor == Kingmaker.Enums.ModifierDescriptor.Penalty) return true;

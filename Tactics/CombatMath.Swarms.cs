@@ -207,7 +207,7 @@ namespace CompanionAI_Pathfinder.Tactics
             swarm != null && s_SwarmInnerCircle.TryGetValue(swarm, out bool waits) && waits;
 
         /// <summary>UnitPartSwarmAttack.HasEnemiesInInnerCircle for one body: closer than 1 m plus half of it.</summary>
-        private static bool InSwarmInnerCircle(UnitEntityData swarm, Vector3 point, float corpulence) =>
+        internal static bool InSwarmInnerCircle(UnitEntityData swarm, Vector3 point, float corpulence) =>
             Owlcat.Runtime.Core.Utils.GeometryUtils.MechanicsDistance(swarm.Position, point) < 1f + corpulence / 2f;
 
         /// <summary>
