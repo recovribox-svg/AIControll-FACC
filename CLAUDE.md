@@ -13,13 +13,20 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Antigravity): `Playtest v0.6.0` verification & `v0.6.0-dev-review2` fixes
+**Current handover (4 December 2026, Antigravity): `Playtest v0.6.0` (`review2`) verification & `v0.6.0-dev-review3` fixes
+(stale post-domination friendly engagement cleanup & non-enemy AoO gate, aim-free `CheckerKey` & shared `ConditionContext`,
+shared `SrContext` & zero-immunity non-SR fast-path, `ProjectileCone` horizontal distance pre-check) on Draft PR branch
+`antigravity/v060-review5-playtest` (frozen code `fb1d351`, based on `32ae4fb` on `claude/dreamy-pasteur-b9h3rn`).
+Not played.** Read [docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md), `docs/TACTICAL_AI.md` §252, and the
+[receipt](docs/competence/V060_REVIEW3_CHECKS.json). Both modes.
+
+Previous handover (4 December 2026, Antigravity): `Playtest v0.6.0` verification & `v0.6.0-dev-review2` fixes
 (`Detonate` harmful-`AddFactContextActions` guard, 2-pass approach pruning, per-row swarm drop-table caching) on Draft PR
 branch `antigravity/v060-review5-playtest` (frozen code `9a29231`, based on `32ae4fb` on `claude/dreamy-pasteur-b9h3rn`).
-Not played.** Read [docs/V060_REVIEW1_PLAYTEST.md](docs/V060_REVIEW1_PLAYTEST.md), `docs/TACTICAL_AI.md` §251, and the
-[receipt](docs/competence/V060_REVIEW2_CHECKS.json). Both modes.
+**Played in `Playtest v0.6.0` (`review2`)** (see [docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md)),
+`docs/TACTICAL_AI.md` §251, and [receipt](docs/competence/V060_REVIEW2_CHECKS.json). Both modes.
 
-Previous handover (4 December 2026, Antigravity): `Playtest v0.5.80` diagnosis (`review3` vs `review5` mismatch) &
+Earlier handover (4 December 2026, Antigravity): `Playtest v0.5.80` diagnosis (`review3` vs `review5` mismatch) &
 `v0.6.0-dev-review1` fixes on `antigravity/v060-review5-playtest` (frozen code `39fd7ae`). **Played in `Playtest v0.6.0`**
 (see [docs/V060_REVIEW1_PLAYTEST.md](docs/V060_REVIEW1_PLAYTEST.md)), `docs/TACTICAL_AI.md` §250, and
 [receipt](docs/competence/V060_REVIEW1_CHECKS.json). Both modes.

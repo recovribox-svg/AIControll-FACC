@@ -1,0 +1,82 @@
+{
+  "review": "Playtest v0.6.0 review2 analysis (v0.6.0-dev-review2 9a29231 verified live) and v0.6.0-dev-review3 fixes (stale post-domination non-enemy engagement cleanup & AoO gate, aim-free CheckerKey & shared ConditionContext, shared SrContext & zero-immunity non-SR fast-path, ProjectileCone horizontal distance pre-check)",
+  "date": "2026-12-04",
+  "reviewer": "Antigravity",
+  "inputs": {
+    "drive_folder": "https://drive.google.com/drive/folders/1sUV1zU67KIROLHqtpzOrGWORDUgKn6js",
+    "loaded_build_observed": "v0.6.0-dev-review2 (9a29231)",
+    "loaded_module_observed": "ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1",
+    "Log.txt": {
+      "size": 1526405,
+      "lines": 6628,
+      "sha256": "82dfe1560ec5d546d013d289034bd089ffd17134c657e2c4fa3f8a9a1b0a8232"
+    },
+    "combatLog.txt": {
+      "size": 1293123,
+      "lines": 34622,
+      "lf_lines": 31089,
+      "sha256": "b516d35c58dc415ee073f3f7fa64a4a298b75354746e029d496e4e601356493e"
+    },
+    "fights": 4,
+    "commands_issued": 670,
+    "commands_ended": 668,
+    "combat_commands_issued": 661,
+    "combat_commands_ended": 660,
+    "tb_commands": 214,
+    "rt_commands": 447,
+    "ooc_commands": 9,
+    "ooc_commands_ended": 8,
+    "ai_control_exceptions": 0,
+    "unrelated_mod_errors": "2 WrathPatches OwnerBlueprint errors (ChannelPositiveHarm L194/L1521)",
+    "rt_stuck_command_recoveries": 6,
+    "party_deaths": 0,
+    "raw_inputs_committed": false
+  },
+  "checked_source": "fb1d351",
+  "checked_source_full": "fb1d35190613f13e6f4371903bfee2c5d5a5e402",
+  "base": "32ae4fb (origin/claude/dreamy-pasteur-b9h3rn)",
+  "previous_review_baseline": "9a29231 (v0.6.0-dev-review2)",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1400 passed, 0 failed, 0 skipped (+6 new test cases in V060Review3Tests)",
+    "script_tests": "27/21/3 passed (BlueprintInventory 27, InvocationLedger 21, ProfileAudit 3)",
+    "profileaudit": "exit 0 (44819 blueprints loaded, 1 allowed failure AchaekekSacredWeaponFeature.jbp; abilities: 4808, errors: 0); new V060-REVIEW3 7/7; V060-REVIEW2 7/7; V060-REVIEW 7/7; V0580-REVIEW3 15/15; V0580-REVIEW2 24/24; V0580-REVIEW 28/28; AUDIT-V050 43/43; V0370-FEATURES5 10/10; GRAPPLE 58/0; GRIFFON-ATTACK 47/0; GRIFFON-MODES 29/0; STATIC-DEBUFF 17/17; COUP-REACH 32/32; TELEPORT-APPROACH 12/12; HD-POOL 26/26; FUSION-CONE 34/34; 0 FAILED lines",
+    "profileaudit_vs_review2": "all 4808 ability classifications byte-identical; report.diff shows only +V060-REVIEW3 7/7 block and BLOCKLIST timing variance (29 diff lines total)",
+    "fusion_matrix": "byte-identical to 9a29231 (0 diff lines)",
+    "summon_detail": "byte-identical to 9a29231 (0 diff lines)",
+    "native_harnesses": "98/14/10 on first pass (ToggleCosts.Native 98/0 + PSIONICS-SCOPE, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0)",
+    "sigdump": "2162 (9a29231: 2160); +2 added (UnitCombatState::Disengage(UnitEntityData), UnitPartSpellResistance::get_Immunities()), 0 removed (sigs.diff 18 lines)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.6.0-dev-review3-fb1d351-UMM-test.zip",
+    "mvid": "2a587fb6-a267-4940-9f7e-c9b664599e1d",
+    "dll_sha256": "c1577c572d15ebfc5134be1239528b7cfe60593e40cdd64dff88c68883a2e107",
+    "dll_size": 1576960,
+    "zip_sha256": "239a15d5c183fb749a35a58b740b5807f806aca311492f192e57c37eed8c7f69",
+    "zip_size": 641584,
+    "manifest_sha256": "bc7f12718550ca5457c1ca057026978e771b94b7140ba41e0fa92280b759ff68",
+    "umm_version": "0.6.0",
+    "gameplay": "unplayed"
+  },
+  "toolchain": {
+    "recorded_at_utc": "2026-12-04T18:33:12.272713+00:00",
+    "dotnet_sdk": "10.0.115",
+    "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    }
+  },
+  "limits": [
+    "v0.6.0-dev-review3 (fb1d351) has not been played in-game yet (gameplay_status: unplayed); post-domination AoO engagement cleanup and allocation/SR caching await in-game verification",
+    "Verify Log.txt startup logs [Build] v0.6.0 module=2a587fb6-a267-4940-9f7e-c9b664599e1d"
+  ]
+}

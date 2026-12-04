@@ -8370,7 +8370,7 @@ over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **played** in `Play
 
 Read [docs/V060_REVIEW1_PLAYTEST.md](V060_REVIEW1_PLAYTEST.md) and the
 [receipt](competence/V060_REVIEW2_CHECKS.json). Frozen code `9a29231` on `antigravity/v060-review5-playtest`,
-over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`gameplay_status: "unplayed"`).
+over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **played** in `Playtest v0.6.0` (`review2`, `gameplay_status: "played"`, see [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md)).
 
 - **Live session verification (`Playtest v0.6.0` Drive folder, `39fd7ae`):** `Log.txt` L3 recorded `[Build] v0.6.0
   module=785e18c1-0118-416b-ae4a-60b67e31eb33` (`L4 Settings file not found, creating default` -> `AvoidFriendlyFire=false`).
@@ -8402,4 +8402,43 @@ over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`ga
   on first pass (`ToggleCosts.Native 98/0`, `TomeBurn.Native 14/0`, `ToyBoxSpend.Native 10/0`). Package
   `test-builds/AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip`, MVID `ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1`.
 
+### 252. Playtest `v0.6.0` (`review2`) diagnosis & `v0.6.0-dev-review3` fixes (4 December 2026)
+
+Read [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md) and the
+[receipt](competence/V060_REVIEW3_CHECKS.json). Frozen code `fb1d351` on `antigravity/v060-review5-playtest`,
+over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`gameplay_status: "unplayed"`).
+
+- **Live session verification (`Playtest v0.6.0` Drive folder, `9a29231`):** `Log.txt` L3 recorded `[Build] v0.6.0
+  module=ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1`, `L4 Settings loaded successfully`, and all 13 Harmony patches (`L6..25`)
+  across `4` fights (`2` TB `53/52` & `161/161`, `2` RT `140/141` & `307/306`; `670` `ISSUED`, `668` `ENDED`, `0` AI Control
+  exceptions, `0` party deaths; `6` RT `Stuck command` recoveries). `Detonate` had `0` casts (`L4241 best 0 (no positive effect)`),
+  all `36` `Aid Another` and `3` `Charge` casts targeted real enemies, and slow decisions dropped from `40 (13,523 ms)` in
+  `review1` to `24 (8,929 ms)` (approaches `1,137 -> 535`, spot searches `583 -> 257`, ally re-reads `45,896 -> 15,027`).
+- **Stale post-domination friendly AoO cleanup & gate (`Bug #1`):** `combatLog.txt` logged `19` stale post-domination
+  friendly-on-friendly AoOs inflicting `158` FF HP (`135` on `Seelah[7335]`, `12` Sneak Attack on `arcan[23359]`, `11` on allied
+  `Babau[3E989]`, plus `3` misses and `3` concentration failures). Vanilla `ChangeFaction.OnTurnOff` raises
+  `IUnitFactionHandler.HandleFactionChanged` without clearing `m_EngagedUnits`/`m_EngagedBy`, and `AttackOfOpportunity` does
+  not check `IsEnemy`.
+  - [`Tactics/TurnedAllyRules.cs`](../Tactics/TurnedAllyRules.cs) (`SkipNonEnemyOpportunityAttack`),
+    [`GameInterface/TurnedAllyPatch.cs`](../GameInterface/TurnedAllyPatch.cs) (`Prefix` non-enemy gate, `SuppressNonEnemyAooLog`,
+    `ClearStaleNonEnemyEngagements` calling `UnitCombatState.Disengage`), and
+    [`GameInterface/CustomBrainPatch.cs`](../GameInterface/CustomBrainPatch.cs) (`CombatEventHandler` implementing
+    `IUnitFactionHandler.HandleFactionChanged`).
+- **Condition/SR context caching & cone raycast pre-check (`Perf #2`):** `Log.txt` recorded heap spikes up to `+46.6 MB`
+  (`L4798 +47,752 KB`, `L1731 +29,132 KB abHeap`, `L3158 +29,552 KB abHeap`) and `3` GC pauses (`L186 -180,996 KB`,
+  `L778 -121,768 KB`, `L3181 -153,684 KB`), driven by repeated `ConditionsChecker` evaluations, `AbilityExecutionContext`
+  allocations (`973`/`659`/`598`/`453` contexts), and `12,545` `SR_new` forecasts.
+  - [`Tactics/AbilityProfile.cs`](../Tactics/AbilityProfile.cs): aim-free `CheckerKey` caching for checkers that do not read
+    `MainTarget`/`ClickedTarget` or shared HD (`CheckerReadsMainTarget`, `CheckerHasSharedHitDice`) with a shared per-frame
+    `ConditionContext`, cleared in `ClearConditionCache`.
+  - [`Tactics/CombatMath.cs`](../Tactics/CombatMath.cs) & [`Analysis/HitChanceCalculator.cs`](../Analysis/HitChanceCalculator.cs):
+    shared per-frame `SrContext` (cleared in `ClearCombatCaches`/`InfusionStateChanged`) and zero-immunity non-SR fast-path
+    via `UnitPartSpellResistance.Immunities` (preserving `readPenetrationWithoutResistance`).
+  - [`Tactics/ProjectileCone.cs`](../Tactics/ProjectileCone.cs): `HorizontalDistance` pre-check inside `Query.Reaches` ahead of
+    native sight raycasts.
+- **Verification on `fb1d351`:** Unit tests `1400/1400` (`+6` new test cases in `V060Review3Tests`); script tests `27/21/3`;
+  Release build `0W/0E`; `ProfileAudit` exit `0` (`44,819` blueprints, `4,808` abilities, `V060-REVIEW3 7/7`, `0` FAILED lines;
+  `report.diff` `29` lines, `fusion.diff` `0`, `summon_kits.diff` `0`; `sigs.diff` `+2` `Disengage` & `get_Immunities`, `0` removed);
+  native harnesses `98/14/10` on first pass. Package
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review3-fb1d351-UMM-test.zip`, MVID `2a587fb6-a267-4940-9f7e-c9b664599e1d`.
 

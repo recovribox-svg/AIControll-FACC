@@ -1,13 +1,23 @@
 # Test builds
 
+## v0.6.0 review3: `Playtest v0.6.0` (`review2`) verification, post-domination engagement cleanup & AoO gate, condition/SR context sharing & cone raycast guard (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review3-fb1d351-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review3-fb1d351-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review3-fb1d351-UMM-test.sha256)
+ · [Review and replay](../docs/V060_REVIEW2_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW3_CHECKS.json).
+
+UMM **0.6.0**, checked source `fb1d351`, startup module `2a587fb6-a267-4940-9f7e-c9b664599e1d`, DLL SHA-256
+`c1577c572d15ebfc5134be1239528b7cfe60593e40cdd64dff88c68883a2e107`, **unplayed**. Built on top of `v0.6.0 review2`
+(`9a29231`, which is now **played**) on `antigravity/v060-review5-playtest` (over `32ae4fb`).
+
 ## v0.6.0 review2: `Playtest v0.6.0` verification, `Detonate` harmful-`AddFactContextActions` guard, branch-and-bound approach pruning & per-row swarm drop-table caching (4 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.sha256)
- · [Review and replay](../docs/V060_REVIEW1_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW2_CHECKS.json).
+ · [Review (`review1`)](../docs/V060_REVIEW1_PLAYTEST.md) · [Playtest (`review2`)](../docs/V060_REVIEW2_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW2_CHECKS.json).
 
 UMM **0.6.0**, checked source `9a29231`, startup module `ee8a757f-b7b9-4e9d-bd2c-13c008e0cda1`, DLL SHA-256
-`5c3ed6d88f7dd9e4e06c74b1734cc0b631095182fbd79757a539b7c5fc90c896`, **unplayed**. Built on top of `v0.6.0 review1`
-(`39fd7ae`, which is now **played**) on `antigravity/v060-review5-playtest` (over `32ae4fb`).
+`5c3ed6d88f7dd9e4e06c74b1734cc0b631095182fbd79757a539b7c5fc90c896`, **played** (see
+[Playtest v0.6.0 review2](../docs/V060_REVIEW2_PLAYTEST.md)). Built on top of `v0.6.0 review1` (`39fd7ae`, also **played**) on
+`antigravity/v060-review5-playtest` (over `32ae4fb`).
 
 ## v0.6.0 review1: `review3` vs `review5` diagnosis, friendly/turned-ally grapple release, Cleave/Blade Whirlwind/SelectNewTarget, Griffon leap & ranged step guards (4 December 2026)
 
