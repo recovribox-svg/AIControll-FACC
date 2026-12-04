@@ -17,25 +17,19 @@ namespace CompanionAI_Pathfinder.Tactics
         public const float MeleeApproachRangeMeters = 2.5f;
 
         /// <summary>
-        /// Cap the per-round share of a costless unread Standard/FullRound mark at
-        /// <see cref="CostlessStandardMarkShare"/> (0.06), and halve it when no other ally is engaging.
+        /// Cap the per-round share of a costless unread Standard/FullRound mark that lasts one round or is spent by the
+        /// next attack (<paramref name="oneShot"/>: AbilityProfile.IsOneShot) at <see cref="CostlessStandardMarkShare"/>
+        /// (0.06), and halve it when no other ally is engaging.
+        /// ★ v0.5.80 review5 (Claude, author-approved): one-round marks only. The played Aid Another variants are read as
+        /// "lasts 1 round"; a lasting unread mark (a Shaman hex, the Assassin's Mark of Death) keeps its share and its
+        /// blueprint duration, for which the playtest gave no evidence of misuse.
         /// </summary>
-        public static float UnreadStandardMarkShare(float share, bool costlessUnreadStandardMark, bool otherAllyEngaging)
+        public static float UnreadStandardMarkShare(float share, bool costlessUnreadStandardMark, bool oneShot, bool otherAllyEngaging)
         {
-            if (!costlessUnreadStandardMark) return share;
+            if (!costlessUnreadStandardMark || !oneShot) return share;
             if (float.IsNaN(share) || share <= 0f) return 0f;
             float capped = share < CostlessStandardMarkShare ? share : CostlessStandardMarkShare;
             return otherAllyEngaging ? capped : capped * UnengagedMarkFactor;
-        }
-
-        /// <summary>
-        /// Cap the scored duration of a costless unread Standard/FullRound mark at 1 round.
-        /// </summary>
-        public static float UnreadStandardMarkRounds(float rounds, bool costlessUnreadStandardMark)
-        {
-            if (!costlessUnreadStandardMark) return rounds;
-            if (float.IsNaN(rounds) || rounds <= 0f) return 0f;
-            return rounds < 1f ? rounds : 1f;
         }
 
         /// <summary>

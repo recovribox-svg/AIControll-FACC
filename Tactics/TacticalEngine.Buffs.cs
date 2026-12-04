@@ -892,8 +892,19 @@ namespace CompanionAI_Pathfinder.Tactics
         /// carry effects the reader does not value (★ audit review: the share read is then a floor, not the whole worth).
         /// </summary>
         private static float DebuffShareOf(TacticalContext ctx, AbilityData ability, UnitEntityData enemy, List<BlueprintBuff> buffs,
-                                           out bool partial)
+                                           out bool partial) =>
+            DebuffShareOfWithPenalties(ctx, ability, enemy, buffs, out partial, out _, out _, out _, out _);
+
+        /// <summary>★ v0.5.80 review4: <see cref="DebuffShareOf"/> with the penalties it read (attack, damage, armour,
+        /// saves), for the dominated-ally debuff rule (TurnedAllyRules.SkipEnemyBuffOnTurnedAlly).</summary>
+        private static float DebuffShareOfWithPenalties(TacticalContext ctx, AbilityData ability, UnitEntityData enemy, List<BlueprintBuff> buffs,
+                                                        out bool partial, out float attackPenalty, out float damagePenalty,
+                                                        out float armorPenalty, out float savesPenalty)
         {
+            attackPenalty = 0f;
+            damagePenalty = 0f;
+            armorPenalty = 0f;
+            savesPenalty = 0f;
             // An immutable empty parts list cannot gain numbers from a source context. Preserve the old unknown
             // result without constructing a native context for each recipient (e.g. unread marks/debuff carriers).
             bool anyParts = false, needsContext = false;
@@ -907,32 +918,6 @@ namespace CompanionAI_Pathfinder.Tactics
             MechanicsContext abilityCtx = null;
             // Fixed/simple parts never read source ranks/parameters. Keep recipient stats and conditional weights
             // live, and retain a source context when it is needed or the source caster differs from this decision.
-            try
-            {
-                if (needsContext || !ReferenceEquals(ability.Caster?.Unit, ctx.Unit))
-                    abilityCtx = CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(enemy));
-            }
-            catch { }
-            return DebuffShareInWithPenalties(ctx, abilityCtx, enemy, buffs, out partial, out _, out _, out _, out _);
-        }
-
-        private static float DebuffShareOfWithPenalties(TacticalContext ctx, AbilityData ability, UnitEntityData enemy, List<BlueprintBuff> buffs,
-                                                        out bool partial, out float attackPenalty, out float damagePenalty,
-                                                        out float armorPenalty, out float savesPenalty)
-        {
-            attackPenalty = 0f;
-            damagePenalty = 0f;
-            armorPenalty = 0f;
-            savesPenalty = 0f;
-            bool anyParts = false, needsContext = false;
-            foreach (var buff in buffs)
-                foreach (var part in BuffPartsReader.Read(buff).Parts)
-                {
-                    anyParts = true;
-                    if (BuffAmountNeedsContext(part)) needsContext = true;
-                }
-            if (!anyParts) { partial = false; return -1f; }
-            MechanicsContext abilityCtx = null;
             try
             {
                 if (needsContext || !ReferenceEquals(ability.Caster?.Unit, ctx.Unit))

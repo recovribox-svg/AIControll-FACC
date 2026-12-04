@@ -83,19 +83,18 @@ namespace ProfileAudit
                   !TurnedAllyRules.SkipEnemyBuffOnTurnedAlly(true, false, false, false, 0f, 0f, 0f, 0f),
                   "TurnedAllyRules.SkipEnemyBuffOnTurnedAlly: skips -AC-only debuffs and unread marks on dominated allies while keeping control and -Atk/-Dmg/-Save debuffs");
 
-            Check(Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.15f, true, true) - 0.06f) < 1e-5f &&
-                  Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.15f, true, false) - 0.03f) < 1e-5f &&
-                  Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.045f, true, true) - 0.045f) < 1e-5f &&
-                  Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.15f, false, false) - 0.15f) < 1e-5f &&
-                  Math.Abs(EnemyMarkRules.UnreadStandardMarkRounds(3f, true) - 1f) < 1e-5f &&
-                  Math.Abs(EnemyMarkRules.UnreadStandardMarkRounds(3f, false) - 3f) < 1e-5f &&
+            Check(Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.1f, true, true, true) - 0.06f) < 1e-5f &&
+                  Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.1f, true, true, false) - 0.03f) < 1e-5f &&
+                  Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.03f, true, true, true) - 0.03f) < 1e-5f &&
+                  Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.15f, false, true, false) - 0.15f) < 1e-5f &&
+                  Math.Abs(EnemyMarkRules.UnreadStandardMarkShare(0.15f, true, false, false) - 0.15f) < 1e-5f &&
                   EnemyMarkRules.BlockRangedMeleeMarkWalk(true, true, 1.8f, false, false, false, false, true) &&
                   !EnemyMarkRules.BlockRangedMeleeMarkWalk(false, true, 1.8f, false, false, false, false, true) &&
                   !EnemyMarkRules.BlockRangedMeleeMarkWalk(true, true, 1.8f, true, false, false, false, true) &&
                   !EnemyMarkRules.AllowTeleportForMark(true, true, true, false, false, false, false) &&
                   EnemyMarkRules.AllowTeleportForMark(true, true, false, false, false, false, false) &&
                   EnemyMarkRules.AllowTeleportForMark(true, true, true, false, false, false, true),
-                  "EnemyMarkRules: costless unread Standard/FullRound marks cap at 0.06 (0.03 unengaged) and 1 rd, block ranged melee walks, and block pure mark teleports");
+                  "EnemyMarkRules: costless unread one-round Standard/FullRound marks cap at 0.06 (0.03 unengaged), lasting ones keep their share; ranged melee walks and pure mark teleports blocked");
 
             Check(DemoralizeRules.SkipAlreadyShaken(true, false) &&
                   !DemoralizeRules.SkipAlreadyShaken(true, true) &&
@@ -163,6 +162,15 @@ namespace ProfileAudit
                   Calls(retargetPatch, "Postfix", "CommandTargetUntargetable"),
                   "TurnedAllyAttackRetargetPatch redirects or stops non-player UnitAttack.UpdateTarget retargets onto dominated allies");
 
+            // ★ v0.5.80 review5: the cap is for one-round marks only. The stock costless Standard unread marks that last
+            // longer (Shaman hexes, the Assassin's Mark of Death) read as lasting, so they keep their value.
+            var lasting = new[] { "ShamanHexBeckoningChillAbility", "ShamanHexMetalCurseAbility", "ShamanHexFlameCurseAbility", "AssassinMarkOfDeathAbility" };
+            var found = blueprints.OfType<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility>().Where(b => Array.IndexOf(lasting, b.name) >= 0).ToList();
+            if (found.Count == 0) lines.Add("V0580-REVIEW3 lasting-mark fixtures outside scope");
+            else
+                Check(found.All(b => { var p = AbilityProfile.Get(b); return p != null && p.TargetBuffs.Count > 0 && !p.IsOneShot; }),
+                      "lasting unread marks keep their value: " + string.Join(", ", found.Select(b => b.name).OrderBy(n => n)) + " are not one-round marks");
+
             // --- 4. Compiled tactical routes ---
             Check(Calls(engine, "EvaluateCharge", "TurnedAllies") &&
                   Calls(engine, "AddClosingCandidates", "TurnedAllies") &&
@@ -174,7 +182,6 @@ namespace ProfileAudit
                   Calls(engine, "ScoreAbility", "AlreadyShakenOrWorse") &&
                   Calls(engine, "ScoreAbility", "HasDemoralizeUpgrade") &&
                   Calls(engine, "ScoreAbility", "SkipEnemyBuffOnTurnedAlly") &&
-                  Calls(engine, "ScoreAbility", "UnreadStandardMarkRounds") &&
                   Calls(engine, "ScoreAbility", "UnreadStandardMarkShare") &&
                   Calls(engine, "ScoreAbility", "DebuffShareOfWithPenalties"),
                   "ScoreAbility route: wired DemoralizeRules.SkipAlreadyShaken, TurnedAllyRules.SkipEnemyBuffOnTurnedAlly, DebuffShareOfWithPenalties, and EnemyMarkRules caps");

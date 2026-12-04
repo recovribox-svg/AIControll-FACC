@@ -5514,10 +5514,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.3.13: already inside an active copy of this area from our side.
                     if (profile.IsAoE && profile.InOwnSideArea(unit, enemy)) continue;
                     if (profile.Control != CCType.None && AbilityClassifier.HasCCImmunity(enemy, profile.Control)) continue;
+                    // ★ v0.5.80 review5: the upgrade (buff and immunity reads) only for an enemy already Shaken or worse.
                     if (profile.Intimidation != null && buffs.Count == 1 && buffs[0] == profile.Intimidation.Buff &&
-                        DemoralizeRules.SkipAlreadyShaken(
-                            AlreadyShakenOrWorse(enemy),
-                            HasDemoralizeUpgrade(ctx, ability, profile.Intimidation, enemy, castOrigin)))
+                        AlreadyShakenOrWorse(enemy) &&
+                        DemoralizeRules.SkipAlreadyShaken(true, HasDemoralizeUpgrade(ctx, ability, profile.Intimidation, enemy, castOrigin)))
                         continue;
                     // Spell resistance and spell immunity: in the effect chance below (0 when immune).
                     float p = CombatMath.EffectChance(unit, enemy, ability, profile, damage: false);
@@ -5581,16 +5581,16 @@ namespace CompanionAI_Pathfinder.Tactics
                             armorPenalty: acPen,
                             savesPenalty: savePen))
                         continue;
-                    bool otherAllyEngaging = enemy.CombatState?.EngagedUnits?.Any(u => u != unit && !unit.IsEnemy(u)) ?? false;
-                    bool costlessUnreadMark = isMark && !ticked && !revealOnly && byParts < 0f &&
+                    // ★ v0.5.80 review5: only a one-round mark reads the engagement (the cap below and the unengaged halving
+                    // both need oneShotMark), so the other debuffs and controls skip the scan.
+                    bool otherAllyEngaging = oneShotMark && (enemy.CombatState?.EngagedUnits?.Any(u => u != unit && !unit.IsEnemy(u)) ?? false);
+                    // ★ v0.5.80 review5: the cap is for one-round marks (Aid Another); a lasting unread mark keeps its value.
+                    bool costlessUnreadMark = oneShotMark && !ticked && !revealOnly && byParts < 0f &&
                         profile.AttackMark == null && profile.WorstOfTwoAttacks == null &&
                         profile.RedirectCarrier == null && CostsNothing(ability) &&
                         (slot == ActionSlot.Standard || slot == ActionSlot.FullRound);
                     if (costlessUnreadMark)
-                    {
-                        rounds = EnemyMarkRules.UnreadStandardMarkRounds(rounds, true);
-                        share = EnemyMarkRules.UnreadStandardMarkShare(share, true, otherAllyEngaging);
-                    }
+                        share = EnemyMarkRules.UnreadStandardMarkShare(share, true, oneShotMark, otherAllyEngaging);
                     float enemyValue = revealOnly ? p * RevealCombatGain(ctx, enemy) * rounds * repeat
                                                  : p * CombatMath.ControlWorth(enemy) * share * rounds;
                     if (profile.WorstOfTwoAttacks != null || profile.RedirectCarrier != null)

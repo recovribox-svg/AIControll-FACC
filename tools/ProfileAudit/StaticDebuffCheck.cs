@@ -50,7 +50,7 @@ namespace ProfileAudit
                     var parts = BuffPartsReader.Read(buff).Parts;
                     Check(parts.Count > 0 && parts.All(p => !needs(p)), "actual " + name + " numerical parts are context independent");
                 }
-                var method = typeof(TacticalEngine).GetMethod("DebuffShareOf", hidden);
+                var method = typeof(TacticalEngine).GetMethod("DebuffShareOfWithPenalties", hidden);
                 Check(SaveBoostCheck.ReferencedMembers(method).Any(m => m.DeclaringType == typeof(TacticalEngine) && m.Name == "BuffAmountNeedsContext"),
                     "production debuff appraisal uses the lazy source classifier");
                 var simple = new BuffPart { Fixed = -2 }; // exclude fixture allocation from the measured reads

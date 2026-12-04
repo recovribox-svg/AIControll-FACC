@@ -71,27 +71,27 @@ namespace CompanionAI.Tests
         [Fact]
         public void UnreadStandardMarkShare_CapsCostlessUnreadStandardMarksAndHalvesUnengaged()
         {
-            Assert.Equal(0.06f, EnemyMarkRules.UnreadStandardMarkShare(0.15f, true, otherAllyEngaging: true), 5);
-            Assert.Equal(0.03f, EnemyMarkRules.UnreadStandardMarkShare(0.15f, true, otherAllyEngaging: false), 5);
+            // Aid Another (one round, the engine's 0.1 one-shot mark share): 0.06, 0.03 unengaged.
+            Assert.Equal(0.06f, EnemyMarkRules.UnreadStandardMarkShare(0.1f, true, oneShot: true, otherAllyEngaging: true), 5);
+            Assert.Equal(0.03f, EnemyMarkRules.UnreadStandardMarkShare(0.1f, true, oneShot: true, otherAllyEngaging: false), 5);
 
             // Repeated or lower shares are not inflated above their existing share.
-            Assert.Equal(0.045f, EnemyMarkRules.UnreadStandardMarkShare(0.045f, true, otherAllyEngaging: true), 5);
-            Assert.Equal(0.0225f, EnemyMarkRules.UnreadStandardMarkShare(0.045f, true, otherAllyEngaging: false), 5);
+            Assert.Equal(0.03f, EnemyMarkRules.UnreadStandardMarkShare(0.03f, true, oneShot: true, otherAllyEngaging: true), 5);
+            Assert.Equal(0.015f, EnemyMarkRules.UnreadStandardMarkShare(0.03f, true, oneShot: true, otherAllyEngaging: false), 5);
 
             // Non-qualifying abilities (readable, slot-spent, swift/free) keep full share; NaN/<=0 return 0.
-            Assert.Equal(0.15f, EnemyMarkRules.UnreadStandardMarkShare(0.15f, false, otherAllyEngaging: false), 5);
-            Assert.Equal(0f, EnemyMarkRules.UnreadStandardMarkShare(float.NaN, true, otherAllyEngaging: true), 5);
-            Assert.Equal(0f, EnemyMarkRules.UnreadStandardMarkShare(-0.1f, true, otherAllyEngaging: true), 5);
+            Assert.Equal(0.15f, EnemyMarkRules.UnreadStandardMarkShare(0.15f, false, oneShot: true, otherAllyEngaging: false), 5);
+            Assert.Equal(0f, EnemyMarkRules.UnreadStandardMarkShare(float.NaN, true, oneShot: true, otherAllyEngaging: true), 5);
+            Assert.Equal(0f, EnemyMarkRules.UnreadStandardMarkShare(-0.1f, true, oneShot: true, otherAllyEngaging: true), 5);
         }
 
         [Fact]
-        public void UnreadStandardMarkRounds_CapsAtOneRoundForCostlessUnreadStandardMarks()
+        public void UnreadStandardMarkShare_LeavesLastingMarksAlone()
         {
-            Assert.Equal(1f, EnemyMarkRules.UnreadStandardMarkRounds(3f, true), 5);
-            Assert.Equal(0.5f, EnemyMarkRules.UnreadStandardMarkRounds(0.5f, true), 5);
-            Assert.Equal(3f, EnemyMarkRules.UnreadStandardMarkRounds(3f, false), 5);
-            Assert.Equal(0f, EnemyMarkRules.UnreadStandardMarkRounds(float.NaN, true), 5);
-            Assert.Equal(0f, EnemyMarkRules.UnreadStandardMarkRounds(0f, true), 5);
+            // ★ v0.5.80 review5: a lasting unread mark (a Shaman hex, the Assassin's Mark of Death) keeps its share.
+            Assert.Equal(0.15f, EnemyMarkRules.UnreadStandardMarkShare(0.15f, true, oneShot: false, otherAllyEngaging: true), 5);
+            Assert.Equal(0.15f, EnemyMarkRules.UnreadStandardMarkShare(0.15f, true, oneShot: false, otherAllyEngaging: false), 5);
+            Assert.Equal(0.045f, EnemyMarkRules.UnreadStandardMarkShare(0.045f, true, oneShot: false, otherAllyEngaging: false), 5);
         }
 
         [Fact]
