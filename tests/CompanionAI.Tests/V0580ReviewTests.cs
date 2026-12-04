@@ -54,5 +54,24 @@ namespace CompanionAI.Tests
         {
             Assert.Equal(expected, ToggleLockRules.EffectiveMoveRange(rawMoveRange, armedNotStarted, speedFactor), 4);
         }
+
+        [Theory]
+        // ★ v0.5.80 review2: the real path at Mobility's speed. The Cambion Bard's 10.9 m walk on a 13.5 m move: no.
+        [InlineData(10.9f, 13.5f, 0.5f, false)]
+        [InlineData(6.5f, 13.5f, 0.5f, true)]
+        [InlineData(7.0f, 13.5f, 0.5f, true)]    // within the dispatcher's 0.3 m slack
+        [InlineData(7.1f, 13.5f, 0.5f, false)]
+        // A Trickster's fast Mobility keeps full speed.
+        [InlineData(10.9f, 13.5f, 1.5f, true)]
+        [InlineData(0f, 13.5f, 0.5f, true)]      // no walk
+        // Unread values fail closed.
+        [InlineData(float.NaN, 13.5f, 0.5f, false)]
+        [InlineData(5f, float.NaN, 0.5f, false)]
+        [InlineData(5f, 0f, 0.5f, false)]
+        [InlineData(-1f, 13.5f, 0.5f, false)]
+        public void MobilityWalkFitsReadsTheRealPathAtMobilitySpeed(float pathLength, float moveRange, float speedFactor, bool expected)
+        {
+            Assert.Equal(expected, ToggleLockRules.MobilityWalkFits(pathLength, moveRange, speedFactor));
+        }
     }
 }

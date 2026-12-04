@@ -37,6 +37,7 @@ using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Mechanics.Components;
 using UnityEngine;
+using CompanionAI_Pathfinder.GameInterface;
 using CompanionAI_Pathfinder.Settings;
 
 namespace CompanionAI_Pathfinder.Tactics
@@ -950,6 +951,35 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        /// <summary>
+        /// ★ v0.5.80 review2: the walk of <paramref name="c"/> still fits at Mobility's speed, by the native path the dispatcher
+        /// would prepare for it (CommandDispatcher.CanPrepareMeasured, its throwaway approach command) and ToggleLockRules.MobilityWalkFits.
+        /// A walk the dispatcher refuses already, or that cannot be read, gets no Mobility either.
+        /// </summary>
+        private static bool MobilityWalkFits(TacticalContext ctx, Candidate c, float speed, out string why)
+        {
+            why = null;
+            try
+            {
+                var command = ApproachCommand(ctx, c, out bool avoidAreas);
+                if (!CommandDispatcher.CanPrepareMeasured(ctx.Unit, command, out float length, out string failure, avoidAreas: avoidAreas,
+                                                          pathConstraint: c.PathConstraint, oneMoveWalk: OneMoveWalk(c)))
+                {
+                    why = $"its walk would be refused ({failure ?? "approach unavailable"})";
+                    return false;
+                }
+                if (ToggleLockRules.MobilityWalkFits(length, ctx.MoveRange, speed)) return true;
+                why = $"its real path ({length:F1}m) would not fit at {Math.Min(1f, speed):P0} speed " +
+                      $"({ToggleLockRules.EffectiveMoveRange(ctx.MoveRange, true, speed):F1}m)";
+                return false;
+            }
+            catch (Exception ex)
+            {
+                why = $"its walk could not be checked ({ex.GetType().Name})";
+                return false;
+            }
+        }
+
         /// <summary>Switched off once no enemy threatens the unit: then speed matters more. Only when the AI switched it on.</summary>
         private static void MobilityHousekeeping(UnitEntityData unit)
         {
@@ -973,7 +1003,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// Mobility on (a free action) before the best move-and-act option that provokes, when the attacks of opportunity it
         /// would cancel are worth more than nothing and the move still fits at half speed.
         /// </summary>
-        private static void AddMobilityCandidate(TacticalContext ctx, List<Candidate> list, TurnMemory memory)
+        private static void AddMobilityCandidate(TacticalContext ctx, List<Candidate> list, TurnMemory memory, bool preview = false)
         {
             if (!(ModSettings.Instance?.AiManagesToggles ?? true) || ctx.NoMovementLeft || ctx.StepTaken) return;
             var unit = ctx.Unit;
@@ -1049,6 +1079,13 @@ namespace CompanionAI_Pathfinder.Tactics
             if (best.Value + gain <= other)
             {
                 skipped($"even with it, '{best.Label}' ({best.Value + gain:F1}) is not better than staying ({other:F1})");
+                return;
+            }
+            // ★ v0.5.80 review2: the straight line above can be far shorter than the walk the game takes. Its real path must
+            // fit at Mobility's speed too, or Mobility only slows a walk that ends short (one native path, only now).
+            if (!preview && !MobilityWalkFits(ctx, best, speed, out string walkWhy))
+            {
+                skipped(walkWhy);
                 return;
             }
             list.Add(new Candidate

@@ -535,7 +535,7 @@ namespace CompanionAI_Pathfinder.Tactics
             try { AddToggleCandidates(ctx, candidates, preview); } catch (Exception ex) { Main.Error($"[Tactics] toggle candidates: {ex}"); }
             try { AddShifterFuryCandidates(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] Shifter Fury candidates: {ex}"); }
             // ★ v0.3.18 (AA-3): Mobility before a move that would provoke.
-            try { AddMobilityCandidate(ctx, candidates, memory); } catch (Exception ex) { Main.Error($"[Tactics] mobility: {ex}"); }
+            try { AddMobilityCandidate(ctx, candidates, memory, preview); } catch (Exception ex) { Main.Error($"[Tactics] mobility: {ex}"); }
             try { PriceHeldCharge(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] held charge: {ex.Message}"); }
             // ★ Spell Dance: starting a dance, then what each choice gives up of the others (after every candidate exists).
             try { AddSpellDanceCandidates(ctx, candidates, memory); } catch (Exception ex) { Main.Error($"[Dance] {unit.CharacterName}: {ex.Message}"); }

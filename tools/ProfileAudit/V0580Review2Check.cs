@@ -104,6 +104,20 @@ namespace ProfileAudit
             Check(Calls(engine, "AddWeaponCandidates", "HoldsQuickTeleport") && Calls(engine, "AddAdvanceCandidate", "HoldsQuickTeleport"),
                   "full-attack teleport payoff is read only when the unit holds a swift or free teleport");
 
+            // Author request (4 December 2026): area heals are noted as on their way; Mobility only for a walk that fits.
+            Check(Calls(engine, "NotePendingHeal", "AreaHealRecipients") && Calls(engine, "NotePendingHeal", "NotePendingHeals") &&
+                  Calls(engine, "AreaHealRecipients", "AreaReaches") && Calls(engine, "AreaHealRecipients", "HealsRecipient") &&
+                  Calls(engine, "AreaHealRecipients", "EstimateAbilityHeal") &&
+                  Calls(typeof(CombatMemory), "NotePendingHeal", "NotePendingHeals"),
+                  "area heals (Channel Positive Energy, Mass Cure) note their expected heal on each hurt ally they reach, as single heals do");
+            Check(!ToggleLockRules.MobilityWalkFits(10.9f, 13.5f, 0.5f) && ToggleLockRules.MobilityWalkFits(6.5f, 13.5f, 0.5f) &&
+                  ToggleLockRules.MobilityWalkFits(10.9f, 13.5f, 1.5f) && !ToggleLockRules.MobilityWalkFits(float.NaN, 13.5f, 0.5f),
+                  "MobilityWalkFits: the real path against the move at Mobility's speed (the Cambion Bard's 10.9 m walk does not fit)");
+            Check(Calls(engine, "AddMobilityCandidate", "MobilityWalkFits") && Calls(engine, "MobilityWalkFits", "CanPrepareMeasured") &&
+                  Calls(engine, "MobilityWalkFits", "ApproachCommand") &&
+                  Members(engine, "MobilityWalkFits").Any(m => m.Name == "MobilityWalkFits" && m.DeclaringType == typeof(ToggleLockRules)),
+                  "Mobility route: switched on only when the native path of the walk it protects fits at Mobility's speed");
+
             // --- 3. Items: healing against non-healing ---
             var healsRecipient = engine.GetMethod("HealsRecipient", all);
             Check(healsRecipient != null, "TacticalEngine.HealsRecipient exists");

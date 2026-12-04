@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using CompanionAI_Pathfinder.Analysis;
 using CompanionAI_Pathfinder.Settings;
@@ -156,20 +157,53 @@ namespace CompanionAI_Pathfinder.Tactics
         /// ★ v0.5.50 review (real time): a single-target heal ordered on an ally is noted with its expected amount while the
         /// order (or the walk to it) runs (CombatMemory.NotePendingHeal); the other units' heal valuation counts that HP as
         /// already on its way.
+        /// ★ v0.5.80 review2 (author request): an area heal too, for each hurt ally it reaches (AreaHealRecipients).
         /// </summary>
         private static void NotePendingHeal(UnitEntityData unit, Candidate c, UnitCommand command)
         {
             try
             {
                 if (!CombatMemory.IsRealTime || command == null || c?.Kind != CandidateKind.Ability || c.Ability == null) return;
+                var profile = AbilityProfile.Get(c.Ability);
+                if (profile == null || profile.Heals.Count == 0) return;
+                if (profile.IsAoE)
+                {
+                    var heals = AreaHealRecipients(unit, c, profile);
+                    if (heals.Count > 0) CombatMemory.NotePendingHeals(unit, heals, command);
+                    return;
+                }
                 var target = c.Target;
                 if (target == null || unit.IsEnemy(target)) return;
-                var profile = AbilityProfile.Get(c.Ability);
-                if (profile == null || profile.Heals.Count == 0 || profile.IsAoE) return;
                 float heal = CombatMath.EstimateAbilityHeal(c.Ability, profile, target);
                 if (heal > 0f) CombatMemory.NotePendingHeal(unit, target, heal, command);
             }
             catch (Exception ex) { Main.Verbose($"[Heal] pending heal note: {ex.Message}"); }
+        }
+
+        /// <summary>
+        /// ★ v0.5.80 review2: the hurt party members an area heal reaches where it lands, with what it is expected to heal each
+        /// (the heal value's own reading): within its radius of where it is aimed (a ground-aimed burst's point, the target, the
+        /// point, or the caster), allowed by its target filter (AbilityProfile.AreaReaches) and on a branch that heals them
+        /// (HealsRecipient: an undead ally in a positive-energy burst is not healed). Downed allies count; projectile-shaped
+        /// areas (cones, lines) are left out. Read once, when the order is issued.
+        /// </summary>
+        private static List<KeyValuePair<UnitEntityData, float>> AreaHealRecipients(UnitEntityData unit, Candidate c, AbilityProfile profile)
+        {
+            var result = new List<KeyValuePair<UnitEntityData, float>>();
+            if (profile.IsProjectileArea || !(profile.AoERadius > 0f) ||
+                profile.AoETargets == Kingmaker.UnitLogic.Abilities.Components.TargetType.Enemy) return result;
+            Vector3 center = c.Burst?.Point ?? c.Target?.Position ?? c.Point ?? unit.Position;
+            foreach (var ally in Kingmaker.Game.Instance.State.Units)
+            {
+                if (ally?.Descriptor?.State == null || ally.Descriptor.State.IsDead) continue;
+                if (ally != unit && (unit.IsEnemy(ally) || !ally.IsPlayerFaction)) continue;
+                if (ally.HPLeft >= ally.MaxHP) continue;
+                if (Vector3.Distance(ally.Position, center) > profile.AoERadius + ally.Corpulence) continue;
+                if (!profile.AreaReaches(c.Ability, ally) || !HealsRecipient(c.Ability, profile, ally)) continue;
+                float heal = CombatMath.EstimateAbilityHeal(c.Ability, profile, ally);
+                if (heal > 0f) result.Add(new KeyValuePair<UnitEntityData, float>(ally, heal));
+            }
+            return result;
         }
     }
 }
