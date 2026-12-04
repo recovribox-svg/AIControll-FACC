@@ -14,8 +14,8 @@ author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
 **Current handover (4 December 2026, Claude): PR #134 reviewed; review2 and review3 on its branch
-`antigravity/v0580-playtest-review`, code commits `e42586f` and `2ddd5e7`, each followed by a docs commit. Not played,
-not merged.** Read [docs/V0580_PLAYTEST_REVIEW.md](docs/V0580_PLAYTEST_REVIEW.md) sections 6 and 7, `docs/TACTICAL_AI.md`
+`antigravity/v0580-playtest-review`, code commits `e42586f` and `2ddd5e7`, each followed by a docs commit. Merged into
+development at the author's request (merge commit `f52421c`; its tree equals the checked head `33ad57f`). Not played.** Read [docs/V0580_PLAYTEST_REVIEW.md](docs/V0580_PLAYTEST_REVIEW.md) sections 6 and 7, `docs/TACTICAL_AI.md`
 §246–§247 and the [receipt](docs/competence/V0580_REVIEW2_CHECKS.json). Both modes.
 - **Review:** Antigravity's changes match the game. Two defects fixed:
   - the safer-spot search priced a hand-over at a spot it never walked to (`PlanApproachMiss`, `exposureOnly`);
@@ -43,7 +43,7 @@ not merged.** Read [docs/V0580_PLAYTEST_REVIEW.md](docs/V0580_PLAYTEST_REVIEW.md
 - **Package:** `test-builds/AI-Control-FACC-v0.5.80-dev-review3-2ddd5e7-UMM-test.zip`, MVID
   `bd57f847-a97d-44d8-90eb-dcd65d0548de`, UMM 0.5.80. It replaces review1 and review2 (both unplayed, in git history at
   `8925610` and `c2ee4c8`).
-- **Next:** the author decides on merging PR #134 into development and plays review3 (replays in sections 6.8 and 7.4).
+- **Next:** the author plays review3 (replays in sections 6.8 and 7.4). No `main`, tag or release.
 
 **Earlier handover (3 December 2026, Antigravity): v0.5.80 playtest reviewed and fixed on Draft PR branch
 `antigravity/v0.5.80-playtest-review` (frozen code `c2e2d4e`, based on `5308c92`). Not played.** Read
