@@ -13,7 +13,24 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Claude): PR #135 reviewed; review5 on its branch `antigravity/v0580-review3-playtest`,
+**Current handover (4 December 2026, Claude): item reading plan for Antigravity, at the author's request.
+Documentation only.** Read [docs/ITEM_READING_PLAN.md](docs/ITEM_READING_PLAN.md) and the worklist
+[docs/competence/ITEM_READING_INVENTORY.json](docs/competence/ITEM_READING_INVENTORY.json).
+- **Why:** an item whose effect is unread is worth 0 in play, or keeps a flat guess. Of 1,204 usable items, 150 are not
+  read; so are 19 of 202 equipment use powers. 42 items are used today on a flat guess.
+- **Slices:**
+  0. Audit accuracy, no gameplay change.
+  1. Misread attack items (Paralyzing Bomb, Nature's Agony, Decaying Dagger) and drawback items (Invincibility potion,
+     Instant Recovery scroll).
+  2. Shadow scrolls and guessed debuffs.
+  3. Shape-changing.
+  4. Buffs that act on hits, crits and defences.
+
+  Resurrection and movement items come later. 38 items stay unread on purpose.
+- **Base:** development after PR #136 is merged, or stacked on its branch.
+- **PR #136:** reviewed by Claude; it waits on the author's go for Claude's fixes and the merge.
+
+**Earlier handover (4 December 2026, Claude): PR #135 reviewed; review5 on its branch `antigravity/v0580-review3-playtest`,
 code commit `b889137` and docs commit `2b70148`. Merged into development at the author's request (merge commit `53dc121`;
 its tree equals the checked head `2b70148`). Not played.** Read [docs/V0580_REVIEW3_PLAYTEST.md](docs/V0580_REVIEW3_PLAYTEST.md)
 section 6, `docs/TACTICAL_AI.md` §249 and the [receipt](docs/competence/V0580_REVIEW3_PLAYTEST_CHECKS.json) (`review5`).
