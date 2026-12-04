@@ -63,6 +63,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var enemy in targets)
             {
                 if (enemy?.View == null || !unit.IsEnemy(enemy) || !enemy.State.IsConscious) continue;
+                if (ctx.TurnedAllies.Contains(enemy)) continue;
                 if (!ability.CanTarget(new Kingmaker.Utility.TargetWrapper(enemy))) { nativeRefused++; continue; }
                 float radius = ability.GetApproachDistance(enemy);
                 if (!InRangeNow(unit, enemy.Position, radius, needLos)) { rangeRefused++; continue; }

@@ -2769,6 +2769,29 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var unit = ctx.Unit;
             var held = CombatMath.ReadHold(unit);
+            var rawVictim = CombatMath.GrappleVictim(unit);
+            if (rawVictim != null)
+            {
+                bool victimIsEnemy = unit.IsEnemy(rawVictim);
+                bool victimIsTurned = victimIsEnemy && IsTurnedAlly(rawVictim);
+                if (!victimIsEnemy || victimIsTurned)
+                {
+                    float holderWorth = ValueModel.PerRound(Level(unit));
+                    float victimWorth = ValueModel.PerRound(Level(rawVictim));
+                    float freeDmg = held?.FreeDamage ?? 0f;
+                    bool damaging = freeDmg > 0f || CombatMath.HasDamagingGrappleHold(unit);
+                    float forced = TurnedAllyRules.NonEnemyGrappleReleaseValue(
+                        victimIsEnemy, victimIsTurned, damaging, holderWorth, victimWorth, freeDmg, out string forcedWhy);
+                    if (forced > 0f)
+                    {
+                        why = forcedWhy;
+                        AbilityDiscovery.ReportOnce(
+                            $"grapplekeep|{CombatMemory.Fight}|{unit.UniqueId}|{rawVictim.UniqueId}|2",
+                            () => $"[Grapple] {unit.CharacterName}: release offer {forced:F1}: {forcedWhy} ({rawVictim.CharacterName})");
+                        return forced;
+                    }
+                }
+            }
             if (held == null) { why = "holds nothing it reads"; return 0f; }
             var victim = held.Victim;
             float persist = ValueModel.GrapplePersists(held.Maintain, held.BreakFree);
@@ -6210,11 +6233,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 if (ctx.HasRangedWeapon && ctx.PureMageWeapon && !castsInMelee)
                 {
-                    float shotRange = ctx.Enemies.Select(e => CombatMath.EstimateWeaponAttack(unit, e, false))
+                    float shotRange = ctx.Enemies.Where(e => !ctx.TurnedAllies.Contains(e))
+                                                 .Select(e => CombatMath.EstimateWeaponAttack(unit, e, false))
                                                  .FirstOrDefault(x => x != null && x.IsRanged)?.Reach ?? 0f;
                     Vector3 eyeOffset = unit.EyePosition - unit.Position;
                     if (shotRange > 0f)
-                        keepsTarget = p => ctx.Enemies.Any(e => UnitCommand.IsUnitCloseEnough(e.Position, p, p + eyeOffset, shotRange * 0.95f, true, 0f));
+                        keepsTarget = p => ctx.Enemies.Any(e => !ctx.TurnedAllies.Contains(e) &&
+                            UnitCommand.IsUnitCloseEnough(e.Position, p, p + eyeOffset, shotRange * 0.95f, true, 0f));
                 }
                 // ★ v0.3.14: the step is worth no more than what it makes possible. Aeiluvetar stepped out of melee
                 // (valued 7.7, from the engagers' threat) and then had nothing better than a 0.5 shot: turn wasted.
@@ -6228,6 +6253,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     followUp = 0f;
                     foreach (var e in ctx.Enemies)
                     {
+                        if (ctx.TurnedAllies.Contains(e)) continue;
                         var est = CombatMath.EstimateWeaponAttack(unit, e, full: ctx.CanFullAttack && !PureMagePolicy.IsActive(ctx.Settings));
                         if (est == null || !est.IsRanged) continue;
                         // ★ v0.3.22 (fixes2 review, author-approved): a shot that would only wake a sleeper is no reason to step.
