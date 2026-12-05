@@ -398,6 +398,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var profile = AbilityProfile.Get(plan.Ability);
             if (profile == null) return BurstRules.Verdict.Keep;
             bool canKillPermanently = CombatMath.CanKillPermanently(plan.Ability);
+            bool hasPermanentAfflictions = profile.HasPermanentAfflictions;
             float flight = TacticalEngine.FlightSecondsTo(profile, unit.EyePosition, plan.Point);
             float remaining;
             if (cmd.IsStarted)
@@ -441,8 +442,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!u.IsPlayerFaction && !turned && u != unit) continue;
                 bool alreadyCounted = plan.Allies.Contains(u);
                 // A previously counted ally may have been wounded or lost protection since the decision. Keep the
-                // ordinary cost-cache fast path, but never let it skip a fresh permanent-death safety check.
-                if (alreadyCounted && !canKillPermanently) continue;
+                // ordinary cost-cache fast path, but never let it skip a fresh permanent-death / permanent-affliction safety check.
+                if (alreadyCounted && !canKillPermanently && !hasPermanentAfflictions) continue;
                 bool inside;
                 if (u == unit && cmd.Executor == unit && !cmd.IsStarted)
                     // ★ coverage3 review: the caster's own walk is this cast's approach, which stops at the cast's range from
@@ -458,7 +459,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!inside || !profile.AreaReaches(plan.Ability, u)) continue;
                 // ★ Fusion coverage C3 (author's policy): an ally who may now be killed for good cancels the cast, whatever the
                 // settings and the cancel limit.
-                if (PermanentDeathTo(e, u, profile))
+                if (PermanentDeathTo(e, u, profile) || PermanentAfflictionTo(e, u, profile))
                 {
                     names = u.CharacterName;
                     newAllies = 1;
@@ -492,6 +493,18 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 using (AbilityProfile.AimedAt(new TargetWrapper(e.Plan.Point)))
                     return PermanentDeathRules.Vetoed(CombatMath.PermanentDeathRisk(e.Plan.Ability, profile, ally));
+            }
+            catch { return true; }
+        }
+
+        /// <summary>★ v0.6.0 review5: whether this burst may inflict a permanent debilitating affliction on a non-summon ally.</summary>
+        private static bool PermanentAfflictionTo(Entry e, UnitEntityData ally, AbilityProfile profile)
+        {
+            if (profile == null || !profile.HasPermanentAfflictions || TacticalEngine.IsSummonUnit(ally)) return false;
+            try
+            {
+                using (AbilityProfile.AimedAt(new TargetWrapper(e.Plan.Point)))
+                    return profile.AppliesPermanentAffliction(e.Plan.Ability, ally);
             }
             catch { return true; }
         }

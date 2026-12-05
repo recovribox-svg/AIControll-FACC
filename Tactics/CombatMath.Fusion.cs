@@ -31,6 +31,21 @@ namespace CompanionAI_Pathfinder.Tactics
             FusionDamageRead read)
         {
             read.Reset();
+            int aimFlag = AbilityProfile.DamageAimFlag(profile, target);
+            bool memo = aimFlag >= 0 && ability != null && target != null && EstimateMemoUsable();
+            var key = memo ? new EstimateKey(ability, profile, target, null, aimFlag) : default;
+            if (memo && FusionDamageMemo.TryGetValue(key, out var entry) &&
+                (s_ResistanceScope == null || profile?.Fusion == null || entry.HasDamageChance))
+            {
+                DamageMemoHits++;
+                entry.CopyTo(read);
+                if (entry.HasDamageChance && s_ResistanceScope != null)
+                {
+                    if (s_ResistanceScope.FusionChances == null) s_ResistanceScope.FusionChances = new ReferenceReadMemo();
+                    s_ResistanceScope.FusionChances.Store(ability, target, profile, s_ResistanceVersion, entry.DamageChance);
+                }
+                return entry.Value;
+            }
             long heap = HeapMark();
             try
             {
@@ -38,7 +53,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 float scale = raw > 0f ? AbilityDamageScale(ability, profile, target) : 1f;
                 read.Failed *= scale; read.Passed *= scale;
                 read.FailedHitPoints *= scale; read.PassedHitPoints *= scale;
-                return raw * scale;
+                float value = raw * scale;
+                if (memo)
+                {
+                    float dmgChance = 0f;
+                    bool hasChance = s_ResistanceScope?.FusionChances != null &&
+                        s_ResistanceScope.FusionChances.TryGet(ability, target, profile, s_ResistanceVersion, out dmgChance);
+                    RememberFusion(key, new FusionDamageEntry(value, read, hasChance, dmgChance));
+                }
+                return value;
             }
             finally { HeapSince(heap, ref EstimateBytes); }
         }

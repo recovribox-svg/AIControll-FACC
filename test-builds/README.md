@@ -34,13 +34,32 @@ in git history at `5cd673d` on `antigravity/item-reading-s1`. Both modes:
 - **1e (`ScrollOfInstantRecovery`):** Free action `HealUnit(ToFullHP)` party heal (also resolves `RestoreUndead` and
   `Revival`) minus caster Fort DC 35 `Level`d6 Untyped self-damage and permanent `Fatigued` cost.
 
+## v0.6.0 review5: `Playtest v0.6.0` (`review4`) verification, permanent affliction veto on companions, turned-ally stat-damage scoring & `EstimateFusionDamage` memoization (4 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.sha256)
+ · [Review and replay](../docs/V060_REVIEW4_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW5_CHECKS.json).
+
+UMM **0.6.0**, checked source `f09027c`, startup module `a9ebcd36-6a8b-4be0-b86a-69f37fd53f7e`, DLL SHA-256
+`a893a264d279a3e37650bb4b7d13b92d3228deb2b7f9cdf476f3bd33e5618660`, **`unplayed`**. Built on
+`antigravity/v060-review4-playtest` (over `2fd808c` on `claude/dreamy-pasteur-b9h3rn`). Both modes:
+- **Permanent affliction veto on non-summon companions:** never cast permanent debilitating afflictions (`Retriever` `Eye
+  Rays (Petrification)`, `Baleful Polymorph`, `Insanity`, `Blindness`, `Prismatic Spray` randomized branches) onto
+  non-summon companions, whether dominated (`Seelah[7335]`) or caught in an AoE (`AbilityProfile`, `TurnedAllyRules`,
+  `TacticalEngine.ScoreAbility`, `BurstWatch`).
+- **Turned-ally stat-damage scoring:** `ScoreAbility` evaluates `PoisonHpLoss` before `SkipEnemyBuffOnTurnedAlly`, adds
+  `TurnedAllyStatDamageCost` to `allyControlCost` for dominated allies, and blocks positive `poisonValue` credit.
+- **`EstimateFusionDamage` memoization (`DamageAimFlag`):** shares per-frame fused damage estimates and
+  `FusionChances` across candidate aims/spots in `FusionDamageMemo` while separating main-target (`AlchemistsFireAbility`,
+  `MoltenOrb`) from splash/ground aims.
+
 ## v0.6.0 review4: Claude's review of PR #136; same-level fusions kept apart, native no-attack flag in the faction cleanup (4 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.sha256)
- · [Review and replay](../docs/V060_REVIEW2_PLAYTEST.md#7-claudes-review-and-review4-4-december-2026-claude) · [Checks](../docs/competence/V060_REVIEW4_CHECKS.json).
+ · [Review and replay](../docs/V060_REVIEW2_PLAYTEST.md#7-claudes-review-and-review4-4-december-2026-claude) · [Playtest (`review4`)](../docs/V060_REVIEW4_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW4_CHECKS.json).
 
 UMM **0.6.0**, checked source `3425ea8`, startup module `138670e9-a324-48ee-99b2-1b3715898fb2`, DLL SHA-256
-`14b88d8245b1968e1194141a4c5677f7e0091a6c0c10994634ebdf05b524b345`, **unplayed**. It replaces the unplayed review3
+`14b88d8245b1968e1194141a4c5677f7e0091a6c0c10994634ebdf05b524b345`, **played** (see
+[Playtest v0.6.0 review4](../docs/V060_REVIEW4_PLAYTEST.md)). It replaces the unplayed review3
 (`fb1d351`, in git history at `6f5b264`) and contains all of it. Both modes:
 - Magic Deceiver fusions of the same level are no longer taken for one ability by the caches of parameters, damage,
   spell-resistance and condition contexts, and line-ups. The game's own equality leaves the fusion out, and Spell Focus

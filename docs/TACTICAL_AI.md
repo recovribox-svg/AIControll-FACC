@@ -8445,10 +8445,10 @@ over `32ae4fb` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`ga
 
 ## 253. v0.6.0 review4: PR #136 reviewed; same-level fusions kept apart in per-cast caches, native no-attack flag in the faction cleanup (4 December 2026, Claude)
 
-Read [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md) section 7 and the
-[receipt](competence/V060_REVIEW4_CHECKS.json). Code commit `3425ea8` on `antigravity/v060-review5-playtest`. PR #136 was
+Read [docs/V060_REVIEW2_PLAYTEST.md](V060_REVIEW2_PLAYTEST.md) section 7, [docs/V060_REVIEW4_PLAYTEST.md](V060_REVIEW4_PLAYTEST.md),
+and the [receipt](competence/V060_REVIEW4_CHECKS.json). Code commit `3425ea8` on `antigravity/v060-review5-playtest`. PR #136 was
 then merged into development at the author's request (merge commit `d701281`, tree equal to the checked head `a2b0c91`).
-**Not played.** Both modes.
+**Played** (`Playtest v0.6.0` `review4`). Both modes.
 
 - **Review:** Antigravity's review1 to review3 match the game, with one defect.
 - **Defect (fixed):** the game's `AbilityData.Equals` and hash leave out `MagicHackData`, so two same-level fusions
@@ -8594,4 +8594,47 @@ stacked on Draft PR `#139` (`antigravity/item-reading-s1`, `5cd673d`). **Not pla
   harnesses `98/14/10`. Package `test-builds/AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.zip`, MVID
   `bced2d6d-bc56-4b43-a1e1-247be01475fa`, UMM `0.6.0` (replacing unplayed `items1`).
 
+## 256. Playtest `v0.6.0` (`review4`) diagnosis & `v0.6.0-dev-review5` fixes (4 December 2026)
+
+Read [docs/V060_REVIEW4_PLAYTEST.md](V060_REVIEW4_PLAYTEST.md) and the
+[receipt](competence/V060_REVIEW5_CHECKS.json). Frozen code `f09027c` on `antigravity/v060-review4-playtest`,
+over `2fd808c` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`gameplay_status: "unplayed"`).
+
+- **Live session verification (`Playtest v0.6.0` Drive folder, `3425ea8`):** `Log.txt` L3 recorded `[Build] v0.6.0
+  module=138670e9-a324-48ee-99b2-1b3715898fb2`, `L4 Settings loaded successfully`, and all 13 Harmony patches (`L6..25`)
+  across `7` fights (`4` TB `145`, `119`, `290`, `222` dec; `3` RT `305`, `376`, `1,191` dec; `841` `ISSUED`, `841` `ENDED`,
+  `0` AI Control exceptions, `0` named companion deaths [`AnimalCompanionUnitWolf[2779F]` died twice], `0` stuck commands,
+  `0` `Detonate` casts, `23` `Aid Another` casts). Across all `81` AoOs in `combatLog.txt`, **`0`** were stale post-domination
+  friendly-on-friendly AoOs, `[Faction]` cleared stale non-enemy engagements cleanly (`L4398`, `L5121`, `L8293`), `SameCast`
+  kept `10` distinct Magic Deceiver fusions on `Vescavor Swarm` separated (`L365..L385`), and slow decisions totalled `23`
+  (`7,902 ms`, `allies_reread=8,721 / skipped=4,685`, `SR reused=2,809`).
+- **Permanent debilitating affliction veto on non-summon companions (`Bug #1`):** at `L8256..L8258` (`CL42112..CL42133`),
+  `Retriever` targeted dominated `Seelah[7335]` with `Eye Rays (Petrification)` (she rolled `22 vs DC 17` and avoided
+  permanent `Petrified` `!bp_ea0361160ee769242b6de33b4e82c093`). `PermanentDeathVetoes` only inspected kills and kill buffs.
+  - [`Tactics/AbilityProfile.cs`](../Tactics/AbilityProfile.cs): added `HasPermanentAfflictions`, lazy
+    `m_PermanentAfflictionApps`, `RecordPermanentAffliction`, `IsPermanentAfflictionBuff`, `BuffEndsOnRoundSave`
+    (`BuffStatusCondition.SaveEachRound`, `NewRound` save-removal, and `ContextActionBreakFree.Success` self-removal),
+    `IsPermanentDebilitatingCondition` (including `UnitCondition.CanNotAttack` for `BalefulPolymorphBuff`),
+    `ScanRandomPermanentAfflictions`/`ScanPermanentAfflictionActions` (for `ContextActionRandomize.m_Actions` on
+    `PrismaticSpray`), and `AppliesPermanentAffliction(AbilityData, UnitEntityData)`.
+  - [`Tactics/TurnedAllyRules.cs`](../Tactics/TurnedAllyRules.cs), [`Tactics/TacticalEngine.cs`](../Tactics/TacticalEngine.cs),
+    and [`Tactics/BurstWatch.cs`](../Tactics/BurstWatch.cs): wired `VetoPermanentAfflictionOnCompanion` into `ScoreAbility`
+    and `PermanentAfflictionTo` into `BurstWatch.Evaluate` (bypassing known-ally fast skip).
+- **Turned-ally stat-damage scoring (`Bug #2`):** `ScoreAbility` computed `CombatMath.PoisonHpLoss` after
+  `SkipEnemyBuffOnTurnedAlly` and still credited `DamageValue(..., onHitUtility: p * poisonHp)` when the buff passed.
+  - [`Tactics/TurnedAllyRules.cs`](../Tactics/TurnedAllyRules.cs) (`TurnedAllyStatDamageCost`) and
+    [`Tactics/TacticalEngine.cs`](../Tactics/TacticalEngine.cs): penalizes `PoisonHpLoss` on `TurnedAllies` via
+    `allyControlCost` and blocks positive credit when `turnedEnemy` is true.
+- **`EstimateFusionDamage` memoization & `DamageAimFlag` (`Perf #3`):** `Log.txt` `L4188` and `L6462` showed repeated
+  unmemoized fusion damage evaluations (`181` / `99` damage estimates per fusion across candidate spots/aims).
+  - [`Tactics/AbilityProfile.cs`](../Tactics/AbilityProfile.cs) (`DamageReadsMainTarget`, `DamageAimFlag`),
+    [`Tactics/CombatMath.EstimateMemo.cs`](../Tactics/CombatMath.EstimateMemo.cs) (`FusionDamageEntry`, `FusionDamageMemo`,
+    `RememberFusion`), [`Tactics/CombatMath.cs`](../Tactics/CombatMath.cs), and
+    [`Tactics/CombatMath.Fusion.cs`](../Tactics/CombatMath.Fusion.cs): keys both ordinary and fused damage memos by
+    `DamageAimFlag` and replays stored `FusionDamageRead` and `s_ResistanceScope.FusionChances` safely.
+- **Verification on `f09027c`:** Unit tests `1,411/1,411` (`+11` in `V060Review5Tests`); script tests `27/21/3`;
+  Release build `0W/0E`; `ProfileAudit` exit `0` (`44,819` blueprints, `4,808` abilities, `V060-REVIEW5 7/7`, `0` FAILED lines;
+  `report.diff` `29` lines, `fusion.diff` `0`, `summon_kits.diff` `0`; `sigs.diff` `10` lines, `+1`
+  `ContextActionBreakFree::Success`, `0` removed); native harnesses `98/14/10` on first pass. Package
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip`, MVID `a9ebcd36-6a8b-4be0-b86a-69f37fd53f7e`.
 

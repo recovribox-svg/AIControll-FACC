@@ -564,6 +564,10 @@ namespace ProfileAudit
             foreach (var line in v060r4Lines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, v060r4Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v060r4Failures;
+            var v060r5Lines = V060Review5Check.Run(loaded.Values, out int v060r5Failures);
+            foreach (var line in v060r5Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, v060r5Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += v060r5Failures;
 
             var v0580r3Lines = V0580Review3Check.Run(loaded.Values, out int v0580r3Failures);
             foreach (var line in v0580r3Lines) Console.WriteLine(line);
