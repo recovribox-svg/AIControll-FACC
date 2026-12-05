@@ -102,6 +102,7 @@
     <Compile Include="..\..\Tactics\DrawbackItemRules.cs" Link="DrawbackItemRules.cs" />
     <Compile Include="..\..\Tactics\DebuffCarrierRules.cs" Link="DebuffCarrierRules.cs" />
     <Compile Include="..\..\Tactics\MovingAreaRules.cs" Link="MovingAreaRules.cs" />
+    <Compile Include="..\..\Tactics\PermanentAfflictionRules.cs" Link="PermanentAfflictionRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

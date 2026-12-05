@@ -888,28 +888,97 @@ namespace CompanionAI_Pathfinder.Tactics
             return false;
         }
 
-        private static readonly Dictionary<BlueprintBuff, bool> s_PermanentAfflictionBuffs = new Dictionary<BlueprintBuff, bool>();
+        private static readonly Dictionary<BlueprintBuff, AfflictionLasting> s_PermanentAfflictionBuffs =
+            new Dictionary<BlueprintBuff, AfflictionLasting>();
 
-        private static bool IsPermanentAfflictionBuff(BlueprintBuff buff)
+        /// <summary>
+        /// ★ v0.6.70: how long a permanently applied debilitating buff lasts (PermanentAfflictionRules). One that ends on a
+        /// round save, with the fight or on any heal is ordinary control; one the game removes after combat only under the
+        /// difficulty option is permanent while that option is off.
+        /// </summary>
+        internal static AfflictionLasting PermanentAfflictionLasting(BlueprintBuff buff)
         {
-            if (buff == null) return false;
-            if (s_PermanentAfflictionBuffs.TryGetValue(buff, out bool cached)) return cached;
+            if (buff == null) return AfflictionLasting.NotPermanent;
+            if (s_PermanentAfflictionBuffs.TryGetValue(buff, out var cached)) return cached;
 
-            bool result = false;
-            if (!BuffEndsOnRoundSave(buff))
+            bool debilitating = false;
+            foreach (var cond in ConditionsOf(buff))
             {
-                foreach (var cond in ConditionsOf(buff))
+                if (IsPermanentDebilitatingCondition(cond))
                 {
-                    if (IsPermanentDebilitatingCondition(cond))
-                    {
-                        result = true;
-                        break;
-                    }
+                    debilitating = true;
+                    break;
                 }
             }
-
+            var result = PermanentAfflictionRules.Classify(debilitating,
+                debilitating && BuffEndsOnRoundSave(buff),
+                debilitating && BuffEndsWithFightOrHeal(buff),
+                buff.GetComponent<Kingmaker.UnitLogic.Buffs.Components.RemoveWhenCombatEnded>() != null);
             s_PermanentAfflictionBuffs[buff] = result;
             return result;
+        }
+
+        /// <summary>May be permanent under some setting: the profile keeps the application (HasPermanentAfflictions).</summary>
+        private static bool IsPermanentAfflictionBuff(BlueprintBuff buff) =>
+            PermanentAfflictionRules.MayBePermanent(PermanentAfflictionLasting(buff));
+
+        /// <summary>Permanent in this game now: the difficulty option is read live (it can change between fights).</summary>
+        internal static bool IsPermanentAfflictionNow(BlueprintBuff buff) =>
+            PermanentAfflictionRules.IsPermanentNow(PermanentAfflictionLasting(buff), RemovesAnnoyingBuffsAfterCombat());
+
+        /// <summary>The game's difficulty option behind RemoveWhenCombatEnded (UnitEntityData.LeaveCombat). Unread: off.</summary>
+        internal static bool RemovesAnnoyingBuffsAfterCombat()
+        {
+            try { return (bool)Kingmaker.Settings.SettingsRoot.Difficulty.RemoveAnnoyingBuffsAfterCombat; }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// ★ v0.6.70: the buff ends by itself once the fight is over or on any heal: a top-level self-removal in
+        /// CombatStateTrigger.CombatEndActions, an out-of-combat self-removal on NewRound, or RemovedByHeal. A removal behind
+        /// any other condition (Sithhud's Blind, by difficulty) is not trusted.
+        /// </summary>
+        private static bool BuffEndsWithFightOrHeal(BlueprintBuff buff)
+        {
+            if (buff?.ComponentsArray == null) return false;
+            for (int i = 0; i < buff.ComponentsArray.Length; i++)
+            {
+                var comp = buff.ComponentsArray[i];
+                if (comp is Kingmaker.Designers.Mechanics.Buffs.RemovedByHeal) return true;
+                if (comp is Kingmaker.Designers.Mechanics.Facts.CombatStateTrigger trigger && RemovesItself(trigger.CombatEndActions, buff))
+                    return true;
+                if (comp is AddFactContextActions factActions && RemovedOutOfCombat(factActions.NewRound, buff)) return true;
+            }
+            return false;
+        }
+
+        private static bool RemovesItself(ActionList list, BlueprintBuff buff)
+        {
+            if (list?.Actions == null) return false;
+            for (int i = 0; i < list.Actions.Length; i++)
+            {
+                var action = list.Actions[i];
+                if (action is ContextActionRemoveSelf) return true;
+                if (action is ContextActionRemoveBuff remove && !remove.ToCaster && !remove.RemoveRank &&
+                    ReferenceEquals(remove.Buff, buff))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool RemovedOutOfCombat(ActionList list, BlueprintBuff buff)
+        {
+            if (list?.Actions == null) return false;
+            for (int i = 0; i < list.Actions.Length; i++)
+            {
+                if (!(list.Actions[i] is Conditional conditional)) continue;
+                var conditions = conditional.ConditionsChecker?.Conditions;
+                if (conditions == null || conditions.Length != 1 ||
+                    !(conditions[0] is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionIsInCombat inCombat))
+                    continue;
+                if (RemovesItself(inCombat.Not ? conditional.IfTrue : conditional.IfFalse, buff)) return true;
+            }
+            return false;
         }
 
         private static bool BuffEndsOnRoundSave(BlueprintBuff buff)
@@ -1101,7 +1170,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 var buff = ba.Buff;
                 if (apply == null || buff == null || apply.ToCaster || !apply.Permanent || apply.SameDuration)
                     continue;
-                if (!IsPermanentAfflictionBuff(buff))
+                if (!IsPermanentAfflictionNow(buff))
                     continue;
                 if (ba.Applies(ability, target) == EffectApplies.No)
                     continue;
