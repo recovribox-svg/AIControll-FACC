@@ -1,0 +1,27 @@
+{
+  "build_label": "v0.6.70-dev-test1",
+  "kind": "development-test",
+  "version": "0.6.70",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "b83c498",
+  "source_commit_full": "b83c4981792b06d9c6a42161bb988312f52f4286",
+  "base_commit": "e755488",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "a86e42a9-2c26-4c05-8b01-2ba6edb3680b",
+    "sha256": "a2b876fe278703712e514cebad434981b0061746a70c9086d802ce4daf1db14a",
+    "size": 1619968
+  },
+  "archive": "AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip",
+  "zip_sha256": "c3861111cbfb22a6f9ced7a33f083ee153bbc2fa678d89ea1c30033ab12971d4",
+  "zip_size": 661832,
+  "manifest_sha256": "06e465bd3317fe962e92855aee415cef0bb2ae9941011b11f909cfe5585ff72f",
+  "checks_receipt": "docs/competence/V0670_TEST1_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "contains": "v0.6.0 (release, review6 549d28f) plus the narrowed permanent-affliction veto"
+}

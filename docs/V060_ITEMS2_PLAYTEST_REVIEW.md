@@ -76,6 +76,8 @@ branch: the code merged cleanly, only the docs needed reconciling.
   unread.
 - **#137 (review5):** correct. Note: its permanent-affliction veto (Petrification, Baleful Polymorph, Insanity, Blindness)
   refuses a cast that can reach a companion at any chance, stricter than the 1 % rule for permanent death. Summons are exempt.
+  Followed up in v0.6.70 (`docs/TACTICAL_AI.md` §258): the threshold is kept (a natural 1 always fails a save, so the
+  1 % rule refuses the same casts); effects that end with the fight or on any heal no longer count as permanent.
 - **Defect:** the Cloudkill valuation (2.1). Fixed in review6.
 
 ## 4. Corrections (review6, `549d28f`)

@@ -17,6 +17,7 @@ using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Buffs.Components;
 using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Mechanics.Actions;
+using Kingmaker.UnitLogic.Mechanics.Components;
 using Kingmaker.UnitLogic.Mechanics.Conditions;
 
 namespace ProfileAudit
@@ -79,7 +80,7 @@ namespace ProfileAudit
                 // --- 1. Native contracts ---
                 Check(Calls(typeof(CombatStateTrigger), "HandleUnitLeaveCombat", "RunActionInContext") &&
                       Calls(typeof(UnitEntityData), "LeaveCombat", "RemoveAnnoyingBuffs") &&
-                      Calls(typeof(UnitEntityData), "LeaveCombat", "get_RemoveAnnoyingBuffsAfterCombat") &&
+                      Calls(typeof(UnitEntityData), "LeaveCombat", "RemoveAnnoyingBuffsAfterCombat") &&
                       Calls(typeof(RemovedByHeal), "OnEventDidTrigger", "Remove") &&
                       typeof(RemovedByHeal).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericArguments()[0] == typeof(RuleHealDamage)),
                       "native contracts: CombatStateTrigger runs its end actions when its owner leaves combat; LeaveCombat clears " +
@@ -170,7 +171,7 @@ namespace ProfileAudit
                 // --- 4. Compiled routes ---
                 Check(Calls(typeof(AbilityProfile), "AppliesPermanentAffliction", "IsPermanentAfflictionNow") &&
                       Calls(typeof(AbilityProfile), "IsPermanentAfflictionNow", "RemovesAnnoyingBuffsAfterCombat") &&
-                      Calls(typeof(AbilityProfile), "RemovesAnnoyingBuffsAfterCombat", "get_RemoveAnnoyingBuffsAfterCombat") &&
+                      Calls(typeof(AbilityProfile), "RemovesAnnoyingBuffsAfterCombat", "RemoveAnnoyingBuffsAfterCombat") &&
                       Calls(typeof(AbilityProfile), "PermanentAfflictionLasting", "BuffEndsWithFightOrHeal"),
                       "the veto reads the difficulty option live and the buff's own end conditions");
             }

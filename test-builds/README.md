@@ -1,5 +1,17 @@
 # Test builds
 
+## v0.6.70 test1: permanent-affliction veto holds only effects that outlast the fight (5 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.sha256)
+ · [Design log §258](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V0670_TEST1_CHECKS.json).
+
+UMM **0.6.70**, checked source `b83c498` on development, startup module `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`, DLL SHA-256
+`a2b876fe278703712e514cebad434981b0061746a70c9086d802ce4daf1db14a`, **unplayed**. It is v0.6.0 plus one change, both modes:
+PR #137's veto on permanent afflictions for companions no longer counts effects that end with the fight or on any heal
+(Restless Slumber, Deadly Fascination, Rain of Blood, Sithhud's frozen petrification). Paralysis that the game removes after
+combat follows the difficulty option "remove negative effects after combat". Petrification, Baleful Polymorph, Insanity,
+Blindness, Sunburst and Prismatic Spray stay refused at any chance.
+
 ## v0.6.0 review6 (released as v0.6.0): PRs #137–#140 integrated; drifting area buffs and pending cones (5 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.sha256)

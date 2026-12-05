@@ -8662,3 +8662,36 @@ Read [docs/V060_ITEMS2_PLAYTEST_REVIEW.md](V060_ITEMS2_PLAYTEST_REVIEW.md) and t
   SigDump 2,176 (+11, all in the supplied game assembly).
 - **Release:** `release/CompanionAI_Pathfinder_v0.6.0.zip`, MVID `38605be9-fb24-408a-9a68-2f19be43ee90`, byte-identical to
   `test-builds/AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.zip`. Not played.
+
+## 258. v0.6.70 test1: the permanent-affliction veto holds only effects that outlast the fight (5 December 2026, Claude)
+
+The author asked whether PR #137's veto (§256), which refuses a cast that could put a permanent affliction on a companion at
+any chance, should be adjusted, for example to the 1 % threshold of the permanent-death rule (§204). Read with the
+[receipt](competence/V0670_TEST1_CHECKS.json). Both modes.
+
+- **The threshold stays.** In this game a natural 1 always fails a saving throw (`RuleSavingThrow.IsSuccessRoll`), a natural
+  20 always hits (`RuleAttackRoll.IsSuccessRoll`) and the spell resistance check moves in 5 % steps
+  (`RuleSpellResistanceCheck`: resisted when SR > penetration + d20). A companion a save-based affliction can reach, and that
+  is not immune, always carries at least 5 %: the 1 % rule would refuse the same casts.
+  - Under 1 % needs two factors at their floor at once (spell resistance and a save, or an attack roll and a save):
+    0.25–0.75 %. The death rule would then allow the cast at a cost of 25–75 % of the ally's worth. Not worth the code.
+  - A looser threshold (5 % or more) would let every save-based permanent affliction through on a companion with a strong
+    save. The companion is lost for the rest of the fight and needs a cure after it, as with death: the strictness stays.
+- **What counts as permanent is corrected.** 12 of the 38 stock abilities the veto caught applied buffs that end by
+  themselves (`PermanentAfflictionRules`, `AbilityProfile.PermanentAfflictionLasting`):
+  - with the fight: a top-level self-removal in `CombatStateTrigger.CombatEndActions` (Aslynn's Restless Slumber, the Mantis
+    Zealot's Deadly Fascination), or a `NewRound` self-removal when out of combat (Sithhud's `FrozenPetrifyBuff`, 8 abilities);
+  - on any heal: `RemovedByHeal` (the Gallu's Rain of Blood, 2 abilities).
+
+  They are ordinary control again, priced by the friendly-fire rules; control on a dominated ally stays allowed by design.
+- **`RemoveWhenCombatEnded`** (Paralyzed: Vinetrap, Zacharius's touch) is cleared after combat only when the difficulty option
+  "remove negative effects after combat" (`RemoveAnnoyingBuffsAfterCombat`, `UnitEntityData.LeaveCombat`) is on. The veto
+  reads the option live: permanent while it is off.
+- **Still vetoed** (26 stock abilities): Baleful Polymorph and its frog form, Insanity, Blindness, Sunburst, Sunbeam, Power
+  Word Blind, Prismatic Spray and Ring, the Retriever's petrifying ray, Sithhud's frost breaths (their Blind is removed after
+  combat only below a difficulty, which is not trusted). Summons stay exempt.
+- **Checks** on `b83c498`: Release 0 warnings; 1,443 unit tests (+7 `PermanentAfflictionRulesTests`) and 27/21/3 script tests;
+  ProfileAudit exit 0, 2,092 checks, new `V0670-AFFLICTION` 9/9, every other line equal to v0.6.0, Fusion matrix and summon
+  detail byte-identical; harnesses 98/14/10; SigDump 2,179 (+3: the difficulty option, all in the supplied game assembly).
+- **Package:** `test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`, MVID
+  `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`, UMM 0.6.70 (author request). Not played; no release.

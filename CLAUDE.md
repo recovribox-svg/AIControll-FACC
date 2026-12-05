@@ -13,7 +13,23 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (5 December 2026, Claude): items2 playtest reviewed; PRs #138 → #139 → #140 (item reading slices 0–2)
+**Current handover (5 December 2026, Claude): v0.6.70 test1 on development, code `b83c498` and the docs commit after it.
+The permanent-affliction veto from PR #137 now holds only effects that outlast the fight. Not played.** Read
+`docs/TACTICAL_AI.md` §258 and the [receipt](docs/competence/V0670_TEST1_CHECKS.json). Both modes.
+- **Author question:** should the veto, which refuses at any chance, use the 1 % permanent-death threshold?
+  - **Threshold kept.** A natural 1 always fails a save, a natural 20 always hits and spell resistance moves in 5 % steps, so
+    a reachable, non-immune companion always carries at least 5 %. The 1 % rule would refuse the same casts.
+  - **Corrected:** buffs that end by themselves are not permanent: a combat-end self-removal (`CombatStateTrigger`), an
+    out-of-combat `NewRound` self-removal, or `RemovedByHeal`. 12 of 38 stock abilities left the veto (Restless Slumber,
+    Deadly Fascination, Rain of Blood, Sithhud's frozen petrification).
+  - `RemoveWhenCombatEnded` (Vinetrap's paralysis) follows the difficulty option `RemoveAnnoyingBuffsAfterCombat`, read live.
+- **Checks** on `b83c498`: Release 0 warnings; 1,443 unit + 27/21/3 script tests; ProfileAudit exit 0, new `V0670-AFFLICTION`
+  9/9, every other line equal to v0.6.0, Fusion matrix and summon detail byte-identical; harnesses 98/14/10; SigDump 2,179 (+3).
+- **Package:** `test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`, MVID `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`,
+  UMM 0.6.70 (author request). No release; `main` stays at v0.6.0.
+- **Next:** the author plays v0.6.70 (or v0.6.0). Antigravity resumes the item reading plan at Slice 3 from development.
+
+**Earlier handover (5 December 2026, Claude): items2 playtest reviewed; PRs #138 → #139 → #140 (item reading slices 0–2)
 and #137 (review5) reviewed and merged into development; review6 corrections `549d28f`; released as stable v0.6.0 at the
 author's request. Not played.** Read [docs/V060_ITEMS2_PLAYTEST_REVIEW.md](docs/V060_ITEMS2_PLAYTEST_REVIEW.md),
 `docs/TACTICAL_AI.md` §257 and the [receipt](docs/competence/V060_REVIEW6_CHECKS.json). Both modes.
