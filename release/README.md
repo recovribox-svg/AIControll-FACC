@@ -1,47 +1,49 @@
-# AI Control v0.6.0 — UMM package
+# AI Control v0.6.70 — UMM package
 
-**[Download CompanionAI_Pathfinder_v0.6.0.zip](CompanionAI_Pathfinder_v0.6.0.zip?raw=true)**
+**[Download CompanionAI_Pathfinder_v0.6.70.zip](CompanionAI_Pathfinder_v0.6.70.zip?raw=true)**
 
-The author asked for this build to be released as stable (5 December 2026). It is development after PRs #134–#140 and
-Claude's review6 corrections from the items2 playtest. Highlights:
-- items read by what they do (shadow scrolls, Glitterdust, Cloudkill, Fester, bombs, drawback potions and scrolls);
-- dominated allies stopped, not killed, and never permanently afflicted;
-- healing order and potion hand-overs;
-- Flash Step and Spell Dance;
-- teleports, dispels and Mobility corrections.
+The author asked for this build to be released as stable (5 December 2026). It is v0.6.0 plus one change: the rule that
+never permanently cripples a companion (Petrification, Baleful Polymorph, Insanity, Blindness) no longer blocks effects that
+wear off by themselves, at the end of the fight or on any heal.
 
-`Info.json` is 0.6.0. [Release notes](CHANGELOG_v0.6.0.md).
+`Info.json` is 0.6.70. [Release notes](CHANGELOG_v0.6.70.md). Coming from v0.5.50: also read the
+[v0.6.0 notes](CHANGELOG_v0.6.0.md); v0.6.70 contains all of v0.6.0.
 
 ## Install
 
 1. Fully exit the game.
 2. Install/update the ZIP through Unity Mod Manager's **Mods** tab.
-3. UMM should display **0.6.0**. Existing settings remain under `CompanionAI_Pathfinder`.
+3. UMM should display **0.6.70**. Existing settings remain under `CompanionAI_Pathfinder`.
 4. The complete startup log identifies the package:
 
 ```text
-[Build] v0.6.0 module=38605be9-fb24-408a-9a68-2f19be43ee90
+[Build] v0.6.70 module=a86e42a9-2c26-4c05-8b01-2ba6edb3680b
 ```
 
 The flat ZIP contains exactly `CompanionAI_Pathfinder.dll` and `Info.json`.
-- ZIP SHA-256: `0e417eb80c275ad912f51690d942ebfd51e12dba15faf115b6db6c2b8db65bfe`
-- DLL SHA-256: `11482be421b3679512a3e2a7d654c9a086c3f5fe09026e7c354c51cc8aac6629`
-- [Identity](CompanionAI_Pathfinder_v0.6.0.identity.json) · [Checksums](SHA256SUMS.txt) ·
-  [Checks](../docs/competence/V060_REVIEW6_CHECKS.json)
+- ZIP SHA-256: `c3861111cbfb22a6f9ced7a33f083ee153bbc2fa678d89ea1c30033ab12971d4`
+- DLL SHA-256: `a2b876fe278703712e514cebad434981b0061746a70c9086d802ce4daf1db14a`
+- [Identity](CompanionAI_Pathfinder_v0.6.70.identity.json) · [Checksums](SHA256SUMS.txt) ·
+  [Checks](../docs/competence/V0670_TEST1_CHECKS.json)
 
-The last played build is items2 (3 fights, no AI Control error). The two corrections this release adds on top of it and
-PR #137 passed the automated checks but have not been played.
+The last played build is items2. v0.6.0's corrections and this change passed the automated checks but have not been played.
 
 ## Publish on GitHub — author action
 
 Claude prepared the package and brought `main` to the release revision; the author creates the GitHub release and tag
 (tag pushes from Claude are refused).
-- **Releases → Draft a new release.** Tag: **v0.6.0** (new tag). Target: **`main`**.
-- Title: `AI Control - Fully Autonomous Combat Companions v0.6.0`.
-- Description: paste [CHANGELOG_v0.6.0.md](CHANGELOG_v0.6.0.md).
+- **Releases → Draft a new release.** Tag: **v0.6.70** (new tag). Target: **`main`**.
+- Title: `AI Control - Fully Autonomous Combat Companions v0.6.70`.
+- Description: paste [CHANGELOG_v0.6.70.md](CHANGELOG_v0.6.70.md).
 - Attach **this ZIP** (download it above) as the release asset, then publish.
+- If v0.6.0 is not published yet, it can be published the same way (tag **v0.6.0** on commit `e755488`), or skipped:
+  v0.6.70 contains it.
 
 ## Previous releases
+
+- [v0.6.0](CompanionAI_Pathfinder_v0.6.0.zip?raw=true) (startup
+  `[Build] v0.6.0 module=38605be9-fb24-408a-9a68-2f19be43ee90`, [notes](CHANGELOG_v0.6.0.md),
+  [identity](CompanionAI_Pathfinder_v0.6.0.identity.json)).
 
 - [v0.5.50](CompanionAI_Pathfinder_v0.5.50.zip?raw=true) (startup
   `[Build] v0.5.50 module=0668f979-6c09-4af6-9a67-a529ca6107d8`, [notes](CHANGELOG_v0.5.50.md),

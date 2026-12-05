@@ -8694,4 +8694,7 @@ any chance, should be adjusted, for example to the 1 % threshold of the permanen
   ProfileAudit exit 0, 2,092 checks, new `V0670-AFFLICTION` 9/9, every other line equal to v0.6.0, Fusion matrix and summon
   detail byte-identical; harnesses 98/14/10; SigDump 2,179 (+3: the difficulty option, all in the supplied game assembly).
 - **Package:** `test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`, MVID
-  `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`, UMM 0.6.70 (author request). Not played; no release.
+  `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`, UMM 0.6.70 (author request). Not played.
+- **Release** (author request): `release/CompanionAI_Pathfinder_v0.6.70.zip`, byte-identical to the test package; notes
+  `release/CHANGELOG_v0.6.70.md`; `main` brought to the release revision. The author creates tag `v0.6.70` and the GitHub
+  release (`release/README.md`).

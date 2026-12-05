@@ -22,6 +22,7 @@
     "Info.json"
   ],
   "gameplay_status": "unplayed",
-  "release": false,
-  "contains": "v0.6.0 (release, review6 549d28f) plus the narrowed permanent-affliction veto"
+  "release": true,
+  "contains": "v0.6.0 (release, review6 549d28f) plus the narrowed permanent-affliction veto",
+  "release_archive": "release/CompanionAI_Pathfinder_v0.6.70.zip (byte-identical)"
 }

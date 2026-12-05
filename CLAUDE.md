@@ -13,8 +13,9 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (5 December 2026, Claude): v0.6.70 test1 on development, code `b83c498` and the docs commit after it.
-The permanent-affliction veto from PR #137 now holds only effects that outlast the fight. Not played.** Read
+**Current handover (5 December 2026, Claude): v0.6.70 on development, code `b83c498` and the docs/release commits after it;
+released as stable v0.6.70 at the author's request. The permanent-affliction veto from PR #137 now holds only effects that
+outlast the fight. Not played.** Read
 `docs/TACTICAL_AI.md` §258 and the [receipt](docs/competence/V0670_TEST1_CHECKS.json). Both modes.
 - **Author question:** should the veto, which refuses at any chance, use the 1 % permanent-death threshold?
   - **Threshold kept.** A natural 1 always fails a save, a natural 20 always hits and spell resistance moves in 5 % steps, so
@@ -26,8 +27,9 @@ The permanent-affliction veto from PR #137 now holds only effects that outlast t
 - **Checks** on `b83c498`: Release 0 warnings; 1,443 unit + 27/21/3 script tests; ProfileAudit exit 0, new `V0670-AFFLICTION`
   9/9, every other line equal to v0.6.0, Fusion matrix and summon detail byte-identical; harnesses 98/14/10; SigDump 2,179 (+3).
 - **Package:** `test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`, MVID `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`,
-  UMM 0.6.70 (author request). No release; `main` stays at v0.6.0.
-- **Next:** the author plays v0.6.70 (or v0.6.0). Antigravity resumes the item reading plan at Slice 3 from development.
+  UMM 0.6.70 (author request) = `release/CompanionAI_Pathfinder_v0.6.70.zip`. `main` brought to the release revision; the
+  author creates tag `v0.6.70` and the GitHub release (`release/README.md`; v0.6.0 is not published yet and can be skipped).
+- **Next:** the author plays v0.6.70. Antigravity resumes the item reading plan at Slice 3 from development.
 
 **Earlier handover (5 December 2026, Claude): items2 playtest reviewed; PRs #138 → #139 → #140 (item reading slices 0–2)
 and #137 (review5) reviewed and merged into development; review6 corrections `549d28f`; released as stable v0.6.0 at the

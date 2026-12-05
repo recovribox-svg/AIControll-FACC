@@ -9,14 +9,14 @@ replaces your companions' combat AI with a tactical one. Each companion estimate
 supported attacks, spells, abilities, items and movement, then chooses among them. It works in **turn-based** and
 **real-time** combat.
 
-**Current repository package: v0.5.50** —
-[download ZIP](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.5.50.zip) ·
-[identity](release/CompanionAI_Pathfinder_v0.5.50.identity.json) ·
-[checksums](release/CompanionAI_Pathfinder_v0.5.50.sha256) ·
-[release notes](release/CHANGELOG_v0.5.50.md)
+**Current repository package: v0.6.70** —
+[download ZIP](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.6.70.zip) ·
+[identity](release/CompanionAI_Pathfinder_v0.6.70.identity.json) ·
+[checksums](release/CompanionAI_Pathfinder_v0.6.70.sha256) ·
+[release notes](release/CHANGELOG_v0.6.70.md) (and [v0.6.0's](release/CHANGELOG_v0.6.0.md))
 
-Most of v0.5.50 was played in development builds. The one correction from the last playtest passed automated
-verification but has not been played yet. [Validation results](docs/competence/REVIEW4_PLAYTEST_CHECKS.json)
+Most of v0.6.70 was played in development builds. The corrections from the last playtest and the final review passed
+automated verification but have not been played yet. [Validation results](docs/competence/V0670_TEST1_CHECKS.json)
 record the checks and their limits.
 Published tags and release assets are listed separately under [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
 
@@ -25,7 +25,7 @@ Published tags and release assets are listed separately under [GitHub Releases](
 ## Contents
 
 - [What it does](#what-it-does)
-- [What's new in v0.5.50](#whats-new-in-v0550)
+- [What's new in v0.6.70](#whats-new-in-v0670)
 - [Install](#install)
 - [Settings](#settings)
 - [Abilities AI must not use](#abilities-ai-must-not-use)
@@ -83,27 +83,32 @@ spending; *Aggressive* makes offensive spell slots more attractive. Target defen
 
 ---
 
-## What's new in v0.5.50
+## What's new in v0.6.70
 
-- **Your orders:** in turn-based combat, a character AI Control drives ignores your clicks and action-bar orders; switch
-  its AI off to command it. In real time the AI still stands aside while your order runs.
-- **Grapples and swallowing:** holders weigh their own danger; casting while grappled pays the game's concentration
-  check; an enemy holding or swallowing an ally is a better target, and Bull Rush frees a grappled ally.
-- **Enemies that explode on death** are no longer killed carelessly next to the party.
-- **Drain:** an ability score near its killing point counts as badly hurt; Restoration and Death Ward are valued.
-- **Archers** step sideways to see a target behind cover; **Shifter forms** with Pounce are credited for it.
-- **Settings:** heal threshold and friendly fire per character; safer saving. The old real-time engine is removed.
+Since v0.5.50 (v0.6.0 and v0.6.70 together):
 
-Full list and known limitations: [release notes](release/CHANGELOG_v0.5.50.md). The release archive includes a build
-identity and checksum. Packaging and automated checks do not establish that every supported mechanic has been
-exercised in game.
+- **Items read by what they do:** over 1,200 usable items and 200 equipment powers checked against the game. Newly read:
+  shadow scrolls, Glitterdust, Faerie Fire, Cloudkill, Fester, Paralyzing Bomb, Potion of Invincibility and Scroll of
+  Instant Recovery (with their drawbacks), and more.
+- **Dominated allies are stopped, not killed:** no attacks of opportunity or retargeting onto them, no charges or cleaves
+  through them, grapples on them released. Nothing that could permanently cripple a companion (Petrification, Baleful
+  Polymorph, Insanity, Blindness) is cast where it could catch one; effects that wear off after the fight are weighed like
+  any other.
+- **Healing:** spells first, then abilities, potions, scrolls and wands; better potion hand-overs; area heals counted.
+- **New class support:** Flash Step (Stormwalker Ranger) and Spell Dance (Spell Dancer Magus).
+- **Teleports, dispels and Mobility** corrected; drifting clouds (Cloudkill) aimed away from the caster; in real time,
+  companions no longer walk into a breath an ally is casting.
+
+Full list and known limitations: [v0.6.70 notes](release/CHANGELOG_v0.6.70.md) and [v0.6.0 notes](release/CHANGELOG_v0.6.0.md).
+The release archive includes a build identity and checksum. Packaging and automated checks do not establish that every
+supported mechanic has been exercised in game.
 
 ---
 
 ## Install
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) for the game (the mod requires version 0.27.0 or newer).
-2. Download [CompanionAI_Pathfinder_v0.5.50.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.5.50.zip).
+2. Download [CompanionAI_Pathfinder_v0.6.70.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.6.70.zip).
 3. **Fully exit the game.** In Unity Mod Manager, open the *Mods* tab and drag the ZIP onto the window.
    - Or extract it to `<game>\Mods\CompanionAI_Pathfinder\`.
 4. Start the game and press **Ctrl+F10** to open the settings.
@@ -212,7 +217,7 @@ What it does **not** change:
 2. Send `Log.txt` from the affected session:
    - where: `<game>\Wrath_Data\Managed\UnityModManager\Log.txt`, or the *Logs* tab in Unity Mod Manager;
    - its first lines identify your version, for example
-     `[Build] v0.5.50 module=0668f979-6c09-4af6-9a67-a529ca6107d8`.
+     `[Build] v0.6.70 module=a86e42a9-2c26-4c05-8b01-2ba6edb3680b`.
 3. If you have an exported `combatLog.txt`, include the matching session's file to help compare decisions with
    actual outcomes. Keep different builds/sessions clearly labelled.
 4. Debug logging is not needed unless asked for. When requested, enable it before reproducing the issue and retain
@@ -228,10 +233,10 @@ Selected actions are logged with candidate values; quiet real-time waits may be 
 
 ## Versions and test builds
 
-- **Repository packages:** [release folder](release/README.md), including v0.3.50–v0.3.70 and current v0.5.50,
+- **Repository packages:** [release folder](release/README.md), including v0.3.50–v0.6.0 and current v0.6.70,
   with identities, checksums and validation limits. Updating `main` does not create a GitHub Release.
 - **Published releases:** [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
-- **Release notes:** [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
+- **Release notes:** [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
   [v0.3.26](release/CHANGELOG_v0.3.26.md) · [v0.3.25](release/CHANGELOG_v0.3.25.md) ·
   [older](release/).
 - **Test builds:** development builds for play-testing, in [test-builds](test-builds/README.md). They are not releases.
