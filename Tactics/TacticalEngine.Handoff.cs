@@ -27,16 +27,17 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (profile == null || profile.Heals.Count == 0) return false;
             if (recipient == null || ability == null) return true;
-            bool any = false, branchSaysYes = false;
+            bool any = false, branchSaysYes = false, directUnitHeal = false;
             foreach (var heal in profile.Heals)
             {
                 var applies = profile.AppliesTo(heal, ability, recipient);
                 if (applies == EffectApplies.No) continue;
                 any = true;
                 if (applies == EffectApplies.Yes) branchSaysYes = true;
+                if (heal is Kingmaker.Designers.EventConditionActionSystem.Actions.HealUnit) directUnitHeal = true;
             }
             if (!any) return false;
-            return branchSaysYes || !AbilityClassifier.IsUndeadOrConstruct(recipient);
+            return branchSaysYes || directUnitHeal || !AbilityClassifier.IsUndeadOrConstruct(recipient);
         }
 
         // ★ v0.5.80 review: whether a quick-slot potion restores HP (used to reserve the last heal potion and to avoid

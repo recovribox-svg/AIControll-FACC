@@ -65,7 +65,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         internal static bool TryPeriodicDamage(AbilityData ability, AbilityProfile profile, UnitEntityData recipient,
             float horizonRounds, bool assumeUnknown, out float failed, out float passed) =>
-            TryPeriodicDamage(ability, profile, recipient, horizonRounds, assumeUnknown, out failed, out passed, out _, out _);
+            TryPeriodicDamage(ability, profile, recipient, horizonRounds, assumeUnknown, out failed, out passed, out _, out _, out _);
 
         /// <summary>
         /// ★ Fusion coverage C6: the same, and for an ordinary spell the carriers behind a branch of its root save
@@ -73,9 +73,18 @@ namespace CompanionAI_Pathfinder.Tactics
         /// Spray's buffs on a failed save. They were left unpriced; the caller weights them by the save, not by the damage's.
         /// </summary>
         internal static bool TryPeriodicDamage(AbilityData ability, AbilityProfile profile, UnitEntityData recipient,
-            float horizonRounds, bool assumeUnknown, out float failed, out float passed, out float savedFailed, out float savedPassed)
+            float horizonRounds, bool assumeUnknown, out float failed, out float passed, out float savedFailed, out float savedPassed) =>
+            TryPeriodicDamage(ability, profile, recipient, horizonRounds, assumeUnknown, out failed, out passed, out savedFailed, out savedPassed, out _);
+
+        /// <summary>
+        /// ★ Item reading S1b: the same, plus ordinary carriers behind a nested or action-level ContextActionSavingThrow
+        /// (<paramref name="nestedOnly"/>, already multiplied by its save factor so callers do not re-apply a root save).
+        /// </summary>
+        internal static bool TryPeriodicDamage(AbilityData ability, AbilityProfile profile, UnitEntityData recipient,
+            float horizonRounds, bool assumeUnknown, out float failed, out float passed, out float savedFailed, out float savedPassed,
+            out float nestedOnly)
         {
-            failed = passed = savedFailed = savedPassed = 0f;
+            failed = passed = savedFailed = savedPassed = nestedOnly = 0f;
             if (profile == null || recipient == null || !HasPeriodicCarrier(profile)) return true;
             MechanicsContext durationContext = null;
             bool fused = profile.Fusion != null;
@@ -83,7 +92,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var occurrence in profile.BuffApplications)
             {
                 if (!occurrence.PeriodicDamageOnly) continue;
-                bool onFailure, onPass, saved = false;
+                bool onFailure, onPass, saved = false, hasNested = false, useActionSave = false, nestedBucket = false;
                 if (fused)
                 {
                     var path = profile.FusionBuffPath(occurrence.Action);
@@ -93,12 +102,32 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 else if (occurrence.UnderSave)
                 {
-                    // ★ C6: on a branch of the root save now; a carrier on either branch, or under a nested save, stays unpriced.
-                    var branch = rootSave ? profile.OrdinaryRootPath(occurrence.Action) : AbilityProfile.FusionSavePath.Both;
-                    if (branch == AbilityProfile.FusionSavePath.Both || profile.TryNestedSave(occurrence.Action, out _, out _)) continue;
-                    onFailure = branch == AbilityProfile.FusionSavePath.Failed;
-                    onPass = !onFailure;
-                    saved = true;
+                    if (profile.HasRootSave)
+                    {
+                        var branch = profile.OrdinaryRootPath(occurrence.Action);
+                        hasNested = profile.TryNestedSave(occurrence.Action, out _, out var nestedPath) &&
+                                    nestedPath != AbilityProfile.FusionSavePath.Both;
+                        if (branch == AbilityProfile.FusionSavePath.Both && !hasNested) continue;
+                        if (branch != AbilityProfile.FusionSavePath.Both)
+                        {
+                            onFailure = branch == AbilityProfile.FusionSavePath.Failed;
+                            onPass = !onFailure;
+                            saved = true;
+                        }
+                        else
+                        {
+                            onFailure = onPass = true;
+                            nestedBucket = true;
+                        }
+                    }
+                    else
+                    {
+                        useActionSave = profile.TryActionSave(occurrence.Action, out _, out var actionPath) &&
+                                        actionPath != AbilityProfile.FusionSavePath.Both;
+                        if (!useActionSave) continue;
+                        onFailure = onPass = true;
+                        nestedBucket = true;
+                    }
                 }
                 else onFailure = onPass = true;
                 var buff = occurrence.Buff;
@@ -116,7 +145,17 @@ namespace CompanionAI_Pathfinder.Tactics
                 catch { if (!assumeUnknown) return false; harm = float.PositiveInfinity; }
                 if (float.IsNaN(harm) || float.IsInfinity(harm))
                 { if (!assumeUnknown) return false; harm = float.PositiveInfinity; }
+                if (!float.IsInfinity(harm))
+                {
+                    if (hasNested) harm *= CombatMath.NestedSaveFactor(ability, profile, occurrence.Action, recipient);
+                    else if (useActionSave) harm *= CombatMath.ActionSaveFactor(ability, profile, occurrence.Action, recipient);
+                }
                 if (harm <= 0f) continue;
+                if (nestedBucket)
+                {
+                    nestedOnly += harm;
+                    continue;
+                }
                 if (saved)
                 {
                     if (onFailure) savedFailed += harm;
@@ -212,13 +251,9 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
-        /// An ally's expected damage over time from the cast, both outcomes weighted by its chance to fail the root save.
-        /// For the friendly-fire cost and the burst re-check; an unreadable guard or duration counts as applying.
-        /// </summary>
-        /// <summary>
-        /// ★ Fusion coverage C6: an ordinary spell's damage over time on an enemy, for its damage section: the carriers applied
-        /// whatever the save by <paramref name="damageChance"/> (as before), those behind a branch of its root save by the
-        /// chance it is delivered and that branch is the outcome. A fused cast's goes through its joint value instead.
+        /// ★ Fusion coverage C6 + Item reading S1b: an ordinary spell's damage over time on an enemy, for its damage section:
+        /// carriers applied whatever the save by <paramref name="damageChance"/>, those behind a branch of its root save or an
+        /// independent nested/action save by delivery, shadow share and that save outcome's chance. A fused cast uses its joint value.
         /// </summary>
         internal static float OrdinaryPeriodicLater(UnitEntityData caster, AbilityData ability, AbilityProfile profile, UnitEntityData enemy,
                                                     float horizonRounds, float damageChance)
@@ -227,14 +262,19 @@ namespace CompanionAI_Pathfinder.Tactics
             try
             {
                 if (profile.Fusion != null) return damageChance * PeriodicExpected(ability, profile, enemy, horizonRounds, false);
-                if (!TryPeriodicDamage(ability, profile, enemy, horizonRounds, false, out float failed, out _, out float savedFailed, out float savedPassed))
+                if (!TryPeriodicDamage(ability, profile, enemy, horizonRounds, false, out float failed, out _, out float savedFailed, out float savedPassed, out float nestedOnly))
                     return 0f;
                 float later = damageChance * failed;
-                if (savedFailed > 0f || savedPassed > 0f)
+                if (savedFailed > 0f || savedPassed > 0f || nestedOnly > 0f)
                 {
-                    float fail = profile.Save != SavingThrowType.Unknown ? CombatMath.SaveFailChance(ability, profile.Save, enemy) : 1f;
-                    later += CombatMath.DeliveryChance(caster, enemy, ability, profile) * CombatMath.ShadowShare(ability, enemy) *
-                             (fail * savedFailed + (1f - fail) * savedPassed);
+                    float delivered = CombatMath.DeliveryChance(caster, enemy, ability, profile) * CombatMath.ShadowShare(ability, enemy);
+                    if (savedFailed > 0f || savedPassed > 0f)
+                    {
+                        float fail = profile.Save != SavingThrowType.Unknown ? CombatMath.SaveFailChance(ability, profile.Save, enemy) : 1f;
+                        later += delivered * (fail * savedFailed + (1f - fail) * savedPassed);
+                    }
+                    if (nestedOnly > 0f)
+                        later += delivered * nestedOnly;
                 }
                 return later;
             }
@@ -246,8 +286,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>
         /// The cast's expected damage over time on <paramref name="unit"/>: a fused cast's outcomes weighted by the chance to
-        /// fail its root save; an ordinary spell's, applied whatever the save. <paramref name="assumeUnknown"/>: an
-        /// unreadable guard or duration counts as applying (an ally's harm), else it gives nothing.
+        /// fail its root save; an ordinary spell's, applied whatever the save, on a root-save branch, or behind a nested/action save.
         /// </summary>
         internal static float PeriodicExpected(AbilityData ability, AbilityProfile profile, UnitEntityData unit, float horizonRounds,
                                                bool assumeUnknown)
@@ -256,23 +295,36 @@ namespace CompanionAI_Pathfinder.Tactics
             try
             {
                 if (!TryPeriodicDamage(ability, profile, unit, horizonRounds, assumeUnknown, out float failed, out float passed,
-                        out float savedFailed, out float savedPassed)) return 0f;
-                if (failed <= 0f && passed <= 0f && savedFailed <= 0f && savedPassed <= 0f) return 0f;
+                        out float savedFailed, out float savedPassed, out float nestedOnly)) return 0f;
+                if (failed <= 0f && passed <= 0f && savedFailed <= 0f && savedPassed <= 0f && nestedOnly <= 0f) return 0f;
                 float fail = profile.Fusion != null && profile.Save != SavingThrowType.Unknown ? CombatMath.SaveFailChance(ability, profile.Save, unit) : 1f;
                 float saveFail = profile.Save != SavingThrowType.Unknown ? CombatMath.SaveFailChance(ability, profile.Save, unit) : 1f;
                 // Avoid 0 * infinity turning a conservative unknown-harm sentinel into NaN on an impossible outcome.
                 // ★ Fusion coverage C6: an ordinary carrier behind a branch of the root save, by that branch's chance.
                 if (assumeUnknown && (fail > 0f && float.IsPositiveInfinity(failed) || fail < 1f && float.IsPositiveInfinity(passed) ||
                                       saveFail > 0f && float.IsPositiveInfinity(savedFailed) ||
-                                      saveFail < 1f && float.IsPositiveInfinity(savedPassed)))
+                                      saveFail < 1f && float.IsPositiveInfinity(savedPassed) ||
+                                      float.IsPositiveInfinity(nestedOnly)))
                     return float.PositiveInfinity;
                 float expected = (fail > 0f ? fail * failed : 0f) + (fail < 1f ? (1f - fail) * passed : 0f) +
-                                 (saveFail > 0f ? saveFail * savedFailed : 0f) + (saveFail < 1f ? (1f - saveFail) * savedPassed : 0f);
+                                 (saveFail > 0f ? saveFail * savedFailed : 0f) + (saveFail < 1f ? (1f - saveFail) * savedPassed : 0f) +
+                                 nestedOnly;
                 return float.IsNaN(expected) || float.IsInfinity(expected) ? (assumeUnknown ? float.PositiveInfinity : 0f) : expected;
             }
             // Unknown benefit earns nothing; unknown ally harm must not become a proof of zero damage. The friendly
             // cost consumers cap this sentinel at the recipient's HP/worth, and Avoid Friendly Fire vetoes it.
             catch { return assumeUnknown ? float.PositiveInfinity : 0f; }
+        }
+
+        internal static bool IsOrdinaryCarrierPriced(AbilityProfile profile, AbilityProfile.BuffApplication application)
+        {
+            if (profile == null || !application.PeriodicDamageOnly) return false;
+            if (!application.UnderSave) return true;
+            if (profile.HasRootSave)
+                return profile.OrdinaryRootPath(application.Action) != AbilityProfile.FusionSavePath.Both ||
+                       (profile.TryNestedSave(application.Action, out _, out var nestedPath) && nestedPath != AbilityProfile.FusionSavePath.Both);
+            return profile.TryActionSave(application.Action, out _, out var actionPath) &&
+                   actionPath != AbilityProfile.FusionSavePath.Both;
         }
 
         /// <summary>
@@ -289,8 +341,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var a in profile.BuffApplications)
                 {
                     if (a.Buff != buff) continue;
-                    if (!a.PeriodicDamageOnly || !fused && a.UnderSave &&
-                        (profile.OrdinaryRootPath(a.Action) == AbilityProfile.FusionSavePath.Both || profile.TryNestedSave(a.Action, out _, out _)))
+                    if (!a.PeriodicDamageOnly || !fused && !IsOrdinaryCarrierPriced(profile, a))
                         return false;
                     seen = true;
                 }

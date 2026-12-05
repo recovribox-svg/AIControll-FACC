@@ -1491,21 +1491,49 @@ namespace CompanionAI_Pathfinder.Tactics
                     parts.Add(new KeyValuePair<GameAction, float>(heal, EvaluateDice(heal.Value, ctx, Math.Min(cl, 5), maximize, empower)));
                 else if (action is IHealDamageProvider provider && target != null)
                     parts.Add(new KeyValuePair<GameAction, float>(action, PreviewHeal(ability, ctx, provider, target)));
+                else if (action is Kingmaker.Designers.EventConditionActionSystem.Actions.HealUnit healUnit &&
+                         healUnit.ToFullHP && target != null)
+                    parts.Add(new KeyValuePair<GameAction, float>(action, Math.Max(0f, target.MaxHP - target.HPLeft)));
             }
             return SumAlternatives(profile, parts);
+        }
+
+        private static float SaveFactorFor(AbilityData ability, ContextActionSavingThrow save,
+            AbilityProfile.FusionSavePath path, UnitEntityData target)
+        {
+            if (save == null || target == null || path == AbilityProfile.FusionSavePath.Both) return 1f;
+            int dcBonus = 0;
+            if (save.HasCustomDC)
+            {
+                if (save.CustomDC == null || save.CustomDC.ValueType != ContextValueType.Simple || save.CustomDC.Value <= 0)
+                    return 1f;
+                dcBonus = save.CustomDC.Value - (ParamsOf(ability)?.DC ?? 10);
+            }
+            float fail = SaveFailChance(ability, save.Type, target, dcBonus);
+            return path == AbilityProfile.FusionSavePath.Failed ? fail : 1f - fail;
         }
 
         /// <summary>
         /// ★ Fusion coverage C9: the share of an action's outcome its nested save leaves (AbilityProfile.NestedSaves): the target's
         /// fail chance on the nested save's failed branch, its pass chance on the passed one, 1 elsewhere. The nested save is
-        /// rolled at the cast's DC (ContextActionSavingThrow without a DC of its own), with Persistent as the root's.
+        /// rolled at the cast's DC (or a simple CustomDC when non-fusion), with Persistent as the root's.
         /// </summary>
         internal static float NestedSaveFactor(AbilityData ability, AbilityProfile profile, GameAction action, UnitEntityData target)
         {
             if (profile == null || target == null || !profile.TryNestedSave(action, out var save, out var path) ||
                 path == AbilityProfile.FusionSavePath.Both) return 1f;
-            float fail = SaveFailChance(ability, save.Type, target);
-            return path == AbilityProfile.FusionSavePath.Failed ? fail : 1f - fail;
+            return SaveFactorFor(ability, save, path, target);
+        }
+
+        /// <summary>
+        /// ★ Item reading S1b: the share of an action's outcome its action-level ContextActionSavingThrow leaves when
+        /// no root SavingThrowType was declared (NaturesAgonyAbility, DecayingDaggerAbility, CausticEruption).
+        /// </summary>
+        internal static float ActionSaveFactor(AbilityData ability, AbilityProfile profile, GameAction action, UnitEntityData target)
+        {
+            if (profile == null || target == null || !profile.TryActionSave(action, out var save, out var path) ||
+                path == AbilityProfile.FusionSavePath.Both) return 1f;
+            return SaveFactorFor(ability, save, path, target);
         }
 
         /// <summary>★ C9: the nested share of the control these buffs bring: 1 when one of them is applied outside a nested save.</summary>
@@ -1702,6 +1730,24 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             float p = resistancePass ?? SpellResistancePass(caster, target, ability);
             if (profile.NeedsAttackRoll) p *= SpellAttackHitChance(caster, target, ability);
+            return p;
+        }
+
+        /// <summary>
+        /// ★ Item reading S1c: for a projectile-with-attack-roll burst with no AbilityEffectMiss (ParalyzingBombAbility),
+        /// the game rolls ONE ranged touch attack against the aimed target; on hit, AbilityTargetsAround applies the
+        /// effect to every recipient in radius (each making its own SR/save check, with no separate attack roll).
+        /// </summary>
+        internal static float SplashGatedEffectChance(UnitEntityData caster, UnitEntityData aimedTarget, UnitEntityData recipient,
+            AbilityData ability, AbilityProfile profile, bool damage)
+        {
+            if (aimedTarget == null || recipient == aimedTarget || !profile.NeedsAttackRoll || !profile.SelectsAround || profile.HasMissEffect)
+                return EffectChance(caster, recipient, ability, profile, damage);
+            float p = SpellResistancePass(caster, recipient, ability) *
+                      SpellAttackHitChance(caster, aimedTarget, ability) *
+                      ShadowShare(ability, recipient);
+            if (profile.Save != SavingThrowType.Unknown && !(damage && profile.Fusion != null))
+                p *= SaveEffectFactor(ability, profile, recipient, damage);
             return p;
         }
 

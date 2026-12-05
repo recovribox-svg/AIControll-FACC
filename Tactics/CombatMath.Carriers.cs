@@ -100,6 +100,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     case Kingmaker.Designers.Mechanics.Facts.ACTouchBonus touch when TouchDescriptor?.GetValue(touch) is Kingmaker.Enums.ModifierDescriptor d &&
                                                                                      d == Kingmaker.Enums.ModifierDescriptor.Penalty:
                     case AddSpellResistance resistance when resistance.AllSpellResistancePenaltyDoNotUse:
+                    case SufferFromHealing _:
                         hinders = true;
                         continue;
                     case AddDamageResistanceEnergy vulnerable when vulnerable.UseValueMultiplier &&

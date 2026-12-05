@@ -9,6 +9,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.Blueprints.Items.Weapons;
+using Kingmaker.Controllers;
 using Kingmaker.Corruption;
 using Kingmaker.Designers.EventConditionActionSystem.Actions;
 using Kingmaker.Designers.Mechanics.Buffs;
@@ -16,6 +17,7 @@ using Kingmaker.Designers.Mechanics.EquipmentEnchants;
 using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Stats;
+using Kingmaker.RuleSystem.Rules.Damage;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
@@ -775,6 +777,18 @@ namespace ProfileAudit
                         foreach (var e in byGroup[g].Where(x => !IsReadVerdict(x.Verdict)))
                             lines.Add($"ITEM-READING FAILED: S0-resolved {e.Name} resolved to '{e.Verdict}' instead of valued");
                     }
+                    if (g == "S1-misread-attack" && read != byGroup[g].Count)
+                    {
+                        bad++;
+                        foreach (var e in byGroup[g].Where(x => !IsReadVerdict(x.Verdict)))
+                            lines.Add($"ITEM-READING FAILED: S1-misread-attack {e.Name} resolved to '{e.Verdict}' instead of valued");
+                    }
+                    if (g == "S1-drawback" && read != byGroup[g].Count)
+                    {
+                        bad++;
+                        foreach (var e in byGroup[g].Where(x => !IsReadVerdict(x.Verdict)))
+                            lines.Add($"ITEM-READING FAILED: S1-drawback {e.Name} resolved to '{e.Verdict}' instead of valued");
+                    }
                     if (g == "S2-shadow" && read != byGroup[g].Count)
                     {
                         bad++;
@@ -803,6 +817,213 @@ namespace ProfileAudit
                 }
 
                 int checks = 4; // S0-resolved all read, S2-shadow conversions, keep-unread mechanisms, 0 untracked
+                void Check(bool ok, string why)
+                {
+                    checks++;
+                    if (!ok)
+                    {
+                        bad++;
+                        lines.Add("ITEM-READING FAILED: " + why);
+                    }
+                }
+
+                // Slice 1 worklist checks
+                checks += 2; // S1-misread-attack (3/3), S1-drawback (2/2) enforced above
+                var touchOfSlimeItems = byGroup["S2-debuff"]
+                    .Where(x => x.Name == "ScrollOfTouchOfSlime" || x.Name == "WandOfTouchOfSlime").ToList();
+                Check(touchOfSlimeItems.Count == 2 && touchOfSlimeItems.All(x => x.Verdict == "valued: damage over time"),
+                    "ScrollOfTouchOfSlime and WandOfTouchOfSlime resolve as 'valued: damage over time'");
+
+                // --- Slice 1 native IL contracts ---
+                var selectIl = BuffSuppressCheck.BodyWithLambdas(typeof(AbilityTargetsAround), "Select");
+                Check(selectIl.Any(m => m.DeclaringType == typeof(AbilityTargetsAround) && m.Name == "get_Targets"),
+                    "native IL: AbilityTargetsAround.Select reads Targets (Enemy vs Ally vs Any)");
+
+                var execIl = BuffSuppressCheck.BodyWithLambdas(typeof(AbilityExecutionProcess), "ApplyEffect");
+                Check(execIl.Any(m => m.DeclaringType == typeof(AbilityEffectMiss) && m.Name == "UseTargetSelector") &&
+                      execIl.Any(m => m.DeclaringType == typeof(Kingmaker.UnitLogic.Abilities.Components.Base.AbilityApplyEffect) && m.Name == "Apply") &&
+                      execIl.Any(m => m is MethodInfo mi && mi.IsGenericMethod && mi.Name == "GetComponent" &&
+                                      mi.GetGenericArguments()[0] == typeof(AbilityEffectMiss)),
+                    "native IL: AbilityExecutionProcess.ApplyEffect gates miss branch strictly on AbilityEffectMiss");
+
+                var immunityIl = BuffSuppressCheck.BodyWithLambdas(typeof(CompleteDamageImmunity), "OnEventAboutToTrigger");
+                Check(immunityIl.Any(m => m.Name == "AddDecline") &&
+                      immunityIl.Any(m => m is ConstructorInfo ci && ci.DeclaringType == typeof(DamageDecline)),
+                    "native IL: CompleteDamageImmunity.OnEventAboutToTrigger adds total DamageDecline");
+
+                var healUnitIl = BuffSuppressCheck.BodyWithLambdas(typeof(HealUnit), "RunAction");
+                Check(healUnitIl.Any(m => m.DeclaringType == typeof(HealUnit) && m.Name == "ToFullHP") &&
+                      healUnitIl.Any(m => m.Name == "get_Damage") &&
+                      healUnitIl.Any(m => m is ConstructorInfo ci && ci.DeclaringType == typeof(RuleHealDamage)),
+                    "native IL: HealUnit.RunAction reads ToFullHP/Unit.Damage and triggers RuleHealDamage directly");
+
+                // --- Slice 1 blueprint / mod-contract fixtures ---
+                var abilitiesByName = all.OfType<BlueprintAbility>().ToLookup(a => a.name, StringComparer.Ordinal);
+                var buffsByName = all.OfType<BlueprintBuff>().ToLookup(b => b.name, StringComparer.Ordinal);
+                var onlyAroundEnemiesProp = typeof(AbilityProfile).GetProperty("OnlyAroundEnemies", AllFlags);
+                var actionSavesProp = typeof(AbilityProfile).GetProperty("ActionSaves", AllFlags);
+                var hasHarmfulFactsMethod = typeof(AbilityProfile).GetMethod("HasHarmfulFactActions", AllFlags);
+                var childActionListsMethod = typeof(AbilityProfile).GetMethod("ChildActionLists", AllFlags);
+                var carrierPlanMethod = typeof(CombatMath).GetMethod("CarrierPlanOf", AllFlags);
+                var drawbackPlanMethod = typeof(TacticalEngine).GetMethod("DrawbackPlanOf", AllFlags);
+                var isOrdinaryPricedMethod = typeof(TacticalEngine).GetMethod("IsOrdinaryCarrierPriced", AllFlags);
+                var buffAppsProp = typeof(AbilityProfile).GetProperty("BuffApplications", AllFlags);
+
+                bool OnlyAroundEnemies(AbilityProfile p) => p != null && (bool)onlyAroundEnemiesProp.GetValue(p);
+                bool HasHarmfulFacts(BlueprintBuff b) => b != null && (bool)hasHarmfulFactsMethod.Invoke(null, new object[] { b });
+                bool AllPeriodicPriced(AbilityProfile p)
+                {
+                    if (p == null) return false;
+                    var apps = ((System.Collections.IEnumerable)buffAppsProp.GetValue(p)).Cast<object>()
+                        .Where(a => (bool)a.GetType().GetField("PeriodicDamageOnly", AllFlags).GetValue(a)).ToList();
+                    return apps.Count > 0 && apps.All(a => (bool)isOrdinaryPricedMethod.Invoke(null, new[] { p, a }));
+                }
+                bool HasActionSave(AbilityProfile p, SavingThrowType expectedSave, int? expectedDc)
+                {
+                    if (p == null || !(actionSavesProp.GetValue(p) is System.Collections.IDictionary dict) || dict.Count == 0)
+                        return false;
+                    foreach (System.Collections.DictionaryEntry entry in dict)
+                    {
+                        var link = entry.Value;
+                        var save = link?.GetType().GetField("Save", AllFlags)?.GetValue(link) as ContextActionSavingThrow;
+                        if (save != null && save.Type == expectedSave &&
+                            (!expectedDc.HasValue || (save.HasCustomDC && save.CustomDC != null &&
+                             save.CustomDC.ValueType == Kingmaker.UnitLogic.Mechanics.ContextValueType.Simple &&
+                             save.CustomDC.Value == expectedDc.Value)))
+                            return true;
+                    }
+                    return false;
+                }
+
+                var pbAb = abilitiesByName["ParalyzingBombAbility"].FirstOrDefault();
+                var pbProf = pbAb != null ? AbilityProfile.Get(CasterPolicyCheck.Data(pbAb)) : null;
+                Check(pbProf != null && OnlyAroundEnemies(pbProf) && !pbProf.HelpfulToAllies && pbProf.AppliesHarmfulBuffs &&
+                      pbProf.NeedsAttackRoll && pbProf.SelectsAround && !pbProf.HasMissEffect &&
+                      ResolveItemVerdict(pbAb, cache) == "valued: control Hard",
+                    "Slice 1a/1c ParalyzingBombAbility: OnlyAroundEnemies, !HelpfulToAllies, attack-gated splash without AbilityEffectMiss, valued: control Hard");
+
+                var naAb = abilitiesByName["NaturesAgonyAbility"].FirstOrDefault();
+                var naProf = naAb != null ? AbilityProfile.Get(CasterPolicyCheck.Data(naAb)) : null;
+                Check(naProf != null && OnlyAroundEnemies(naProf) && naProf.AppliesHarmfulBuffs &&
+                      HasActionSave(naProf, SavingThrowType.Will, 23) && AllPeriodicPriced(naProf) &&
+                      ResolveItemVerdict(naAb, cache) == "valued: damage over time",
+                    "Slice 1a/1b NaturesAgonyAbility: OnlyAroundEnemies, Will DC 23 ActionSave, priced periodic carrier, valued: damage over time");
+
+                var ddAb = abilitiesByName["DecayingDaggerAbility"].FirstOrDefault();
+                var ddProf = ddAb != null ? AbilityProfile.Get(CasterPolicyCheck.Data(ddAb)) : null;
+                var ddBuff = buffsByName["DecayingDaggerBuff"].FirstOrDefault();
+                var ddCarrier = ddBuff != null ? carrierPlanMethod.Invoke(null, new object[] { ddBuff }) : null;
+                Check(ddProf != null && OnlyAroundEnemies(ddProf) && ddProf.AppliesHarmfulBuffs &&
+                      ddCarrier?.GetType().GetField("Kind", AllFlags)?.GetValue(ddCarrier)?.ToString() == "Damage" &&
+                      ddBuff != null && BuffPartsReader.Read(ddBuff).Unread.Contains("SufferFromHealing") &&
+                      HasActionSave(ddProf, SavingThrowType.Will, null) && AllPeriodicPriced(ddProf) &&
+                      ResolveItemVerdict(ddAb, cache) == "valued: damage over time",
+                    "Slice 1a/1b DecayingDaggerAbility: OnlyAroundEnemies, CarrierKind.Damage with SufferFromHealing hindered, Will ActionSave, valued: damage over time");
+
+                var invAb = abilitiesByName["Invincibility"].FirstOrDefault();
+                var invBuff = buffsByName["InvincibilityBuff"].FirstOrDefault();
+                var invPlan = invBuff != null ? drawbackPlanMethod.Invoke(null, new object[] { invBuff }) : null;
+                var invDeact = (invPlan?.GetType().GetField("DeactivatedDamage", AllFlags)?.GetValue(invPlan) as System.Collections.IEnumerable)
+                    ?.Cast<object>().ToList();
+                Check(invAb != null && invBuff != null &&
+                      BuffPartsReader.Read(invBuff).Parts.Any(pt => pt.Kind == BuffPartKind.CompleteDamageImmunity) &&
+                      HasHarmfulFacts(invBuff) &&
+                      invDeact != null && invDeact.Any(d =>
+                          (SavingThrowType)d.GetType().GetField("Save", AllFlags).GetValue(d) == SavingThrowType.Fortitude &&
+                          (bool)d.GetType().GetField("HasCustomDc", AllFlags).GetValue(d) &&
+                          (int)d.GetType().GetField("CustomDc", AllFlags).GetValue(d) == 35) &&
+                      ResolveItemVerdict(invAb, cache) == "valued: buff parts",
+                    "Slice 1d Invincibility: CompleteDamageImmunity part read, HasHarmfulFactActions guard preserved, Fort DC 35 Deactivated damage plan, valued: buff parts");
+
+                var irAb = abilitiesByName["InstantRecovery"].FirstOrDefault();
+                var irProf = irAb != null ? AbilityProfile.Get(CasterPolicyCheck.Data(irAb)) : null;
+                var irBuff = buffsByName["InstanRecoveryDamageBuff"].FirstOrDefault();
+                var irPlan = irBuff != null ? drawbackPlanMethod.Invoke(null, new object[] { irBuff }) : null;
+                var irActDmg = (irPlan?.GetType().GetField("ActivatedDamage", AllFlags)?.GetValue(irPlan) as System.Collections.IEnumerable)
+                    ?.Cast<object>().ToList();
+                var irActCond = (irPlan?.GetType().GetField("ActivatedConditions", AllFlags)?.GetValue(irPlan) as System.Collections.IEnumerable)
+                    ?.Cast<object>().ToList();
+                Check(irAb != null && irProf != null && irAb.ActionType.ToString() == "Free" &&
+                      irProf.Heals.OfType<HealUnit>().Any(h => h.ToFullHP) &&
+                      irActDmg != null && irActDmg.Any(d =>
+                          (SavingThrowType)d.GetType().GetField("Save", AllFlags).GetValue(d) == SavingThrowType.Fortitude &&
+                          (bool)d.GetType().GetField("HasCustomDc", AllFlags).GetValue(d) &&
+                          (int)d.GetType().GetField("CustomDc", AllFlags).GetValue(d) == 35) &&
+                      irActCond != null && irActCond.Any(c =>
+                          (bool)c.GetType().GetField("Permanent", AllFlags).GetValue(c) &&
+                          c.GetType().GetField("Buff", AllFlags).GetValue(c) is BlueprintBuff fb &&
+                          fb.GetComponents<AddCondition>().Any(ac => ac.Condition == Kingmaker.UnitLogic.UnitCondition.Fatigued)) &&
+                      ResolveItemVerdict(irAb, cache) == "valued: heal",
+                    "Slice 1e InstantRecovery: Free action HealUnit(ToFullHP), Fort DC 35 Activated self-damage + permanent Fatigued plan, valued: heal");
+
+                var ceAb = abilitiesByName["CausticEruption"].FirstOrDefault();
+                var tsAb = abilitiesByName["TouchOfSlimeCast"].FirstOrDefault();
+                var ruAb = abilitiesByName["RestoreUndead"].FirstOrDefault();
+                var rvAb = abilitiesByName["Revival"].FirstOrDefault();
+                Check(ceAb != null && ResolveItemVerdict(ceAb, cache) == "valued: damage, damage over time" &&
+                      tsAb != null && ResolveItemVerdict(tsAb, cache) == "valued: damage over time" &&
+                      ruAb != null && ResolveItemVerdict(ruAb, cache) == "valued: heal" &&
+                      rvAb != null && ResolveItemVerdict(rvAb, cache) == "valued: heal, cleanse, restore, dispel",
+                    "Slice 1 secondary fixtures: CausticEruption & TouchOfSlimeCast priced as damage over time; RestoreUndead & Revival read as heal");
+
+                // Export-wide HealUnit scan
+                bool HasHealUnitAction(GameAction[] acts, int depth)
+                {
+                    if (acts == null || depth > 10) return false;
+                    foreach (var a in acts)
+                    {
+                        if (a == null) continue;
+                        if (a is HealUnit) return true;
+                        if (childActionListsMethod?.Invoke(null, new object[] { a }) is IEnumerable<GameAction[]> lists)
+                            foreach (var sub in lists)
+                                if (HasHealUnitAction(sub, depth + 1)) return true;
+                    }
+                    return false;
+                }
+                int healUnitTotal = 0, healUnitRead = 0;
+                var healUnitReadNames = new List<string>();
+                foreach (var ab in all.OfType<BlueprintAbility>())
+                {
+                    if (!ab.GetComponents<AbilityEffectRunAction>().Any(r => HasHealUnitAction(r?.Actions?.Actions, 0)))
+                        continue;
+                    healUnitTotal++;
+                    AbilityProfile p = null;
+                    try { p = AbilityProfile.Get(CasterPolicyCheck.Data(ab)); } catch { }
+                    if (p != null && p.Heals.OfType<HealUnit>().Any())
+                    {
+                        healUnitRead++;
+                        healUnitReadNames.Add(ab.name);
+                    }
+                }
+                Check(healUnitRead == 3 && healUnitTotal >= 3,
+                    $"HealUnit export scan: {healUnitRead}/{healUnitTotal} read ({string.Join(", ", healUnitReadNames)})");
+                lines.Add($"ITEM-READING HealUnit abilities: {healUnitRead}/{healUnitTotal} read ({string.Join(", ", healUnitReadNames)})");
+
+                // --- Slice 1 compiled routes ---
+                bool CallsMember(IEnumerable<MemberInfo> body, Type t, string name) => body.Any(m => m.DeclaringType == t && m.Name == name);
+                var scoreBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "ScoreAbility");
+                Check(CallsMember(scoreBody, typeof(CombatMath), "SplashGatedEffectChance") &&
+                      CallsMember(scoreBody, typeof(TacticalEngine), "CasterDrawbackCost"),
+                    "compiled route: ScoreAbility calls CombatMath.SplashGatedEffectChance and TacticalEngine.CasterDrawbackCost");
+
+                var appraiseBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "AppraiseParts");
+                Check(CallsMember(appraiseBody, typeof(TacticalEngine), "DeactivatedDrawbackCost"),
+                    "compiled route: TacticalEngine.AppraiseParts calls DeactivatedDrawbackCost");
+
+                var evalDmgBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "EvaluateDrawbackDamage");
+                Check(CallsMember(evalDmgBody, typeof(DrawbackItemRules), "SelfDamageCost") &&
+                      CallsMember(evalDmgBody, typeof(CombatMath), "AfterTargetReduction"),
+                    "compiled route: EvaluateDrawbackDamage calls DrawbackItemRules.SelfDamageCost and CombatMath.AfterTargetReduction");
+
+                var evalCondBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "EvaluateDrawbackConditions");
+                Check(CallsMember(evalCondBody, typeof(DrawbackItemRules), "FatigueCost"),
+                    "compiled route: EvaluateDrawbackConditions calls DrawbackItemRules.FatigueCost");
+
+                var periodicBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "TryPeriodicDamage");
+                Check(CallsMember(periodicBody, typeof(AbilityProfile), "TryActionSave") &&
+                      CallsMember(periodicBody, typeof(CombatMath), "ActionSaveFactor"),
+                    "compiled route: TryPeriodicDamage calls AbilityProfile.TryActionSave and CombatMath.ActionSaveFactor");
+
                 lines.Insert(0, $"ITEM-READING: corpus {usables.Count} usable + {equipUses.Count} equipment + {featureWeaponAbilities.Count} feature weapon; " +
                                 $"worklist {Worklist.Length - missingWorklist}/{Worklist.Length} ({totalRead} read, {totalGuess} flat guess, {totalZero} worth 0, {totalKept} kept unread), " +
                                 $"{untracked.Count} untracked, {checks} checks, {bad} failures");
