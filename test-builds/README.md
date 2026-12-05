@@ -1,13 +1,29 @@
 # Test builds
 
+## v0.6.0 items2: Item reading Slice 2 — shadow scroll conversion keys and guessed debuff readers (5 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.sha256)
+ · [Plan](../docs/ITEM_READING_PLAN.md) · [Checks](../docs/competence/ITEM_READING_S2_CHECKS.json).
+
+UMM **0.6.0**, checked source `b4f7a73` on `antigravity/item-reading-s2` (stacked on Slice 1 Draft PR `#139`, `5cd673d`),
+startup module `bced2d6d-bc56-4b43-a1e1-247be01475fa`, DLL SHA-256
+`948b216c87e335e9b450fbe9e046524dd1b68726e685c823552a5295ab6f8535`, **unplayed**. It replaces the unplayed `items1`
+(`beac707`, in git history at `5cd673d`) and contains all of Slice 1. Both modes:
+- **2a (`S2-shadow` `6/6` read):** `ScrollOfShadowEvocation/Greater`, `ScrollOfShadowConjuration/Greater`, `ScrollOfShades`,
+  and `DLC5_TangibleShadow`. `AbilityDiscovery.ConversionKey` adds shadow container GUID + `SourceItem.UniqueId` so shadow
+  scrolls and equipment stay separate options with native `OverrideDC`, `AbilityCastRateUtils` charges, and `ShadowShare`.
+- **2b (`S2-debuff` `15/15` read):** `FaerieFire` / `SymbolOfRevelation` (`OnlyRevealUtility`), `Glitterdust`
+  (`ActivatedControl` repeat-save Blindness), `Cloudkill` (`AreaBuffs` Poison Con + HitDice-scoped kill),
+  `JoltingPortent` (`AddOffensiveActionTrigger` + `Shared` DC/bonus), `ResonatingWord` (`ScheduledRound` rounds 1–3
+  control + HalfIfSaved Sonic), `Fester` / `FesterMass` (`AntiHeal` SR vs enemy spell-heals), `WandOfInstantEnemyCL13`
+  (caster `UnitPartFavoredEnemy` marginal bonus, `0` without matching feature), and `Briar` / `RovagugSpawnCloakItem`
+  (`ContextActionRandomize` expected enemy/AoE value + `SongOfDiscordEnragedBuff` `AttackNearest` redirect).
+
 ## v0.6.0 items1: Item reading Slice 1 — misread attack items, periodic carriers behind action saves, and self-drawback items (5 December 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.sha256)
- · [Plan](../docs/ITEM_READING_PLAN.md) · [Checks](../docs/competence/ITEM_READING_S1_CHECKS.json).
-
-UMM **0.6.0**, checked source `beac707` on `antigravity/item-reading-s1` (stacked on Slice 0 Draft PR `#138`, `d06bc9b`),
-startup module `77674532-8ea5-4aa5-aeaf-a55288a54b98`, DLL SHA-256
-`62ed463f187ddc823d82996b1359a6920ac6d63ed2d94f8215272a54b2bf26ea`, **unplayed**. Both modes:
+[Plan](../docs/ITEM_READING_PLAN.md) · [Checks](../docs/competence/ITEM_READING_S1_CHECKS.json).
+The package (`beac707`, MVID `77674532-8ea5-4aa5-aeaf-a55288a54b98`) was removed unplayed when `items2` replaced it; it is
+in git history at `5cd673d` on `antigravity/item-reading-s1`. Both modes:
 - **1a–1c (`AbilityTargetsAround` side, action-save DoTs, splash attack gate):** `ParalyzingBombAbility` (`control Hard`
   on enemies, single ranged touch attack on aimed target gating 15 ft Reflex splash), `NaturesAgonyAbility` (Will DC 23
   `3d6` Sonic DoT on enemies), and `DecayingDaggerAbility` (Will `1d4` Con `AbilityDamage` DoT on enemies with
