@@ -15,6 +15,7 @@ using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.Utility;
+using UnityEngine;
 
 namespace CompanionAI_Pathfinder.Tactics
 {
@@ -178,6 +179,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (applies == EffectApplies.No || CombatMath.BuffImmune(recipient, buff, ability)) continue;
                     if (applies == EffectApplies.Unknown && !assumeUnknown) return false;
                     float rounds = areaBuff.DurationRounds > 0f ? areaBuff.DurationRounds : horizonRounds;
+                    // ★ v0.6.0 review6 (items2 playtest): a drifting area's buff acts only while its circle covers the
+                    // bearer (MovingAreaRules). Seelah's Cloudkill scrolls were priced for the whole fight; each cloud moved
+                    // off the enemies within two rounds and hit nothing.
+                    if (areaBuff.MetersPerRound > 0f && CombatMemory.IsRealTime)
+                    {
+                        rounds = MovingAreaStay(ability, recipient, areaBuff, rounds);
+                        if (!(rounds > 0f)) continue;
+                    }
                     float harm;
                     try { harm = PeriodicCarrierDamage(ability, buff, recipient, rounds, horizonRounds); }
                     catch { if (!assumeUnknown) return false; harm = float.PositiveInfinity; }
@@ -188,6 +197,30 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
             return true;
+        }
+
+        /// <summary>
+        /// ★ v0.6.0 review6: the rounds a drifting area (AbilityAreaEffectMovement) covers <paramref name="recipient"/>, at most
+        /// <paramref name="cap"/>, for the aim being scored. The cloud moves away from the caster (Execute aims a moving area at
+        /// its point with that orientation, MovingAreaAim); the recipient is taken as standing still.
+        /// </summary>
+        internal static float MovingAreaStay(AbilityData ability, UnitEntityData recipient,
+                                             AbilityProfile.AreaBuffApplication areaBuff, float cap)
+        {
+            if (recipient == null || areaBuff == null) return cap;
+            try
+            {
+                var center = AbilityProfile.CurrentAimPoint ?? recipient.Position;
+                var caster = ability?.Caster?.Unit;
+                Vector3 direction = caster != null ? center - caster.Position : Vector3.zero;
+                Vector3 offset = recipient.Position - center;
+                float radius = areaBuff.Radius + recipient.Corpulence;
+                return MovingAreaRules.StayRounds(offset.x, offset.z, direction.x, direction.z, areaBuff.MetersPerRound, radius, cap);
+            }
+            catch
+            {
+                return cap;
+            }
         }
 
         /// <summary>One carrier's expected damage over the horizon: its ticks (first one interval after it lands), each

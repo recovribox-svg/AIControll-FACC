@@ -282,6 +282,10 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool IsWeaponAttack => VitalStrike != null || Cleave != null || DevastatingBlow || OnlyMeleeAttack || RangedShot != null || GriffonAttack != null;
 
         public float AoERadius { get; private set; }
+
+        /// <summary>★ v0.6.0 review6 (items2 playtest): metres a round one of its spawned areas drifts (AbilityAreaEffectMovement:
+        /// Cloudkill), 0 when none moves. The game moves it along its main target's orientation, in real time only.</summary>
+        public float AreaMetersPerRound { get; private set; }
         public Kingmaker.UnitLogic.Abilities.Components.TargetType AoETargets { get; private set; } =
             Kingmaker.UnitLogic.Abilities.Components.TargetType.Any;
         /// <summary>Native cone delivery; its recipients are queried from the game rather than a circle.</summary>
@@ -1693,6 +1697,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 float radius = area.Shape == AreaEffectShape.Cylinder ? area.Size.Meters
                              : area.Shape == AreaEffectShape.Wall ? area.Size.Meters / 2f : 0f;
                 m_AreaRadius = Math.Max(m_AreaRadius, radius);
+                // ★ v0.6.0 review6 (items2 playtest): a drifting area (Cloudkill) - MovingAreaRules.
+                float moves = 0f;
+                var movement = area.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectMovement>();
+                if (movement != null && movement.DistancePerRound.Meters > 0f)
+                {
+                    moves = movement.DistancePerRound.Meters;
+                    AreaMetersPerRound = Math.Max(AreaMetersPerRound, moves);
+                }
                 m_AreaHitsAllies |= area.CanTargetAllies;
                 m_AreaHitsEnemies |= area.CanTargetEnemies;
 
@@ -1737,7 +1749,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         Buff = buff,
                         Guards = buffGuards,
                         DurationRounds = areaRounds,
-                        PeriodicDamageOnly = CombatMath.IsPeriodicDamageCarrier(buff)
+                        PeriodicDamageOnly = CombatMath.IsPeriodicDamageCarrier(buff),
+                        Radius = radius,
+                        MetersPerRound = moves
                     });
                     m_AllBuffs++;
                 }
@@ -1935,6 +1949,9 @@ namespace CompanionAI_Pathfinder.Tactics
             internal EffectGuard[] Guards;
             internal float DurationRounds;
             internal bool PeriodicDamageOnly;
+            /// <summary>★ v0.6.0 review6: the spawning area's radius and, when it drifts (AbilityAreaEffectMovement), its speed.</summary>
+            internal float Radius;
+            internal float MetersPerRound;
             internal EffectApplies Applies(AbilityData ability, UnitEntityData target) => Evaluate(Guards, ability, target);
         }
 
@@ -2503,6 +2520,16 @@ namespace CompanionAI_Pathfinder.Tactics
             // Outside AimedAt (s_Aim == null), CheckFor uses new TargetWrapper(target) so target IS the main target (2).
             // Inside AimedAt: s_Aim.Unit == target (non-null) -> main target (2); another unit or ground aim (Unit == null) -> splash (1).
             return s_Aim == null || (target != null && ReferenceEquals(s_Aim.Unit, target)) ? 2 : 1;
+        }
+
+        /// <summary>★ v0.6.0 review6: the point of the aim being scored (AimedAt), or null outside one.</summary>
+        internal static UnityEngine.Vector3? CurrentAimPoint
+        {
+            get
+            {
+                try { return s_Aim?.Point; }
+                catch { return null; }
+            }
         }
 
         public EffectApplies AppliesTo(GameAction effect, AbilityData ability, UnitEntityData target)

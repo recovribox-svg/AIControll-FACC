@@ -24,6 +24,8 @@ namespace CompanionAI_Pathfinder.Tactics
     internal interface IProjectileArea
     {
         bool IsValid { get; }
+        /// <summary>The native reach from the launch point (cone length, line distance).</summary>
+        float Range { get; }
         /// <summary>Would be caught standing at <paramref name="at"/> (a walk not finished yet); never invalidates the aim.</summary>
         bool ReachesAt(UnitEntityData recipient, Vector3 at);
         /// <summary>All-or-none selection; a failed query cannot silently drop a recipient.</summary>

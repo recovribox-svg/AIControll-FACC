@@ -866,6 +866,27 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v0.6.0 review6: the aim for a cast whose spawned area drifts (AbilityProfile.AreaMetersPerRound): the same spot,
+        /// as a point with the orientation from the caster to it, so the area moves away from the caster. Any other cast, or
+        /// one that cannot target a point, keeps <paramref name="wrapper"/>.
+        /// </summary>
+        private static TargetWrapper MovingAreaAim(UnitEntityData unit, Candidate c, TargetWrapper wrapper)
+        {
+            try
+            {
+                var profile = AbilityProfile.Get(c.Ability);
+                if (profile == null || !(profile.AreaMetersPerRound > 0f) || !c.Ability.Blueprint.CanTargetPoint) return wrapper;
+                Vector3 point = wrapper.Point;
+                float yaw = MovingAreaRules.YawTowards(unit.Position.x, unit.Position.z, point.x, point.z);
+                return new TargetWrapper(point, yaw);
+            }
+            catch
+            {
+                return wrapper;
+            }
+        }
+
+        /// <summary>
         /// ★ v0.3.8: a mark that only helps the caster's own attacks (Smite Evil) is worth something this turn only on the
         /// enemy the caster is about to attack. The swift mark is decided before the attack, so it used to go to the most
         /// threatening evil enemy while the attack went elsewhere: Seelah smote one enemy and attacked another in four of
@@ -7273,6 +7294,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 case CandidateKind.Ability:
                 {
                     var wrapper = c.Target != null ? new TargetWrapper(c.Target) : new TargetWrapper(c.Point ?? unit.Position);
+                    // ★ v0.6.0 review6 (items2 playtest): a drifting area (Cloudkill) moves along its main target's orientation
+                    // (AbilityAreaEffectMovement). Aimed at an enemy it took that enemy's facing - towards the party - and rolled
+                    // off the enemies onto the party's summons. Aimed at the same spot facing away from the caster it drifts
+                    // through the enemies beyond, as its valuation assumes (MovingAreaStay).
+                    wrapper = MovingAreaAim(unit, c, wrapper);
                     // ★ v0.3.15: turn-based, a touch spell (Cure/Inflict Wounds, from a scroll or a slot) is cast where the
                     // caster stands and the game then queues the touch itself as a walk with no path - which turn-based
                     // movement cancels (TickApproaching needs a ForcedPath). Camellia's Inflict Light Wounds scroll on an
@@ -7381,6 +7407,18 @@ namespace CompanionAI_Pathfinder.Tactics
                                                           profile.ControlStrength != ControlStrength.Hard && profile.OnlyKnocksDown, command);
                 }
                 catch (Exception ex) { Main.Verbose($"[Tactics] pending area: {ex.Message}"); }
+                // ★ v0.6.0 review6 (items2 playtest): real time - a cone or line that can catch allies counts as there while
+                // it is cast, by the native recipient test of the aim it was issued with (AoeDangerAnalyzer.RegisterPendingProjectile).
+                try
+                {
+                    if (CombatMemory.IsRealTime && profile != null && profile.IsProjectileArea && command is UnitUseAbility use &&
+                        (profile.DealsDamage || profile.ControlStrength != ControlStrength.None) &&
+                        profile.AoETargets != Kingmaker.UnitLogic.Abilities.Components.TargetType.Enemy &&
+                        ProjectileArea.TryCreate(profile, c.Ability, use.Target, unit.Position, out var shape))
+                        AoeDangerAnalyzer.RegisterPendingProjectile(shape, unit.Position, c.Ability.Name, profile.DealsDamage,
+                                                                    profile.ControlStrength != ControlStrength.None, command);
+                }
+                catch (Exception ex) { Main.Verbose($"[Tactics] pending cone: {ex.Message}"); }
                 profile?.DescribeOnce();
                 // ★ v0.3.17: also watched: did it do anything to the enemy it was aimed at? Not for lasting areas, whose
                 // saves come later, summons, or Charge, whose attack the game makes after the ability ends. Twice nothing

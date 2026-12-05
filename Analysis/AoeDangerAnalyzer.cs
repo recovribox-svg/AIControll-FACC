@@ -188,9 +188,8 @@ namespace CompanionAI_Pathfinder.Analysis
                 // The save is not known yet: half the danger and half a stop chance, as for an even save.
                 worst = pending.Danger * 0.5f;
                 name = pending.Name + (pending.Burst ? " (about to land)" : " (being cast)");
-                Vector3 end = to - pending.Point; end.y = 0f;
-                endsInside = end.magnitude <= pending.Radius + unit.Corpulence;
-                roundsLeft = pending.Burst ? 1f : 10f;   // ★ burst aim: a burst strikes once
+                endsInside = PendingCovers(pending, unit, to);
+                roundsLeft = pending.Burst || pending.Shape != null ? 1f : 10f;   // ★ burst aim: a burst strikes once (a cone too)
                 movementOnly = pending.MovementOnly;
                 affectChance = 0.5f;
                 if (pending.MovementOnly) stopChance = 1f - (1f - stopChance) * 0.5f;
@@ -297,6 +296,40 @@ namespace CompanionAI_Pathfinder.Analysis
             /// <summary>★ burst aim: a burst that lands after its cast goes off - kept until it lands, not until the
             /// command ends (TacticalEngine.Burst.cs, BurstWatch); it strikes once.</summary>
             public bool Burst;
+            /// <summary>★ v0.6.0 review6 (items2 playtest): a cone or line being cast - the native recipient test of its aim
+            /// (ProjectileArea) instead of a circle. It strikes once, as its projectile sweeps; kept a moment after the cast.</summary>
+            public CompanionAI_Pathfinder.Tactics.IProjectileArea Shape;
+            public double ActedAt = double.NaN;
+        }
+
+        /// <summary>★ v0.6.0 review6: how long a cone or line stays pending after its cast has acted (its projectile's sweep).</summary>
+        private const double ShapeSettleSeconds = 1.0d;
+
+        /// <summary>
+        /// ★ v0.6.0 review6 (items2 playtest): a cone or line an AI unit has been ordered to cast in real time. The other AI
+        /// units' walks price walking into it (PendingOnWay) with the native recipient test of its aim, which leaves out
+        /// whoever the cast cannot affect (Selective, enemy-only). In the items2 log Camellia was sent to a Coup de Grace
+        /// 0.5 s before a Shadow Demon's Dragon's Breath went off and walked into it (24 acid). Real time only.
+        /// </summary>
+        internal static void RegisterPendingProjectile(CompanionAI_Pathfinder.Tactics.IProjectileArea shape, Vector3 origin, string name,
+                                                       bool damaging, bool controls, Kingmaker.UnitLogic.Commands.Base.UnitCommand command)
+        {
+            if (shape == null || command == null || !shape.IsValid || !(shape.Range > 0f) || CombatController.IsInTurnBasedCombat()) return;
+            Prune();
+            Pending.Add(new PendingArea
+            {
+                Point = origin, Radius = shape.Range, Name = name, Command = command, Until = Now + 8d, Shape = shape,
+                Danger = Math.Max(0.3f, (damaging ? 0.6f : 0f) + (controls ? 0.4f : 0f)), MovementOnly = false
+            });
+        }
+
+        /// <summary>The pending area covers <paramref name="unit"/> standing at <paramref name="at"/>.</summary>
+        private static bool PendingCovers(PendingArea area, UnitEntityData unit, Vector3 at)
+        {
+            if (area.Shape != null) return area.Shape.ReachesAt(unit, at);
+            Vector3 d = at - area.Point;
+            d.y = 0f;
+            return d.magnitude <= area.Radius + unit.Corpulence;
         }
 
         private static readonly List<PendingArea> Pending = new List<PendingArea>();
@@ -384,7 +417,16 @@ namespace CompanionAI_Pathfinder.Analysis
             double now = Now;
             // ★ burst aim: a burst's command ends when it goes off; its burst stays pending until it lands. One that ended
             // without going off (cancelled, failed) is dropped.
-            Pending.RemoveAll(p => p.Command == null || now > p.Until || p.Command.IsFinished && !(p.Burst && p.Command.IsActed));
+            // ★ v0.6.0 review6: a cone or line that has acted stays a moment longer, while its projectile sweeps.
+            foreach (var p in Pending)
+                if (p.Shape != null && p.Command != null && p.Command.IsActed && double.IsNaN(p.ActedAt))
+                {
+                    p.ActedAt = now;
+                    p.Until = Math.Min(p.Until, now + ShapeSettleSeconds);
+                }
+            Pending.RemoveAll(p => p.Command == null || now > p.Until ||
+                                   p.Command.IsFinished && !((p.Burst || p.Shape != null) && p.Command.IsActed) ||
+                                   p.Shape != null && !p.Shape.IsValid);
         }
 
         /// <summary>The pending area <paramref name="from"/> → <paramref name="to"/> walks into (real time), or null.</summary>
@@ -396,15 +438,9 @@ namespace CompanionAI_Pathfinder.Analysis
             int samples = Math.Max(1, Mathf.CeilToInt(length / 1f));
             foreach (var area in Pending)
             {
-                float reach = area.Radius + unit.Corpulence;
-                Vector3 flatFrom = from - area.Point; flatFrom.y = 0f;
-                if (flatFrom.magnitude <= reach) continue;   // already inside: entering is what matters
+                if (PendingCovers(area, unit, from)) continue;   // already inside: entering is what matters
                 for (int i = 1; i <= samples; i++)
-                {
-                    Vector3 d = Vector3.Lerp(from, to, i / (float)samples) - area.Point;
-                    d.y = 0f;
-                    if (d.magnitude <= reach) return area;
-                }
+                    if (PendingCovers(area, unit, Vector3.Lerp(from, to, i / (float)samples))) return area;
             }
             return null;
         }
