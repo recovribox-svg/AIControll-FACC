@@ -1,5 +1,18 @@
 # Test builds
 
+## v0.6.0 review6 (released as v0.6.0): PRs #137–#140 integrated; drifting area buffs and pending cones (5 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.sha256)
+ · [Review and replay](../docs/V060_ITEMS2_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V060_REVIEW6_CHECKS.json).
+
+UMM **0.6.0**, checked source `549d28f` on development, startup module `38605be9-fb24-408a-9a68-2f19be43ee90`, DLL SHA-256
+`11482be421b3679512a3e2a7d654c9a086c3f5fe09026e7c354c51cc8aac6629`, **unplayed**. Byte-identical to
+`release/CompanionAI_Pathfinder_v0.6.0.zip`. It contains items2 (played) and PR #137 (review5), and replaces review5's
+unplayed package (`f09027c`, in git history at `2e2b075`). Both modes:
+- A drifting area (Cloudkill) is aimed away from its caster, and its buff counts only while the moving cloud covers the
+  enemy (real time). In items2, five Cloudkill scrolls touched no enemy.
+- Real time: a cone or line being cast is a pending area for other AI walkers (Camellia walked into a Dragon's Breath).
+
 ## v0.6.0 items2: Item reading Slice 2 — shadow scroll conversion keys and guessed debuff readers (5 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.sha256)
@@ -7,7 +20,7 @@
 
 UMM **0.6.0**, checked source `b4f7a73` on `antigravity/item-reading-s2` (stacked on Slice 1 Draft PR `#139`, `5cd673d`),
 startup module `bced2d6d-bc56-4b43-a1e1-247be01475fa`, DLL SHA-256
-`948b216c87e335e9b450fbe9e046524dd1b68726e685c823552a5295ab6f8535`, **unplayed**. It replaces the unplayed `items1`
+`948b216c87e335e9b450fbe9e046524dd1b68726e685c823552a5295ab6f8535`, **played** (see [the items2 review](../docs/V060_ITEMS2_PLAYTEST_REVIEW.md)). It replaces the unplayed `items1`
 (`beac707`, in git history at `5cd673d`) and contains all of Slice 1. Both modes:
 - **2a (`S2-shadow` `6/6` read):** `ScrollOfShadowEvocation/Greater`, `ScrollOfShadowConjuration/Greater`, `ScrollOfShades`,
   and `DLC5_TangibleShadow`. `AbilityDiscovery.ConversionKey` adds shadow container GUID + `SourceItem.UniqueId` so shadow
@@ -36,7 +49,7 @@ in git history at `5cd673d` on `antigravity/item-reading-s1`. Both modes:
 
 ## v0.6.0 review5: `Playtest v0.6.0` (`review4`) verification, permanent affliction veto on companions, turned-ally stat-damage scoring & `EstimateFusionDamage` memoization (4 December 2026)
 
-[UMM ZIP](AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.sha256)
+The package (`f09027c`, MVID `a9ebcd36-6a8b-4be0-b86a-69f37fd53f7e`) was removed unplayed when review6 replaced it; it is in git history at `2e2b075`.
  · [Review and replay](../docs/V060_REVIEW4_PLAYTEST.md) · [Checks](../docs/competence/V060_REVIEW5_CHECKS.json).
 
 UMM **0.6.0**, checked source `f09027c`, startup module `a9ebcd36-6a8b-4be0-b86a-69f37fd53f7e`, DLL SHA-256

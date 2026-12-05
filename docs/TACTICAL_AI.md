@@ -8636,5 +8636,29 @@ over `2fd808c` (`claude/dreamy-pasteur-b9h3rn`); both modes; **not played** (`ga
   Release build `0W/0E`; `ProfileAudit` exit `0` (`44,819` blueprints, `4,808` abilities, `V060-REVIEW5 7/7`, `0` FAILED lines;
   `report.diff` `29` lines, `fusion.diff` `0`, `summon_kits.diff` `0`; `sigs.diff` `10` lines, `+1`
   `ContextActionBreakFree::Success`, `0` removed); native harnesses `98/14/10` on first pass. Package
-  `test-builds/AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip`, MVID `a9ebcd36-6a8b-4be0-b86a-69f37fd53f7e`.
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip`, MVID `a9ebcd36-6a8b-4be0-b86a-69f37fd53f7e`. Removed unplayed when review6 replaced it (§257; in git history at `2e2b075`).
 
+
+## 257. v0.6.0 review6 and release: PRs #137–#140 integrated; drifting area buffs and pending cones (5 December 2026, Claude)
+
+Read [docs/V060_ITEMS2_PLAYTEST_REVIEW.md](V060_ITEMS2_PLAYTEST_REVIEW.md) and the
+[receipt](competence/V060_REVIEW6_CHECKS.json). Both modes unless noted.
+
+- **Played:** items2 (`b4f7a73`, module `bced2d6d`): 1 turn-based and 2 real-time fights, no AI Control exception.
+- **Integrated:** PR #138 → #139 → #140 (item reading slices 0–2) and PR #137 (review5) merged into development. §254–§255 are
+  the slices; #137's section is §256 (it was written as §254 on its own branch). The unplayed review5 package is removed (in
+  git history at `2e2b075`).
+- **Review:** the readers match the game; one defect, below.
+- **Corrections (`549d28f`):**
+  1. A drifting area (`AbilityAreaEffectMovement`: Cloudkill) moves along its main target's orientation, in real time. Aimed
+     at an enemy it took that enemy's facing. Now aimed at the same spot facing away from its caster (`MovingAreaAim`), and its
+     area buff counts only the rounds the moving circle covers the bearer (`MovingAreaRules.StayRounds`, real time). Seelah's
+     five Cloudkill scrolls (up to 182 points) had touched no enemy.
+  2. Real time: a cone or line being cast is a pending area for the other AI units' walks, tested by the native recipient
+     query of its aim (`AoeDangerAnalyzer.RegisterPendingProjectile`, kept 1 s after the cast acts). Camellia walked into a
+     Shadow Demon's breath (24).
+- **Checks** on `549d28f`: Release 0 warnings; 1,436 unit + 27/21/3 script tests; ProfileAudit exit 0, 2,083 checks, new
+  `V060-REVIEW6` 6/6, every other line equal to the merged PRs, Fusion matrix byte-identical to development; harnesses 98/14/10;
+  SigDump 2,176 (+11, all in the supplied game assembly).
+- **Release:** `release/CompanionAI_Pathfinder_v0.6.0.zip`, MVID `38605be9-fb24-408a-9a68-2f19be43ee90`, byte-identical to
+  `test-builds/AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.zip`. Not played.

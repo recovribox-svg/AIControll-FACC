@@ -24,6 +24,10 @@ Line numbers in this page are at PR #136's head (`6f5b264`).
 
 ## Base branch
 
+- **5 December 2026 (Claude):** slices 0–2 (PRs #138–#140) and PR #137 are merged into development with review6, released as
+  v0.6.0 ([review](V060_ITEMS2_PLAYTEST_REVIEW.md)). Start Slice 3 on a task branch from development. An area buff whose
+  area drifts (`AbilityProfile.AreaMetersPerRound`) is valued only while the moving circle covers the bearer
+  (`MovingAreaRules.StayRounds`); reuse that rule for any area-applied buff you read.
 - PR #136 (`antigravity/v060-review5-playtest`) is reviewed but not yet merged. Claude merges it, with its review fixes,
   when the author says go.
 - Branch from development once PR #136 is merged.

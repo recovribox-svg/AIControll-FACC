@@ -1,0 +1,28 @@
+{
+  "build_label": "v0.6.0-dev-review6",
+  "kind": "development-test",
+  "version": "0.6.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "549d28f",
+  "source_commit_full": "549d28f722961820ddeb682d8367837a8249644d",
+  "base_commit": "2fd808c",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "38605be9-fb24-408a-9a68-2f19be43ee90",
+    "sha256": "11482be421b3679512a3e2a7d654c9a086c3f5fe09026e7c354c51cc8aac6629",
+    "size": 1617920
+  },
+  "archive": "AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.zip",
+  "zip_sha256": "0e417eb80c275ad912f51690d942ebfd51e12dba15faf115b6db6c2b8db65bfe",
+  "zip_size": 661430,
+  "manifest_sha256": "bc7f12718550ca5457c1ca057026978e771b94b7140ba41e0fa92280b759ff68",
+  "checks_receipt": "docs/competence/V060_REVIEW6_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": true,
+  "release_archive": "release/CompanionAI_Pathfinder_v0.6.0.zip (byte-identical)",
+  "replaces": "AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip (PR #137, unplayed, in git history at 2e2b075); contains items2 (played) and review4 (played)"
+}

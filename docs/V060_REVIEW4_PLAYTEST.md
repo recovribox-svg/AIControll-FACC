@@ -101,7 +101,7 @@ All checks ran cleanly on frozen Commit 1 `f09027c` (`f09027ccb8f5339e48dd068beb
   - `fusion.diff`: `0` lines; `summon_kits.diff`: `0` lines.
   - `report.diff`: `29` lines (`+V060-REVIEW5 7/7` block and `BLOCKLIST` timing noise only; all `4,808` ability classifications byte-identical).
 - **Native harnesses (`98/14/10` on first pass):** `ToggleCosts.Native 98/0` (`+ PSIONICS-SCOPE`), `TomeBurn.Native 14/0`, `ToyBoxSpend.Native 10/0`.
-- **Packaged UMM test build (`gameplay_status: "unplayed"`):** [`test-builds/AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip) (`644,488` B, ZIP SHA-256 `36969d99acbeac2aa1a5662c4c6c6e30a4311746022b79d8f83034040398fefc`). Note the played `v0.6.0-dev-review4` (`3425ea8`) archive is retained in `test-builds/`.
+- **Packaged UMM test build (`gameplay_status: "unplayed"`):** [`test-builds/AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.6.0-dev-review5-f09027c-UMM-test.zip) (`644,488` B, ZIP SHA-256 `36969d99acbeac2aa1a5662c4c6c6e30a4311746022b79d8f83034040398fefc`). Note the played `v0.6.0-dev-review4` (`3425ea8`) archive is retained in `test-builds/`. **Removed unplayed when review6 (`549d28f`) replaced it; in git history at `2e2b075`** (Claude, 5 December 2026).
 
 Receipt: [`docs/competence/V060_REVIEW5_CHECKS.json`](competence/V060_REVIEW5_CHECKS.json).
 

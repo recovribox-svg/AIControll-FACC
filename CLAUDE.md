@@ -13,7 +13,32 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (5 December 2026, Antigravity): Item reading programme Slice 2 (2a–2b: shadow scroll conversion keys and guessed debuff/cloak readers) on draft PR branch `antigravity/item-reading-s2`, code commit `b4f7a73` stacked on Slice 1 (`antigravity/item-reading-s1`, `5cd673d`, PR `#139`). Not played.** Read [docs/ITEM_READING_PLAN.md](docs/ITEM_READING_PLAN.md) (`Progress` and `Method changes`), [docs/TACTICAL_AI.md](docs/TACTICAL_AI.md) §255, and the [receipt](docs/competence/ITEM_READING_S2_CHECKS.json). Both modes.
+**Current handover (5 December 2026, Claude): items2 playtest reviewed; PRs #138 → #139 → #140 (item reading slices 0–2)
+and #137 (review5) reviewed and merged into development; review6 corrections `549d28f`; released as stable v0.6.0 at the
+author's request. Not played.** Read [docs/V060_ITEMS2_PLAYTEST_REVIEW.md](docs/V060_ITEMS2_PLAYTEST_REVIEW.md),
+`docs/TACTICAL_AI.md` §257 and the [receipt](docs/competence/V060_REVIEW6_CHECKS.json). Both modes.
+- **Commit range for review:** merges `6eb5bcf`, `2267ed1`, `45160bb`, `4eb7cf6` (the four PR heads, docs reconciled: #137's
+  section is §256), then Claude's code `549d28f` and the docs/release commit after it, on development.
+- **items2 log** (module `bced2d6d`): 1 turn-based + 2 real-time fights, no AI Control exception. Two defects, fixed:
+  1. Cloudkill drifts along its main target's orientation (`AbilityAreaEffectMovement`, real time). Aimed at enemies it rolled
+     onto the party's summons, and its buff was valued for the whole fight: five scrolls touched no enemy. Now aimed at its
+     point facing away from the caster (`MovingAreaAim`); its area buff counts only while the moving circle covers the bearer
+     (`MovingAreaRules.StayRounds`, real time).
+  2. Real time: a cone or line being cast is a pending area for other walkers, by its native recipient query
+     (`AoeDangerAnalyzer.RegisterPendingProjectile`). Camellia walked into a Dragon's Breath (24).
+- **Review:** the slices' readers match the game; 70 audit readings changed, all intended; Fusion matrix byte-identical;
+  41/41 keep-unread items unread. #137's permanent-affliction veto refuses at any chance (stricter than the 1 % death rule).
+- **Checks** on `549d28f`: Release 0 warnings; 1,436 unit + 27/21/3 script tests; ProfileAudit exit 0 (2,083 checks, new
+  `V060-REVIEW6` 6/6, `ITEM-READING` 46/46); harnesses 98/14/10; SigDump 2,176 (+11, all in the supplied game assembly).
+- **Packages:** `test-builds/AI-Control-FACC-v0.6.0-dev-review6-549d28f-UMM-test.zip` = `release/CompanionAI_Pathfinder_v0.6.0.zip`,
+  MVID `38605be9-fb24-408a-9a68-2f19be43ee90`, UMM 0.6.0. The unplayed review5 package is removed (in git history at `2e2b075`).
+  `main` brought to the release revision; the author creates tag `v0.6.0` and the GitHub release (`release/README.md`).
+- **Next:**
+  - The author plays v0.6.0 (replay in section 6 of the review page).
+  - Antigravity resumes the item reading plan at **Slice 3** (shape-changing), on a task branch from development after the
+    release commit. The drifting-area rule applies to any area buff it reads.
+
+**Earlier handover (5 December 2026, Antigravity): Item reading programme Slice 2 (2a–2b: shadow scroll conversion keys and guessed debuff/cloak readers) on draft PR branch `antigravity/item-reading-s2`, code commit `b4f7a73` stacked on Slice 1 (`antigravity/item-reading-s1`, `5cd673d`, PR `#139`). Not played.** Read [docs/ITEM_READING_PLAN.md](docs/ITEM_READING_PLAN.md) (`Progress` and `Method changes`), [docs/TACTICAL_AI.md](docs/TACTICAL_AI.md) §255, and the [receipt](docs/competence/ITEM_READING_S2_CHECKS.json). Both modes.
 - **Changes (`Tactics/`, `tests/`, `tools/ProfileAudit/`):**
   - **2a (`AbilityDiscovery.cs`):** `ConversionKey` appends `|shadow:{ConvertedFrom.Blueprint.AssetGuid}|{SourceItem.UniqueId}` when `ShadowSpellSettings != null`, separating shadow scrolls and `DLC5_TangibleShadow` while keeping non-shadow conversions equal (`6/6` `S2-shadow`).
   - **2b (`DebuffCarrierRules.cs`, `EnemyThreat.cs`, `CombatMath.Carriers.cs`, `AbilityProfile.cs`, `TacticalEngine.FusionPeriodic.cs`, `TacticalEngine.Carriers.cs`, `TacticalEngine.cs`, `Audit.cs`):**
@@ -49,7 +74,7 @@ Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coo
 - **Checks on `3d03f3a`:** Release `0` warnings; `1,400` unit + `27/21/3` script tests; `ProfileAudit` exit `0` (`44,819` blueprints, `1` allowed failure; `0 FAILED`); `SigDump` `2,165` (`sigs.diff = 0`); `fusion.diff = 0`; `summon_kits.diff` only `OwlsWisdom` (`MentalStat`); harnesses `98/14/10`; `Info.json` stays `0.6.0`; no UMM test package built (no gameplay change).
 - **Next:** Claude reviews Slice 0 PR; Antigravity proceeds to Slice 1 (`antigravity/item-reading-s1`).
 
-**Current handover (4 December 2026, Antigravity): `Playtest v0.6.0` (`review4`, `3425ea8`) verification &
+**Earlier handover (4 December 2026, Antigravity): `Playtest v0.6.0` (`review4`, `3425ea8`) verification &
 `v0.6.0-dev-review5` fixes on Draft PR branch `antigravity/v060-review4-playtest` (code commit `f09027c`, based on `2fd808c`
 on `claude/dreamy-pasteur-b9h3rn` after PR `#136` merge `d701281`). Not played.** Read
 [docs/V060_REVIEW4_PLAYTEST.md](docs/V060_REVIEW4_PLAYTEST.md), `docs/TACTICAL_AI.md` §254 and the

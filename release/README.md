@@ -1,47 +1,51 @@
-# AI Control v0.5.50 — UMM package
+# AI Control v0.6.0 — UMM package
 
-**[Download CompanionAI_Pathfinder_v0.5.50.zip](CompanionAI_Pathfinder_v0.5.50.zip?raw=true)**
+**[Download CompanionAI_Pathfinder_v0.6.0.zip](CompanionAI_Pathfinder_v0.6.0.zip?raw=true)**
 
-The author asked for this build to be released as stable (29 November 2026). It is development after PRs #122–#133 and
-the review3 and review4 playtest fixes. Highlights:
-- turn-based, your orders for a character AI Control drives are ignored (switch its AI off to command it);
-- grapples, swallowing and death-blast enemies weighed by the game's rules;
-- drain, Restoration and Death Ward triage;
-- the old real-time engine removed, and safer settings;
-- toggles start again and stuck melee characters advance.
+The author asked for this build to be released as stable (5 December 2026). It is development after PRs #134–#140 and
+Claude's review6 corrections from the items2 playtest. Highlights:
+- items read by what they do (shadow scrolls, Glitterdust, Cloudkill, Fester, bombs, drawback potions and scrolls);
+- dominated allies stopped, not killed, and never permanently afflicted;
+- healing order and potion hand-overs;
+- Flash Step and Spell Dance;
+- teleports, dispels and Mobility corrections.
 
-`Info.json` is 0.5.50. [Release notes](CHANGELOG_v0.5.50.md).
+`Info.json` is 0.6.0. [Release notes](CHANGELOG_v0.6.0.md).
 
 ## Install
 
 1. Fully exit the game.
 2. Install/update the ZIP through Unity Mod Manager's **Mods** tab.
-3. UMM should display **0.5.50**. Existing settings remain under `CompanionAI_Pathfinder`.
+3. UMM should display **0.6.0**. Existing settings remain under `CompanionAI_Pathfinder`.
 4. The complete startup log identifies the package:
 
 ```text
-[Build] v0.5.50 module=0668f979-6c09-4af6-9a67-a529ca6107d8
+[Build] v0.6.0 module=38605be9-fb24-408a-9a68-2f19be43ee90
 ```
 
 The flat ZIP contains exactly `CompanionAI_Pathfinder.dll` and `Info.json`.
-- ZIP SHA-256: `86c047a1b000253e5e8d9843a94fd6b9d4c263c0c451710402a925d11cd67513`
-- DLL SHA-256: `23045ad4475dd270cabc4c86960835e7756261d4fbd0e81a075c0ace9ea12a92`
-- [Identity](CompanionAI_Pathfinder_v0.5.50.identity.json) · [Checksums](SHA256SUMS.txt) ·
-  [Checks](../docs/competence/REVIEW4_PLAYTEST_CHECKS.json)
+- ZIP SHA-256: `0e417eb80c275ad912f51690d942ebfd51e12dba15faf115b6db6c2b8db65bfe`
+- DLL SHA-256: `11482be421b3679512a3e2a7d654c9a086c3f5fe09026e7c354c51cc8aac6629`
+- [Identity](CompanionAI_Pathfinder_v0.6.0.identity.json) · [Checksums](SHA256SUMS.txt) ·
+  [Checks](../docs/competence/V060_REVIEW6_CHECKS.json)
 
-The last played build is review4 (4 fights, no AI Control error). The one correction this release adds on top of it
-passed the automated checks but has not been played.
+The last played build is items2 (3 fights, no AI Control error). The two corrections this release adds on top of it and
+PR #137 passed the automated checks but have not been played.
 
 ## Publish on GitHub — author action
 
 Claude prepared the package and brought `main` to the release revision; the author creates the GitHub release and tag
 (tag pushes from Claude are refused).
-- **Releases → Draft a new release.** Tag: **v0.5.50** (new tag). Target: **`main`**.
-- Title: `AI Control - Fully Autonomous Combat Companions v0.5.50`.
-- Description: paste [CHANGELOG_v0.5.50.md](CHANGELOG_v0.5.50.md).
+- **Releases → Draft a new release.** Tag: **v0.6.0** (new tag). Target: **`main`**.
+- Title: `AI Control - Fully Autonomous Combat Companions v0.6.0`.
+- Description: paste [CHANGELOG_v0.6.0.md](CHANGELOG_v0.6.0.md).
 - Attach **this ZIP** (download it above) as the release asset, then publish.
 
 ## Previous releases
+
+- [v0.5.50](CompanionAI_Pathfinder_v0.5.50.zip?raw=true) (startup
+  `[Build] v0.5.50 module=0668f979-6c09-4af6-9a67-a529ca6107d8`, [notes](CHANGELOG_v0.5.50.md),
+  [identity](CompanionAI_Pathfinder_v0.5.50.identity.json)).
 
 - [v0.3.70](CompanionAI_Pathfinder_v0.3.70.zip?raw=true) (startup
   `[Build] v0.3.70 module=670ef6c7-58c0-4bc5-ba40-add2fcb55ba7`, [notes](CHANGELOG_v0.3.70.md),
