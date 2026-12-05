@@ -1,5 +1,23 @@
 # Test builds
 
+## v0.6.0 items1: Item reading Slice 1 — misread attack items, periodic carriers behind action saves, and self-drawback items (5 December 2026)
+
+[UMM ZIP](AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.sha256)
+ · [Plan](../docs/ITEM_READING_PLAN.md) · [Checks](../docs/competence/ITEM_READING_S1_CHECKS.json).
+
+UMM **0.6.0**, checked source `beac707` on `antigravity/item-reading-s1` (stacked on Slice 0 Draft PR `#138`, `d06bc9b`),
+startup module `77674532-8ea5-4aa5-aeaf-a55288a54b98`, DLL SHA-256
+`62ed463f187ddc823d82996b1359a6920ac6d63ed2d94f8215272a54b2bf26ea`, **unplayed**. Both modes:
+- **1a–1c (`AbilityTargetsAround` side, action-save DoTs, splash attack gate):** `ParalyzingBombAbility` (`control Hard`
+  on enemies, single ranged touch attack on aimed target gating 15 ft Reflex splash), `NaturesAgonyAbility` (Will DC 23
+  `3d6` Sonic DoT on enemies), and `DecayingDaggerAbility` (Will `1d4` Con `AbilityDamage` DoT on enemies with
+  `SufferFromHealing` hindered) are read on the enemy side instead of self/ally `0`, and `TouchOfSlimeCast` /
+  `CausticEruption` join periodic damage pricing (`14` other mis-sided spells/abilities fixed).
+- **1d (`PotionOfInvincibility`):** reads `CompleteDamageImmunity` over 3 rounds minus `Deactivated` Fort DC 35 `10d10`
+  `NegativeEnergy` self-damage at expected end HP (`0` cost on undead with `NegativeEnergyAffinity`).
+- **1e (`ScrollOfInstantRecovery`):** Free action `HealUnit(ToFullHP)` party heal (also resolves `RestoreUndead` and
+  `Revival`) minus caster Fort DC 35 `Level`d6 Untyped self-damage and permanent `Fatigued` cost.
+
 ## v0.6.0 review4: Claude's review of PR #136; same-level fusions kept apart, native no-attack flag in the faction cleanup (4 December 2026)
 
 [UMM ZIP](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.sha256)

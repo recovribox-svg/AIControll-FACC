@@ -8470,3 +8470,61 @@ then merged into development at the author's request (merge commit `d701281`, tr
   - Harnesses 98/14/10. SigDump 2,165: +3 references, all in the supplied game assembly.
 - **Package:** `test-builds/AI-Control-FACC-v0.6.0-dev-review4-3425ea8-UMM-test.zip`, MVID
   `138670e9-a324-48ee-99b2-1b3715898fb2`, UMM 0.6.0.
+
+
+## 254. Item reading Slice 1: misread attack items, periodic carriers behind action saves, and self-drawback items (5 December 2026, Antigravity)
+
+Read [ITEM_READING_PLAN.md](ITEM_READING_PLAN.md), [ITEM_READING_INVENTORY.json](competence/ITEM_READING_INVENTORY.json),
+and the [receipt](competence/ITEM_READING_S1_CHECKS.json). Code commit `beac707` on `antigravity/item-reading-s1`,
+stacked on Draft PR `#138` (`antigravity/item-reading-s0`, `d06bc9b`). **Not played.** Both modes.
+
+- **1a — `AbilityTargetsAround` exclusive side detection ([`AbilityProfile.cs`](../Tactics/AbilityProfile.cs)):**
+  `OnlyAroundEnemies` / `OnlyAroundAllies` inspect `SelectsAround && Chain == null && m_VisitedAreas.Count == 0` with
+  `AoETargets == TargetType.Enemy` or `TargetType.Ally` (matching `AbilityTargetsAround.Select` IL). Fixes
+  `ParalyzingBombAbility`, `NaturesAgonyAbility`, `DecayingDaggerAbility`, plus 11 other mis-sided AoE spells/abilities
+  (`ProfaneHymn`, `CrushingDespairTrailblazer`, `CultLeaderEnthrallAbility`, `DeskariRaspingArmorAbility`,
+  `GhostRiderFrightfulGaze*`, `HellsDecreeAbilityEnemyToAll`, `InfectiousRage`, `HunterOneWithTheWIld`,
+  `MythicSelfHarmAbility`, `DragonUltimateDahak`, `GeomancyAbyssAbility1..10`) without changing multi-stage chains or
+  spawned areas.
+- **1b — Ordinary periodic carriers behind nested/action saves & `SufferFromHealing`
+  ([`AbilityProfile.cs`](../Tactics/AbilityProfile.cs), [`CombatMath.cs`](../Tactics/CombatMath.cs),
+  [`CombatMath.Carriers.cs`](../Tactics/CombatMath.Carriers.cs),
+  [`TacticalEngine.FusionPeriodic.cs`](../Tactics/TacticalEngine.FusionPeriodic.cs)):**
+  - `ActionSaves` (`ReadActionSaves` / `TryActionSave`) reads action-level `ContextActionSavingThrow` branches when no
+    root `SavingThrowType` is declared (kept separate from `NestedSaves` so control/kill scoring never double-multiplies
+    `profile.Save`), while `primaryRun` includes `StickyTouch.TouchDeliveryAbility` (`TouchOfSlimeCast`).
+  - `HasReadableSaveDC(..., allowSimpleCustom: !fusion)` reads fixed simple custom DCs (e.g. `NaturesAgonyAbility` Will
+    DC 23) for ordinary nested and action saves.
+  - `TryPeriodicDamage` prices `nestedOnly` carriers weighted by `NestedSaveFactor` or `ActionSaveFactor`;
+    `IsOrdinaryCarrierPriced` updates `CarriersOnly` to suppress flat debuff guesses on `NaturesAgonyAbility` (3d6 Sonic),
+    `DecayingDaggerAbility` (1d4 Con `AbilityDamage`, unused JSON `Energy: Fire` ignored), `TouchOfSlimeCast`, and
+    `CausticEruption`.
+  - `CombatMath.Carriers.ReadCarrier` treats `SufferFromHealing` as `hinders` (leaving it out of `Analysis/BuffParts.cs`).
+- **1c — `ParalyzingBombAbility` single-attack-roll splash gate ([`AbilityProfile.cs`](../Tactics/AbilityProfile.cs),
+  [`CombatMath.cs`](../Tactics/CombatMath.cs), [`TacticalEngine.cs`](../Tactics/TacticalEngine.cs)):**
+  `AbilityExecutionProcess.ApplyEffect` IL confirms `AbilityTargetsAround` applies splash effects on a hit and enters the
+  miss path only when `AbilityEffectMiss` exists. `SplashGatedEffectChance` gates splash recipients on
+  `SpellAttackHitChance(caster, aimedTarget, ability)` when `NeedsAttackRoll && SelectsAround && !HasMissEffect`
+  (`ParalyzingBombAbility`), leaving Alchemist bombs with `AbilityEffectMiss` unchanged.
+- **1d — `PotionOfInvincibility` ([`Analysis/BuffParts.cs`](../Analysis/BuffParts.cs),
+  [`Tactics/DrawbackItemRules.cs`](../Tactics/DrawbackItemRules.cs),
+  [`Tactics/TacticalEngine.Buffs.cs`](../Tactics/TacticalEngine.Buffs.cs)):**
+  Reads `CompleteDamageImmunity` (`keptPerRound = currentIncoming` when not already immune), preserves
+  `AbilityProfile.HasHarmfulFactActions` for still-unread buffs, and subtracts `DeactivatedDrawbackCost`
+  (`InvincibilityBuff`: Fortitude DC 35 `10d10` `NegativeEnergy` half on save via `AfterTargetReduction`, so undead with
+  `NegativeEnergyAffinity` pay `0`) evaluated with `DrawbackItemRules.SelfDamageCost` at expected end-of-buff HP.
+- **1e — `ScrollOfInstantRecovery` & `HealUnit` ([`AbilityProfile.cs`](../Tactics/AbilityProfile.cs),
+  [`CombatMath.cs`](../Tactics/CombatMath.cs), [`Tactics/TacticalEngine.Handoff.cs`](../Tactics/TacticalEngine.Handoff.cs),
+  [`Tactics/TacticalEngine.Buffs.cs`](../Tactics/TacticalEngine.Buffs.cs), [`Tactics/TacticalEngine.cs`](../Tactics/TacticalEngine.cs)):**
+  Reads `HealUnit(ToFullHP, AbilityTargetUnit)` (which triggers `RuleHealDamage` directly for living and undead allies,
+  also resolving `RestoreUndead` and `Revival`; `3/3` export scan) and prices `CasterBuffs` drawback buffs in
+  `CasterDrawbackCost` (`InstanRecoveryDamageBuff`: Fortitude DC 35 `CasterProperty.Level d6` Untyped self-damage plus
+  permanent `Fatigued` via `DrawbackItemRules.FatigueCost`, without entering `Conditional` blocks so Rage is untouched).
+- **Checks on `beac707`:** Release `0W/0E`; unit tests `1,408/0/0` (`+8` tests in `ItemReadingSlice1Tests`); script tests
+  `27/21/3`; `ProfileAudit` exit `0` (`44,819` blueprints, `ITEM-READING 23/0`, `PERIODIC 13/0`, `CARRIERS Damage 40`,
+  `report.diff` `520` lines: `valued 3206->3220`, `nothing 299->290`, `GUESSED 282->277`, worklist `37 read, 40 flat guess,
+  52 worth 0, 41 kept unread`; `fusion.diff = 0`; `summon_kits.diff` `CausticEruption` only; `sigs.diff` `+2` `HealUnit`);
+  native harnesses `98/14/10` (`BUFF-CONTEXT 0 bytes`). Package
+  `test-builds/AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.zip`, MVID `77674532-8ea5-4aa5-aeaf-a55288a54b98`,
+  UMM `0.6.0` (extracted DLL SHA-256/MVID verified and audited `0` failures).
+

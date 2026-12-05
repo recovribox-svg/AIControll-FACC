@@ -1,6 +1,6 @@
 # Item reading programme: read the real effects of unread items
 
-**For:** Antigravity. **From:** Claude, at the author's request (4 December 2026). **Status:** Slice 0 implemented (audit & worklist); Slices 1–4 pending.
+**For:** Antigravity. **From:** Claude, at the author's request (4 December 2026). **Status:** Slice 0 (`PR #138`) and Slice 1 (this PR, unplayed test package) implemented; Slices 2–4 pending.
 
 The worklist is [ITEM_READING_INVENTORY.json](competence/ITEM_READING_INVENTORY.json): every item and equipment use
 power the mod does not read yet, with its ability, its current verdict, how the AI uses it today, and its slice.
@@ -333,6 +333,27 @@ Offline `ProfileAudit` (`44,819` exports + `182` missing-only supplementary blue
 - **Receipt:** [ITEM_READING_S0_CHECKS.json](competence/ITEM_READING_S0_CHECKS.json).
 - **Mod DLL / package:** zero changes to `Tactics/`, `Analysis/`, `UI/`, `Main.cs`, or `Info.json` (`0.6.0`); no UMM test package built.
 
+### Slice 1: misread attack items and items with a drawback (`beac707`, `antigravity/item-reading-s1`, stacked on Draft PR `#138` `d06bc9b`)
+
+Offline `ProfileAudit` (`44,819` exports + `182` supplementary blueprints; `ITEM-READING` `23` checks, `0` failures; `PERIODIC` `13` checks, `0` failures) and unit suite (`1,408` passed, including `8` tests in `ItemReadingSlice1Tests.cs`) verify Slice 1a–1e across both modes:
+- `S1-misread-attack` (`3/3` read): `DecayingDaggerAbility` (`damage over time`), `NaturesAgonyAbility` (`damage over time`), `ParalyzingBombAbility` (`control Hard` with `SplashGatedEffectChance`).
+- `S1-drawback` (`2/2` read): `PotionOfInvincibility` (`CompleteDamageImmunity` minus `Deactivated` Fort DC 35 `10d10` `NegativeEnergy`), `ScrollOfInstantRecovery` (Free `HealUnit(ToFullHP)` minus `Activated` Fort DC 35 `Level`d6 Untyped + permanent `Fatigued`).
+- Secondary shared-reader resolutions: `TouchOfSlimeCast` (`ScrollOfTouchOfSlime`, `WandOfTouchOfSlime` in `S2-debuff` -> `damage over time`), `CausticEruption` (`damage, damage over time`), `RestoreUndead` (`heal`), `Revival` (`heal, cleanse, restore, dispel`), plus `11` mis-sided enemy AoEs (`OnlyAroundEnemies`).
+
+| Group / corpus bucket | Slice 0 audit (`3d03f3a`) | Slice 1 audit (`beac707`) |
+|---|---|---|
+| Usable items (`1,204`) | `969` read, `36` flat guess, `50` worth `0`, `38` kept unread, `111` no combat action | `974` read, `34` flat guess, `47` worth `0`, `38` kept unread, `111` no combat action |
+| Equipment use powers (`202`) | `187` read, `6` flat guess, `6` worth `0`, `3` kept unread | `188` read, `6` flat guess, `5` worth `0`, `3` kept unread |
+| Feature weapon power (`1`) | `0` read, `1` worth `0` (`NaturesAgonyAbility`) | `1` read (`NaturesAgonyAbility`), `0` worth `0` |
+| Worklist `S1-misread-attack` (`3`) | `0` read, `0` flat guess, `3` worth `0` | `3` read (`0` flat guess, `0` worth `0`) |
+| Worklist `S1-drawback` (`2`) | `0` read, `0` flat guess, `2` worth `0` | `2` read (`0` flat guess, `0` worth `0`) |
+| Worklist `S2-debuff` (`15`) | `0` read, `14` flat guess, `1` worth `0` | `2` read (`ScrollOfTouchOfSlime`, `WandOfTouchOfSlime`), `12` flat guess, `1` worth `0` |
+| **Total worklist (`170`)** | **`30` read, `42` flat guess, `57` worth `0`, `41` kept unread** | **`37` read, `40` flat guess, `52` worth `0`, `41` kept unread; `0` untracked** |
+
+- **Receipt:** [ITEM_READING_S1_CHECKS.json](competence/ITEM_READING_S1_CHECKS.json).
+- **Design section:** [TACTICAL_AI.md](TACTICAL_AI.md) §254.
+- **Test package (`unplayed`):** `test-builds/AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.zip`, MVID `77674532-8ea5-4aa5-aeaf-a55288a54b98`, UMM `0.6.0`.
+
 ## Method changes
 
 (Antigravity records its deviations from this plan here, each with its reason.)
@@ -354,3 +375,15 @@ Offline `ProfileAudit` (`44,819` exports + `182` missing-only supplementary blue
    - Retained in `S4-hit-crit-defence`: `GogglesOfPureSightItem`, `KnightsEmblemSunsetShortswordItem`, `RingOfFoeFocusItem`, `WhiteWindsCloakItem`.
 5. **No UMM test package built for Slice 0:**
    - **Why:** Slice 0 is audit- and documentation-only (`tools/ProfileAudit/`, `docs/`); the compiled mod DLL (`7bf5fe57-9016-4600-a47a-108e0697150b`) and `Info.json` (`0.6.0`) have zero source changes relative to `2fd808c` (the SDK/compiler metadata difference reflects the current VM toolchain vs review4's build). Gameplay packages start with Slice 1.
+6. **`DecayingDaggerBuff` deals `1d4` Constitution `AbilityDamage` (`m_Type = AbilityDamage`), not Fire HP damage, and `SufferFromHealing` stays out of `Analysis/BuffParts.cs`:**
+   - **Why:** Inspecting `DecayingDaggerBuff.jbp` (`c02cf40a76e60c34aae11492aae6d9a2`) showed `m_Type = AbilityDamage`, `AbilityType = Constitution` (its `"Energy": "Fire"` field is ignored by the game), which `CombatMath.Carriers` already prices via `DrainEquivalent`. Adding `SufferFromHealing` to `CombatMath.Carriers.ReadCarrier` (`hinders`) rather than `Analysis/BuffParts.cs` lets `DecayingDaggerBuff` classify as `CarrierKind.Damage` while leaving `SufferFromHealing` unnamed in buff-part appraisals so enemy penalties are never confused with ally buff value.
+7. **`InstanRecoveryDamageBuff` deals `(CasterProperty Level)d6` Untyped damage, not Fire damage:**
+   - **Why:** Inspecting `InstanRecoveryDamageBuff.jbp` (`a4eb6d7ae2a94300b72071032d5debf4`) and `DamageTypeDescription.CreateDamage` IL confirmed `Type = Untyped` ignores `Energy = Fire`. Evaluating through `CombatMath.AfterTargetReduction` avoids erroneously discounting the self-damage by Fire Resistance.
+8. **Separate `ActionSaves` (`SavingThrowType.Unknown` root) and `StickyTouch.TouchDeliveryAbility` inheritance resolve `TouchOfSlimeCast` and `CausticEruption` in Slice 1b:**
+   - **Why:** Instead of feeding action-level `ContextActionSavingThrow` nodes under `SavingThrowType.Unknown` into `NestedSaves` (which control/kill scoring multiplies after `profile.Save`), `AbilityProfile` stores them in a dedicated `ActionSaves` dictionary (`TryActionSave` / `CombatMath.ActionSaveFactor`), and enables fixed `Simple` custom DCs (e.g. `NaturesAgonyAbility` Will DC `23`) on non-fusion nested/action saves (`HasReadableSaveDC`). Including `StickyTouch.TouchDeliveryAbility` in `primaryRun` and pricing `nestedOnly` carriers resolves `TouchOfSlimeCast` (`ScrollOfTouchOfSlime`, `WandOfTouchOfSlime` from `S2-debuff`, anticipated in §2b) and `CausticEruption` as `damage over time` without touching `Fusion`.
+9. **`ParalyzingBombAbility` splash attack gate verified against `AbilityExecutionProcess.ApplyEffect` IL (`SplashGatedEffectChance`):**
+   - **Why:** Native IL confirms that one attack roll against the clicked target gates `AbilityTargetsAround` splash recipients (`ApplyEffect` skips to `AbilityEffectMiss` only when that component exists). `SplashGatedEffectChance` uses `SpellAttackHitChance(caster, aimedTarget, ability)` for non-aimed splash recipients only when `!profile.HasMissEffect`, preserving Alchemist bombs unchanged.
+10. **`HealUnit(ToFullHP, AbilityTargetUnit)` calls `RuleHealDamage` directly and resolves `RestoreUndead` and `Revival` alongside `InstantRecovery`:**
+    - **Why:** `HealUnit.RunAction` IL triggers `RuleHealDamage` directly on `Target.Damage` with no positive-energy restriction against undead. Updating `HealsRecipient` (`TacticalEngine.Handoff.cs`) and the heal scoring loop (`TacticalEngine.cs`) with `directUnitHeal` handles both living and undead recipients safely (`3/3` export scan: `InstantRecovery`, `Revival`, `RestoreUndead`).
+11. **Guarded post-buff drawbacks (`Conditional`) skipped and non-permanent post-fight Fatigue separated in `DrawbackPlanOf` / `CasterDrawbackCost`:**
+    - **Why:** Scanning all exported buffs showed `StandartRageBuff` / `BloodragerStandartRageBuff` place their post-rage penalties under `Conditional`, so stopping `WalkDrawbacks` at `Conditional` preserves Rage's dedicated rules. Passing `duration` into `DeactivatedDrawbackCost` skips temporary `Deactivated` Fatigue when the buff outlasts combat (e.g. `RageshaperDevastatingFormBuff`), `DrawbackItemRules.FatigueCost` adds `bool permanent = true`, and `ScoreAbility` passes `skipDeactivated: casterBuffsAppraised` into `CasterDrawbackCost` so modelled `CasterBuffs` never double-pay `Deactivated` costs.
