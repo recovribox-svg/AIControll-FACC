@@ -5484,7 +5484,8 @@ namespace CompanionAI_Pathfinder.Tactics
             // Harmful buffs are debuffs or crowd control; a non-harmful buff placed on an enemy is a "mark" that helps
             // us against it (Smite Evil, judgements, studied target...) and is worth less than a real debuff.
             // ★ damage over time: a cast whose every target buff is a priced damage carrier has no control to value here.
-            if ((profile.TargetBuffs.Count > 0 || profile.Pit != null) && affectedEnemies.Count > 0 && !CarriersOnly(profile))
+            if ((profile.TargetBuffs.Count > 0 || profile.Pit != null || profile.RandomizedOutcomes.Count > 0) &&
+                affectedEnemies.Count > 0 && !CarriersOnly(profile))
             {
                 float controlValue = 0f;
                 // ★ v0.3.21 (audit review): what it applies counts too (HarmfulEffects): Crushing Despair, Prayer's enemy half,
@@ -5569,24 +5570,44 @@ namespace CompanionAI_Pathfinder.Tactics
                 // checks), immunity and an already-present copy; Selective metamagic spares allies where the game's
                 // rule says so (★ v0.3.14: AbilityProfile.SelectiveSparesAllies).
                 float allyControlCost = 0f;
+                float controlHorizon = Math.Min(ctx.ExpectedRounds, 3f);
                 bool harmfulArea = profile.IsAoE && profile.AoETargets != Kingmaker.UnitLogic.Abilities.Components.TargetType.Enemy &&
-                                   (profile.HarmfulEffects || profile.ControlStrength != ControlStrength.None) &&
+                                   (profile.HarmfulEffects || profile.ControlStrength != ControlStrength.None || profile.RandomizedOutcomes.Count > 0) &&
                                    !profile.SelectiveSparesAllies(ability);
+                float AllyControlCostFor(UnitEntityData a)
+                {
+                    if (profile.RandomizedOutcomes.Count > 0)
+                        return RandomizedAllyCost(ctx, ability, profile, a, effectRounds, controlHorizon);
+                    float rawRounds = Math.Max(effectRounds, SelectedBuffAllyRounds(ctx, ability, profile, a));
+                    if (!fusionOutcomes && profile.TargetBuffs.Count == 1 &&
+                        TickControl(ability, profile.TargetBuffs[0], a, rawRounds, controlHorizon, out float tShare, out float tRounds))
+                        return tShare > 0f && tRounds > 0f ? ValueModel.PerRound(Level(a)) * tShare * tRounds : 0f;
+                    return ValueModel.PerRound(Level(a)) * strength * rawRounds;
+                }
                 // ★ v0.3.21: an ally that would fall into the pit is caught too.
                 Func<UnitEntityData, bool> wouldBeCaught = a =>
-                    fusionOutcomes ? FusionControlCatches(ctx, ability, profile, a) :
-                    SelectedBuffAllyRounds(ctx, ability, profile, a) > 0f ||
-                    profile.PitHolds(a) ||
-                    profile.TargetBuffs.Any(b => (ForecastApplies(b, a, friendly: true) ?? profile.BuffAppliesTo(b, ability, a)) != EffectApplies.No && !a.Buffs.HasFact(b) &&
-                                                 !CombatMath.BuffImmune(a, b, ability)) &&
-                    !(profile.Control != CCType.None && AbilityClassifier.HasCCImmunity(a, profile.Control));
+                {
+                    if (fusionOutcomes) return FusionControlCatches(ctx, ability, profile, a);
+                    if (profile.RandomizedOutcomes.Count > 0)
+                        return RandomizedAllyCost(ctx, ability, profile, a, effectRounds, controlHorizon) > 0f;
+                    if (!fusionOutcomes && profile.TargetBuffs.Count == 1 &&
+                        (ForecastApplies(profile.TargetBuffs[0], a, friendly: true) ?? profile.BuffAppliesTo(profile.TargetBuffs[0], ability, a)) != EffectApplies.No &&
+                        !a.Buffs.HasFact(profile.TargetBuffs[0]) && !CombatMath.BuffImmune(a, profile.TargetBuffs[0], ability) &&
+                        TickControl(ability, profile.TargetBuffs[0], a, effectRounds, controlHorizon, out float tShare, out float tRounds))
+                        return tShare > 0f && tRounds > 0f;
+                    return SelectedBuffAllyRounds(ctx, ability, profile, a) > 0f ||
+                           profile.PitHolds(a) ||
+                           profile.TargetBuffs.Any(b => (ForecastApplies(b, a, friendly: true) ?? profile.BuffAppliesTo(b, ability, a)) != EffectApplies.No && !a.Buffs.HasFact(b) &&
+                                                        !CombatMath.BuffImmune(a, b, ability)) &&
+                           !(profile.Control != CCType.None && AbilityClassifier.HasCCImmunity(a, profile.Control));
+                };
                 var caughtAllies = !harmfulArea ? new List<UnitEntityData>() : affectedAllies.Where(wouldBeCaught).ToList();
                 if (caughtAllies.Count > 0)
                 {
                     if (ctx.Settings.AvoidFriendlyFire)
                     { ctx.FriendlyFireVeto = true; why = "friendly fire"; return 0f; }
-                    allyControlCost = caughtAllies.Sum(a => ValueModel.PerRound(Level(a)) * strength *
-                        Math.Max(effectRounds, SelectedBuffAllyRounds(ctx, ability, profile, a)));
+                    for (int i = 0; i < caughtAllies.Count; i++)
+                        allyControlCost += AllyControlCostFor(caughtAllies[i]);
                     // ★ v0.3.28 test 12: shown on the decision label, and a cone that catches them is tried turned past them.
                     string controlNote = $"{(profile.ControlStrength == ControlStrength.Hard ? "controls" : "debuffs")} " +
                                          $"{string.Join(", ", caughtAllies.Select(a => a.CharacterName + WalkingInTag(walkingIn, a)))} -{allyControlCost:F0}";
@@ -5600,8 +5621,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     foreach (var a in ctx.Allies)
                     {
                         if (a == null || affectedAllies.Contains(a) || !wouldBeCaught(a)) continue;
-                        float cost = ValueModel.PerRound(Level(a)) * strength *
-                                     Math.Max(effectRounds, SelectedBuffAllyRounds(ctx, ability, profile, a));
+                        float cost = AllyControlCostFor(a);
                         if (cost > 0f) (burst.AllyControl ?? (burst.AllyControl = new Dictionary<UnitEntityData, float>()))[a] = cost;
                     }
                 }
@@ -5687,9 +5707,9 @@ namespace CompanionAI_Pathfinder.Tactics
                                                                !CombatMath.BuffImmune(enemy, b, ability) &&
                                                                CombatMath.CarrierPlanOf(b).Kind != CombatMath.CarrierKind.Benefit).ToList();
                     // ★ v0.3.21: a pit holds by itself, with or without a buff.
-                    if (buffs.Count == 0 && !profile.PitHolds(enemy)) continue;
+                    if (buffs.Count == 0 && !profile.PitHolds(enemy) && profile.RandomizedOutcomes.Count == 0) continue;
                     if (profile.Pit != null && !profile.PitHolds(enemy)) continue;
-                    if (buffs.Any(b => enemy.Buffs.HasFact(b))) continue;
+                    if (buffs.Count > 0 && profile.RandomizedOutcomes.Count == 0 && buffs.Any(b => enemy.Buffs.HasFact(b))) continue;
                     // ★ v0.3.13: already inside an active copy of this area from our side.
                     if (profile.IsAoE && profile.InOwnSideArea(unit, enemy)) continue;
                     if (profile.Control != CCType.None && AbilityClassifier.HasCCImmunity(enemy, profile.Control)) continue;
@@ -5731,17 +5751,25 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ Fusion coverage C6: a round-tick control (Phantasmal Putrefaction) is on for the rounds its saves leave it.
                     bool ticked = false;
                     if (buffs.Count == 1 && TickControl(ability, buffs[0], enemy, own > 0f ? own : effectRounds,
-                                                        Math.Min(ctx.ExpectedRounds, 3f), out float tickShare, out float tickRounds))
+                                                        controlHorizon, out float tickShare, out float tickRounds))
                     {
-                        if (!(tickShare > 0f && tickRounds > 0f)) continue;
+                        if (profile.RandomizedOutcomes.Count == 0 && !(tickShare > 0f && tickRounds > 0f)) continue;
                         share = tickShare * repeat;
                         rounds = tickRounds;
                         ticked = true;
                     }
                     bool revealOnly = buffs.Count > 0 && buffs.All(OnlyRevealUtility);
+                    bool antiHealOnly = !ticked && !revealOnly && buffs.Count > 0 &&
+                                        buffs.All(b => CombatMath.CarrierPlanOf(b).Kind == CombatMath.CarrierKind.AntiHeal);
+                    float favoredValue = 0f;
+                    bool favoredHandled = !ticked && !revealOnly && !antiHealOnly &&
+                                          TryFavoredEnemyMarkWorth(ctx, ability, buffs, enemy, rounds, out favoredValue);
+                    bool attackNearestOnly = !ticked && !revealOnly && !antiHealOnly && !favoredHandled &&
+                                             buffs.Count > 0 && buffs.All(AbilityProfile.BuffHasAttackNearestOnly);
                     float atkPen = 0f, dmgPen = 0f, acPen = 0f, savePen = 0f;
                     float byParts = -1f;
-                    if (!ticked && !revealOnly && profile.AttackMark == null &&
+                    if (!ticked && !revealOnly && !antiHealOnly && !favoredHandled && !attackNearestOnly &&
+                        (buffs.Count > 0 || profile.Pit != null) && profile.AttackMark == null &&
                         profile.WorstOfTwoAttacks == null && profile.RedirectCarrier == null &&
                         profile.ControlStrength == ControlStrength.None)
                     {
@@ -5764,14 +5792,24 @@ namespace CompanionAI_Pathfinder.Tactics
                     // both need oneShotMark), so the other debuffs and controls skip the scan.
                     bool otherAllyEngaging = oneShotMark && (enemy.CombatState?.EngagedUnits?.Any(u => u != unit && !unit.IsEnemy(u)) ?? false);
                     // ★ v0.5.80 review5: the cap is for one-round marks (Aid Another); a lasting unread mark keeps its value.
-                    bool costlessUnreadMark = oneShotMark && !ticked && !revealOnly && byParts < 0f &&
-                        profile.AttackMark == null && profile.WorstOfTwoAttacks == null &&
+                    bool costlessUnreadMark = oneShotMark && !ticked && !revealOnly && !antiHealOnly && !favoredHandled && !attackNearestOnly &&
+                        byParts < 0f && profile.AttackMark == null && profile.WorstOfTwoAttacks == null &&
                         profile.RedirectCarrier == null && CostsNothing(ability) &&
                         (slot == ActionSlot.Standard || slot == ActionSlot.FullRound);
                     if (costlessUnreadMark)
                         share = EnemyMarkRules.UnreadStandardMarkShare(share, true, oneShotMark, otherAllyEngaging);
                     float enemyValue = revealOnly ? p * RevealCombatGain(ctx, enemy) * rounds * repeat
-                                                 : p * CombatMath.ControlWorth(enemy) * share * rounds;
+                                     : antiHealOnly ? p * AntiHealValue(ctx, ability, buffs[0], enemy, rounds) * repeat
+                                     : favoredHandled ? p * favoredValue
+                                     : attackNearestOnly ? (enemy.Buffs.HasFact(buffs[0]) || enemy.Descriptor?.State?.HasConditionImmunity(UnitCondition.AttackNearest) == true ? 0f : p * ValueModel.RedirectedAttackWorth(1f, EnemyThreat.WeaponThreatOnParty(enemy, out _), CanRedirectToEnemy(ctx.Unit, enemy)))
+                                     : (buffs.Count == 0 && profile.RandomizedOutcomes.Count > 0) ? 0f
+                                     : p * CombatMath.ControlWorth(enemy) * share * rounds;
+                    if (profile.RandomizedOutcomes.Count > 0)
+                    {
+                        float delivered = CombatMath.DeliveryChance(unit, enemy, ability, profile) * CombatMath.ShadowShare(ability, enemy);
+                        float randVal = RandomizedEnemyValue(ctx, ability, profile, enemy, rounds, controlHorizon, p, delivered);
+                        enemyValue = Math.Max(enemyValue, randVal);
+                    }
                     if (profile.WorstOfTwoAttacks != null || profile.RedirectCarrier != null)
                         enemyValue = p * SummonDebuffWorth(ctx, ability, profile, enemy, rounds) * repeat;
                     if (profile.AttackMark != null)
@@ -5808,7 +5846,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     value += controlValue;
                     slotSensitive += controlValue;
-                    reasons.Add(profile.ControlStrength == ControlStrength.Hard ? "cc" : isMark ? "mark" : "debuff");
+                    reasons.Add(profile.ControlStrength == ControlStrength.Hard || profile.RandomizedOutcomes.Count > 0 ? "cc" : isMark ? "mark" : "debuff");
                 }
                 // ★ v0.3.28 test 12: allies it catches cost more than the enemies it holds: that counts against the option
                 // (it was cut off at nothing, as for damage).

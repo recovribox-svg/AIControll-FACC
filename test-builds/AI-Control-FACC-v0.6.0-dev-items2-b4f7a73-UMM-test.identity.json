@@ -1,0 +1,27 @@
+{
+  "build_label": "v0.6.0-dev-items2",
+  "kind": "development-test",
+  "version": "0.6.0",
+  "source_branch": "antigravity/item-reading-s2",
+  "source_commit": "b4f7a73",
+  "source_commit_full": "b4f7a7386d4e69aa57d0c1c14c13e80f2711849f",
+  "base_commit": "5cd673d",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "bced2d6d-bc56-4b43-a1e1-247be01475fa",
+    "sha256": "948b216c87e335e9b450fbe9e046524dd1b68726e685c823552a5295ab6f8535",
+    "size": 1609216
+  },
+  "archive": "AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.zip",
+  "zip_sha256": "16217a77d44800e91322ef47fe80beec5acce151f2ff9d68b90423a3f9d32e24",
+  "zip_size": 657188,
+  "manifest_sha256": "bc7f12718550ca5457c1ca057026978e771b94b7140ba41e0fa92280b759ff68",
+  "checks_receipt": "docs/competence/ITEM_READING_S2_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "replaces": "AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.zip"
+}

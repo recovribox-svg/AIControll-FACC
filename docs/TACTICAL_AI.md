@@ -8528,3 +8528,70 @@ stacked on Draft PR `#138` (`antigravity/item-reading-s0`, `d06bc9b`). **Not pla
   `test-builds/AI-Control-FACC-v0.6.0-dev-items1-beac707-UMM-test.zip`, MVID `77674532-8ea5-4aa5-aeaf-a55288a54b98`,
   UMM `0.6.0` (extracted DLL SHA-256/MVID verified and audited `0` failures).
 
+## 255. Item reading Slice 2: shadow scroll conversion keys and guessed debuff readers (5 December 2026, Antigravity)
+
+Read [ITEM_READING_PLAN.md](ITEM_READING_PLAN.md), [ITEM_READING_INVENTORY.json](competence/ITEM_READING_INVENTORY.json),
+and the [receipt](competence/ITEM_READING_S2_CHECKS.json). Code commit `b4f7a73` on `antigravity/item-reading-s2`,
+stacked on Draft PR `#139` (`antigravity/item-reading-s1`, `5cd673d`). **Not played.** Both modes.
+
+- **2a — Shadow scroll & equipment conversion identity ([`AbilityDiscovery.cs`](../Tactics/AbilityDiscovery.cs)):**
+  `ConversionKey(AbilityData)` appends `|shadow:{ConvertedFrom.Blueprint.AssetGuid}|{SourceItem.UniqueId}` whenever
+  `a.ShadowSpellSettings != null`, keeping shadow conversions from different shadow scrolls or shadow equipment apart
+  while leaving non-shadow conversions (`Spellbook` / `AbilityVariants`) untouched. Native `AbilityData.GetConversions`
+  supplies `OverrideDC` and `AbilityCastRateUtils.GetChargesCount` / `AbilityData.Spend` handle scroll/item charges
+  through `ConvertedFrom`, paired with `CombatMath.ShadowShare`. Resolves all `6/6` `S2-shadow` items
+  (`ScrollOfShadowEvocation/Greater`, `ScrollOfShadowConjuration/Greater`, `ScrollOfShades`, `DLC5_TangibleShadow`).
+- **2b — Guessed debuffs & cloak carrier readers ([`DebuffCarrierRules.cs`](../Tactics/DebuffCarrierRules.cs),
+  [`EnemyThreat.cs`](../Tactics/EnemyThreat.cs), [`CombatMath.Carriers.cs`](../Tactics/CombatMath.Carriers.cs),
+  [`AbilityProfile.cs`](../Tactics/AbilityProfile.cs),
+  [`TacticalEngine.FusionPeriodic.cs`](../Tactics/TacticalEngine.FusionPeriodic.cs),
+  [`TacticalEngine.Carriers.cs`](../Tactics/TacticalEngine.Carriers.cs), [`TacticalEngine.cs`](../Tactics/TacticalEngine.cs)):**
+  - **Reveal-only debuffs (`OnlyRevealUtility`):** `FaerieFire` and `SymbolOfRevelation` (`ScrollOfFaerieFire`,
+    `ScrollOfSymbolOfRevelation`, `WandOfSymbolOfRevelation`; plus shared `FoxfireAbility` and `StarbowAbility`) apply
+    `FaerieFireBuff`, whose `DoNotBenefitFromConcealment` + invisibility immunities + Stealth penalty carry zero combat
+    penalties or control; `ScoreAbility` prices them via `RevealCombatGain(ctx, enemy) * rounds` (`Glitterdust` skips
+    `OnlyRevealUtility` so blindness + reveal are never double-counted).
+  - **Activated repeat-save control (`CarrierKind.ActivatedControl`):** `GlitterdustBuff` (`ScrollOfGlitterdust`,
+    `WandOfGlitterdust`) reads `Activated` initial Will save (`ApplyBuff(Blindness)`) + `NewRound` repeat Will save
+    (`RemoveSelf`) via `DebuffCarrierRules.ActivatedRepeatControlRounds`, checked for existing buffs, condition immunity
+    (`ControlConditionBlocked`), and friendly fire on caught allies (`AllyControlCostFor`).
+  - **Area carrier & HitDice kills (`AreaBuffs` + `inHitDice`):** `WalkAreaEffect` records `AreaBuffs` with
+    `ExpectedRounds(spawnArea.DurationValue)` for ordinary spells; `CombatMath.Carriers` adds `HitDice`-scoped
+    `ContextActionKill` (`inHitDice && plan.Round != null`, preserving `DisintegrateBuff`), `HalfIfSaved`, and
+    direct-under-save `ContextActionDealDamage`, resolving `Cloudkill` (`ScrollOfCloudkill`, `DLC5_CloudkillTrap`).
+  - **Offensive-action carrier (`AddOffensiveActionTrigger` + `Shared` values):** `CasterBookkeepingOnly` skips pure
+    `ToCaster` activation buffs; `OnceARoundDamage` supports `!has.Not` cooldown guards (`IfFalse`);
+    `CarrierDamageList` / `CarrierListHarm` resolve `ContextValueType.Shared` DC/bonus via
+    `AbilityProfile.SharedValueRange`; and `CarrierDamage` weights `OnOffensiveAction` by
+    `DebuffCarrierRules.OffensiveActionTriggerChance(AttackChance, EnemyThreat.HasOffensiveSpell)` (`JoltingPortent`,
+    `ScrollOfJoltingPortent`).
+  - **Round-scheduled carrier (`CarrierKind.ScheduledRound`):** `ResonatingWordBuff` (`ScrollOfResonatingWord`) reads
+    `BuffConditionCheckRoundNumber` rounds 1–3 (`Staggered`, `Stunned`) in `TickControl` via
+    `DebuffCarrierRules.ScheduledControlRounds` (overlap-capped at `1.0/rd`) and `HalfIfSaved` Sonic damage in
+    `TryPeriodicDamage` / `CarrierDamage`.
+  - **Anti-healing SR (`CarrierKind.AntiHeal`):** `FesterBuff` (`ScrollOfFester`, `ScrollOfFesterMass`) reads
+    `SpellResistanceAgainstSpellDescriptor(RestoreHP | Cure)` and values it against `EnemyThreat.BestEnemySpellHeal` +
+    `DebuffCarrierRules.SpellResistanceBlockChance` via `AntiHealDebuffValue` (`0` when no enemy spell-heals; kept out
+    of `IsHarmfulBuff`).
+  - **Favored-enemy mark (`TryFavoredEnemyMarkWorth`):** `InstantEnemy` (`WandOfInstantEnemyCL13`) reads the caster's
+    `UnitPartFavoredEnemy` entries against empty `AbilityType.Spell` debuff buffs via
+    `DebuffCarrierRules.FavoredEnemyMarginalBonus` + `CombatMath.AttackMarkGain`, failing closed at `0` when no
+    matching Favored Enemy feature exists (`SpellLike` `BloodlineCelestialHeavenlyFireAbility` and non-spell
+    `HuntersSurpriseAbility`/`ImminentAttackAbility` stay untouched).
+  - **Randomized enemy control & `AttackNearest` (`RandomizedOutcomes` / `BuffHasAttackNearestOnly`):**
+    `TryReadRandomizedGroup` reads `ContextActionRandomize` branches on `EffectSubject.Target` when
+    `CanReachOtherTargets && !m_InArea && Fusion == null` (leaving the `3` `keep-unread` self-only randomizers at `0`),
+    scored across enemies and AoE allies via `DebuffCarrierRules.RandomizedExpectedValue` (`Briar`,
+    `RovagugSpawnCloakItem`); `BuffHasAttackNearestOnly` values `SongOfDiscordEnragedBuff` on `BriarAbility` (and
+    `RobeOfMephistophelesAbility`) via `ValueModel.RedirectedAttackWorth` after checking penalties so
+    `SongOfDiscordGreater` keeps its penalty reading.
+- **Checks on `b4f7a73`:** Release `0W/0E`; unit tests `1,415/0/0` (`+7` tests in `ItemReadingSlice2Tests`); script tests
+  `27/21/3`; `ProfileAudit` exit `0` (`44,819` blueprints, `ITEM-READING 46/0`: worklist `50 read, 28 flat guess, 51 worth 0,
+  41 kept unread`, `0 untracked`, `S2-shadow 6/6`, `S2-debuff 15/15`; `CARRIERS 29/0` Damage `43`, ActivatedControl `2`,
+  ScheduledRound `1`, AntiHeal `1`; `PERIODIC 13/0`; `SUMMON-KITS 8/0`; `BUFF-CONTEXT 39/0` `0 bytes`; `report.diff` `297`
+  lines: `valued 3220->3234`, `nothing 290->289`, `GUESSED 277->264`; `fusion.diff = 0`; `summon_kits.diff` `20` lines
+  `InstantEnemy` on `CR16_ZombieLordFighter_Ranger_SarkorianLevel16_Juju`; `sigs.diff` `+7/-0` supplied fields); native
+  harnesses `98/14/10`. Package `test-builds/AI-Control-FACC-v0.6.0-dev-items2-b4f7a73-UMM-test.zip`, MVID
+  `bced2d6d-bc56-4b43-a1e1-247be01475fa`, UMM `0.6.0` (replacing unplayed `items1`).
+
+

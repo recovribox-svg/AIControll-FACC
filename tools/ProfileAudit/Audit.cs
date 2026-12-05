@@ -264,8 +264,9 @@ namespace ProfileAudit
                     .GetMethod("CarriersOnly", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
                     .Invoke(null, new object[] { p });
                 if (carriersOnly) modelled.Add("damage over time");
-                else if (p.TargetBuffs.Count > 0 || p.Pit != null)
+                else if (p.TargetBuffs.Count > 0 || p.Pit != null || HasRandomizedOutcomes(p))
                 {
+                    bool hasRandom = HasRandomizedOutcomes(p);
                     bool mark = !p.HarmfulEffects && p.ControlStrength == ControlStrength.None;
                     if (mark && p.IsAoE) { }
                     else if (p.ControlStrength != ControlStrength.None) modelled.Add($"control {p.ControlStrength}");
@@ -275,18 +276,33 @@ namespace ProfileAudit
                     else if (!mark)
                     {
                         bool poison = p.TargetBuffs.Any(CombatMath.HasPoisonStatDamage);
-                        bool benefit = p.DealsDamage && p.TargetBuffs.All(SummonEffectsCheck.IsBenefitCarrier);
+                        bool benefit = (p.TargetBuffs.Count > 0 || !hasRandom) && p.DealsDamage && p.TargetBuffs.All(SummonEffectsCheck.IsBenefitCarrier);
+                        bool revealOnly = p.TargetBuffs.Count > 0 && p.TargetBuffs.All(b => OnlyRevealUtility != null && (bool)OnlyRevealUtility.Invoke(null, new object[] { b }));
+                        bool activatedCtrl = p.TargetBuffs.Any(b => CarrierKindOf(b) == "ActivatedControl");
+                        bool scheduledRound = p.TargetBuffs.Any(b => CarrierKindOf(b) == "ScheduledRound");
+                        bool antiHeal = p.TargetBuffs.Any(b => CarrierKindOf(b) == "AntiHeal");
+                        bool attackNearest = p.TargetBuffs.Any(b => BuffHasAttackNearestOnly != null && (bool)BuffHasAttackNearestOnly.Invoke(null, new object[] { b }));
+                        bool favoredMark = bp.Type == AbilityType.Spell && !p.DealsDamage && p.Heals.Count == 0 &&
+                                           p.TargetBuffs.Count > 0 && p.TargetBuffs.All(IsEmptyBuff);
                         var penalties = new[] { BuffPartKind.Attack, BuffPartKind.Damage, BuffPartKind.ArmorClass, BuffPartKind.Saves,
                                                 BuffPartKind.ConditionalSaves, BuffPartKind.Strength, BuffPartKind.Dexterity,
                                                 BuffPartKind.Constitution, BuffPartKind.MentalStat };
                         bool readable = p.TargetBuffs.SelectMany(b => BuffPartsReader.Read(b).Parts).Any(x => penalties.Contains(x.Kind));
+                        if (hasRandom) modelled.Add("randomized enemy control");
                         if (poison) modelled.Add("stat damage (native interval)");
                         else if (benefit) modelled.Add("recipient temporary HP offsets damage");
+                        else if (activatedCtrl) modelled.Add("activated/periodic control carrier");
+                        else if (scheduledRound) modelled.Add("round-scheduled damage and control");
+                        else if (antiHeal) modelled.Add("anti-healing spell resistance");
+                        else if (revealOnly) modelled.Add("concealment removal (reveal)");
                         else if (readable && p.TargetBuffs.Any(b => BuffPartsReader.Read(b).Unread.Count > 0))
                             modelled.Add("debuff by its penalties (at least 0.25: some unread)");
                         else if (readable) modelled.Add("debuff by its penalties");
-                        else guessed.Add("debuff (0.25 of worth)");
+                        else if (attackNearest) modelled.Add("attack-nearest redirect");
+                        else if (favoredMark) modelled.Add("favored-enemy mark (0 without matching feature)");
+                        else if (!hasRandom) guessed.Add("debuff (0.25 of worth)");
                     }
+                    else if (hasRandom) modelled.Add("randomized enemy control");
                     else guessed.Add("mark (0.15 of worth)");
                     if (p.ControlStrength == ControlStrength.None)
                         parts.Add("enemy-buff components: " + string.Join(",", p.TargetBuffs.SelectMany(b => b.ComponentsArray ?? new BlueprintComponent[0])
@@ -364,6 +380,35 @@ namespace ProfileAudit
 
         private static readonly System.Reflection.MethodInfo AuraReading =
             typeof(CompanionAI_Pathfinder.Tactics.TacticalEngine).GetMethod("AuraReading", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        private static readonly System.Reflection.MethodInfo OnlyRevealUtility =
+            typeof(CompanionAI_Pathfinder.Tactics.TacticalEngine).GetMethod("OnlyRevealUtility", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        private static readonly System.Reflection.MethodInfo CarrierPlanOf =
+            typeof(CompanionAI_Pathfinder.Tactics.CombatMath).GetMethod("CarrierPlanOf", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        private static readonly System.Reflection.FieldInfo CarrierPlanKindField =
+            typeof(CompanionAI_Pathfinder.Tactics.CombatMath).GetNestedType("CarrierPlan", System.Reflection.BindingFlags.NonPublic)
+                ?.GetField("Kind", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+        private static readonly System.Reflection.MethodInfo BuffHasAttackNearestOnly =
+            typeof(CompanionAI_Pathfinder.Tactics.AbilityProfile).GetMethod("BuffHasAttackNearestOnly", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        private static readonly System.Reflection.FieldInfo RandomizedOutcomesField =
+            typeof(CompanionAI_Pathfinder.Tactics.AbilityProfile).GetField("RandomizedOutcomes", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+        private static string CarrierKindOf(BlueprintBuff b)
+        {
+            if (b == null || CarrierPlanOf == null || CarrierPlanKindField == null) return null;
+            var plan = CarrierPlanOf.Invoke(null, new object[] { b });
+            return plan != null ? CarrierPlanKindField.GetValue(plan)?.ToString() : null;
+        }
+
+        private static bool HasRandomizedOutcomes(AbilityProfile p)
+            => RandomizedOutcomesField?.GetValue(p) is System.Collections.ICollection c && c.Count > 0;
+
+        private static bool IsEmptyBuff(BlueprintBuff b)
+            => b != null && (b.ComponentsArray == null || b.ComponentsArray.All(c => c == null));
 
         private static void BuffVerdict(BlueprintAbility bp, AbilityProfile p, List<BlueprintBuff> buffs, List<string> modelled,
                                         List<string> guessed, List<string> parts, bool isItem = false)

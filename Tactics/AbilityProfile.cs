@@ -433,7 +433,8 @@ namespace CompanionAI_Pathfinder.Tactics
             if (Maneuvers.Any(m => AppliesTo(m.Action, ability, target) != EffectApplies.No)) return true;   // ★ v0.3.18 (AA-4)
             if (IsWeaponAttack) return true;
             if (!HarmfulEffects && ControlStrength == ControlStrength.None) return false;
-            return TargetBuffs.Any(b => BuffAppliesTo(b, ability, target) != EffectApplies.No);
+            return TargetBuffs.Any(b => BuffAppliesTo(b, ability, target) != EffectApplies.No) ||
+                   RandomizedOutcomes.Any(g => AppliesTo(g.Action, ability, target) != EffectApplies.No);
         }
 
         /// <summary>Longest buff duration category we saw (rounds = short, minutes or longer = long).</summary>
@@ -445,7 +446,7 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool HasDetectableEffect =>
             Damage.Count > 0 || Heals.Count > 0 || CasterHeals.Count > 0 || TargetBuffs.Count > 0 || CasterBuffs.Count > 0 ||
             Summons || Dispels || RemovesBuffs || Enchants || Maneuvers.Count > 0 || IsWeaponAttack || Extensions.Count > 0 ||
-            ReleasesGrapple || RestoresStatsOrLevels;
+            ReleasesGrapple || RestoresStatsOrLevels || RandomizedOutcomes.Count > 0;
 
         /// <summary>★ G2: the caster lets go of the grapple it holds, and nothing else (each grab form's Release Grapple: a free
         /// action whose only action is ContextActionReleaseGrapple, UnitHelper.ReleaseGrapple on the caster). Valued by the
@@ -701,9 +702,11 @@ namespace CompanionAI_Pathfinder.Tactics
             bool outwardControl = around != null && Blueprint.Type == AbilityType.Supernatural &&
                 AoETargets == TargetType.Any && ControlStrength == ControlStrength.Hard &&
                 m_AreaCondition?.Conditions.Any(c => c is ContextConditionHasFact excluded && excluded.Not) == true;
+            bool outwardRandomHarm = around != null && RandomizedOutcomes.Count > 0 &&
+                RandomizedOutcomes.Any(g => g.Branches.Any(br => br.Buffs.Any(b => IsHarmfulBuff(b) || BuffHasAttackNearestOnly(b))));
             AppliesHarmfulBuffs = !HelpfulToAllies && !OnlyAroundAllies &&
-                (Blueprint.Range == AbilityRange.Personal ? (outwardControl || OnlyAroundEnemies) : !AimsAtFriendsOnly(Blueprint)) &&
-                (WorstOfTwoAttacks != null || RedirectCarrier != null || TargetBuffs.Any(IsHarmfulBuff));
+                (Blueprint.Range == AbilityRange.Personal ? (outwardControl || OnlyAroundEnemies || outwardRandomHarm) : !AimsAtFriendsOnly(Blueprint)) &&
+                (WorstOfTwoAttacks != null || RedirectCarrier != null || TargetBuffs.Any(IsHarmfulBuff) || RandomizedOutcomes.Count > 0);
             ReadChoiceSet();
             ReadTeleportDelivery();
             if (Fusion != null)
@@ -787,6 +790,21 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var c in buff.GetComponents<Kingmaker.Designers.Mechanics.Buffs.BuffStatusCondition>()) yield return c.Condition;
         }
 
+        /// <summary>True when a buff imposes only UnitCondition.AttackNearest (e.g. SongOfDiscordEnragedBuff).</summary>
+        internal static bool BuffHasAttackNearestOnly(BlueprintBuff buff)
+        {
+            if (buff?.ComponentsArray == null) return false;
+            bool hasAttackNearest = false;
+            foreach (var c in buff.ComponentsArray)
+            {
+                if (c == null || c is SpellDescriptorComponent || c is Kingmaker.UnitLogic.Buffs.Components.RemoveWhenCombatEnded) continue;
+                if (c is AddCondition add && add.Condition == UnitCondition.AttackNearest) { hasAttackNearest = true; continue; }
+                if (c is Kingmaker.Designers.Mechanics.Buffs.BuffStatusCondition status && status.Condition == UnitCondition.AttackNearest) { hasAttackNearest = true; continue; }
+                return false;
+            }
+            return hasAttackNearest;
+        }
+
         /// <summary>★ v0.3.12: flagged harmful by its blueprint, or it imposes a controlling condition.</summary>
         internal static bool IsHarmfulBuff(BlueprintBuff buff) => IsHarmfulBuff(buff, carriers: true);
 
@@ -800,7 +818,8 @@ namespace CompanionAI_Pathfinder.Tactics
                        TakesAwayOnly(buff) || KillsOnStart(buff) || carriers &&
                        // ★ Fusion coverage C6: it only damages its bearer, or puts a control on it round by round (CombatMath.Carriers.cs).
                        CombatMath.CarrierPlanOf(buff).Kind is CombatMath.CarrierKind kind &&
-                       (kind == CombatMath.CarrierKind.Damage || kind == CombatMath.CarrierKind.PeriodicControl);
+                       (kind == CombatMath.CarrierKind.Damage || kind == CombatMath.CarrierKind.PeriodicControl ||
+                        kind == CombatMath.CarrierKind.ActivatedControl || kind == CombatMath.CarrierKind.ScheduledRound);
             }
             catch
             {
@@ -1104,6 +1123,15 @@ namespace CompanionAI_Pathfinder.Tactics
                     continue;
                 }
 
+                // ★ Item reading S2b: randomized buff control/outcomes (Briar, Rovagug Spawn Cloak); never on self-only items.
+                if (!m_InArea && Fusion == null && subject == EffectSubject.Target && action is ContextActionRandomize randomPick &&
+                    CanReachOtherTargets && TryReadRandomizedGroup(randomPick, guards, m_SaveDepth > 0, out var randomGroup))
+                {
+                    RandomizedOutcomes.Add(randomGroup);
+                    m_Guards[randomPick] = guards;
+                    continue;
+                }
+
                 if (action is Kingmaker.UnitLogic.Class.Kineticist.Actions.ContextActionHealBurn)
                     HealsBurn = true;
 
@@ -1244,7 +1272,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (spawn.Blueprint != null && !SpawnActions.Contains(spawn) && SpawnActions.Count < 8) SpawnActions.Add(spawn);
                         break;
                     case ContextActionSpawnAreaEffect spawnArea:
-                        WalkAreaEffect(spawnArea.AreaEffect, visited, abilityDepth, subject, depth, guards);
+                        WalkAreaEffect(spawnArea.AreaEffect, visited, abilityDepth, subject, depth, guards, ExpectedRounds(spawnArea.DurationValue));
                         break;
                     case ContextActionDispelMagic dispel:
                         Dispels = true;
@@ -1397,7 +1425,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// Web, Stinking Cloud and the like were "unverifiable" and never counted as control.
         /// </summary>
         private void WalkAreaEffect(BlueprintAbilityAreaEffect area, HashSet<BlueprintAbility> visited, int abilityDepth,
-                                    EffectSubject subject, int depth, EffectGuard[] guards)
+                                    EffectSubject subject, int depth, EffectGuard[] guards, float areaRounds = -1f)
         {
             if (area == null || subject != EffectSubject.Target || !m_VisitedAreas.Add(area)) return;
             bool wasInArea = m_InArea;
@@ -1448,6 +1476,13 @@ namespace CompanionAI_Pathfinder.Tactics
                     TargetBuffs.Add(buff);
                     var buffGuards = With(guards, areaBuff.Condition, true, false);
                     AddBuffGuards(buff, buffGuards);
+                    AreaBuffs.Add(new AreaBuffApplication
+                    {
+                        Buff = buff,
+                        Guards = buffGuards,
+                        DurationRounds = areaRounds,
+                        PeriodicDamageOnly = CombatMath.IsPeriodicDamageCarrier(buff)
+                    });
                     m_AllBuffs++;
                 }
             }
@@ -1638,6 +1673,79 @@ namespace CompanionAI_Pathfinder.Tactics
             internal EffectApplies Applies(AbilityData ability, UnitEntityData target) => Evaluate(Guards, ability, target);
         }
 
+        internal sealed class AreaBuffApplication
+        {
+            internal BlueprintBuff Buff;
+            internal EffectGuard[] Guards;
+            internal float DurationRounds;
+            internal bool PeriodicDamageOnly;
+            internal EffectApplies Applies(AbilityData ability, UnitEntityData target) => Evaluate(Guards, ability, target);
+        }
+
+        internal sealed class RandomizedBranch
+        {
+            internal int Weight;
+            internal List<BlueprintBuff> Buffs;
+            internal float Rounds;
+        }
+
+        internal sealed class RandomizedOutcomeGroup
+        {
+            internal ContextActionRandomize Action;
+            internal EffectGuard[] Guards;
+            internal bool UnderSave;
+            internal List<RandomizedBranch> Branches;
+        }
+
+        private bool CanReachOtherTargets =>
+            Blueprint.CanTargetEnemies || Blueprint.CanTargetPoint || Blueprint.GetComponent<AbilityTargetsAround>() != null;
+
+        internal readonly List<AreaBuffApplication> AreaBuffs = new List<AreaBuffApplication>();
+        internal readonly List<RandomizedOutcomeGroup> RandomizedOutcomes = new List<RandomizedOutcomeGroup>();
+
+        private static bool TryReadRandomizedGroup(ContextActionRandomize rand, EffectGuard[] guards, bool underSave,
+                                                   out RandomizedOutcomeGroup group)
+        {
+            group = null;
+            if (rand == null || rand.CalculateSeed ||
+                !(RandomBranches?.GetValue(rand) is Array rawBranches) || rawBranches.Length < 2 ||
+                BranchAction == null || BranchWeight == null)
+                return false;
+
+            var branches = new List<RandomizedBranch>(rawBranches.Length);
+            bool anyHarmful = false;
+            foreach (var raw in rawBranches)
+            {
+                if (raw == null || !(BranchWeight.GetValue(raw) is int weight) || weight < 0) return false;
+                var list = BranchAction.GetValue(raw) as ActionList;
+                var buffs = new List<BlueprintBuff>();
+                float rounds = -1f;
+                foreach (var a in list?.Actions ?? Array.Empty<GameAction>())
+                {
+                    if (a == null || a is ContextActionSpawnFx) continue;
+                    if (a is ContextActionApplyBuff apply && !apply.ToCaster && apply.Buff != null)
+                    {
+                        buffs.Add(apply.Buff);
+                        float r = ExpectedRounds(apply);
+                        if (r > rounds) rounds = r;
+                        if (IsHarmfulBuff(apply.Buff) || BuffHasAttackNearestOnly(apply.Buff)) anyHarmful = true;
+                        continue;
+                    }
+                    return false;
+                }
+                branches.Add(new RandomizedBranch { Weight = weight, Buffs = buffs, Rounds = rounds });
+            }
+            if (!anyHarmful) return false;
+            group = new RandomizedOutcomeGroup
+            {
+                Action = rand,
+                Guards = guards,
+                UnderSave = underSave,
+                Branches = branches
+            };
+            return true;
+        }
+
         private readonly List<BuffApplication> m_BuffApplications = new List<BuffApplication>();
         /// <summary>The profile walk's depth inside saving-throw branches (BuffApplication.UnderSave).</summary>
         private int m_SaveDepth;
@@ -1652,14 +1760,25 @@ namespace CompanionAI_Pathfinder.Tactics
         /// ★ v0.3.15: expected duration of a buff application in rounds: fixed dice and bonus, any rate. A duration by
         /// caster level or another computed value is unknown (negative), except minutes or longer, which outlast a fight.
         /// </summary>
-        private static float ExpectedRounds(ContextActionApplyBuff apply)
+        internal static float ExpectedRounds(ContextActionApplyBuff apply)
         {
             try
             {
                 if (apply.Permanent) return 100f;
                 if (apply.SameDuration) return -1f;
                 if (apply.UseDurationSeconds) return Math.Max(1f, apply.DurationSeconds / 6f);
-                var d = apply.DurationValue;
+                return ExpectedRounds(apply.DurationValue);
+            }
+            catch
+            {
+                return -1f;
+            }
+        }
+
+        internal static float ExpectedRounds(ContextDurationValue d)
+        {
+            try
+            {
                 if (d == null) return -1f;
                 float perRate = d.Rate == DurationRate.Rounds ? 1f : d.Rate == DurationRate.Minutes ? 10f :
                                 d.Rate == DurationRate.TenMinutes ? 100f : 600f;

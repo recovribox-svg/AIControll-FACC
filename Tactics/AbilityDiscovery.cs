@@ -235,9 +235,15 @@ namespace CompanionAI_Pathfinder.Tactics
             (a.ConvertedFrom != null ? $"|conv{SafeLevel(a.ConvertedFrom)}" : "") +
             (a.PotionForOther ? "|potion-for-other" : "") + AbilityProfile.FusionIdentityOf(a);
 
-        /// <summary>★ v0.3.18: conversions of one spell from slots of one level are the same option.</summary>
+        /// <summary>★ v0.3.18: conversions of one spell from slots of one level are the same option.
+        /// ★ Item reading S2a: shadow-spell conversions keep their source shadow container and item identity apart so a
+        /// scroll and recharging shadow equipment stay separate options.</summary>
         private static string ConversionKey(AbilityData a) =>
-            $"{a.Blueprint.AssetGuid}|{a.Spellbook?.Blueprint?.AssetGuid}|{MetamagicTag(a)}|{SafeLevel(a.ConvertedFrom ?? a)}" + AbilityProfile.FusionIdentityOf(a);
+            $"{a.Blueprint.AssetGuid}|{a.Spellbook?.Blueprint?.AssetGuid}|{MetamagicTag(a)}|{SafeLevel(a.ConvertedFrom ?? a)}" +
+            (a.ShadowSpellSettings != null
+                ? $"|shadow:{a.ConvertedFrom?.Blueprint?.AssetGuid}|{a.SourceItem?.UniqueId}"
+                : "") +
+            AbilityProfile.FusionIdentityOf(a);
 
         private static int SafeLevel(AbilityData a)
         {

@@ -1,22 +1,22 @@
 {
  "title": "Item reading inventory",
- "date": "2026-12-04",
+ "date": "2026-12-05",
  "author": "Claude",
  "plan": "docs/ITEM_READING_PLAN.md",
- "source": "ProfileAudit Slice 1 on antigravity/item-reading-s1 (beac707, stacked on Slice 0 PR #138 d06bc9b) with the author's blueprint exports (44,819 loaded, 1 allowed failure) and 182 missing-only supplementary fixtures; 5 Slice 1 worklist items plus 2 Slice 2b TouchOfSlime items resolved under live readers. No raw export data is included.",
+ "source": "ProfileAudit Slice 2 on antigravity/item-reading-s2 (b4f7a73, stacked on Slice 1 PR #139 5cd673d) with the author's blueprint exports (44,819 loaded, 1 allowed failure) and 182 missing-only supplementary fixtures; all 6 S2-shadow and 15 S2-debuff worklist items resolved under live readers. No raw export data is included.",
  "totals": {
   "usable_items": 1204,
   "usable_no_combat_action": 111,
-  "usable_read": 974,
-  "usable_not_read": 119,
+  "usable_read": 986,
+  "usable_not_read": 107,
   "equipment_use_powers": 202,
-  "equipment_not_read": 14,
+  "equipment_not_read": 13,
   "feature_granted_weapon_powers_listed": 1,
   "feature_granted_weapon_powers_read": 1,
   "rows": 170,
-  "worklist_read": 37,
-  "used_in_play_on_a_flat_guess": 40,
-  "worklist_worth_0": 52,
+  "worklist_read": 50,
+  "used_in_play_on_a_flat_guess": 28,
+  "worklist_worth_0": 51,
   "kept_unread_by_mechanism": 41
  },
  "groups": {
@@ -34,11 +34,11 @@
   },
   "S2-shadow": {
    "count": 6,
-   "meaning": "Shadow spell scrolls (5) + Tangible Shadow (equipment): container conversions expanded in Slice 0; slice 2a verifies live scroll-holder discovery, reality factor, and replay."
+   "meaning": "Resolved in Slice 2a: Shadow spell scrolls (5) + DLC5_TangibleShadow (equipment); ConversionKey includes shadow source container + SourceItem.UniqueId while keeping existing CombatMath.ShadowShare, OverrideDC, and AbilityCastRateUtils charge/spend paths."
   },
   "S2-debuff": {
    "count": 15,
-   "meaning": "Enemy debuffs (12 remaining on 0.25 guess; ScrollOfTouchOfSlime and WandOfTouchOfSlime resolved in Slice 1b as damage over time via StickyTouch.TouchDeliveryAbility ActionSave) + Rovagug Spawn Cloak mass randomized control (slice 2b)."
+   "meaning": "Resolved in Slice 2b (15/15 read: 2 TouchOfSlime items resolved in Slice 1b plus 13 resolved in Slice 2b): Glitterdust activated/repeat control, FaerieFire/SymbolOfRevelation reveal-only utility, Cloudkill periodic AreaBuffs (with HitDice kills and HalfIfSaved), JoltingPortent AddOffensiveActionTrigger with Shared DC/bonus, ResonatingWord round-scheduled control + damage, Fester/FesterMass anti-heal SR, InstantEnemy favored-enemy spell/wand mark, and Briar/RovagugSpawnCloakItem ContextActionRandomize + AttackNearest redirect."
   },
   "S3-shape": {
    "count": 23,
@@ -327,7 +327,7 @@
    "ability": "Shades",
    "verdict": "valued: shadow conversions (20 read, 4 guessed, 14 unread of 38)",
    "group": "S2-shadow",
-   "in_play_today": "worth 0"
+   "in_play_today": "read in play (Slice 2a: shadow ConversionKey keeps container + SourceItem identity apart; CombatMath.ShadowShare and OverrideDC applied)"
   },
   {
    "item": "ScrollOfShadowConjuration",
@@ -335,7 +335,7 @@
    "ability": "ShadowConjuration",
    "verdict": "valued: shadow conversions (12 read, 1 guessed, 3 unread of 16)",
    "group": "S2-shadow",
-   "in_play_today": "worth 0"
+   "in_play_today": "read in play (Slice 2a: shadow ConversionKey keeps container + SourceItem identity apart; CombatMath.ShadowShare and OverrideDC applied)"
   },
   {
    "item": "ScrollOfShadowConjurationGreater",
@@ -343,7 +343,7 @@
    "ability": "ShadowConjurationGreater",
    "verdict": "valued: shadow conversions (17 read, 3 guessed, 10 unread of 30)",
    "group": "S2-shadow",
-   "in_play_today": "worth 0"
+   "in_play_today": "read in play (Slice 2a: shadow ConversionKey keeps container + SourceItem identity apart; CombatMath.ShadowShare and OverrideDC applied)"
   },
   {
    "item": "ScrollOfShadowEvocation",
@@ -351,7 +351,7 @@
    "ability": "ShadowEvocation",
    "verdict": "valued: shadow conversions (18 read, 0 guessed, 1 unread of 19)",
    "group": "S2-shadow",
-   "in_play_today": "worth 0"
+   "in_play_today": "read in play (Slice 2a: shadow ConversionKey keeps container + SourceItem identity apart; CombatMath.ShadowShare and OverrideDC applied)"
   },
   {
    "item": "ScrollOfShadowEvocationGreater",
@@ -359,79 +359,79 @@
    "ability": "ShadowEvocationGreater",
    "verdict": "valued: shadow conversions (30 read, 0 guessed, 1 unread of 31)",
    "group": "S2-shadow",
-   "in_play_today": "worth 0"
+   "in_play_today": "read in play (Slice 2a: shadow ConversionKey keeps container + SourceItem identity apart; CombatMath.ShadowShare and OverrideDC applied)"
   },
   {
    "item": "Briar",
    "type": "Other",
    "ability": "BriarAbility",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: randomized enemy control, attack-nearest redirect",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: ContextActionRandomize expected control across Confusion/Dominate/Frightened plus SongOfDiscordEnragedBuff AttackNearest redirect)"
   },
   {
    "item": "ScrollOfCloudkill",
    "type": "Scroll",
    "ability": "Cloudkill",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: damage over time",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: AreaBuffs tracks CloudkillBuff per-round Poison Con HalfIfSaved damage and HitDice kill branches)"
   },
   {
    "item": "ScrollOfFaerieFire",
    "type": "Scroll",
    "ability": "FaerieFire",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: concealment removal (reveal)",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: OnlyRevealUtility prices FaerieFireBuff via RevealCombatGain instead of 0.25 debuff guess)"
   },
   {
    "item": "ScrollOfFester",
    "type": "Scroll",
    "ability": "Fester",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: anti-healing spell resistance",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: CarrierKind.AntiHeal prices SpellResistanceAgainstSpellDescriptor RestoreHP/Cure SR via EnemyThreat.BestEnemySpellHeal; 0 when no enemy spell-heals)"
   },
   {
    "item": "ScrollOfFesterMass",
    "type": "Scroll",
    "ability": "FesterMass",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: anti-healing spell resistance",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: CarrierKind.AntiHeal prices SpellResistanceAgainstSpellDescriptor RestoreHP/Cure SR via EnemyThreat.BestEnemySpellHeal; 0 when no enemy spell-heals)"
   },
   {
    "item": "ScrollOfGlitterdust",
    "type": "Scroll",
    "ability": "Glitterdust",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: activated/periodic control carrier",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: CarrierKind.ActivatedControl models initial Will Blindness plus geometric NewRound repeat-save decay via ActivatedRepeatControlRounds)"
   },
   {
    "item": "ScrollOfJoltingPortent",
    "type": "Scroll",
    "ability": "JoltingPortent",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: damage over time",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: CasterBookkeepingOnly skips ToCaster bookkeeping and OnceARoundDamage reads AddOffensiveActionTrigger with Shared DC/bonus via OffensiveActionTriggerChance)"
   },
   {
    "item": "ScrollOfResonatingWord",
    "type": "Scroll",
    "ability": "ResonatingWord",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: round-scheduled damage and control",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: CarrierKind.ScheduledRound reads BuffConditionCheckRoundNumber rounds 1-3 Staggered/Stunned and HalfIfSaved Sonic damage)"
   },
   {
    "item": "ScrollOfSymbolOfRevelation",
    "type": "Scroll",
    "ability": "SymbolOfRevelation",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: concealment removal (reveal)",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: OnlyRevealUtility prices FaerieFireBuff concealment removal via RevealCombatGain)"
   },
   {
    "item": "ScrollOfTouchOfSlime",
@@ -445,25 +445,25 @@
    "item": "WandOfGlitterdust",
    "type": "Wand",
    "ability": "Glitterdust",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: activated/periodic control carrier",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: CarrierKind.ActivatedControl models initial Will Blindness plus geometric NewRound repeat-save decay)"
   },
   {
    "item": "WandOfInstantEnemyCL13",
    "type": "Wand",
    "ability": "InstantEnemy",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: favored-enemy mark (0 without matching feature)",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: TryFavoredEnemyMarkWorth prices marginal UnitPartFavoredEnemy attack/damage gain; 0 when caster lacks matching Favored Enemy feature)"
   },
   {
    "item": "WandOfSymbolOfRevelation",
    "type": "Wand",
    "ability": "SymbolOfRevelation",
-   "verdict": "GUESSED: debuff (0.25 of worth)",
+   "verdict": "valued: concealment removal (reveal)",
    "group": "S2-debuff",
-   "in_play_today": "flat guess: 0.25 of the target"
+   "in_play_today": "read in play (Slice 2b: OnlyRevealUtility prices FaerieFireBuff concealment removal via RevealCombatGain)"
   },
   {
    "item": "WandOfTouchOfSlime",
@@ -663,7 +663,7 @@
    "ability": "ShadowEvocation",
    "verdict": "valued: shadow conversions (18 read, 0 guessed, 1 unread of 19)",
    "group": "S2-shadow",
-   "in_play_today": "container conversions expanded in audit; verify live shadow-equipment discovery & reality factor in slice 2a"
+   "in_play_today": "read in play (Slice 2a: shadow ConversionKey keeps equipment ShadowEvocation apart from scrolls by SourceItem.UniqueId; CombatMath.ShadowShare and OverrideDC applied)"
   },
   {
    "item": "GogglesOfPureSightItem",
@@ -710,9 +710,9 @@
    "item": "RovagugSpawnCloakItem",
    "type": "Equipment use power",
    "ability": "RovagugSpawnCloakCorruptAbility",
-   "verdict": "nothing: effect not understood",
+   "verdict": "valued: randomized enemy control",
    "group": "S2-debuff",
-   "in_play_today": "worth 0 (randomized mass Will-or-control area 100ft Any; triage with Briar in slice 2b)"
+   "in_play_today": "read in play (Slice 2b: 100ft TargetType.Any ContextActionRandomize reads all 6 Will-or-control outcomes on enemies and friendly-fire cost on allies)"
   },
   {
    "item": "StoicWolfLeathArmorItem",

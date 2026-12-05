@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using CompanionAI_Pathfinder.Analysis;
 using CompanionAI_Pathfinder.Tactics;
 using Kingmaker.Assets.UnitLogic.Mechanics.Actions;
@@ -16,14 +17,21 @@ using Kingmaker.Designers.Mechanics.Buffs;
 using Kingmaker.Designers.Mechanics.EquipmentEnchants;
 using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.ElementsSystem;
+using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Stats;
+using Kingmaker.Items;
+using Kingmaker.RuleSystem.Rules;
 using Kingmaker.RuleSystem.Rules.Damage;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
+using Kingmaker.UnitLogic.Buffs.Conditions;
 using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.UnitLogic.Mechanics.Components;
+using Kingmaker.UnitLogic.Parts;
 
 namespace ProfileAudit
 {
@@ -795,6 +803,12 @@ namespace ProfileAudit
                         foreach (var e in byGroup[g].Where(x => !IsReadVerdict(x.Verdict)))
                             lines.Add($"ITEM-READING FAILED: S2-shadow {e.Name} did not expand read shadow conversions ('{e.Verdict}')");
                     }
+                    if (g == "S2-debuff" && read != byGroup[g].Count)
+                    {
+                        bad++;
+                        foreach (var e in byGroup[g].Where(x => !IsReadVerdict(x.Verdict)))
+                            lines.Add($"ITEM-READING FAILED: S2-debuff {e.Name} resolved to '{e.Verdict}' instead of valued");
+                    }
                 }
 
                 // Mechanism breakdown for keep-unread
@@ -827,8 +841,8 @@ namespace ProfileAudit
                     }
                 }
 
-                // Slice 1 worklist checks
-                checks += 2; // S1-misread-attack (3/3), S1-drawback (2/2) enforced above
+                // Slice 1 + Slice 2 worklist enforcement counts
+                checks += 3; // S1-misread-attack (3/3), S1-drawback (2/2), S2-debuff (15/15) enforced above
                 var touchOfSlimeItems = byGroup["S2-debuff"]
                     .Where(x => x.Name == "ScrollOfTouchOfSlime" || x.Name == "WandOfTouchOfSlime").ToList();
                 Check(touchOfSlimeItems.Count == 2 && touchOfSlimeItems.All(x => x.Verdict == "valued: damage over time"),
@@ -1023,6 +1037,237 @@ namespace ProfileAudit
                 Check(CallsMember(periodicBody, typeof(AbilityProfile), "TryActionSave") &&
                       CallsMember(periodicBody, typeof(CombatMath), "ActionSaveFactor"),
                     "compiled route: TryPeriodicDamage calls AbilityProfile.TryActionSave and CombatMath.ActionSaveFactor");
+
+                // --- Slice 2 native IL contracts ---
+                var getConvIl = BuffSuppressCheck.BodyWithLambdas(typeof(AbilityData), "GetConversions");
+                Check(getConvIl.Any(m => m.DeclaringType == typeof(AbilityShadowSpell) && m.Name == "GetAvailableSpells") &&
+                      getConvIl.Any(m => m.DeclaringType == typeof(AbilityData) && m.Name == "set_OverrideDC"),
+                    "native IL: AbilityData.GetConversions expands AbilityShadowSpell.GetAvailableSpells with OverrideDC");
+
+                var chargesIl = SaveBoostCheck.ReferencedMembers(typeof(AbilityCastRateUtils).GetMethod("GetChargesCount", AllFlags)).ToList();
+                var spendIl = BuffSuppressCheck.BodyWithLambdas(typeof(AbilityData), "Spend");
+                Check(chargesIl.Any(m => m.DeclaringType == typeof(AbilityData) && m.Name == "get_ConvertedFrom") &&
+                      chargesIl.Any(m => m.DeclaringType == typeof(AbilityData) && m.Name == "get_SourceItem") &&
+                      chargesIl.Any(m => m.DeclaringType == typeof(ItemEntity) && m.Name == "get_Charges") &&
+                      spendIl.Any(m => m.DeclaringType == typeof(ItemEntity) && m.Name == "SpendCharges"),
+                    "native IL: AbilityCastRateUtils.GetChargesCount & AbilityData.Spend read ConvertedFrom/SourceItem charges");
+
+                var favAtkIl = SaveBoostCheck.ReferencedMembers(
+                    BuffSuppressCheck.Method(typeof(UnitPartFavoredEnemy), "OnEventAboutToTrigger", typeof(RuleCalculateAttackBonus))).ToList();
+                var favDmgIl = SaveBoostCheck.ReferencedMembers(
+                    BuffSuppressCheck.Method(typeof(UnitPartFavoredEnemy), "OnEventAboutToTrigger", typeof(RuleCalculateWeaponStats))).ToList();
+                var favNestedIl = typeof(UnitPartFavoredEnemy).GetNestedTypes(AllFlags)
+                    .SelectMany(nt => nt.GetMethods(AllFlags | BindingFlags.DeclaredOnly))
+                    .SelectMany(SaveBoostCheck.ReferencedMembers)
+                    .ToList();
+                Check(favAtkIl.Any(m => m.DeclaringType == typeof(UnitPartFavoredEnemy) && m.Name == "Entries") &&
+                      favAtkIl.Any(m => m.DeclaringType == typeof(RuleCalculateAttackBonus) && m.Name == "AddModifier") &&
+                      favDmgIl.Any(m => m.DeclaringType == typeof(RuleCalculateWeaponStats) && m.Name == "AddDamageModifier") &&
+                      favNestedIl.Any(m => m.DeclaringType == typeof(UnitPartFavoredEnemy.FavoredEntry) && m.Name == "CheckedFeatures") &&
+                      favNestedIl.Any(m => m.Name == "HasFact"),
+                    "native IL: UnitPartFavoredEnemy.OnEventAboutToTrigger checks CheckedFeatures HasFact and adds FavoredEnemy bonus");
+
+                var randIl = BuffSuppressCheck.BodyWithLambdas(typeof(ContextActionRandomize), "RunAction");
+                Check(randIl.Any(m => m.DeclaringType == typeof(ContextActionRandomize) && m.Name == "CalculateSeed") &&
+                      randIl.Any(m => m.DeclaringType == typeof(ContextActionRandomize) && m.Name == "m_Actions"),
+                    "native IL: ContextActionRandomize.RunAction branches by CalculateSeed and m_Actions weights");
+
+                var offTrigIl = BuffSuppressCheck.BodyWithLambdas(typeof(AddOffensiveActionTrigger), "HandleUnitMakeOffensiveAction");
+                Check(offTrigIl.Any(m => m.Name == "RunActionInContext"),
+                    "native IL: AddOffensiveActionTrigger.HandleUnitMakeOffensiveAction invokes RunActionInContext");
+
+                var roundCondIl = BuffSuppressCheck.BodyWithLambdas(typeof(BuffConditionCheckRoundNumber), "CheckCondition");
+                Check(roundCondIl.Any(m => m.Name == "get_RoundNumber") &&
+                      roundCondIl.Any(m => m.DeclaringType == typeof(BuffConditionCheckRoundNumber) && m.Name == "RoundNumber"),
+                    "native IL: BuffConditionCheckRoundNumber.CheckCondition compares Buff.RoundNumber to RoundNumber");
+
+                var srDescIl = BuffSuppressCheck.BodyWithLambdas(typeof(SpellResistanceAgainstSpellDescriptor), "OnTurnOn");
+                Check(srDescIl.Any(m => m.DeclaringType == typeof(UnitPartSpellResistance) && m.Name == "AddResistance") &&
+                      srDescIl.Any(m => m.DeclaringType == typeof(SpellResistanceAgainstSpellDescriptor) && m.Name == "SpellDescriptor"),
+                    "native IL: SpellResistanceAgainstSpellDescriptor.OnTurnOn registers SpellDescriptor SR on UnitPartSpellResistance");
+
+                // --- Slice 2 worklist & blueprint fixtures ---
+                var shadowItems = byGroup["S2-shadow"];
+                Check(shadowItems.Count == 6 && shadowItems.All(x => IsReadVerdict(x.Verdict)),
+                    "Slice 2a S2-shadow (6/6): ScrollOfShadowEvocation/Greater, ScrollOfShadowConjuration/Greater, ScrollOfShades, DLC5_TangibleShadow");
+
+                var shadowEvocAb = abilitiesByName["ShadowEvocation"].FirstOrDefault();
+                var shadesAb = abilitiesByName["Shades"].FirstOrDefault();
+                var fireballAb = abilitiesByName["Fireball"].FirstOrDefault();
+                var magicMissAb = abilitiesByName["MagicMissile"].FirstOrDefault();
+                var conversionKeyMethod = typeof(AbilityDiscovery).GetMethod("ConversionKey", AllFlags);
+                if (shadowEvocAb != null && shadesAb != null && fireballAb != null && magicMissAb != null && conversionKeyMethod != null)
+                {
+                    AbilityData MakeAbilityData(BlueprintAbility bp, AbilityData convertedFrom, Ability fact)
+                    {
+                        var data = (AbilityData)RuntimeHelpers.GetUninitializedObject(typeof(AbilityData));
+                        typeof(AbilityData).GetField("Blueprint", AllFlags).SetValue(data, bp);
+                        typeof(AbilityData).GetField("m_ConvertedFrom", AllFlags).SetValue(data, convertedFrom);
+                        typeof(AbilityData).GetField("m_Fact", AllFlags).SetValue(data, fact);
+                        return data;
+                    }
+                    Ability MakeItemFact(string uniqueId)
+                    {
+                        var item = (ItemEntityUsable)RuntimeHelpers.GetUninitializedObject(typeof(ItemEntityUsable));
+                        typeof(EntityDataBase).GetField("<UniqueId>k__BackingField", AllFlags).SetValue(item, uniqueId);
+                        var fact = (Ability)RuntimeHelpers.GetUninitializedObject(typeof(Ability));
+                        typeof(EntityFact).GetField("<SourceItem>k__BackingField", AllFlags).SetValue(fact, item);
+                        return fact;
+                    }
+                    var factA = MakeItemFact("shadow-item-a");
+                    var factB = MakeItemFact("shadow-item-b");
+                    var sEvocA = MakeAbilityData(fireballAb, MakeAbilityData(shadowEvocAb, null, factA), null);
+                    var sEvocB = MakeAbilityData(fireballAb, MakeAbilityData(shadowEvocAb, null, factB), null);
+                    var sShadesA = MakeAbilityData(fireballAb, MakeAbilityData(shadesAb, null, factA), null);
+                    var plainA = MakeAbilityData(fireballAb, MakeAbilityData(magicMissAb, null, factA), null);
+                    var plainB = MakeAbilityData(fireballAb, MakeAbilityData(magicMissAb, null, factB), null);
+                    string k1 = conversionKeyMethod.Invoke(null, new object[] { sEvocA }) as string;
+                    string k2 = conversionKeyMethod.Invoke(null, new object[] { sEvocB }) as string;
+                    string k3 = conversionKeyMethod.Invoke(null, new object[] { sShadesA }) as string;
+                    string p1 = conversionKeyMethod.Invoke(null, new object[] { plainA }) as string;
+                    string p2 = conversionKeyMethod.Invoke(null, new object[] { plainB }) as string;
+                    Check(k1 != null && k1 != k2 && k1 != k3 && p1 != null && p1 == p2,
+                        "Slice 2a AbilityDiscovery.ConversionKey separates shadow conversions by shadow spell and item while keeping non-shadow keys equal");
+                }
+                else
+                {
+                    Check(false, "Slice 2a AbilityDiscovery.ConversionKey fixture blueprints missing");
+                }
+
+                var expectedS2Debuffs = new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["Briar"] = "valued: randomized enemy control, attack-nearest redirect",
+                    ["ScrollOfCloudkill"] = "valued: damage over time",
+                    ["ScrollOfFaerieFire"] = "valued: concealment removal (reveal)",
+                    ["ScrollOfFester"] = "valued: anti-healing spell resistance",
+                    ["ScrollOfFesterMass"] = "valued: anti-healing spell resistance",
+                    ["ScrollOfGlitterdust"] = "valued: activated/periodic control carrier",
+                    ["ScrollOfJoltingPortent"] = "valued: damage over time",
+                    ["ScrollOfResonatingWord"] = "valued: round-scheduled damage and control",
+                    ["ScrollOfSymbolOfRevelation"] = "valued: concealment removal (reveal)",
+                    ["ScrollOfTouchOfSlime"] = "valued: damage over time",
+                    ["WandOfGlitterdust"] = "valued: activated/periodic control carrier",
+                    ["WandOfInstantEnemyCL13"] = "valued: favored-enemy mark (0 without matching feature)",
+                    ["WandOfSymbolOfRevelation"] = "valued: concealment removal (reveal)",
+                    ["WandOfTouchOfSlime"] = "valued: damage over time",
+                    ["RovagugSpawnCloakItem"] = "valued: randomized enemy control",
+                };
+                var s2DebuffByName = byGroup["S2-debuff"].ToDictionary(e => e.Name, StringComparer.Ordinal);
+                Check(s2DebuffByName.Count == 15 &&
+                      expectedS2Debuffs.All(kv => s2DebuffByName.TryGetValue(kv.Key, out var entry) && entry.Verdict == kv.Value),
+                    "Slice 2b S2-debuff (15/15): all expected exact valued verdicts confirmed");
+
+                string PlanKindOf(BlueprintBuff buff)
+                {
+                    if (buff == null) return null;
+                    var plan = carrierPlanMethod.Invoke(null, new object[] { buff });
+                    return plan?.GetType().GetField("Kind", AllFlags)?.GetValue(plan)?.ToString();
+                }
+                object PlanField(BlueprintBuff buff, string field)
+                {
+                    if (buff == null) return null;
+                    var plan = carrierPlanMethod.Invoke(null, new object[] { buff });
+                    return plan?.GetType().GetField(field, AllFlags)?.GetValue(plan);
+                }
+
+                var gdBuff = buffsByName["GlitterdustBuff"].FirstOrDefault();
+                var ckBuff = buffsByName["CloudkillBuff"].FirstOrDefault();
+                var rwBuff = buffsByName["ResonatingWordBuff"].FirstOrDefault();
+                var jpBuff = buffsByName["JoltingPortentBuff"].FirstOrDefault();
+                var feBuff = buffsByName["FesterBuff"].FirstOrDefault();
+                var disBuff = buffsByName["DisintegrateBuff"].FirstOrDefault();
+                Check(PlanKindOf(gdBuff) == "ActivatedControl" &&
+                      PlanKindOf(ckBuff) == "Damage" && (bool)PlanField(ckBuff, "HasKill") &&
+                      PlanKindOf(rwBuff) == "ScheduledRound" &&
+                      (PlanField(rwBuff, "RoundSchedule") as System.Collections.ICollection)?.Count == 3 &&
+                      PlanKindOf(jpBuff) == "Damage" && PlanField(jpBuff, "OnOffensiveAction") != null &&
+                      PlanKindOf(feBuff) == "AntiHeal" && PlanField(feBuff, "AntiHealSr") != null &&
+                      PlanKindOf(disBuff) == "None",
+                    "Slice 2b CarrierPlanOf fixtures: GlitterdustBuff ActivatedControl, CloudkillBuff Damage+HasKill, ResonatingWordBuff ScheduledRound(3), JoltingPortentBuff Damage+OnOffensiveAction, FesterBuff AntiHeal, DisintegrateBuff None");
+
+                var randField = typeof(AbilityProfile).GetField("RandomizedOutcomes", AllFlags);
+                var attackNearestMethod = typeof(AbilityProfile).GetMethod("BuffHasAttackNearestOnly", AllFlags);
+                var briarAb = abilitiesByName["BriarAbility"].FirstOrDefault();
+                var briarProf = briarAb != null ? AbilityProfile.Get(CasterPolicyCheck.Data(briarAb)) : null;
+                var briarGroups = briarProf != null ? randField?.GetValue(briarProf) as System.Collections.IList : null;
+                var briarBranches = briarGroups != null && briarGroups.Count == 1
+                    ? briarGroups[0].GetType().GetField("Branches", AllFlags)?.GetValue(briarGroups[0]) as System.Collections.ICollection
+                    : null;
+                var discordEnragedBuff = buffsByName["SongOfDiscordEnragedBuff"].FirstOrDefault();
+                var cloakAb = abilitiesByName["RovagugSpawnCloakCorruptAbility"].FirstOrDefault();
+                var cloakProf = cloakAb != null ? AbilityProfile.Get(CasterPolicyCheck.Data(cloakAb)) : null;
+                var cloakGroups = cloakProf != null ? randField?.GetValue(cloakProf) as System.Collections.IList : null;
+                var cloakBranches = cloakGroups != null && cloakGroups.Count == 1
+                    ? cloakGroups[0].GetType().GetField("Branches", AllFlags)?.GetValue(cloakGroups[0]) as System.Collections.ICollection
+                    : null;
+                Check(briarProf != null && briarBranches?.Count == 3 &&
+                      discordEnragedBuff != null && briarProf.TargetBuffs.Contains(discordEnragedBuff) &&
+                      (bool)attackNearestMethod.Invoke(null, new object[] { discordEnragedBuff }) &&
+                      cloakProf != null && cloakBranches?.Count == 6 && cloakProf.HarmfulEffects && cloakProf.AppliesHarmfulBuffs,
+                    "Slice 2b randomized & AttackNearest fixtures: BriarAbility (3 random branches + AttackNearest) and RovagugSpawnCloakCorruptAbility (6 random branches)");
+
+                var keptRandNames = new[] { "LuckyDicesItem", "DLC5_Storasta_WildFlower", "MhakaraccasMaleficManuscriptItem" };
+                var keptRandEntries = byGroup["keep-unread"].Where(e => keptRandNames.Contains(e.Name)).ToList();
+                Check(keptRandEntries.Count == 3 &&
+                      keptRandEntries.All(e => !IsReadVerdict(e.Verdict) && !IsGuessedVerdict(e.Verdict) &&
+                          e.Ability != null &&
+                          (randField.GetValue(AbilityProfile.Get(CasterPolicyCheck.Data(e.Ability))) as System.Collections.ICollection)?.Count == 0),
+                    "Slice 2b keep-unread guard: LuckyDices/Storasta_WildFlower/MhakaraccasMaleficManuscript keep RandomizedOutcomes=0 and unread verdict");
+
+                string SpellVerdict(string name)
+                {
+                    var a = abilitiesByName[name].FirstOrDefault();
+                    return a != null ? Audit.VerdictOf(a, isItem: false).Verdict : null;
+                }
+                Check(SpellVerdict("PrismaticSpray") == "valued: control Soft" &&
+                      SpellVerdict("SongOfDiscord") == "valued: chance to redirect an attack" &&
+                      SpellVerdict("SongOfDiscordGreater") == "valued: debuff by its penalties (at least 0.25: some unread)" &&
+                      SpellVerdict("HuntersSurpriseAbility") == "GUESSED: debuff (0.25 of worth)" &&
+                      SpellVerdict("ImminentAttackAbility") == "GUESSED: debuff (0.25 of worth)" &&
+                      SpellVerdict("BloodlineCelestialHeavenlyFireAbility") == "valued: damage, heal (+ guessed debuff (0.25 of worth))" &&
+                      SpellVerdict("Disintegrate") == "valued: damage (+ guessed debuff (0.25 of worth))",
+                    "Slice 2b non-collateral guards: PrismaticSpray, SongOfDiscord/Greater, HuntersSurprise, ImminentAttack, BloodlineCelestialHeavenlyFire, Disintegrate unchanged");
+
+                // --- Slice 2 compiled routes ---
+                var convKeyBody = BuffSuppressCheck.BodyWithLambdas(typeof(AbilityDiscovery), "ConversionKey");
+                Check(convKeyBody.Any(m => m.DeclaringType == typeof(AbilityData) && m.Name == "get_ShadowSpellSettings") &&
+                      convKeyBody.Any(m => m.DeclaringType == typeof(AbilityData) && m.Name == "get_SourceItem"),
+                    "compiled route: AbilityDiscovery.ConversionKey reads ShadowSpellSettings and SourceItem");
+
+                Check(CallsMember(scoreBody, typeof(TacticalEngine), "AntiHealValue") &&
+                      CallsMember(scoreBody, typeof(TacticalEngine), "TryFavoredEnemyMarkWorth") &&
+                      CallsMember(scoreBody, typeof(TacticalEngine), "RandomizedEnemyValue") &&
+                      CallsMember(scoreBody, typeof(TacticalEngine), "RandomizedAllyCost") &&
+                      CallsMember(scoreBody, typeof(AbilityProfile), "BuffHasAttackNearestOnly"),
+                    "compiled route: ScoreAbility calls AntiHealValue, TryFavoredEnemyMarkWorth, RandomizedEnemyValue, RandomizedAllyCost, BuffHasAttackNearestOnly");
+
+                var tickBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "TickControl");
+                Check(CallsMember(tickBody, typeof(DebuffCarrierRules), "ActivatedRepeatControlRounds") &&
+                      CallsMember(tickBody, typeof(DebuffCarrierRules), "ScheduledControlRounds"),
+                    "compiled route: TickControl calls DebuffCarrierRules.ActivatedRepeatControlRounds and ScheduledControlRounds");
+
+                var perCarrierBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "CarrierDamage");
+                Check(CallsMember(perCarrierBody, typeof(DebuffCarrierRules), "OffensiveActionTriggerChance") &&
+                      CallsMember(perCarrierBody, typeof(EnemyThreat), "HasOffensiveSpell"),
+                    "compiled route: CarrierDamage calls DebuffCarrierRules.OffensiveActionTriggerChance and EnemyThreat.HasOffensiveSpell");
+
+                var harmBody = BuffSuppressCheck.BodyWithLambdas(typeof(CombatMath), "CarrierListHarm");
+                Check(CallsMember(harmBody, typeof(DebuffCarrierRules), "HalfOnSaveMultiplier"),
+                    "compiled route: CarrierListHarm calls DebuffCarrierRules.HalfOnSaveMultiplier");
+
+                var antiHealBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "AntiHealValue");
+                Check(CallsMember(antiHealBody, typeof(EnemyThreat), "BestEnemySpellHeal") &&
+                      CallsMember(antiHealBody, typeof(DebuffCarrierRules), "SpellResistanceBlockChance") &&
+                      CallsMember(antiHealBody, typeof(DebuffCarrierRules), "AntiHealDebuffValue"),
+                    "compiled route: AntiHealValue calls BestEnemySpellHeal, SpellResistanceBlockChance, AntiHealDebuffValue");
+
+                var favBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "TryFavoredEnemyMarkWorth");
+                Check(CallsMember(favBody, typeof(DebuffCarrierRules), "FavoredEnemyMarginalBonus"),
+                    "compiled route: TryFavoredEnemyMarkWorth calls DebuffCarrierRules.FavoredEnemyMarginalBonus");
+
+                var randValBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "RandomizedEnemyValue");
+                Check(CallsMember(randValBody, typeof(DebuffCarrierRules), "RandomizedExpectedValue"),
+                    "compiled route: RandomizedEnemyValue calls DebuffCarrierRules.RandomizedExpectedValue");
 
                 lines.Insert(0, $"ITEM-READING: corpus {usables.Count} usable + {equipUses.Count} equipment + {featureWeaponAbilities.Count} feature weapon; " +
                                 $"worklist {Worklist.Length - missingWorklist}/{Worklist.Length} ({totalRead} read, {totalGuess} flat guess, {totalZero} worth 0, {totalKept} kept unread), " +
