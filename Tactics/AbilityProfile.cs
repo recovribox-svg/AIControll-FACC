@@ -311,6 +311,9 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public bool SelectsAround { get; private set; }
 
+        /// <summary>★ Item reading S1c: the ability carries an AbilityEffectMiss component run when its attack roll misses.</summary>
+        public bool HasMissEffect { get; private set; }
+
         /// <summary>★ burst aim: the native AbilityDeliverDelay of that blueprint, in seconds (Explosive Runes: 2.0); 0 if none.</summary>
         public float DeliverDelaySeconds { get; private set; }
 
@@ -366,7 +369,16 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         internal bool FriendlyTouchDelivery { get; private set; }
 
+        /// <summary>★ Item reading S1a: all recipients come from an AbilityTargetsAround with Targets == Enemy (no chain, no spawned area).</summary>
+        internal bool OnlyAroundEnemies => SelectsAround && Chain == null && m_VisitedAreas.Count == 0 &&
+            AoETargets == Kingmaker.UnitLogic.Abilities.Components.TargetType.Enemy;
+
+        /// <summary>★ Item reading S1a: all recipients come from an AbilityTargetsAround with Targets == Ally (no chain, no spawned area).</summary>
+        internal bool OnlyAroundAllies => SelectsAround && Chain == null && m_VisitedAreas.Count == 0 &&
+            AoETargets == Kingmaker.UnitLogic.Abilities.Components.TargetType.Ally;
+
         public bool HarmfulToEnemies => !FriendlyTouchDelivery && Blueprint.EffectOnEnemy == AbilityEffectOnUnit.Harmful && !AimsAtFriendsOnly(Blueprint) && !OnlyOnCaster &&
+                                        !OnlyAroundAllies &&
                                         !(IsAoE && AoETargets == Kingmaker.UnitLogic.Abilities.Components.TargetType.Ally && !DealsDamage);
         // ★ v0.3.21 (verification audit): ...nor an area that reaches only allies (Holy Aura, Unholy Aura, Shield of Law,
         // Cloak of Chaos are flagged harmful to enemies: their buffs were never valued, only the caster's own).
@@ -392,7 +404,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.21 (verification audit): flagged helpful to allies and able to reach one. The Assassin's Death Attack
         /// is flagged helpful to allies and can only target an enemy: read as helpful only, it was never offered.</summary>
         public bool HelpfulToAllies => FriendlyTouchDelivery ||
-            Blueprint.EffectOnAlly == AbilityEffectOnUnit.Helpful && !AimsAtEnemiesOnly(Blueprint);
+            !OnlyAroundEnemies && Blueprint.EffectOnAlly == AbilityEffectOnUnit.Helpful && !AimsAtEnemiesOnly(Blueprint);
 
         /// <summary>★ v0.3.21: the ability can only be aimed at an enemy and reaches nobody else.</summary>
         public static bool AimsAtEnemiesOnly(BlueprintAbility bp)
@@ -553,6 +565,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             Cache.Clear();
             PureMagePolicy.ClearCache();
+            TacticalEngine.ClearDrawbackCache();
             FusionCache = new System.Runtime.CompilerServices.ConditionalWeakTable<MagicHackData, FusionEntry>();
             ClearConditionCache();
         }
@@ -688,8 +701,8 @@ namespace CompanionAI_Pathfinder.Tactics
             bool outwardControl = around != null && Blueprint.Type == AbilityType.Supernatural &&
                 AoETargets == TargetType.Any && ControlStrength == ControlStrength.Hard &&
                 m_AreaCondition?.Conditions.Any(c => c is ContextConditionHasFact excluded && excluded.Not) == true;
-            AppliesHarmfulBuffs = !HelpfulToAllies &&
-                (Blueprint.Range == AbilityRange.Personal ? outwardControl : !AimsAtFriendsOnly(Blueprint)) &&
+            AppliesHarmfulBuffs = !HelpfulToAllies && !OnlyAroundAllies &&
+                (Blueprint.Range == AbilityRange.Personal ? (outwardControl || OnlyAroundEnemies) : !AimsAtFriendsOnly(Blueprint)) &&
                 (WorstOfTwoAttacks != null || RedirectCarrier != null || TargetBuffs.Any(IsHarmfulBuff));
             ReadChoiceSet();
             ReadTeleportDelivery();
@@ -971,11 +984,23 @@ namespace CompanionAI_Pathfinder.Tactics
                     Save = run.SavingThrowType;
                 // ★ Fusion coverage C9: an ordinary spell's nested save under its declared root save (Phantasmal Killer's
                 // Fortitude save after its Will save, Banshee Blast's Will save) is read for its own fail chance.
-                if (ReferenceEquals(bp, Blueprint) && run.SavingThrowType != SavingThrowType.Unknown)
+                // ★ Item reading S1b: also read the StickyTouch delivery ability's root save (TouchOfSlimeCast), and when the
+                // primary run has no declared root save, read action-level ContextActionSavingThrow branches separately.
+                bool primaryRun = ReferenceEquals(bp, Blueprint) ||
+                    (depth == 1 && Blueprint.StickyTouch != null && ReferenceEquals(Blueprint.StickyTouch.TouchDeliveryAbility, bp));
+                if (primaryRun)
                 {
-                    ReadNestedSaves(run.Actions?.Actions, null, 0, fusion: false);
-                    // ★ Fusion coverage C6: and which branch of the root save each application runs on.
-                    ReadRootSavePaths(run.Actions?.Actions, FusionSavePath.Both, false, 0);
+                    if (run.SavingThrowType != SavingThrowType.Unknown)
+                    {
+                        HasRootSave = true;
+                        ReadNestedSaves(run.Actions?.Actions, null, 0, fusion: false);
+                        // ★ Fusion coverage C6: and which branch of the root save each application runs on.
+                        ReadRootSavePaths(run.Actions?.Actions, FusionSavePath.Both, false, 0);
+                    }
+                    else
+                    {
+                        ReadActionSaves(run.Actions?.Actions, null, 0);
+                    }
                 }
                 Walk(run.Actions?.Actions, visited, depth, subject, 0, NoGuards);
             }
@@ -1000,6 +1025,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 m_AllBuffs++;
                 HasLongBuff = true;
             }
+
+            if (ReferenceEquals(bp, Blueprint) && bp.GetComponent<AbilityEffectMiss>() != null)
+                HasMissEffect = true;
 
             var projectile = bp.GetComponent<AbilityDeliverProjectile>();
             if (ReferenceEquals(bp, Blueprint) && projectile?.Type == AbilityProjectileType.Simple)
@@ -1125,6 +1153,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (subject != EffectSubject.Target) CasterHeals.Add(heal);
                         else Heals.Add(heal);
                         m_Guards[heal] = guards;
+                        break;
+                    case HealUnit healUnit
+                        when subject == EffectSubject.Target && healUnit.ToFullHP &&
+                             healUnit.Target is Kingmaker.Designers.EventConditionActionSystem.Evaluators.AbilityTargetUnit:
+                        Heals.Add(healUnit);
+                        m_Guards[healUnit] = guards;
                         break;
                     case ContextActionApplyBuff apply when apply.Buff != null:
                         if (toCaster || apply.ToCaster) CasterBuffs.Add(apply.Buff);
@@ -2679,8 +2713,23 @@ namespace CompanionAI_Pathfinder.Tactics
         internal Dictionary<GameAction, NestedSave> NestedSaves { get; private set; }
         /// <summary>★ C9: why a nested save is not read (its own DC, one inside another, a result read twice, half damage on it).</summary>
         internal string NestedSaveRefusal { get; private set; }
+        /// <summary>★ Item reading S1b: whether the primary run action declared a root SavingThrowType.</summary>
+        internal bool HasRootSave { get; private set; }
+        /// <summary>★ Item reading S1b: actions inside a ContextActionSavingThrow when no root save was declared (kept separate from NestedSaves so control/kill scoring never double-multiplies).</summary>
+        internal Dictionary<GameAction, NestedSave> ActionSaves { get; private set; }
+        /// <summary>★ Item reading S1b: why an action-level save is not read.</summary>
+        internal string ActionSaveRefusal { get; private set; }
         private static readonly System.Reflection.FieldInfo NestedSaveIncreases =
             HarmonyLib.AccessTools.Field(typeof(ContextActionSavingThrow), "m_ConditionalDCIncrease");
+
+        private static bool HasReadableSaveDC(ContextActionSavingThrow save, bool allowSimpleCustom)
+        {
+            if (save.Type == SavingThrowType.Unknown || save.UseDCFromContextSavingThrow) return false;
+            if (NestedSaveIncreases == null || NestedSaveIncreases.GetValue(save) is Array increases && increases.Length > 0) return false;
+            if (!save.HasCustomDC) return true;
+            return allowSimpleCustom && save.CustomDC != null &&
+                   save.CustomDC.ValueType == ContextValueType.Simple && save.CustomDC.Value > 0;
+        }
 
         private void ReadNestedSaves(GameAction[] actions, NestedSave nested, int depth, bool fusion)
         {
@@ -2698,8 +2747,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (action is ContextActionSavingThrow save && (!fusion || save.MakeSaveAlsoForMagicHack))
                 {
                     if (nested != null) { NestedSaveRefusal = NestedSaveRefusal ?? "a saving throw inside another"; continue; }
-                    if (save.Type == SavingThrowType.Unknown || save.HasCustomDC || save.UseDCFromContextSavingThrow ||
-                        NestedSaveIncreases == null || NestedSaveIncreases.GetValue(save) is Array increases && increases.Length > 0)
+                    if (!HasReadableSaveDC(save, allowSimpleCustom: !fusion))
                     {
                         NestedSaveRefusal = NestedSaveRefusal ?? "nested save with a DC of its own";
                         continue;
@@ -2716,6 +2764,40 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 foreach (var child in ChildActionLists(action))
                     ReadNestedSaves(child, nested, depth + 1, fusion);
+            }
+        }
+
+        private void ReadActionSaves(GameAction[] actions, NestedSave current, int depth)
+        {
+            if (actions == null || depth > 12) return;
+            foreach (var action in actions)
+            {
+                if (action == null) continue;
+                if (current != null)
+                {
+                    if (ActionSaves == null) ActionSaves = new Dictionary<GameAction, NestedSave>();
+                    if (!ActionSaves.ContainsKey(action)) ActionSaves[action] = current;
+                }
+                if (action is ContextActionSavingThrow save)
+                {
+                    if (current != null) { ActionSaveRefusal = ActionSaveRefusal ?? "a saving throw inside another"; continue; }
+                    if (!HasReadableSaveDC(save, allowSimpleCustom: true))
+                    {
+                        ActionSaveRefusal = ActionSaveRefusal ?? "action save with an unreadable DC";
+                        continue;
+                    }
+                    ReadActionSaves(save.Actions?.Actions, new NestedSave { Save = save, Path = FusionSavePath.Both }, depth + 1);
+                    continue;
+                }
+                if (action is ContextActionConditionalSaved saved && current != null)
+                {
+                    if (current.Path != FusionSavePath.Both) { ActionSaveRefusal = ActionSaveRefusal ?? "an action save's result read twice"; continue; }
+                    ReadActionSaves(saved.Failed?.Actions, new NestedSave { Save = current.Save, Path = FusionSavePath.Failed }, depth + 1);
+                    ReadActionSaves(saved.Succeed?.Actions, new NestedSave { Save = current.Save, Path = FusionSavePath.Passed }, depth + 1);
+                    continue;
+                }
+                foreach (var child in ChildActionLists(action))
+                    ReadActionSaves(child, current, depth + 1);
             }
         }
 
@@ -2755,6 +2837,17 @@ namespace CompanionAI_Pathfinder.Tactics
             save = null;
             path = FusionSavePath.Both;
             if (NestedSaves == null || NestedSaveRefusal != null || action == null || !NestedSaves.TryGetValue(action, out var link)) return false;
+            save = link.Save;
+            path = link.Path;
+            return true;
+        }
+
+        /// <summary>★ Item reading S1b: the action-level save <paramref name="action"/> runs under when no root save was declared, and its branch.</summary>
+        internal bool TryActionSave(GameAction action, out ContextActionSavingThrow save, out FusionSavePath path)
+        {
+            save = null;
+            path = FusionSavePath.Both;
+            if (ActionSaves == null || ActionSaveRefusal != null || action == null || !ActionSaves.TryGetValue(action, out var link)) return false;
             save = link.Save;
             path = link.Path;
             return true;

@@ -27,9 +27,13 @@ namespace ProfileAudit
                 var engine = typeof(TacticalEngine);
                 var carriersOnly = engine.GetMethod("CarriersOnly", Hidden);
                 var hasCarrier = engine.GetMethod("HasPeriodicCarrier", Hidden);
+                var ordinaryPriced = engine.GetMethod("IsOrdinaryCarrierPriced", Hidden);
                 var applications = typeof(AbilityProfile).GetProperty("BuffApplications", Hidden);
+                var hasRootSave = typeof(AbilityProfile).GetProperty("HasRootSave", Hidden);
                 bool Only(AbilityProfile p) => (bool)carriersOnly.Invoke(null, new object[] { p });
                 bool Has(AbilityProfile p) => (bool)hasCarrier.Invoke(null, new object[] { p });
+                bool Priced(AbilityProfile p, object app) => (bool)ordinaryPriced.Invoke(null, new[] { p, app });
+                bool HasRoot(AbilityProfile p) => (bool)hasRootSave.GetValue(p);
                 IEnumerable<object> Apps(AbilityProfile p) => ((System.Collections.IEnumerable)applications.GetValue(p)).Cast<object>();
                 bool Field(object o, string name) => (bool)o.GetType().GetField(name, Hidden).GetValue(o);
 
@@ -50,10 +54,19 @@ namespace ProfileAudit
                       Apps(runes).Where(a => Field(a, "PeriodicDamageOnly")).All(a => Field(a, "UnderSave") && PathOf(runes, a) == "Failed"),
                     "ordinary Incendiary Runes: its burning on a failed save is priced on that branch");
 
-                // Every ordinary ability with a carrier: priced, or kept on its older rule because the carrier depends on a save.
-                int priced = 0, underSave = 0, branch = 0;
+                foreach (var name in new[] { "NaturesAgonyAbility", "DecayingDaggerAbility", "TouchOfSlimeCast", "CausticEruption" })
+                {
+                    var p = Profile(name);
+                    Check(p != null && Has(p) && Only(p) &&
+                          Apps(p).Where(a => Field(a, "PeriodicDamageOnly")).All(a => Field(a, "UnderSave") && Priced(p, a)),
+                        $"ordinary {name}: carrier behind a save is priced as damage over time (no debuff guessed)");
+                }
+
+                // Every ordinary ability with a carrier: priced directly, on a root-save branch, behind nested/action saves, or kept on its older rule.
+                int priced = 0, underSave = 0, branch = 0, nestedOrAction = 0;
                 var branchNames = new List<string>();
                 var pricedNames = new List<string>();
+                var nestedNames = new List<string>();
                 var savedNames = new List<string>();
                 foreach (var bp in all)
                 {
@@ -63,12 +76,14 @@ namespace ProfileAudit
                     if (p == null || !Has(p)) continue;
                     var carriers = Apps(p).Where(a => Field(a, "PeriodicDamageOnly")).ToList();
                     if (carriers.Any(a => !Field(a, "UnderSave"))) { priced++; if (pricedNames.Count < 12) pricedNames.Add(bp.name); }
-                    if (carriers.Any(a => Field(a, "UnderSave") && PathOf(p, a) != "Both")) { branch++; if (branchNames.Count < 8) branchNames.Add(bp.name); }
-                    if (carriers.Any(a => Field(a, "UnderSave") && PathOf(p, a) == "Both")) { underSave++; if (savedNames.Count < 8) savedNames.Add(bp.name); }
+                    if (carriers.Any(a => Field(a, "UnderSave") && HasRoot(p) && PathOf(p, a) != "Both")) { branch++; if (branchNames.Count < 8) branchNames.Add(bp.name); }
+                    if (carriers.Any(a => Field(a, "UnderSave") && !(HasRoot(p) && PathOf(p, a) != "Both") && Priced(p, a))) { nestedOrAction++; if (nestedNames.Count < 8) nestedNames.Add(bp.name); }
+                    if (carriers.Any(a => Field(a, "UnderSave") && !Priced(p, a))) { underSave++; if (savedNames.Count < 8) savedNames.Add(bp.name); }
                 }
                 Check(priced >= 3, $"ordinary abilities whose damage over time is priced: {priced}");
                 lines.Add($"PERIODIC ordinary abilities priced: {priced} (e.g. {string.Join(", ", pricedNames)}); " +
                           $"on a branch of their root save: {branch}" + (branchNames.Count > 0 ? $" (e.g. {string.Join(", ", branchNames)})" : "") +
+                          $"; behind nested or action saves: {nestedOrAction}" + (nestedNames.Count > 0 ? $" (e.g. {string.Join(", ", nestedNames)})" : "") +
                           $"; with a carrier behind a save read on neither branch (older rule kept): {underSave}" +
                           (savedNames.Count > 0 ? $" (e.g. {string.Join(", ", savedNames)})" : ""));
 
@@ -82,8 +97,11 @@ namespace ProfileAudit
                     "the ordinary damage value takes later damage for HP and progress, not the kill now");
                 var periodic = Body(engine, "TryPeriodicDamage");
                 Check(periodic.Any(m => m.Name == "UnderSave") && Calls(periodic, typeof(AbilityProfile), "FusionBuffPath") &&
-                      Calls(periodic, typeof(AbilityProfile), "OrdinaryRootPath"),
-                    "a fused cast reads its save path; an ordinary spell its carriers' branch of the root save (C6)");
+                      Calls(periodic, typeof(AbilityProfile), "OrdinaryRootPath") &&
+                      Calls(periodic, typeof(AbilityProfile), "TryNestedSave") &&
+                      Calls(periodic, typeof(AbilityProfile), "TryActionSave") &&
+                      Calls(periodic, typeof(CombatMath), "ActionSaveFactor"),
+                    "a fused cast reads its save path; an ordinary spell its carriers' branch of the root save (C6) or nested/action save (S1b)");
                 var later = Body(engine, "OrdinaryPeriodicLater");
                 Check(Calls(later, typeof(CombatMath), "DeliveryChance") && Calls(later, typeof(CombatMath), "SaveFailChance"),
                     "an ordinary carrier behind a save is weighted by delivery and that branch's chance, not by the damage's save share");

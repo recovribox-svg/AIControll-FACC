@@ -102,7 +102,8 @@ namespace CompanionAI_Pathfinder.Analysis
         ConditionImmunity,
         GrappleImmunity,
         MovementDescriptorImmunity,
-        EnergyDrainImmunity
+        EnergyDrainImmunity,
+        CompleteDamageImmunity
     }
 
     public sealed class BuffPart
@@ -570,6 +571,9 @@ namespace CompanionAI_Pathfinder.Analysis
                     // passes.
                     case Kingmaker.UnitLogic.FactLogic.AddPhysicalImmunity _:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.PhysicalDR, Owner = owner, Fixed = 999 });
+                        break;
+                    case Kingmaker.UnitLogic.FactLogic.CompleteDamageImmunity _:
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.CompleteDamageImmunity, Owner = owner, Fixed = 1 });
                         break;
                     // ★ v0.3.21: Golden Dragon Might: +N % to the damage the bearer deals (ModifierBonus of RuleDealDamage).
                     case OutcomingDamageAndHealingModifier more when more.Type != OutcomingDamageAndHealingModifier.ModifyingType.OnlyHeal && more.ModifierPercents != null:

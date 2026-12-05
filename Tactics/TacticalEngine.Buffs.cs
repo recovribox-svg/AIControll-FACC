@@ -278,7 +278,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float unknown = profile.HasLongBuff ? ctx.ExpectedRounds : Math.Min(ctx.ExpectedRounds, 3f);
             float rounds = oneAttack || profile.BuffsLastOneRound ? 1f : ValueModel.UsefulRounds(duration, ctx.ExpectedRounds, unknown);
             return AppraiseParts(ctx, giver, abilityCtx, casterLevel, buffs, parts, unread, ally, rounds,
-                                 oneAttack, duration, AppraisalKey(ctx.Unit, ability, ally), false, result);
+                                 oneAttack, duration, AppraisalKey(ctx.Unit, ability, ally), false, result, ability);
         }
 
         /// <summary>
@@ -290,7 +290,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static BuffAppraisal AppraiseParts(TacticalContext ctx, UnitEntityData caster, MechanicsContext sourceCtx, int casterLevel,
                                                    List<BlueprintBuff> buffs, List<BuffPart> parts, HashSet<string> unread,
                                                    UnitEntityData ally, float rounds, bool oneAttack, float duration, string key,
-                                                   bool ignoreForbid, BuffAppraisal result)
+                                                   bool ignoreForbid, BuffAppraisal result, AbilityData ability = null)
         {
             var abilityCtx = sourceCtx;
             result.Modelled = true;
@@ -309,7 +309,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var onHit = new List<BuffPart>();
             List<(BuffPart Part, float Amount)> protections = null;
             var castingStat = CastingStat(ally);
-            bool sizeUp = false, forbidsSpells = false;
+            bool sizeUp = false, forbidsSpells = false, completeDamageImmunity = false;
             BuffPart invisible = null;
             foreach (var p in parts)
             {
@@ -474,6 +474,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     case BuffPartKind.ExtraAttack: extraAttacks = Math.Max(extraAttacks, amount); break;
                     case BuffPartKind.SizeUp: sizeUp = CombatMath.GrownCorpulence(ally, buffs) > 0f; break;
                     case BuffPartKind.ForbidsSpells: forbidsSpells |= !ignoreForbid && BanReaches(p, abilityCtx, ally); break;
+                    case BuffPartKind.CompleteDamageImmunity: completeDamageImmunity = true; break;
                 }
             }
             if (sizeUp)
@@ -695,13 +696,31 @@ namespace CompanionAI_Pathfinder.Tactics
 
             float offenceValue = offencePerRound * rounds + invisibleOnce + onHitOnce - SpellEdgeMemory.Loss(spellEdge, rounds);
             float currentIncoming = def.Incoming + CombatMath.AttachedDamageOf(ctx, ally).NextRisk;
+            if (completeDamageImmunity)
+            {
+                if (HasCompleteDamageImmunity(ally))
+                    notes.Add("already immune to all HP damage");
+                else if (currentIncoming > 0f)
+                {
+                    keptPerRound = currentIncoming;
+                    notes.Add($"immune to all HP damage ({currentIncoming:0.#}/rd)");
+                }
+                else
+                    notes.Add("immune to all HP damage (no incoming damage)");
+            }
             // ★ v0.3.50 review2: the holder already has this protection. Its removal raises current danger; do not
             // value another reduction below the already-protected baseline, especially at a d20/HP floor.
             float defenceValue = s_AppraiseWithout == null
                 ? ValueModel.PreventionValue(keptPerRound, rounds, def.Hp, currentIncoming, def.Worth)
                 : ValueModel.HeldPreventionLoss(keptPerRound, rounds, def.Hp, currentIncoming, def.Worth);
             // A summon is temporary and replaceable: half (as everywhere, ValueModel.SummonFactor).
-            result.Value = (offenceValue + defenceValue) * RoleWeight(ctx, "buff") * (IsSummon(ally) ? ValueModel.SummonFactor : 1f);
+            string endNote = null;
+            float endDrawback = s_AppraiseWithout == null
+                ? DeactivatedDrawbackCost(ctx, caster, ability, abilityCtx, casterLevel, buffs, ally, def,
+                    completeDamageImmunity, currentIncoming, keptPerRound, rounds, duration, out endNote)
+                : 0f;
+            if (!string.IsNullOrEmpty(endNote)) notes.Add(endNote);
+            result.Value = (offenceValue + defenceValue) * RoleWeight(ctx, "buff") * (IsSummon(ally) ? ValueModel.SummonFactor : 1f) - endDrawback;
             result.Detail = $"{string.Join(", ", notes)} over {rounds:0.#} rd" +
                             (duration > 0f && !oneAttack ? $" (lasts {duration:0.#})" : oneAttack ? " (one attack/roll)" : "") +
                             (unread.Count > 0 ? $"; not read: {string.Join(",", unread.Take(3))}" : "");
@@ -1497,5 +1516,339 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>The last appraisal of this cast on this recipient, for the decision log; null if none.</summary>
         internal static string LastAppraisal(UnitEntityData caster, AbilityData ability, UnitEntityData recipient) =>
             s_LastAppraisal.TryGetValue(AppraisalKey(caster, ability, recipient), out var s) ? s : null;
+
+        internal struct DamageDrawback
+        {
+            internal Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage Deal;
+            internal SavingThrowType Save;
+            internal int CustomDc;
+            internal bool HasCustomDc;
+            internal bool OnlyOnFailedSave;
+        }
+
+        internal struct ConditionDrawback
+        {
+            internal BlueprintBuff Buff;
+            internal bool Permanent;
+            internal bool OnlyOnFailedSave;
+            internal SavingThrowType Save;
+            internal int CustomDc;
+            internal bool HasCustomDc;
+        }
+
+        internal sealed class BuffDrawbackPlan
+        {
+            internal readonly List<DamageDrawback> ActivatedDamage = new List<DamageDrawback>();
+            internal readonly List<DamageDrawback> DeactivatedDamage = new List<DamageDrawback>();
+            internal readonly List<ConditionDrawback> ActivatedConditions = new List<ConditionDrawback>();
+            internal readonly List<ConditionDrawback> DeactivatedConditions = new List<ConditionDrawback>();
+            internal bool HasActivated => ActivatedDamage.Count > 0 || ActivatedConditions.Count > 0;
+            internal bool HasDeactivated => DeactivatedDamage.Count > 0 || DeactivatedConditions.Count > 0;
+            internal bool Any => HasActivated || HasDeactivated;
+        }
+
+        private static readonly Dictionary<BlueprintBuff, BuffDrawbackPlan> s_BuffDrawbacks = new Dictionary<BlueprintBuff, BuffDrawbackPlan>();
+        private static readonly BuffDrawbackPlan EmptyDrawbackPlan = new BuffDrawbackPlan();
+
+        internal static void ClearDrawbackCache() => s_BuffDrawbacks.Clear();
+
+        /// <summary>
+        /// ★ Item reading Slice 1 (1d–1e): reads unconditional damage and Fatigue/Exhaustion drawbacks carried in a buff's
+        /// AddFactContextActions Activated and Deactivated lists (without descending into Conditional branches, so Rage's
+        /// guarded post-rage penalties stay on Rage's own rule). Cached once per BlueprintBuff.
+        /// </summary>
+        internal static BuffDrawbackPlan DrawbackPlanOf(BlueprintBuff buff)
+        {
+            if (buff == null) return EmptyDrawbackPlan;
+            if (s_BuffDrawbacks.TryGetValue(buff, out var cached)) return cached;
+            var plan = new BuffDrawbackPlan();
+            try
+            {
+                foreach (var comp in buff.ComponentsArray ?? Array.Empty<Kingmaker.Blueprints.BlueprintComponent>())
+                {
+                    if (!(comp is AddFactContextActions facts)) continue;
+                    WalkDrawbacks(facts.Activated?.Actions, plan.ActivatedDamage, plan.ActivatedConditions,
+                        SavingThrowType.Unknown, 0, false, false, 0);
+                    WalkDrawbacks(facts.Deactivated?.Actions, plan.DeactivatedDamage, plan.DeactivatedConditions,
+                        SavingThrowType.Unknown, 0, false, false, 0);
+                }
+            }
+            catch { }
+            if (s_BuffDrawbacks.Count > 4096) s_BuffDrawbacks.Clear();
+            s_BuffDrawbacks[buff] = plan;
+            return plan;
+        }
+
+        private static void WalkDrawbacks(Kingmaker.ElementsSystem.GameAction[] actions,
+            List<DamageDrawback> damages, List<ConditionDrawback> conditions,
+            SavingThrowType save, int customDc, bool hasCustomDc, bool onlyOnFailedSave, int depth)
+        {
+            if (actions == null || depth > 8) return;
+            foreach (var action in actions)
+            {
+                if (action == null) continue;
+                switch (action)
+                {
+                    case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage deal
+                        when deal.Value != null && !deal.IsAoE && !deal.Drain:
+                        damages.Add(new DamageDrawback
+                        {
+                            Deal = deal,
+                            Save = save,
+                            CustomDc = customDc,
+                            HasCustomDc = hasCustomDc,
+                            OnlyOnFailedSave = onlyOnFailedSave
+                        });
+                        break;
+                    case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff apply
+                        when apply.Buff != null && IsFatigueOrExhaustedBuff(apply.Buff):
+                        conditions.Add(new ConditionDrawback
+                        {
+                            Buff = apply.Buff,
+                            Permanent = apply.Permanent,
+                            OnlyOnFailedSave = onlyOnFailedSave,
+                            Save = save,
+                            CustomDc = customDc,
+                            HasCustomDc = hasCustomDc
+                        });
+                        break;
+                    case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSavingThrow st:
+                    {
+                        var nextSave = st.Type != SavingThrowType.Unknown ? st.Type : save;
+                        int nextDc = customDc;
+                        bool nextHasDc = hasCustomDc;
+                        if (st.HasCustomDC && st.CustomDC != null &&
+                            st.CustomDC.ValueType == ContextValueType.Simple && st.CustomDC.Value > 0)
+                        {
+                            nextDc = st.CustomDC.Value;
+                            nextHasDc = true;
+                        }
+                        WalkDrawbacks(st.Actions?.Actions, damages, conditions, nextSave, nextDc, nextHasDc, onlyOnFailedSave, depth + 1);
+                        break;
+                    }
+                    case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionConditionalSaved saved:
+                        WalkDrawbacks(saved.Failed?.Actions, damages, conditions, save, customDc, hasCustomDc, true, depth + 1);
+                        break;
+                    case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionOnContextCaster onCaster:
+                        WalkDrawbacks(onCaster.Actions?.Actions, damages, conditions, save, customDc, hasCustomDc, onlyOnFailedSave, depth + 1);
+                        break;
+                }
+            }
+        }
+
+        private static bool IsFatigueOrExhaustedBuff(BlueprintBuff buff)
+        {
+            try
+            {
+                foreach (var cond in AbilityProfile.ConditionsOf(buff))
+                    if (cond == UnitCondition.Fatigued || cond == UnitCondition.Exhausted) return true;
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool HasAllBuffConditions(UnitEntityData unit, BlueprintBuff buff)
+        {
+            try
+            {
+                var state = unit?.Descriptor?.State;
+                if (state == null || buff == null) return false;
+                bool any = false;
+                foreach (var cond in AbilityProfile.ConditionsOf(buff))
+                {
+                    any = true;
+                    if (!state.HasCondition(cond)) return false;
+                }
+                return any;
+            }
+            catch { return false; }
+        }
+
+        private static bool HasCompleteDamageImmunity(UnitEntityData unit)
+        {
+            try
+            {
+                if (unit?.Facts?.List == null) return false;
+                foreach (var fact in unit.Facts.List)
+                {
+                    if (fact == null || !fact.Active || ReferenceEquals(fact, s_AppraiseWithout)) continue;
+                    if (fact.Blueprint != null &&
+                        Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.FactLogic.CompleteDamageImmunity>(fact.Blueprint) != null)
+                        return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static float DrawbackSaveFailChance(UnitEntityData victim, AbilityData ability, MechanicsContext abilityCtx,
+            SavingThrowType save, int customDc, bool hasCustomDc)
+        {
+            if (save == SavingThrowType.Unknown || victim == null) return 1f;
+            if (ability != null)
+            {
+                int dcBonus = hasCustomDc ? customDc - (CombatMath.ParamsOf(ability)?.DC ?? 10) : 0;
+                return CombatMath.SaveFailChance(ability, save, victim, dcBonus);
+            }
+            if (hasCustomDc)
+                return CombatMath.SaveFailChance((AbilityData)null, save, victim, customDc - 10);
+            return abilityCtx?.Params != null
+                ? CombatMath.SaveFailChance(abilityCtx, save, victim, null)
+                : 0.5f;
+        }
+
+        private static float EvaluateDrawbackDamage(UnitEntityData caster, UnitEntityData victim, AbilityData ability,
+            MechanicsContext abilityCtx, int casterLevel, DamageDrawback entry, float hpAtBlast, float victimWorth)
+        {
+            if (victim == null || entry.Deal?.Value == null) return 0f;
+            var diceCountVal = entry.Deal.Value.DiceCountValue;
+            int count;
+            if (diceCountVal != null && diceCountVal.ValueType == ContextValueType.CasterProperty &&
+                diceCountVal.Property == Kingmaker.UnitLogic.Mechanics.Properties.UnitProperty.Level)
+            {
+                int charLevel = 0;
+                try { charLevel = caster?.Descriptor?.Progression?.CharacterLevel ?? 0; } catch { }
+                count = Math.Max(1, charLevel > 0 ? charLevel : casterLevel);
+            }
+            else
+            {
+                count = CombatMath.EvaluateValue(diceCountVal, abilityCtx, casterLevel);
+            }
+            int bonus = CombatMath.EvaluateValue(entry.Deal.Value.BonusValue, abilityCtx, 0);
+            int sides = entry.Deal.Value.DiceType.Sides();
+            float mean = Math.Max(0f, (sides > 0 ? count * (sides + 1) / 2f : 0f) + bonus);
+            if (mean <= 0f) return 0f;
+
+            float failDmg = CombatMath.AfterTargetReduction(victim, entry.Deal, mean, ability);
+            if (failDmg <= 0f) return 0f;
+
+            float fail = DrawbackSaveFailChance(victim, ability, abilityCtx, entry.Save, entry.CustomDc, entry.HasCustomDc);
+            float passDmg = entry.OnlyOnFailedSave ? 0f : (entry.Deal.HalfIfSaved ? failDmg * 0.5f : failDmg);
+            float con = 10f;
+            try { con = victim.Stats?.Constitution?.ModifiedValue ?? 10f; } catch { }
+            return DrawbackItemRules.SelfDamageCost(fail, failDmg, passDmg, hpAtBlast, Math.Max(10f, con), victimWorth);
+        }
+
+        private static float EvaluateDrawbackConditions(TacticalContext ctx, UnitEntityData victim, AbilityData ability,
+            MechanicsContext abilityCtx, List<ConditionDrawback> conds, float victimWorth,
+            bool skipNonPermanentAfterFight, float buffDuration)
+        {
+            float total = 0f;
+            for (int k = 0; k < conds.Count; k++)
+            {
+                var cond = conds[k];
+                // Temporary post-buff Fatigue (e.g. RageshaperDevastatingFormBuff) expires before the next encounter if the buff outlasts this fight.
+                if (skipNonPermanentAfterFight && !cond.Permanent && buffDuration > ctx.ExpectedRounds)
+                    continue;
+                if (victim.Buffs.HasFact(cond.Buff) || CombatMath.BuffImmune(victim, cond.Buff, ability) ||
+                    HasAllBuffConditions(victim, cond.Buff))
+                    continue;
+                float chance = cond.OnlyOnFailedSave
+                    ? DrawbackSaveFailChance(victim, ability, abilityCtx, cond.Save, cond.CustomDc, cond.HasCustomDc)
+                    : 1f;
+                var off = OffenceOf(ctx, victim);
+                bool usesStrOrDex = !off.Caster || off.DamagePerRound > 0f;
+                total += chance * DrawbackItemRules.FatigueCost(victimWorth, ctx.ExpectedRounds, usesStrOrDex, cond.Permanent);
+            }
+            return total;
+        }
+
+        private static float DeactivatedDrawbackCost(TacticalContext ctx, UnitEntityData caster, AbilityData ability,
+            MechanicsContext abilityCtx, int casterLevel, List<BlueprintBuff> buffs, UnitEntityData ally, Defence def,
+            bool completeDamageImmunity, float currentIncoming, float keptPerRound, float rounds, float duration, out string note)
+        {
+            note = null;
+            if (buffs == null || buffs.Count == 0) return 0f;
+            bool anyPlan = false;
+            for (int i = 0; i < buffs.Count; i++)
+                if (DrawbackPlanOf(buffs[i]).HasDeactivated) { anyPlan = true; break; }
+            if (!anyPlan) return 0f;
+
+            float hpAtEnd = completeDamageImmunity
+                ? Math.Max(1f, def.Hp)
+                : Math.Max(1f, def.Hp - Math.Max(0f, currentIncoming - keptPerRound) * Math.Max(0f, rounds));
+            float total = 0f;
+            for (int i = 0; i < buffs.Count; i++)
+            {
+                var buff = buffs[i];
+                if (buff == null) continue;
+                bool dup = false;
+                for (int j = 0; j < i; j++) if (buffs[j] == buff) { dup = true; break; }
+                if (dup) continue;
+                var plan = DrawbackPlanOf(buff);
+                if (!plan.HasDeactivated) continue;
+                for (int k = 0; k < plan.DeactivatedDamage.Count; k++)
+                    total += EvaluateDrawbackDamage(caster, ally, ability, abilityCtx, casterLevel,
+                        plan.DeactivatedDamage[k], hpAtEnd, def.Worth);
+                if (plan.DeactivatedConditions.Count > 0)
+                    total += EvaluateDrawbackConditions(ctx, ally, ability, abilityCtx, plan.DeactivatedConditions,
+                        def.Worth, skipNonPermanentAfterFight: true, buffDuration: duration);
+            }
+            if (total > 0f) note = $"end drawback -{total:0.#}";
+            return total;
+        }
+
+        /// <summary>
+        /// ★ Item reading Slice 1 (1e): cost on the caster when an ability places a self-damage or Fatigue drawback buff
+        /// on the caster (e.g. Scroll of Instant Recovery's InstanRecoveryDamageBuff).
+        /// </summary>
+        internal static float CasterDrawbackCost(TacticalContext ctx, AbilityData ability, AbilityProfile profile,
+            out string note, bool skipDeactivated = false)
+        {
+            note = null;
+            var buffs = profile?.CasterBuffs;
+            if (ctx?.Unit == null || buffs == null || buffs.Count == 0) return 0f;
+            bool anyPlan = false;
+            for (int i = 0; i < buffs.Count; i++)
+            {
+                var p = DrawbackPlanOf(buffs[i]);
+                if (p.HasActivated || (!skipDeactivated && p.HasDeactivated)) { anyPlan = true; break; }
+            }
+            if (!anyPlan) return 0f;
+
+            var unit = ctx.Unit;
+            var giver = ability?.Caster?.Unit ?? unit;
+            MechanicsContext abilityCtx = null;
+            try { abilityCtx = CombatMath.CreateContext(ability, new Kingmaker.Utility.TargetWrapper(unit)); } catch { }
+            int casterLevel = 1;
+            try { casterLevel = Math.Max(1, abilityCtx?.Params?.CasterLevel ?? unit.Descriptor?.Progression?.CharacterLevel ?? 1); } catch { }
+            // AbilityTargetsAround may process another ally before the caster, so current HP is the safe baseline for Activated self-damage.
+            float unitHp = Math.Max(1f, unit.HPLeft);
+            float unitWorth = AllyWorth(ctx, unit);
+            float total = 0f;
+
+            for (int i = 0; i < buffs.Count; i++)
+            {
+                var buff = buffs[i];
+                if (buff == null) continue;
+                bool dup = false;
+                for (int j = 0; j < i; j++) if (buffs[j] == buff) { dup = true; break; }
+                if (dup) continue;
+                if (profile.BuffAppliesTo(buff, ability, unit) == EffectApplies.No ||
+                    unit.Buffs.HasFact(buff) || CombatMath.BuffImmune(unit, buff, ability))
+                    continue;
+                var plan = DrawbackPlanOf(buff);
+                if (!plan.Any) continue;
+
+                for (int k = 0; k < plan.ActivatedDamage.Count; k++)
+                    total += EvaluateDrawbackDamage(giver, unit, ability, abilityCtx, casterLevel,
+                        plan.ActivatedDamage[k], unitHp, unitWorth);
+                if (plan.ActivatedConditions.Count > 0)
+                    total += EvaluateDrawbackConditions(ctx, unit, ability, abilityCtx, plan.ActivatedConditions,
+                        unitWorth, skipNonPermanentAfterFight: false, buffDuration: 0f);
+
+                if (!skipDeactivated)
+                {
+                    for (int k = 0; k < plan.DeactivatedDamage.Count; k++)
+                        total += EvaluateDrawbackDamage(giver, unit, ability, abilityCtx, casterLevel,
+                            plan.DeactivatedDamage[k], unitHp, unitWorth);
+                    if (plan.DeactivatedConditions.Count > 0)
+                        total += EvaluateDrawbackConditions(ctx, unit, ability, abilityCtx, plan.DeactivatedConditions,
+                            unitWorth, skipNonPermanentAfterFight: false, buffDuration: 0f);
+                }
+            }
+            if (total > 0f) note = $"caster drawback -{total:0.#}";
+            return total;
+        }
     }
 }

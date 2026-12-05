@@ -5199,7 +5199,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     // absorb its damage; a fused cast's are taken in its joint value (TryFusionValues).
                     if (fusionRead == null && profile.Fusion == null) dmg = Math.Max(0f, dmg - CarrierBenefitExpected(ability, profile, enemy));
                     if (burst != null && dmg > burst.Damage) burst.Damage = dmg;   // ★ burst aim: the re-check's fallback
-                    float p = CombatMath.EffectChance(unit, enemy, ability, profile, damage: true);
+                    float p = CombatMath.SplashGatedEffectChance(unit, target, enemy, ability, profile, damage: true);
                     float immediateHp = fusionRead != null && fusionRead.Known
                         ? fusionRead.FailChance * fusionRead.FailedHitPoints + (1f - fusionRead.FailChance) * fusionRead.PassedHitPoints
                         : hasDrainDamage ? 0f : dmg;
@@ -5406,8 +5406,19 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var applies = profile.Heals.Select(h => profile.AppliesTo(h, ability, ally)).ToList();
                     if (applies.All(a => a == EffectApplies.No)) continue;             // e.g. Inflict Wounds on the living
-                    // Positive energy harms undead: only heal them when the ability's own branch says it heals them.
-                    if (!applies.Contains(EffectApplies.Yes) && AbilityClassifier.IsUndeadOrConstruct(ally)) continue;
+                    // Positive energy harms undead: only heal them when the ability's own branch says it heals them, or via direct HealUnit.
+                    bool directUnitHeal = false;
+                    for (int hi = 0; hi < profile.Heals.Count; hi++)
+                    {
+                        var h = profile.Heals[hi];
+                        if (h is Kingmaker.Designers.EventConditionActionSystem.Actions.HealUnit &&
+                            profile.AppliesTo(h, ability, ally) != EffectApplies.No)
+                        {
+                            directUnitHeal = true;
+                            break;
+                        }
+                    }
+                    if (!applies.Contains(EffectApplies.Yes) && !directUnitHeal && AbilityClassifier.IsUndeadOrConstruct(ally)) continue;
                     // ★ v0.5.50 review (real time): HP another unit's heal order is already bringing (CombatMemory.HealPendingByOthers).
                     float pending = CombatMemory.HealPendingByOthers(ctx.Unit, ally);
                     float missing = ally.MaxHP - ally.HPLeft - pending;
@@ -5688,7 +5699,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         DemoralizeRules.SkipAlreadyShaken(true, HasDemoralizeUpgrade(ctx, ability, profile.Intimidation, enemy, castOrigin)))
                         continue;
                     // Spell resistance and spell immunity: in the effect chance below (0 when immune).
-                    float p = CombatMath.EffectChance(unit, enemy, ability, profile, damage: false);
+                    float p = CombatMath.SplashGatedEffectChance(unit, target, enemy, ability, profile, damage: false);
                     // ★ Fusion coverage C9: a buff behind a nested save lands only when that save fails too (Banshee Blast).
                     p *= CombatMath.NestedBuffFactor(ability, profile, buffs, enemy);
                     // Forecast eligibility excludes this recipient's own SR/save, already priced in EffectChance.
@@ -5862,6 +5873,7 @@ namespace CompanionAI_Pathfinder.Tactics
             bool attackAfter = slot == ActionSlot.Free || slot == ActionSlot.Swift ? ctx.HasStandard || ctx.CanFullAttack
                              : slot == ActionSlot.Move ? ctx.HasStandard
                              : false;
+            bool casterBuffsAppraised = false;
             if (appliesHelpfulBuff && !profile.DealsDamage && !profile.IsCleanse && !profile.HealsBurn)
             {
                 float buffValue = 0f;
@@ -5921,9 +5933,13 @@ namespace CompanionAI_Pathfinder.Tactics
                             switchJudged = true;
                         }
                     }
-                    if (switchJudged) { }
+                    if (switchJudged)
+                    {
+                        if (ReferenceEquals(allBuffs, profile.CasterBuffs) && ally == unit) casterBuffsAppraised = true;
+                    }
                     else if (appraisal != null && appraisal.Modelled)
                     {
+                        if (ReferenceEquals(allBuffs, profile.CasterBuffs) && ally == unit) casterBuffsAppraised = true;
                         if (appraisal.Value <= 0f) continue;
                         worth = appraisal.Value;
                     }
@@ -6271,6 +6287,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 value += removalHeal;
                 if (consumable) outsideItemRestraint += removalHeal;
                 reasons.Add($"its removal heals ~{removalHp:0} +{removalHeal:0.#}");
+            }
+
+            // ★ Item reading Slice 1 (1e): self-damage and Fatigue drawbacks on the caster (e.g. Scroll of Instant Recovery).
+            float casterDrawback = CasterDrawbackCost(ctx, ability, profile, out string drawbackNote, skipDeactivated: casterBuffsAppraised);
+            if (casterDrawback > 0f)
+            {
+                value -= casterDrawback;
+                if (consumable) outsideItemRestraint -= casterDrawback;
+                reasons.Add(drawbackNote);
             }
 
             // ★ v0.3.24 (Psionics): what spending a held state of the caster costs (TacticalEngine.HeldStates.cs).
