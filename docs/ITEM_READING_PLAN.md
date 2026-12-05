@@ -1,6 +1,6 @@
 # Item reading programme: read the real effects of unread items
 
-**For:** Antigravity. **From:** Claude, at the author's request (4 December 2026). **Status:** plan; nothing implemented.
+**For:** Antigravity. **From:** Claude, at the author's request (4 December 2026). **Status:** Slice 0 implemented (audit & worklist); Slices 1–4 pending.
 
 The worklist is [ITEM_READING_INVENTORY.json](competence/ITEM_READING_INVENTORY.json): every item and equipment use
 power the mod does not read yet, with its ability, its current verdict, how the AI uses it today, and its slice.
@@ -307,6 +307,50 @@ Confirm each one by mechanism in slice 0. The audit then names them "kept unread
   - a new `docs/TACTICAL_AI.md` section per behaviour change;
   - a short handover at the top of `CLAUDE.md`.
 
+## Progress
+
+### Slice 0: audit accuracy and the worklist (`3d03f3a`, `antigravity/item-reading-s0`, no gameplay change)
+
+Offline `ProfileAudit` (`44,819` exports + `182` missing-only supplementary blueprints; `ITEM-READING` 4 checks, `0` failures) now evaluates usable items (`1,204`), equipment use powers (`202`), and feature-granted weapon powers (`1`) under the live item rule (`TacticalEngine.BuffQuality` with `isItem = true`), aligns with `MentalStat` and `BuffEnchantArmor`, removes the pre-`v0.3.70` teleport override, expands `AbilityVariants` and `AbilityShadowSpell` containers, separates null-ability `no combat action` items (`111`), confirms all `41` kept-unread items strictly by mechanism (`0` untracked items), and completes equipment triage.
+
+| Group / corpus bucket | Baseline audit (`2fd808c`) | Slice 0 audit (`3d03f3a`) |
+|---|---|---|
+| Usable items (`1,204`) | `943` read, `100` guessed, `161` unread (incl. `111` null ability) | `969` read, `36` flat guess, `88` unread, `111` no combat action |
+| Equipment use powers (`202`) | `183` read, `19` not read/guessed | `187` read, `6` flat guess, `6` worth `0`, `3` kept unread |
+| Feature weapon power (`1`) | `0` read, `1` unread (`NaturesAgonyAbility`) | `0` read, `1` worth `0` (`S1-misread-attack`) |
+| Worklist `S0-resolved` (`24`) | `18` stale guessed + `6` "not in exports" | `24` read (`0` flat guess, `0` worth `0`) |
+| Worklist `S1-misread-attack` (`3`) | `1` guessed (`0.5`) + `2` worth `0` | `0` read, `0` flat guess, `3` worth `0` |
+| Worklist `S1-drawback` (`2`) | `2` worth `0` | `0` read, `0` flat guess, `2` worth `0` |
+| Worklist `S2-shadow` (`6`) | `5` scrolls + `1` equip `effect not understood` | `6` read via `AbilityShadowSpell` conversion expansion (live scroll-holder discovery & reality factor remain Slice 2a) |
+| Worklist `S2-debuff` (`15`) | `14` debuffs (`0.25`) + `RovagugSpawnCloakItem` (was `S4`) | `0` read, `14` flat guess, `1` worth `0` |
+| Worklist `S3-shape` (`23`) | `22` items + `StoicWolfLeathArmorItem` (was `S4`) | `0` read, `15` flat guess, `8` worth `0` |
+| Worklist `S4-hit-crit-defence` (`34`) | `40` (before `6` equipment rows triaged out) | `0` read, `8` flat guess, `26` worth `0` |
+| Worklist `later-resurrection` (`7`) | `6` + `BladeOfBloodKnightFalcionItem` (dead-target explosion) | `0` read, `0` flat guess, `7` worth `0` |
+| Worklist `later-movement-exploration` (`15`) | `14` + `RoguesCompanionItem` (`ExpeditiousRetreat`) | `0` read, `5` flat guess, `10` worth `0` |
+| Worklist `keep-unread` (`41`) | `38` + `RobeOfRunes` + `SignetOfHouseVespertilioItem` + `BardicheRodOfRazors` | `41` kept unread by mechanism (`0` read, `0` flat guess) |
+| **Total worklist (`170`)** | `18` stale read, `8` missing, `42` in-play guesses | **`30` read (`S0-resolved` + `S2-shadow` containers), `42` flat guess, `57` worth `0`, `41` kept unread; `0` untracked** |
+
+- **Receipt:** [ITEM_READING_S0_CHECKS.json](competence/ITEM_READING_S0_CHECKS.json).
+- **Mod DLL / package:** zero changes to `Tactics/`, `Analysis/`, `UI/`, `Main.cs`, or `Info.json` (`0.6.0`); no UMM test package built.
+
 ## Method changes
 
 (Antigravity records its deviations from this plan here, each with its reason.)
+
+1. **Slice 0 item 5 (`S0-triage-missing-data`, 8 abilities) needed zero BubblePrints supplement fixtures:**
+   - **Why:** Querying the author's blueprint exports showed that 7 of the 8 abilities (`DispelMagic`, `ProtectionFromEnergy`, `CreateUndeadBase`, `ProtectionFromChaosEvilCommunal`, `TidalSurge`, `DimensionDoorBase`, `SignetOfHouseVespertilioAbilityBase`) were already present in the exports; they only appeared "not in exports" in the offline join against `report.txt` because `Audit.Run` (`Audit.cs:65`) skips `HasVariants` parents. Expanding `AbilityVariants` in `ItemsCheck`/`ItemReadingCheck` resolved all 7 (`6` read into `S0-resolved`, `SignetOfHouseVespertilioItem`'s 11 pure skill-buff variants -> `keep-unread`).
+   - Querying the full 236,660-record BubblePrints stock database (`tools/BubblePrintsData/.local/blueprints_raw_2.7.0x_0.binz`) via `BubblePrintsReader.dll` for the 8th item's GUID (`9e57bbe2a8d9cc84086b15f6355346e2`, referenced by `BardicheRodOfRazors`) returned `0` records (`"missing": ["9e57bbe2a8d9cc84086b15f6355346e2"]`), confirming its Kingmaker-era `"алебарда Ироветти"` ability does not exist in WotR 2.7.0x (`Ability == null` at runtime -> `keep-unread` / dangling missing ability ref).
+2. **Removed stale pre-`v0.3.70` item-teleport override in `tools/ProfileAudit/ItemsCheck.cs:38`:**
+   - **Why:** `ItemsCheck` still hardcoded `"nothing: item teleport approach unsupported"` whenever `TeleportDelivery != null`, even though `TacticalEngine.Teleport.cs:54-64` (`TeleportGate`, `v0.3.70` P3) supports item teleports (`Evading Steps` / `WandOfDimensionDoor`). Removing the override resolves `WandOfDimensionDoor` accurately.
+3. **Aligned `Audit.ClassifyToggle` (`Audit.cs:182`) alongside `Audit.BuffVerdict` (`Audit.cs:372`):**
+   - **Why:** `TacticalEngine.Buffs.cs:1457` uses `HasReadableParts` for toggles as well (`ForbidsSpells` is the only excluded part kind). Aligning `ClassifyToggle` keeps toggle auditing consistent with the engine without introducing extra toggle-report churn on current exports.
+4. **Slice 0 item 7 equipment triage out of `S4-hit-crit-defence` (`40` -> `34`):**
+   - `RobeOfRunes` (`AbilityRestoreSpellSlot`) -> `keep-unread` (`38` -> `41` with `SignetOfHouseVespertilioItem` and `BardicheRodOfRazors`).
+   - `DLC5_TangibleShadow` (`ShadowEvocation`, `AbilityShadowSpell`) -> `S2-shadow` (`5` -> `6`).
+   - `StoicWolfLeathArmorItem` (`BeastShapeI`) -> `S3-shape` (`22` -> `23`).
+   - `RoguesCompanionItem` (`ExpeditiousRetreat`) -> `later-movement-exploration` (`14` -> `15`).
+   - `BladeOfBloodKnightFalcionItem` (`RuinsRaidGalluBlastCorpseAbility`, corpse explosion) -> `later-resurrection` (`6` -> `7`, dead-target selection group).
+   - `RovagugSpawnCloakItem` (`RovagugSpawnCloakCorruptAbility`, `100 ft` `TargetType.Any` Will-or-control `ContextActionRandomize`) -> `S2-debuff` (`14` -> `15`, randomized control alongside `Briar`).
+   - Retained in `S4-hit-crit-defence`: `GogglesOfPureSightItem`, `KnightsEmblemSunsetShortswordItem`, `RingOfFoeFocusItem`, `WhiteWindsCloakItem`.
+5. **No UMM test package built for Slice 0:**
+   - **Why:** Slice 0 is audit- and documentation-only (`tools/ProfileAudit/`, `docs/`); the compiled mod DLL (`7bf5fe57-9016-4600-a47a-108e0697150b`) and `Info.json` (`0.6.0`) have zero source changes relative to `2fd808c` (the SDK/compiler metadata difference reflects the current VM toolchain vs review4's build). Gameplay packages start with Slice 1.

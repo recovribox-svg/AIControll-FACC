@@ -24,12 +24,13 @@ namespace ProfileAudit
 
         /// <summary>
         /// ★ summon-kit inventory: one ability's verdict by the same reading as the report's rows (the readers' result on
-        /// the blueprint alone; nothing a unit or a fight decides).
+        /// the blueprint alone; nothing a unit or a fight decides). Pass <paramref name="isItem"/> = true when evaluating
+        /// an item's cast/use power (TacticalEngine.BuffQuality uses ability.SourceItem != null).
         /// </summary>
-        internal static Row VerdictOf(BlueprintAbility bp)
+        internal static Row VerdictOf(BlueprintAbility bp, bool isItem = false)
         {
             var row = new Row { Name = bp.name, Bp = bp, Path = Paths.TryGetValue(bp, out var path) ? path : "?" };
-            try { Classify(bp, row); }
+            try { Classify(bp, row, isItem); }
             catch (Exception ex) { row.Verdict = "error"; row.Detail = $"{ex.GetType().Name}: {ex.Message}"; }
             return row;
         }
@@ -64,7 +65,7 @@ namespace ProfileAudit
                 if (bp.name != null && bp.name.Contains("Cutscene")) continue;
                 if (bp.HasVariants) continue;   // its variants are counted (AbilityDiscovery.Gather)
                 var row = new Row { Name = bp.name, Bp = bp, Path = Paths.TryGetValue(bp, out var path) ? path : "?" };
-                try { Classify(bp, row); }
+                try { Classify(bp, row, false); }
                 catch (Exception ex)
                 {
                     row.Verdict = "error"; row.Detail = $"{ex.GetType().Name}: {ex.Message}"; errors++;
@@ -179,7 +180,7 @@ namespace ProfileAudit
             var unread = buffs.SelectMany(b => AllUnread(BuffPartsReader.Read(b))).Distinct().ToList();
             row.Detail = "parts: " + string.Join("; ", parts.Select(x => x.ToString()).Distinct().Take(8)) +
                          (unread.Count > 0 ? " | unread: " + string.Join(",", unread.Take(5)) : "");
-            if (parts.Any(x => x.Kind != BuffPartKind.MentalStat && x.Kind != BuffPartKind.ForbidsSpells)) row.Verdict = "toggle valued: buff parts";
+            if (parts.Any(x => x.Kind != BuffPartKind.ForbidsSpells)) row.Verdict = "toggle valued: buff parts";
             else if (Field(toggle, "AreaEnemies") is bool onEnemies && onEnemies && buffs.Any(b => (bool)IsHarmfulBuff.Invoke(null, new object[] { b })))
                 row.Verdict = "toggle GUESSED: harmful area (0.25 of each enemy's worth)";
             else
@@ -189,7 +190,7 @@ namespace ProfileAudit
             }
         }
 
-        private static void Classify(BlueprintAbility bp, Row row)
+        private static void Classify(BlueprintAbility bp, Row row, bool isItem = false)
         {
             if (bp.GetComponent<AbilityKineticBlade>() != null) { row.Verdict = "not offered: kinetic blade internal"; return; }
             var p = AbilityProfile.Get(bp);
@@ -312,7 +313,7 @@ namespace ProfileAudit
                     var buffs = (p.TargetBuffs.Count > 0 && (allies || self) ? p.TargetBuffs : p.CasterBuffs)
                         .Where(b => !(aura != null && p.Auras.Any(a => a.Carrier == b) && !BuffPartsReader.Read(b).Any))
                         .ToList();
-                    if (buffs.Count > 0) BuffVerdict(bp, p, buffs, modelled, guessed, parts);
+                    if (buffs.Count > 0) BuffVerdict(bp, p, buffs, modelled, guessed, parts, isItem);
                 }
                 if ((allies || self) && p.RemovesAnything) modelled.Add("cleanse");
                 if ((allies || self) && p.RestoresStatsOrLevels) modelled.Add("restore");
@@ -345,8 +346,9 @@ namespace ProfileAudit
                 row.Verdict = "nothing: its effects are on a side it is not aimed at";
         }
 
-        /// <summary>TacticalEngine: AppraiseBuff when any part is read (not only mental stats / spell prohibition), else
-        /// BuffQuality (BuffEffectAnalyzer, enchant 0.8, unrecognised 0.5 unless a limited use, 0.05 a marker).</summary>
+        /// <summary>TacticalEngine: AppraiseBuff when any part is read (anything except ForbidsSpells alone) or when
+        /// BuffEnchantArmor provides equipment parts, else BuffQuality (BuffEffectAnalyzer, enchant 0.8, unrecognised 0.5
+        /// unless a limited use or an item, 0.05 a marker unless an item).</summary>
         [ThreadStatic] private static string zeroBuff;
 
         private static readonly System.Reflection.MethodInfo IsHarmfulBuff =
@@ -364,15 +366,19 @@ namespace ProfileAudit
             typeof(CompanionAI_Pathfinder.Tactics.TacticalEngine).GetMethod("AuraReading", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
 
         private static void BuffVerdict(BlueprintAbility bp, AbilityProfile p, List<BlueprintBuff> buffs, List<string> modelled,
-                                        List<string> guessed, List<string> parts)
+                                        List<string> guessed, List<string> parts, bool isItem = false)
         {
             var read = buffs.Select(BuffPartsReader.Read).ToList();
             var all = read.SelectMany(r => r.Parts).ToList();
             all.AddRange(EnchantmentPartObjects(p));
-            if (all.Any(x => x.Kind != BuffPartKind.MentalStat && x.Kind != BuffPartKind.ForbidsSpells))
+            bool hasParts = all.Any(x => x.Kind != BuffPartKind.ForbidsSpells);
+            bool armorEnchant = buffs.Any(b => b.GetComponent<Kingmaker.UnitLogic.FactLogic.BuffEnchantArmor>() != null);
+            if (hasParts || armorEnchant)
             {
-                modelled.Add("buff parts");
+                if (hasParts) modelled.Add("buff parts");
+                if (armorEnchant) modelled.Add("armor enchantment");
                 parts.AddRange(all.Select(x => x.ToString()));
+                if (armorEnchant) parts.Add("BuffEnchantArmor");
                 var unread = read.SelectMany(AllUnread).Distinct().ToList();
                 if (unread.Count > 0) parts.Add("unread: " + string.Join(",", unread.Take(4)));
                 return;
@@ -392,7 +398,7 @@ namespace ProfileAudit
                 bool harmfulActions = !a.Recognized && !p.Enchants &&
                                       HasHarmfulFactActions != null && (bool)HasHarmfulFactActions.Invoke(null, new object[] { b });
                 if (harmfulActions) anyHarmful = true;
-                float q = ValueModel.BuffFallbackQuality(a.Recognized, a.CombatValue, p.Enchants, a.OnlyUnrecognized, limited, false, harmfulActions);
+                float q = ValueModel.BuffFallbackQuality(a.Recognized, a.CombatValue, p.Enchants, a.OnlyUnrecognized, limited, isItem, harmfulActions);
                 if (q > best)
                 {
                     best = q;
@@ -406,8 +412,11 @@ namespace ProfileAudit
                                                             .Where(c => c != null).Select(c => c.GetType().Name).Distinct()));
             if (best >= 0.5f || (best > 0.05f)) guessed.Add($"buff by old quality ({why})");
             else if (best > 0f) guessed.Add($"buff worth ~0 ({why})");
-            else zeroBuff = limited ? "unreadable buff on a limited-use ability (worth 0)"
-                : anyHarmful ? "unreadable buff with harmful fact actions (worth 0)" : "buff worth 0";
+            else zeroBuff = isItem
+                ? (anyHarmful ? "unreadable buff with harmful fact actions (worth 0)" : "unreadable or low-value buff on an item (worth 0)")
+                : limited ? "unreadable buff on a limited-use ability (worth 0)"
+                : anyHarmful ? "unreadable buff with harmful fact actions (worth 0)"
+                : "buff worth 0";
         }
 
         private static List<string> EnchantmentParts(AbilityProfile p) => EnchantmentPartObjects(p).Select(x => x.ToString()).ToList();

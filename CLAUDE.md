@@ -13,7 +13,16 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (4 December 2026, Claude): PR #136 reviewed; review4 on its branch `antigravity/v060-review5-playtest`,
+**Current handover (4 December 2026, Antigravity): Item reading programme Slice 0 (audit accuracy and worklist triage; no gameplay change) on draft PR branch `antigravity/item-reading-s0`, code commit `3d03f3a` based on development `2fd808c`.** Read [docs/ITEM_READING_PLAN.md](docs/ITEM_READING_PLAN.md) (`Progress` and `Method changes`), [docs/competence/ITEM_READING_INVENTORY.json](docs/competence/ITEM_READING_INVENTORY.json), and the [receipt](docs/competence/ITEM_READING_S0_CHECKS.json).
+- **Changes (`tools/ProfileAudit/` only; zero mod DLL changes):**
+  - `Audit.cs`: added `bool isItem = false` to `VerdictOf`/`Classify`/`BuffVerdict` (forwarding `isItem` into `ValueModel.BuffFallbackQuality`); aligned `BuffVerdict` and `ClassifyToggle` with `HasReadableParts` (`MentalStat` read) and `BuffEnchantArmor`.
+  - `ItemsCheck.cs`: evaluates usable items with `isItem: true`, expands `AbilityVariants` and `AbilityShadowSpell` conversions via `ItemReadingCheck.ResolveItemVerdict`, removes the stale pre-`v0.3.70` teleport override, and counts null-ability items (`111`) as `no combat action`.
+  - `ItemReadingCheck.cs` + `Program.cs`: adds the `ITEM-READING` section across `1,204` usable items, `202` equipment use powers, and `1` feature-granted weapon power (`NaturesAgonyAbility`); matches all `41` keep-unread items strictly by component/action mechanism; tracks all `10` triaged inventory groups (`170/170`, `0 untracked`, `4 checks, 0 failures`).
+- **Triage & findings:** `7` of the `8` `S0-triage-missing-data` abilities were already in exports as `HasVariants` parents (`6` read -> `S0-resolved`; `SignetOfHouseVespertilioItem` -> `keep-unread`); the `8th` (`BardicheRodOfRazors` GUID `9e57bbe2a8d9cc84086b15f6355346e2`) is missing in the 236,660-record BubblePrints 2.7.0x stock DB too (`keep-unread`). Triaged `6` equipment rows out of `S4-hit-crit-defence`. Worklist snapshot: `30` read (`24` `S0-resolved` + `6` `S2-shadow` containers), `42` flat guess, `57` worth `0`, `41` kept unread (`0` untracked).
+- **Checks on `3d03f3a`:** Release `0` warnings; `1,400` unit + `27/21/3` script tests; `ProfileAudit` exit `0` (`44,819` blueprints, `1` allowed failure; `0 FAILED`); `SigDump` `2,165` (`sigs.diff = 0`); `fusion.diff = 0`; `summon_kits.diff` only `OwlsWisdom` (`MentalStat`); harnesses `98/14/10`; `Info.json` stays `0.6.0`; no UMM test package built (no gameplay change).
+- **Next:** Claude reviews Slice 0 PR; Antigravity proceeds to Slice 1 (`antigravity/item-reading-s1`).
+
+**Earlier handover (4 December 2026, Claude): PR #136 reviewed; review4 on its branch `antigravity/v060-review5-playtest`,
 code commit `3425ea8` and docs commit `a2b0c91`. Merged into development at the author's request (merge commit `d701281`;
 its tree equals the checked head `a2b0c91`). Not played.** Read
 [docs/V060_REVIEW2_PLAYTEST.md](docs/V060_REVIEW2_PLAYTEST.md) section 7, `docs/TACTICAL_AI.md` §253 and the
