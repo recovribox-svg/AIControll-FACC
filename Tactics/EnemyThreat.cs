@@ -48,6 +48,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public float MainCastVictimHarm;
             public float Heal;           // its best castable heal on its most hurt ally
             public string HealName, HealTarget;
+            public float SpellHealPotential;
+            public int Level;
             public float Offence;        // max(spell, weapon blended with what it dealt)
             public float Share = 1f;
             public float PeakShare;
@@ -304,7 +306,7 @@ namespace CompanionAI_Pathfinder.Tactics
             a.Weapon = a.FirstWeaponRollPass = a.WeaponHitDamage = 0f;
             a.AbilityDamage = 0f;
             a.AbilityStat = null;
-            a.Spell = a.Heal = 0f;
+            a.Spell = a.Heal = a.SpellHealPotential = 0f;
             a.MainCast = null;
             a.MainCastVictimHarm = 0f;
             a.EnergyType = null;
@@ -313,6 +315,8 @@ namespace CompanionAI_Pathfinder.Tactics
             a.SpellName = a.HealName = a.HealTarget = null;
             try
             {
+                try { a.Level = Math.Max(1, enemy.Descriptor?.Progression?.CharacterLevel ?? enemy.Blueprint?.CR ?? 1); }
+                catch { a.Level = 1; }
                 bool ranged = (enemy.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false) || (enemy.Descriptor?.Spellbooks?.Any() ?? false);
                 a.Zone = ranged ? 20f : enemy.CurrentSpeedMps * 3f + 2f + enemy.Corpulence;
                 var victim = LikelyVictim(enemy, party);
@@ -375,7 +379,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     a.Spell = BestAbility(enemy, victim, party, usable, out a.SpellName, out a.EnergyType, out a.EnergyDamage,
                         out a.EnergyPerCast, out a.MainCast, out a.MainCastVictimHarm);
                 }
-                a.Heal = BestHeal(enemy, enemies, usable, out a.HealName, out a.HealTarget);
+                a.Heal = BestHeal(enemy, enemies, usable, out a.HealName, out a.HealTarget, out a.SpellHealPotential);
             }
             catch (Exception ex)
             {
@@ -568,13 +572,16 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>
         /// The heal it can still use that restores most on its most hurt ally (the HP it is missing at most); of its six
-        /// highest-level helpful abilities. 0 when nobody on its side is hurt.
+        /// highest-level helpful abilities. 0 when nobody on its side is hurt. Also records spell/SLA heal potential
+        /// independently of current missing HP so anti-heal debuffs know whether any enemy casts healing spells.
         /// </summary>
-        private static float BestHeal(UnitEntityData enemy, List<UnitEntityData> enemies, List<AbilityData> usable, out string name, out string target)
+        private static float BestHeal(UnitEntityData enemy, List<UnitEntityData> enemies, List<AbilityData> usable,
+                                      out string name, out string target, out float spellHealPotential)
         {
             name = target = null;
+            spellHealPotential = 0f;
             var hurt = enemies.Where(e => e.HPLeft < e.MaxHP).OrderBy(CombatMath.HpPercent).FirstOrDefault();
-            if (hurt == null) return 0f;
+            var sampleTarget = hurt ?? enemy;
             float best = 0f;
             foreach (var ability in usable.Where(IsHelpful).Take(MaxAbilities))
             {
@@ -582,6 +589,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var profile = AbilityProfile.Get(ability);
                     if (profile == null || profile.Heals.Count == 0) continue;
+                    bool spellLike = ability.Blueprint.Type == Kingmaker.UnitLogic.Abilities.Blueprints.AbilityType.Spell ||
+                                     ability.Blueprint.Type == Kingmaker.UnitLogic.Abilities.Blueprints.AbilityType.SpellLike;
+                    if (spellLike && sampleTarget != null)
+                    {
+                        float pot = CombatMath.EstimateAbilityHeal(ability, profile, sampleTarget);
+                        if (pot > spellHealPotential) spellHealPotential = pot;
+                    }
+                    if (hurt == null) continue;
                     float heal = Math.Min(CombatMath.EstimateAbilityHeal(ability, profile, hurt), hurt.MaxHP - hurt.HPLeft);
                     if (heal > best)
                     {
@@ -593,6 +608,28 @@ namespace CompanionAI_Pathfinder.Tactics
                 catch (Exception ex)
                 {
                     Main.Verbose($"[Threat] {enemy.CharacterName}'s {ability?.Name}: {ex.Message}");
+                }
+            }
+            return best;
+        }
+
+        internal static bool HasOffensiveSpell(UnitEntityData enemy) =>
+            enemy != null && Assessed.TryGetValue(enemy.UniqueId, out var a) && a.Spell > 0f;
+
+        internal static float BestEnemySpellHeal(List<UnitEntityData> enemies, out int maxHealerLevel)
+        {
+            maxHealerLevel = 1;
+            if (enemies == null || enemies.Count == 0) return 0f;
+            float best = 0f;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                var e = enemies[i];
+                if (e == null || CombatMath.IsDisabled(e)) continue;
+                if (!Assessed.TryGetValue(e.UniqueId, out var a) || !(a.SpellHealPotential > 0f)) continue;
+                if (a.SpellHealPotential > best)
+                {
+                    best = a.SpellHealPotential;
+                    maxHealerLevel = Math.Max(1, a.Level);
                 }
             }
             return best;

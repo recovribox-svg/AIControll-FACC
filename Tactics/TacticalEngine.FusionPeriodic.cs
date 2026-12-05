@@ -91,7 +91,8 @@ namespace CompanionAI_Pathfinder.Tactics
             bool rootSave = profile.Save != SavingThrowType.Unknown;
             foreach (var occurrence in profile.BuffApplications)
             {
-                if (!occurrence.PeriodicDamageOnly) continue;
+                if (!occurrence.PeriodicDamageOnly &&
+                    CombatMath.CarrierPlanOf(occurrence.Buff).Kind != CombatMath.CarrierKind.ScheduledRound) continue;
                 bool onFailure, onPass, saved = false, hasNested = false, useActionSave = false, nestedBucket = false;
                 if (fused)
                 {
@@ -165,6 +166,27 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (onFailure) failed += harm;
                 if (onPass) passed += harm;
             }
+            if (!fused && profile.AreaBuffs.Count > 0)
+            {
+                for (int i = 0; i < profile.AreaBuffs.Count; i++)
+                {
+                    var areaBuff = profile.AreaBuffs[i];
+                    if (!areaBuff.PeriodicDamageOnly) continue;
+                    var buff = areaBuff.Buff;
+                    if (recipient.Buffs.HasFact(buff)) continue;
+                    var applies = areaBuff.Applies(ability, recipient);
+                    if (applies == EffectApplies.No || CombatMath.BuffImmune(recipient, buff, ability)) continue;
+                    if (applies == EffectApplies.Unknown && !assumeUnknown) return false;
+                    float rounds = areaBuff.DurationRounds > 0f ? areaBuff.DurationRounds : horizonRounds;
+                    float harm;
+                    try { harm = PeriodicCarrierDamage(ability, buff, recipient, rounds, horizonRounds); }
+                    catch { if (!assumeUnknown) return false; harm = float.PositiveInfinity; }
+                    if (float.IsNaN(harm) || float.IsInfinity(harm))
+                    { if (!assumeUnknown) return false; harm = float.PositiveInfinity; }
+                    if (harm <= 0f) continue;
+                    failed += harm;
+                }
+            }
             return true;
         }
 
@@ -214,6 +236,22 @@ namespace CompanionAI_Pathfinder.Tactics
             UnitEntityData recipient, float durationRounds, float horizonRounds)
         {
             var plan = CombatMath.CarrierPlanOf(buff);
+            if (plan.Kind == CombatMath.CarrierKind.ScheduledRound && plan.RoundSchedule != null)
+            {
+                double interval = buff.TickTime.TotalSeconds;
+                int maxTick = interval > 0d && interval < double.MaxValue
+                    ? ValueModel.PeriodicTicks(interval, interval, durationRounds * ValueModel.RealTimeRoundSeconds,
+                        horizonRounds * ValueModel.RealTimeRoundSeconds)
+                    : (int)Math.Max(1f, Math.Floor(Math.Min(durationRounds, horizonRounds)));
+                float scheduled = 0f;
+                for (int i = 0; i < plan.RoundSchedule.Count; i++)
+                {
+                    var entry = plan.RoundSchedule[i];
+                    if (entry.Key < 1 || entry.Key > maxTick) continue;
+                    scheduled += Math.Max(0f, CombatMath.CarrierListHarm(ability, buff, recipient, entry.Value).Harm.HitPoints);
+                }
+                return scheduled;
+            }
             if (plan.Kind != CombatMath.CarrierKind.Damage) return 0f;
             float total = 0f, survives = 1f;
             int ticks = 0;
@@ -239,6 +277,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 float attacks = recipient.IsPlayerFaction ? 1f : EnemyThreat.AttackChance(recipient);
                 total += rounds * attacks * Math.Max(0f, CombatMath.CarrierListHarm(ability, buff, recipient, plan.OnAttack).Harm.HitPoints);
             }
+            if (plan.OnOffensiveAction != null)
+            {
+                float rounds = Math.Min(durationRounds, horizonRounds);
+                float acts = recipient.IsPlayerFaction
+                    ? 1f
+                    : DebuffCarrierRules.OffensiveActionTriggerChance(EnemyThreat.AttackChance(recipient), EnemyThreat.HasOffensiveSpell(recipient));
+                total += rounds * acts * Math.Max(0f, CombatMath.CarrierListHarm(ability, buff, recipient, plan.OnOffensiveAction).Harm.HitPoints);
+            }
             return total;
         }
 
@@ -246,7 +292,15 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var applications = profile.BuffApplications;
             for (int i = 0; i < applications.Count; i++)
-                if (applications[i].PeriodicDamageOnly) return true;
+                if (applications[i].PeriodicDamageOnly ||
+                    CombatMath.CarrierPlanOf(applications[i].Buff).Kind == CombatMath.CarrierKind.ScheduledRound)
+                    return true;
+            if (profile.Fusion == null)
+            {
+                var areaBuffs = profile.AreaBuffs;
+                for (int i = 0; i < areaBuffs.Count; i++)
+                    if (areaBuffs[i].PeriodicDamageOnly) return true;
+            }
             return false;
         }
 
@@ -344,6 +398,16 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!a.PeriodicDamageOnly || !fused && !IsOrdinaryCarrierPriced(profile, a))
                         return false;
                     seen = true;
+                }
+                if (!seen && !fused)
+                {
+                    for (int i = 0; i < profile.AreaBuffs.Count; i++)
+                    {
+                        var ab = profile.AreaBuffs[i];
+                        if (ab.Buff != buff || !ab.PeriodicDamageOnly) continue;
+                        seen = true;
+                        break;
+                    }
                 }
                 if (!seen) return false;
             }
