@@ -103,6 +103,14 @@ namespace CompanionAI_Pathfinder.Settings
                 { Language.English, "Only enemies the game itself marks as bosses; only spells that would hit the boss." },
                 { Language.Korean, "게임이 보스로 표시한 적에게만, 보스에게 닿는 주문에만 적용됩니다." }
             },
+            ["MagicFusionOnly"] = new() {
+                { Language.English, "Magic Fusion only (offensive spells)" },
+                { Language.Korean, "마법 융합 전용 (공격 주문)" }
+            },
+            ["MagicFusionOnlyDesc"] = new() {
+                { Language.English, "When casting offensive spells from a spellbook (including cantrips), use Magic Fusion spells only. Buffs, heals, cleanses, summons, ally dispels, items, weapon attacks, and non-spell abilities are unaffected. Uses the shared tactical engine in both combat modes." },
+                { Language.Korean, "주문서의 공격·제어·디버프 주문(캔트립 포함)을 시전할 때 마법 융합 주문만 사용합니다. 버프, 치유, 정화, 소환, 아군 해제, 아이템, 무기 공격 및 비주문 능력은 영향을 받지 않습니다. 두 전투 모드 모두 공통 전술 엔진을 사용합니다." }
+            },
 
             // ★ v0.3.19: one switch for activatable abilities (replaces the 0.3.18 pair)
             ["AiManagesToggles"] = new() { { Language.English, "AI manages activatable abilities (toggles)" }, { Language.Korean, "AI가 활성화 능력(토글) 관리" } },
@@ -379,6 +387,8 @@ namespace CompanionAI_Pathfinder.Settings
         public int HealAtHPPercent { get; set; } = 30;
         /// <summary>★ v0.3.7: default Standard, so existing settings files behave exactly as before.</summary>
         public SpellResourcePolicy SpellPolicy { get; set; } = SpellResourcePolicy.Standard;
+        /// <summary>★ v0.7.0: restrict offensive spellbook casts (including cantrips) to Magic Fusion spells only.</summary>
+        public bool MagicFusionOnly { get; set; } = false;
         public bool AvoidFriendlyFire { get; set; } = true;
 
         /// <summary>

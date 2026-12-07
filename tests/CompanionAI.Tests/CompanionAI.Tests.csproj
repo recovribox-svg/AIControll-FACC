@@ -105,6 +105,7 @@
     <Compile Include="..\..\Tactics\PermanentAfflictionRules.cs" Link="PermanentAfflictionRules.cs" />
     <Compile Include="..\..\Tactics\MagusToggleRules.cs" Link="MagusToggleRules.cs" />
     <Compile Include="..\..\Tactics\RoleRules.cs" Link="RoleRules.cs" />
+    <Compile Include="..\..\Tactics\MagicFusionRules.cs" Link="MagicFusionRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

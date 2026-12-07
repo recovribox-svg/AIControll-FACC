@@ -506,7 +506,7 @@ namespace CompanionAI_Pathfinder.UI
                     Main.Log($"[Settings] {character.Name}: role {_editingSettings.Role}, range {_editingSettings.RangePreference} suggested from its build ({why})");
                     ModSettings.Save();
                 }
-                DrawCharacterAISettings();
+                DrawCharacterAISettings(character.Unit);
                 // ★ user-ability-blacklist: the character's "Abilities AI must not use" (collapsed until opened).
                 AbilityBlocklistUI.DrawForCharacter(character.Unit, character.Id, character.Name, _boldLabelStyle, _descriptionStyle);
                 GUILayout.EndVertical();
@@ -532,7 +532,7 @@ namespace CompanionAI_Pathfinder.UI
             _ => "#FFFFFF"
         };
 
-        private static void DrawCharacterAISettings()
+        private static void DrawCharacterAISettings(UnitEntityData unit)
         {
             if (_editingSettings == null) return;
 
@@ -541,7 +541,7 @@ namespace CompanionAI_Pathfinder.UI
             UiScale.Space(5);
             DrawRangePreferenceSelection();
             UiScale.Space(5);
-            DrawSpellPolicySelection();
+            DrawSpellPolicySelection(unit);
             UiScale.Space(5);
             DrawCharacterSafetyAndHealSettings();
             UiScale.Space(5);
@@ -582,7 +582,7 @@ namespace CompanionAI_Pathfinder.UI
         }
 
         /// <summary>★ v0.3.7: per-character spell-resource policy (Standard / Progressive).</summary>
-        private static void DrawSpellPolicySelection()
+        private static void DrawSpellPolicySelection(UnitEntityData unit)
         {
             GUILayout.Label($"<b>{L("SpellPolicy")}</b>", _boldLabelStyle);
             GUILayout.Label($"<color=#D8D8D8><i>{L("SpellPolicyDescHeader")}</i></color>", _descriptionStyle);
@@ -603,6 +603,17 @@ namespace CompanionAI_Pathfinder.UI
             GUILayout.EndHorizontal();
             UiScale.Space(5);
             GUILayout.Label($"<color=#D8D8D8><i>{Localization.GetSpellPolicyDescription(_editingSettings.SpellPolicy)}</i></color>", _descriptionStyle);
+            if (_editingSettings.MagicFusionOnly || Tactics.MagicFusionPolicy.HasMagicFusionCapability(unit))
+            {
+                UiScale.Space(5);
+                bool nextFusionOnly = DrawCheckbox(_editingSettings.MagicFusionOnly, L("MagicFusionOnly"));
+                if (nextFusionOnly != _editingSettings.MagicFusionOnly)
+                {
+                    _editingSettings.MagicFusionOnly = nextFusionOnly;
+                    ModSettings.Save();
+                }
+                GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("MagicFusionOnlyDesc")}</size></color>", _descriptionStyle);
+            }
         }
 
         // v0.2.3: Role selection UI

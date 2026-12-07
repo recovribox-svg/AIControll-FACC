@@ -632,7 +632,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 var c = candidates[i];
                 if (c == null || !c.Offensive || !(c.DeathHarm > 0f) || c.PreDeathValue < MinMainValue) continue;
-                bool ok = PureMageAllows(ctx, c) && Affordable(ctx, c) &&
+                bool ok = PureMageAllows(ctx, c) && MagicFusionPolicy.AllowsIssue(ctx.Unit, c) && Affordable(ctx, c) &&
                           !memory.Failed.Contains(c.Key) && !SilentlyFailing(ctx, c) &&
                           !PolicyBlocks(ctx, c) && !PointlessAgainstHelpless(ctx, c, preview) &&
                           !SparesTurnedAlly(ctx, c);
