@@ -656,26 +656,34 @@ namespace CompanionAI_Pathfinder.Tactics
             try
             {
                 var stats = Rulebook.Trigger(new RuleCalculateWeaponStats(unit, weapon));
-                float perHit = 0f;
+                float rawPerHit = 0f;
+                float physicalPerHit = 0f;
                 foreach (var d in stats.DamageDescription)
-                    perHit += Average(d.Dice) + d.Bonus;
-                bool immune = AbilityClassifier.IsUndeadOrConstruct(target);
-                damage = perHit * (immune ? 1 : Math.Max(2, stats.CriticalMultiplier));
-                int sneakDice = SafeStat(unit.Stats.SneakAttack);       // a helpless target is denied its Dex bonus
-                if (sneakDice > 0 && !immune) damage += 3.5f * sneakDice;
-                // ★ v0.3.18 (test11): damage reduction comes off the hit's total once, after the critical multiplier
-                // and with the sneak attack in it (it was taken off the unmultiplied hit before).
-                var dr = HitChanceCalculator.CalculateDamageReduction(unit, target, weapon, damage, WeaponDamageProbe(stats, weapon));
-                if (dr != null && !dr.CanBypass && dr.DRValue > 0)
-                    damage = Math.Max(0f, damage - dr.DRValue);
-
-                if (damage >= target.HPLeft) killChance = 1f;
-                else if (!immune)
                 {
-                    int fort = SafeStat(target.Stats.SaveFortitude);
-                    float dc = 10f + damage;
-                    killChance = Mathf.Clamp((dc - fort - 1f) / 20f, 0.05f, 0.95f);
+                    float hitPart = Average(d.Dice) + d.Bonus;
+                    rawPerHit += hitPart;
+                    if (d.TypeDescription?.Type == Kingmaker.RuleSystem.Rules.Damage.DamageType.Physical)
+                        physicalPerHit += hitPart;
                 }
+                var hit = ReadHitOnTarget(unit, target, weapon, stats);
+                bool fortImmune = AbilityClassifier.IsUndeadOrConstruct(target);
+                bool critImmune = fortImmune || (hit.Read && hit.CritImmune);
+                bool precisionImmune = fortImmune || critImmune || ImmuneToPrecision(target);
+                int sneakDice = SafeStat(unit.Stats.SneakAttack);       // a helpless target is denied its Dex bonus
+                float drVal = 0f;
+                if (!hit.Read || !critImmune)
+                {
+                    float probeDamage = rawPerHit * Math.Max(2, stats.CriticalMultiplier) + 3.5f * sneakDice;
+                    var dr = HitChanceCalculator.CalculateDamageReduction(unit, target, weapon, probeDamage, WeaponDamageProbe(stats, weapon));
+                    if (dr != null && !dr.CanBypass && dr.DRValue > 0)
+                        drVal = dr.DRValue;
+                }
+                ValueModel.CoupDeGraceEstimate(
+                    hit.Damage, physicalPerHit, hit.PhysicalFactor, hit.Read,
+                    rawPerHit, stats.CriticalMultiplier, sneakDice, drVal,
+                    critImmune, precisionImmune, fortImmune,
+                    target.HPLeft, SafeStat(target.Stats.SaveFortitude),
+                    out damage, out killChance);
                 return true;
             }
             catch (Exception ex)
@@ -2507,8 +2515,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 int? dc = ability.UseMagicDeviceDC;
                 if (!dc.HasValue) return 1f;
                 if (!unit.Descriptor.HasUMDSkill) return 0f;
-                int skill = unit.Stats.ActualSkillUseMagicDevice.ModifiedValue;
-                return Mathf.Clamp((21f + skill - dc.Value) / 20f, 0.05f, 1f);
+                int effectiveDc = RuleSkillCheck.AdjustDCByDifficulty(dc.Value, out _);
+                int skill = (bool)unit.State.Features.FoolMagicFeature
+                    ? SafeStat(unit.Stats.SkillPersuasion)
+                    : SafeStat(unit.Stats.ActualSkillUseMagicDevice);
+                return ValueModel.SkillCheckChance(skill, effectiveDc);
             }
             catch
             {

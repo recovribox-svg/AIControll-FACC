@@ -76,14 +76,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public static float RetaliationValue(float meleeIncomingDpr, float meleeIncomingPerHit, float expectedRetalDamage, float rounds)
         {
-            if (!(meleeIncomingDpr > 0f) || !(expectedRetalDamage > 0f) || !(rounds > 0f))
+            if (!(meleeIncomingDpr > 0f) || !(meleeIncomingPerHit > 0f) || !(expectedRetalDamage > 0f) || !(rounds > 0f))
                 return 0f;
             if (float.IsNaN(meleeIncomingDpr) || float.IsNaN(meleeIncomingPerHit) || float.IsNaN(expectedRetalDamage) || float.IsNaN(rounds))
                 return 0f;
 
-            float hits = meleeIncomingPerHit > 0f
-                ? Math.Min(6f, Math.Max(0.5f, meleeIncomingDpr / meleeIncomingPerHit))
-                : 1f;
+            float hits = Math.Min(6f, meleeIncomingDpr / meleeIncomingPerHit);
             float horizon = Math.Min(6f, Math.Max(1f, rounds));
             return hits * expectedRetalDamage * horizon * 0.75f;
         }

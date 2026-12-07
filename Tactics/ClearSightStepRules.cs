@@ -19,8 +19,42 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Tight arrival radius so the stepped unit actually reaches the clear-sight spot.</summary>
         public const float SightStepArrivalRadius = 0.15f;
 
+        /// <summary>Default arrival radius passed to UnitMoveTo for MoveFirst approach walks.</summary>
+        public const float DefaultMoveFirstArrival = 0.3f;
+
+        /// <summary>Minimum extra distance beyond arrival radius before a MoveFirst command actually walks.</summary>
+        public const float MoveFirstEffectiveMargin = 0.05f;
+
+        /// <summary>Tighter arrival tolerance when a non-zero MoveFirst step falls below 0.35 m.</summary>
+        public const float TightMoveFirstArrival = 0.1f;
+
         /// <summary>7 lateral/back offset angles around the straight forward vector (0° is already tested by StepGivesReach).</summary>
         public static readonly float[] LateralAnglesDeg = { 45f, -45f, 90f, -90f, 135f, -135f, 180f };
+
+        /// <summary>
+        /// True when walking to a MoveFirst spot with <paramref name="arrivalRadius"/> will actually move the unit
+        /// instead of completing immediately at 0.0 m and failing LearnFromLastCommand.
+        /// </summary>
+        public static bool IsEffectiveMoveFirst(float flatDistanceToSpot, float arrivalRadius)
+        {
+            if (float.IsNaN(flatDistanceToSpot) || float.IsInfinity(flatDistanceToSpot) ||
+                float.IsNaN(arrivalRadius) || float.IsInfinity(arrivalRadius))
+                return false;
+            float effectiveArrival = arrivalRadius > 0f ? arrivalRadius : DefaultMoveFirstArrival;
+            return flatDistanceToSpot > effectiveArrival + MoveFirstEffectiveMargin;
+        }
+
+        /// <summary>
+        /// True when an ability failed native range/LoS from here, is already within horizontal cast range, requires
+        /// line of sight, and the straight approach point stayed within MoveFirst arrival tolerance of the caster's feet.
+        /// </summary>
+        public static bool NeedsAbilitySightSpot(bool inRangeNow, bool needLos, float horizontalDistance, float castRange,
+                                                 float approachMoveDistance, float arrivalRadius)
+        {
+            if (inRangeNow || !needLos) return false;
+            if (float.IsNaN(horizontalDistance) || float.IsNaN(castRange) || !(castRange > 0f)) return false;
+            return horizontalDistance <= castRange && !IsEffectiveMoveFirst(approachMoveDistance, arrivalRadius);
+        }
 
         /// <summary>
         /// Effective local sidestep radius: FiveFootRange * 0.85 in TB (matching StepGivesReach); capped at 1.5 m in RT.

@@ -87,6 +87,9 @@ namespace CompanionAI_Pathfinder.Tactics
             public float Incoming, EnemyHitChance = 0.6f, PerHit, Hp, Worth;
             /// <summary>Incoming without recognised automatic swarm harm; ordinary-enemy approximation retained.</summary>
             public float AttackIncoming, AttackPerHit, AttackHitChance = 0.6f;
+            /// <summary>Melee-weapon subset of AttackIncoming and its representative melee attacker (for melee-only retaliation).</summary>
+            public float MeleeAttackIncoming, MeleeAttackPerHit;
+            public UnitEntityData TopAttacker, MeleeAttacker;
             // Retain the already-read ordinary enemy's uncapped attack/AC pair. A capped hit chance alone cannot
             // distinguish a bonus that changes hits from one still beyond the natural d20 limits.
             public WeaponAttackEstimate AttackQuote;
@@ -502,8 +505,13 @@ namespace CompanionAI_Pathfinder.Tactics
                         break;
                     case BuffPartKind.Retaliation:
                         // ★ v0.7.0 review: a melee-only retaliation does nothing while the hits come from ranged attacks.
-                        if (p.RetaliationOnlyMelee) retalMeleeDamage += EstimateRetaliationDamage(ally, abilityCtx, casterLevel, p) * factShare;
-                        else retalDamage += EstimateRetaliationDamage(ally, abilityCtx, casterLevel, p) * factShare;
+                        if (p.RetaliationOnlyMelee)
+                        {
+                            if (def.MeleeAttackIncoming > 0f)
+                                retalMeleeDamage += EstimateRetaliationDamage(ally, ability, abilityCtx, casterLevel, p, def.MeleeAttacker) * factShare;
+                        }
+                        else
+                            retalDamage += EstimateRetaliationDamage(ally, ability, abilityCtx, casterLevel, p, def.TopAttacker ?? def.MeleeAttacker) * factShare;
                         break;
                     case BuffPartKind.NimbusDivisor:
                         nimbusShare = Math.Max(nimbusShare, EnemyAlignmentShare(ctx, p.NimbusEvil ? AlignmentComponent.Evil : AlignmentComponent.Good));
@@ -765,11 +773,16 @@ namespace CompanionAI_Pathfinder.Tactics
             }
 
             float retalGain = 0f;
-            if (retalMeleeDamage > 0f && !(def.AttackQuote?.IsRanged ?? false)) retalDamage += retalMeleeDamage;
+            if (retalMeleeDamage > 0f && def.MeleeAttackIncoming > 0f &&
+                !(def.MeleeAttacker == null && (def.AttackQuote?.IsRanged ?? false)))
+            {
+                float meleeGain = ItemReadingRules.RetaliationValue(def.MeleeAttackIncoming, def.MeleeAttackPerHit, retalMeleeDamage, rounds);
+                if (meleeGain > 0f) { retalGain += meleeGain; notes.Add($"retaliation ~{retalMeleeDamage:0.#}/hit"); }
+            }
             if (retalDamage > 0f && def.AttackIncoming > 0f)
             {
-                retalGain = ItemReadingRules.RetaliationValue(def.AttackIncoming, def.AttackPerHit, retalDamage, rounds);
-                if (retalGain > 0f) notes.Add($"retaliation ~{retalDamage:0.#}/hit");
+                float anyGain = ItemReadingRules.RetaliationValue(def.AttackIncoming, def.AttackPerHit, retalDamage, rounds);
+                if (anyGain > 0f) { retalGain += anyGain; notes.Add($"retaliation ~{retalDamage:0.#}/hit"); }
             }
 
             float speedGain = 0f;
@@ -897,7 +910,8 @@ namespace CompanionAI_Pathfinder.Tactics
             return best;
         }
 
-        private static float EstimateRetaliationDamage(UnitEntityData ally, MechanicsContext abilityCtx, int casterLevel, BuffPart p)
+        private static float EstimateRetaliationDamage(UnitEntityData ally, AbilityData ability, MechanicsContext abilityCtx,
+                                                       int casterLevel, BuffPart p, UnitEntityData attacker)
         {
             try
             {
@@ -920,6 +934,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 float mean = CombatMath.EvaluateDice(deal.Value, abilityCtx, cl);
                 if (deal.Value.BonusValue?.ValueType == ContextValueType.Rank && mean <= CombatMath.EvaluateDice(new ContextDiceValue { DiceType = deal.Value.DiceType, DiceCountValue = deal.Value.DiceCountValue }, abilityCtx, cl))
                     mean = CombatMath.EvaluateDice(new ContextDiceValue { DiceType = deal.Value.DiceType, DiceCountValue = deal.Value.DiceCountValue }, abilityCtx, cl) + Math.Max(1, cl);
+                mean = Math.Max(0f, mean);
+                if (mean > 0f && attacker != null)
+                    mean = CombatMath.AfterTargetReduction(attacker, deal, mean, ability);
+                if (mean > 0f)
+                    mean *= CombatMath.ShadowShare(ability, attacker);
                 return Math.Max(0f, mean);
             }
             catch { return 0f; }
@@ -1519,18 +1538,37 @@ namespace CompanionAI_Pathfinder.Tactics
                 // fighting can deal, more for one that fights in melee - a buff cast now lasts into the rounds they meet.
                 if (def.Incoming <= 0f && ctx.Allies.Count > 0)
                 {
-                    float threat = 0f, attackThreat = 0f;
+                    float threat = 0f, attackThreat = 0f, meleeThreat = 0f, topMeleePart = 0f;
+                    UnitEntityData topMeleeEnemy = null;
                     foreach (var enemy in ctx.Enemies)
                     {
                         if (CombatMath.IsDisabled(enemy)) continue;
                         float part = Math.Max(0f, CombatMath.Threat(enemy));
                         threat += part;
-                        if (CombatMath.SwarmSpaceOf(enemy) == null) attackThreat += part * EnemyThreat.AttackThreatShare(enemy);
+                        if (CombatMath.SwarmSpaceOf(enemy) == null)
+                        {
+                            float ap = part * EnemyThreat.AttackThreatShare(enemy);
+                            attackThreat += ap;
+                            if (ap > 0f && !(enemy.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false))
+                            {
+                                meleeThreat += ap;
+                                if (ap > topMeleePart) { topMeleePart = ap; topMeleeEnemy = enemy; }
+                            }
+                        }
                     }
                     bool melee = !(ally.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false);
                     def.Incoming = threat * ctx.DangerScale / ctx.Allies.Count * (melee ? 0.6f : 0.3f);
                     def.AttackIncoming = ValueModel.AttackMitigationIncoming(def.Incoming, attackThreat, threat);
                     def.Expected = true;
+                    if (melee && !PureMagePolicy.IsActive(ally) && meleeThreat > 0f && topMeleeEnemy != null)
+                    {
+                        def.MeleeAttackIncoming = ValueModel.AttackMitigationIncoming(def.Incoming, meleeThreat, threat);
+                        def.MeleeAttacker = topMeleeEnemy;
+                        var meleeEst = CombatMath.EstimateWeaponAttack(topMeleeEnemy, ally, full: false);
+                        def.MeleeAttackPerHit = meleeEst != null && meleeEst.FirstPerHit > 0f
+                            ? meleeEst.FirstPerHit
+                            : Math.Max(10f, CombatMath.Threat(topMeleeEnemy) * 0.5f);
+                    }
                 }
                 def.Hp = Math.Max(1f, CombatMath.HpBeforeDown(ally));
                 def.Worth = AllyWorth(ctx, ally);
@@ -1538,8 +1576,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 // image or be stopped by AC/concealment. Preserve their HP/DR/energy/save danger and split only attack
                 // defences, by the existing exposure weights and each enemy's weapon-attack share; no extra scan.
                 var incoming = IncomingParts(ctx, ally, ally.Position);
-                float totalWeight = 0f, attackWeight = 0f, attackTopWeight = 0f;
-                KeyValuePair<UnitEntityData, float> top = default, attackTop = default;
+                float totalWeight = 0f, attackWeight = 0f, attackTopWeight = 0f, meleeAttackWeight = 0f, meleeTopWeight = 0f;
+                KeyValuePair<UnitEntityData, float> top = default, attackTop = default, meleeTop = default;
                 foreach (var part in incoming)
                 {
                     float partWeight = Math.Max(0f, part.Value);
@@ -1550,9 +1588,15 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!(attackPart > 0f)) continue;
                     attackWeight += attackPart;
                     if (attackPart > attackTopWeight) { attackTop = part; attackTopWeight = attackPart; }
+                    if (!(part.Key.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false))
+                    {
+                        meleeAttackWeight += attackPart;
+                        if (attackPart > meleeTopWeight) { meleeTop = part; meleeTopWeight = attackPart; }
+                    }
                 }
                 if (!def.Expected)
                     def.AttackIncoming = ValueModel.AttackMitigationIncoming(def.Incoming, attackWeight, totalWeight);
+                def.TopAttacker = attackTop.Key ?? top.Key;
                 // Preserve the strongest total source's old packet approximation for physical DR and diagnostics.
                 WeaponAttackEstimate topQuote = null;
                 if (top.Key != null)
@@ -1581,6 +1625,18 @@ namespace CompanionAI_Pathfinder.Tactics
                         def.AttackQuote = est;
                         def.AttackHitChance = Mathf.Clamp(est.FirstHitChance, 0.05f, 0.95f);
                         def.AttackPerHit = est.FirstPerHit;
+                    }
+                }
+                if (!def.Expected && meleeAttackWeight > 0f && meleeTop.Key != null)
+                {
+                    var meleeEst = meleeTop.Key == top.Key ? topQuote
+                        : meleeTop.Key == attackTop.Key ? def.AttackQuote
+                        : CombatMath.EstimateWeaponAttack(meleeTop.Key, ally, full: false);
+                    if (meleeEst == null || !meleeEst.IsRanged)
+                    {
+                        def.MeleeAttackIncoming = ValueModel.AttackMitigationIncoming(def.Incoming, meleeAttackWeight, totalWeight);
+                        def.MeleeAttacker = meleeTop.Key;
+                        def.MeleeAttackPerHit = meleeEst != null && meleeEst.FirstPerHit > 0f ? meleeEst.FirstPerHit : def.AttackPerHit;
                     }
                 }
                 // Reuse the already gathered threat parts. Before contact, the existing defensive fallback uses

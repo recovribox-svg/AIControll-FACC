@@ -282,6 +282,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public readonly Dictionary<string, string> ReviveNotes = new Dictionary<string, string>();
         /// <summary>★ v0.3.17: approaches planned in this decision (TacticalEngine.PlanApproach), by target and range.</summary>
         internal readonly Dictionary<string, TacticalEngine.Approach> Approaches = new Dictionary<string, TacticalEngine.Approach>();
+        /// <summary>★ v0.7.0 playtest review: clear-sight spots searched in this decision (TacticalEngine.CachedSightSpot), by target and range.</summary>
+        internal readonly Dictionary<string, Vector3?> SightSpots = new Dictionary<string, Vector3?>();
         /// <summary>★ Fusion coverage C4: lined-up spots per line ability, once per decision (TacticalEngine.LineAim.cs).</summary>
         internal readonly Dictionary<AbilityData, List<TacticalEngine.LineUp>> LineUps =
             new Dictionary<AbilityData, List<TacticalEngine.LineUp>>(SameCast.Instance);   // ★ v0.6.0 review4: fusions apart
@@ -2414,14 +2416,17 @@ namespace CompanionAI_Pathfinder.Tactics
             public string Crowded;
             /// <summary>★ v0.5.80 review: the straight approach ended in enemy threat/exposure; <see cref="Point"/> is an unexposed side.</summary>
             public bool ExposureDetour;
+            /// <summary>★ v0.7.0 playtest review: already within cast range horizontally; <see cref="Point"/> clears line of sight.</summary>
+            public bool SightDetour;
             /// <summary>The unit walks to <see cref="Point"/> first and acts from there (a spot around an area or fewer attacks).</summary>
-            public bool Detours => Around != null || AroundSwarm != null || AttacksBefore > 0 || Beside != null || ExposureDetour;
+            public bool Detours => Around != null || AroundSwarm != null || AttacksBefore > 0 || Beside != null || ExposureDetour || SightDetour;
             /// <summary>For the decision log.</summary>
             public string Detour => Around != null ? $"around {Around}" :
                                     AroundSwarm != null ? $"clear of {AroundSwarm}'s swarm" :
                                     AttacksBefore > 0 ? $"from a spot that provokes {Risk?.Attacks ?? 0}, not {AttacksBefore}" :
                                     Beside != null ? $"to a free side: {Beside}" :
-                                    ExposureDetour ? "to a safer side" : null;
+                                    ExposureDetour ? "to a safer side" :
+                                    SightDetour ? "for a clear line of sight" : null;
         }
 
         /// <summary>★ v0.3.20 (test8): what the straight approach's attacks of opportunity must cost before other spots are
@@ -2916,6 +2921,51 @@ namespace CompanionAI_Pathfinder.Tactics
                 Main.Verbose($"[Tactics] sight spot {unit.CharacterName}->{enemy.CharacterName}: {ex.Message}");
             }
             return null;
+        }
+
+        private static Vector3? CachedSightSpot(TacticalContext ctx, UnitEntityData target, float range)
+        {
+            string key = $"{target.UniqueId}|{range:F1}";
+            if (ctx.SightSpots.TryGetValue(key, out var cached)) return cached;
+            var spot = FindSightSpot(ctx, target, range);
+            ctx.SightSpots[key] = spot;
+            return spot;
+        }
+
+        /// <summary>
+        /// ★ v0.7.0 playtest review: plans an approach for an ability that failed native InRangeNow/NeedLoS.
+        /// When the unit is already within horizontal cast range, needs LoS, and the straight approach ends within
+        /// MoveFirst arrival tolerance of the caster's feet, substitutes a cached clear-sight spot from FindSightSpot
+        /// (or returns null when none exists) instead of emitting a 0.0 m walk.
+        /// </summary>
+        private static Approach ResolveAbilityApproach(TacticalContext ctx, UnitEntityData target, Vector3 aimAt,
+                                                       float castRange, bool needLos, Approach approach)
+        {
+            if (approach == null) return null;
+            float moveDist = HorizontalDistance(ctx.Unit.Position, approach.Point);
+            float horizDist = HorizontalDistance(ctx.Unit.Position, aimAt);
+            if (!ClearSightStepRules.NeedsAbilitySightSpot(false, needLos, horizDist, castRange, moveDist, approach.Arrival))
+                return approach;
+
+            if (ctx.NoMovementLeft) return null;
+            var spot = CachedSightSpot(ctx, target, castRange);
+            if (!spot.HasValue) return null;
+            float spotDist = HorizontalDistance(ctx.Unit.Position, spot.Value);
+            if (!ClearSightStepRules.IsEffectiveMoveFirst(spotDist, ClearSightStepRules.TightMoveFirstArrival))
+                return null;
+            if ((aimAt - target.Position).sqrMagnitude > 1e-4f)
+            {
+                Vector3 eye = ctx.Unit.EyePosition - ctx.Unit.Position;
+                if (!UnitCommand.IsUnitCloseEnough(aimAt, spot.Value, spot.Value + eye, castRange, true, 0f))
+                    return null;
+            }
+            return new Approach
+            {
+                Point = spot.Value,
+                Risk = MoveRisk(ctx, spot.Value, alwaysExposure: true),
+                SightDetour = true,
+                Arrival = ClearSightStepRules.TightMoveFirstArrival
+            };
         }
 
         /// <summary>
@@ -3957,7 +4007,9 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             public UnitEntityData Target;
             public TargetWrapper Wrapper;
+            public Vector3 AimAt;
             public float CastRange;
+            public bool NeedLoS;
             public bool GuardedTouch;
             public float PreScore, WalkUpperBound;
             public string Why, InfusionNote, FriendlyFireNote;
@@ -4359,7 +4411,9 @@ namespace CompanionAI_Pathfinder.Tactics
                                     {
                                         Target = target,
                                         Wrapper = wrapper,
+                                        AimAt = aimAt,
                                         CastRange = range,
+                                        NeedLoS = needLos,
                                         GuardedTouch = guardedTouch,
                                         PreScore = value,
                                         WalkUpperBound = walkUpper,
@@ -4387,7 +4441,14 @@ namespace CompanionAI_Pathfinder.Tactics
                             // ★ v0.3.13: walking up to cast can provoke too.
                             // ★ v0.3.17: around a harmful area when the straight approach walks into it (PlanApproach).
                             // ★ v0.5.80 review: healing-potion handoffs search for an unexposed side and are refused when unsafe.
-                            approach = PlanApproach(ctx, target, range, alwaysExposure: true, avoidExposure: healHandoff);
+                            approach = ResolveAbilityApproach(ctx, target, aimAt, range, needLos,
+                                PlanApproach(ctx, target, range, alwaysExposure: true, avoidExposure: healHandoff));
+                            if (approach == null)
+                            {
+                                unused?.Record(witness, UnusedReason.NoApproach);
+                                controlAims?.Record(target, null, "line of sight blocked; no clear casting spot", geometryRecipients, true);
+                                continue;
+                            }
                             // ★ v0.3.23 (build3 logs): real time, the walk's time and the enemies who step into it (RealTimeWalk).
                             walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
                             risk = MergeRisk(approach.Risk?.Copy(), intercept);
@@ -4432,7 +4493,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     ctx.ScoredInfusionHits = dw.ScoredInfusionHits;
                     needsMove = true;
                     bool healHandoff = IsGuardedHealItemUse(ctx, ability, profile, target);
-                    approach = PlanApproach(ctx, target, castRange, alwaysExposure: true, avoidExposure: healHandoff);
+                    approach = ResolveAbilityApproach(ctx, target, dw.AimAt, castRange, dw.NeedLoS,
+                        PlanApproach(ctx, target, castRange, alwaysExposure: true, avoidExposure: healHandoff));
+                    if (approach == null)
+                    {
+                        unused?.Record(witness, UnusedReason.NoApproach);
+                        controlAims?.Record(target, null, "line of sight blocked; no clear casting spot", geometryRecipients, true);
+                        continue;
+                    }
                     walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
                     risk = MergeRisk(approach.Risk?.Copy(), intercept);
                     if (healHandoff && !AllowHealItemApproach(ctx, target, risk, approach.Point))
@@ -4575,6 +4643,25 @@ namespace CompanionAI_Pathfinder.Tactics
                 // short of that spot - and the cone left from further back: allies fighting in front of the caster were
                 // behind its tip in the appraisal and inside it for real (test 11: Seelah and Camellia).
                 bool coneWalk = needsMove && approach != null && profile.IsProjectileArea;   // ★ C4: and a line
+                float approachArrival = approach?.Arrival ?? 0f;
+                bool moveFirst = approach?.Detours == true || coneWalk;
+                if (moveFirst && approach != null)
+                {
+                    float moveDist = HorizontalDistance(ctx.Unit.Position, approach.Point);
+                    if (!ClearSightStepRules.IsEffectiveMoveFirst(moveDist, approachArrival))
+                    {
+                        if (moveDist > ClearSightStepRules.TightMoveFirstArrival + ClearSightStepRules.MoveFirstEffectiveMargin)
+                            approachArrival = ClearSightStepRules.TightMoveFirstArrival;
+                        else if (coneWalk || approach.Around != null || approach.SightDetour)
+                        {
+                            unused?.Record(witness, UnusedReason.NoApproach);
+                            controlAims?.Record(target, null, "casting spot within arrival tolerance but target out of range/LoS");
+                            continue;
+                        }
+                        else
+                            moveFirst = false;
+                    }
+                }
                 float abilityDeathHarm = ctx.DeathTriggerHarm;
                 bool deathSuppressed = value <= 0f && abilityDeathHarm > 0f && value + abilityDeathHarm >= MinMainValue;
                 bool infusionProspect = value <= 0f && ctx.ScoredInfusionHits?.Count > 0 && !needsMove &&
@@ -4722,16 +4809,16 @@ namespace CompanionAI_Pathfinder.Tactics
                             (turnedNote != null ? $" [{turnedNote}]" : "") +
                             (friendlyFire != null ? $" [{friendlyFire}]" : "") +
                             (lineUpNote != null ? $" [walks first: {lineUpNote}]" :
-                             coneWalk && approach.Detours != true ? " [walks to its casting spot first]" : "") +
+                             coneWalk && moveFirst && approach.Detours != true ? " [walks to its casting spot first]" : "") +
                             (burst != null ? $" [ground{(burst.Lead >= BurstRules.MinLeadMeters ? $" +{burst.Lead:F1} m" : "")}, lands in {burst.Landing:F1} s]" : ""),
                     Burst = burst,
                     CastRiskCost = provokeLoss,
                     AimAffected = aimAffected,
-                    MoveFirst = approach?.Detours == true || coneWalk,
+                    MoveFirst = moveFirst,
                     LineUpWalk = lineUpWalk,
                     FreeSideWalk = approach?.Beside != null,
-                    MovePoint = approach?.Detours == true || coneWalk ? approach.Point : (Vector3?)null,
-                    ApproachRadius = approach?.Arrival ?? 0f,
+                    MovePoint = moveFirst ? approach.Point : (Vector3?)null,
+                    ApproachRadius = approachArrival,
                     CheckPath = needsMove && risk?.Area == null,
                     Risk = needsMove ? risk : null,
                     RiskAt = needsMove ? approach?.Point : null,
@@ -6045,6 +6132,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (profile.BuffsLastOneRound && ally == unit && !attackAfter) continue;
                     if (CombatMemory.LastCastRound(unit, ability, ally) == ctx.Round) continue; // cast this round already
 
+                    float shadowBuff = CombatMath.ShadowShare(ability, ally);
+                    if (!(shadowBuff > 0f)) continue;
+
                     // A mode switch (Shift Form: Overlord ↔ Mortal Guise) removes a good buff: only worth it if better.
                     var replaced = profile.BeneficialBuffsRemoved(ability, ally);
                     // ★ v0.3.24 (Psionics): a held state the ability spends (psionic focus) is no mode switch: the buff is
@@ -6065,7 +6155,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         var incoming = AppraiseBuff(ctx, ability, profile, buffs, ally);
                         if (incoming != null && incoming.Modelled && ReplacedWorth(ctx, ability, profile, replaced, ally, out float lostWorth))
                         {
-                            float gain = ValueModel.BuffSwitchGain(incoming.Value, lostWorth);
+                            float gain = ValueModel.BuffSwitchGain(incoming.Value * shadowBuff, lostWorth);
                             if (gain <= 0f) continue;
                             reasons.Add($"replaces {string.Join(", ", replaced.Select(r => r.Blueprint.name))} -{lostWorth:0.#}");
                             worth = gain;
@@ -6079,8 +6169,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     else if (appraisal != null && appraisal.Modelled)
                     {
                         if (ReferenceEquals(allBuffs, profile.CasterBuffs) && ally == unit) casterBuffsAppraised = true;
-                        if (appraisal.Value <= 0f) continue;
-                        worth = appraisal.Value;
+                        float modelledWorth = appraisal.Value * shadowBuff;
+                        if (modelledWorth <= 0f) continue;
+                        worth = modelledWorth;
+                        if (shadowBuff < 0.999f)
+                            s_LastAppraisal[AppraisalKey(unit, ability, ally)] = $"{worth:0.#}: shadow {shadowBuff:P0}, {appraisal.Detail}";
                     }
                     else
                     {
@@ -6098,14 +6191,14 @@ namespace CompanionAI_Pathfinder.Tactics
                         float perRound = ValueModel.BuffPerRound(level);
                         float rounds = BuffRounds(profile, ctx.ExpectedRounds);
                         worth = perRound * rounds * quality * (fighting ? 1f : 0.6f) * buffScale *
-                                RoleWeight(ctx, ally == unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff);
+                                RoleWeight(ctx, ally == unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff) * shadowBuff;
                         // ★ v0.3.19 (test11): an effect none of whose parts can be read is not understood: on a main
                         // action (the turn's Standard, Move or full round) it counts at 60 % - the player's preference for
                         // restraint when the case for a buff is weak. Free and swift ones keep their value.
                         bool mainSlot = slot != ActionSlot.Free && slot != ActionSlot.Swift;
                         if (mainSlot) worth *= 0.6f;
                         s_LastAppraisal[AppraisalKey(unit, ability, ally)] =
-                            $"{worth:0.#}: effect not read (quality {quality:0.##} x level{(mainSlot ? ", 60 % on a main action" : "")})";
+                            $"{worth:0.#}: effect not read (quality {quality:0.##} x level{(mainSlot ? ", 60 % on a main action" : "")}{(shadowBuff < 0.999f ? $", shadow {shadowBuff:P0}" : "")})";
                     }
                     // ★ v0.3.30 test 1 (bug report, reproduced by the author: Lann cast Profane Invocation 25 times in one fight, a free
                     // action each). A unique buff (UniqueBuff) its caster keeps on another ally leaves that ally when it is put
@@ -6160,13 +6253,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     // ★ v0.3.19 (test9): a buff that makes the ally bigger can put it into a harmful area it stands beside
                     // (Enlarge Person put Seelah into Orvath's Grease). The cost is the ally's, in full.
-                    float grows = GrowthIntoAreaCost(ctx, ally, buffs, out string grownInto);
+                    float grows = GrowthIntoAreaCost(ctx, ally, buffs, out string grownInto) * shadowBuff;
                     if (grows > 0f)
                     {
                         reasons.Add($"grows into {grownInto} -{grows:F1}");
                         if (worth <= grows) continue;
                         worth -= grows;
                     }
+                    if (shadowBuff < 0.999f) reasons.Add($"shadow {shadowBuff:P0}");
                     buffValue += worth;
                 }
                 if (buffValue > 0f)
