@@ -134,7 +134,17 @@ namespace CompanionAI_Pathfinder.Analysis
         /// failed save, outside it too (see <see cref="DangerousEffect.LingerRounds"/>).</remarks>
         public static float EnteringDanger(UnitEntityData unit, Vector3 from, Vector3 to, out string name,
                                            out float roundsLeft, out bool endsInside, out float stopChance,
-                                           out bool movementOnly, out float affectChance, out float lingerRounds)
+                                           out bool movementOnly, out float affectChance, out float lingerRounds) =>
+            EnteringDangerCore(unit, from, to, 0f, out name, out roundsLeft, out endsInside, out stopChance, out movementOnly,
+                out affectChance, out lingerRounds);
+
+        /// <summary>★ v0.6.70 review1: danger of a walk when checked with <paramref name="margin"/> metres of extra body clearance.</summary>
+        public static float EnteringDanger(UnitEntityData unit, Vector3 from, Vector3 to, float margin, out string name) =>
+            EnteringDangerCore(unit, from, to, margin, out name, out _, out _, out _, out _, out _, out _);
+
+        private static float EnteringDangerCore(UnitEntityData unit, Vector3 from, Vector3 to, float margin, out string name,
+                                                out float roundsLeft, out bool endsInside, out float stopChance,
+                                                out bool movementOnly, out float affectChance, out float lingerRounds)
         {
             lingerRounds = 0f;
             movementOnly = false;
@@ -146,6 +156,8 @@ namespace CompanionAI_Pathfinder.Analysis
             stopChance = 0f;
             float worst = 0f;
             if (unit == null) return 0f;
+            float extra = Math.Max(0f, margin);
+            float body = unit.Corpulence + extra;
             try
             {
                 var areaEffects = Game.Instance?.State?.AreaEffects;
@@ -158,7 +170,7 @@ namespace CompanionAI_Pathfinder.Analysis
                     if (IsUnitInsideEffect(unit, aoe)) continue;
                     bool enters = false;
                     for (int i = 1; i <= samples && !enters; i++)
-                        enters = Covers(aoe, Vector3.Lerp(from, to, i / (float)samples), unit.Corpulence);
+                        enters = Covers(aoe, Vector3.Lerp(from, to, i / (float)samples), body);
                     if (!enters) continue;
                     var danger = EvaluateEffectDanger(unit, aoe, quiet: true);
                     // Hard control (Stinking Cloud's nausea, sleep, paralysis) also takes away the attack after the walk.
@@ -169,7 +181,7 @@ namespace CompanionAI_Pathfinder.Analysis
                     if (danger == null || danger.DangerLevel <= worst) continue;
                     worst = danger.DangerLevel;
                     name = aoe.Context?.SourceAbilityContext?.Ability?.Name ?? danger.Name;
-                    endsInside = Covers(aoe, to, unit.Corpulence);
+                    endsInside = Covers(aoe, to, body);
                     roundsLeft = RoundsLeft(aoe);
                     movementOnly = IsMovementOnly(danger, aoe);
                     affectChance = Mathf.Clamp01(danger.AffectChance);
@@ -182,13 +194,13 @@ namespace CompanionAI_Pathfinder.Analysis
             }
             if (otherKind) movementOnly = false;
             // ★ v0.3.18 (test10): an ally's area that is about to land (real time).
-            var pending = PendingOnWay(unit, from, to);
+            var pending = extra > 0f ? PendingOnWay(unit, from, to, extra) : PendingOnWay(unit, from, to);
             if (pending != null && pending.Danger * 0.5f > worst)
             {
                 // The save is not known yet: half the danger and half a stop chance, as for an even save.
                 worst = pending.Danger * 0.5f;
                 name = pending.Name + (pending.Burst ? " (about to land)" : " (being cast)");
-                endsInside = PendingCovers(pending, unit, to);
+                endsInside = extra > 0f ? PendingCovers(pending, unit, to, extra) : PendingCovers(pending, unit, to);
                 roundsLeft = pending.Burst || pending.Shape != null ? 1f : 10f;   // ★ burst aim: a burst strikes once (a cone too)
                 movementOnly = pending.MovementOnly;
                 affectChance = 0.5f;
@@ -332,6 +344,14 @@ namespace CompanionAI_Pathfinder.Analysis
             return d.magnitude <= area.Radius + unit.Corpulence;
         }
 
+        private static bool PendingCovers(PendingArea area, UnitEntityData unit, Vector3 at, float margin)
+        {
+            if (area.Shape != null) return area.Shape.ReachesAt(unit, at);
+            Vector3 d = at - area.Point;
+            d.y = 0f;
+            return d.magnitude <= area.Radius + unit.Corpulence + Math.Max(0f, margin);
+        }
+
         private static readonly List<PendingArea> Pending = new List<PendingArea>();
 
         private static double Now => Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0d;
@@ -441,6 +461,21 @@ namespace CompanionAI_Pathfinder.Analysis
                 if (PendingCovers(area, unit, from)) continue;   // already inside: entering is what matters
                 for (int i = 1; i <= samples; i++)
                     if (PendingCovers(area, unit, Vector3.Lerp(from, to, i / (float)samples))) return area;
+            }
+            return null;
+        }
+
+        private static PendingArea PendingOnWay(UnitEntityData unit, Vector3 from, Vector3 to, float margin)
+        {
+            if (Pending.Count == 0 || CombatController.IsInTurnBasedCombat()) return null;
+            Prune();
+            float length = Vector3.Distance(from, to);
+            int samples = Math.Max(1, Mathf.CeilToInt(length / 1f));
+            foreach (var area in Pending)
+            {
+                if (PendingCovers(area, unit, from)) continue;
+                for (int i = 1; i <= samples; i++)
+                    if (PendingCovers(area, unit, Vector3.Lerp(from, to, i / (float)samples), margin)) return area;
             }
             return null;
         }

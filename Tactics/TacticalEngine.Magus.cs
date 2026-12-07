@@ -157,8 +157,9 @@ namespace CompanionAI_Pathfinder.Tactics
             using (new CombatMath.MagusRollScope(held, target, null))
             using (AbilityProfile.AimedAt(new TargetWrapper(target)))
             {
+                IProjectileArea unusedArea = null;
                 float value = ScoreAbility(ctx, held, profile, ActionSlot.Standard, target, new TargetWrapper(target), ctx.Unit.Position,
-                    out _, out _, out _, out _, valueActiveInfusions: false);
+                    out _, out _, out _, out _, valueActiveInfusions: false, consumable: false, ref unusedArea);
                 float damageChance = profile.DealsDamage ? CombatMath.EffectChance(ctx.Unit, target, held, profile, true) : 0f;
                 float damage = profile.DealsDamage ? CombatMath.EstimateAbilityDamage(held, profile, target) * damageChance : 0f;
                 float role = RoleWeight(ctx, "damage");
@@ -376,6 +377,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     CombatMemory.ToggleSwitchedThisRound(ctx.Unit, toggle)) continue;
                 var feature = kind == MagusMechanics.Mode.Combat ? part.SpellCombat : part.Spellstrike;
                 bool turnOn = !feature.Active;
+                if (!MagusToggleRules.CanChangeNow(feature.Active, toggle.IsOn, toggle.IsStarted,
+                        toggle.AppliedBuff != null, toggle.Blueprint?.DeactivateImmediately ?? false)) continue;
                 if (turnOn && (!feature.Unlocked || !toggle.IsAvailable || UserAbilityPolicy.SourceOf(ctx.Blocks, toggle) != BlockSource.None)) continue;
                 int bit = 1 << (int)kind;
                 if ((triedModes & bit) != 0) continue;

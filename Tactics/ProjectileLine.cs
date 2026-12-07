@@ -24,12 +24,15 @@ namespace CompanionAI_Pathfinder.Tactics
     internal interface IProjectileArea
     {
         bool IsValid { get; }
+        Vector3 Origin { get; }
         /// <summary>The native reach from the launch point (cone length, line distance).</summary>
         float Range { get; }
         /// <summary>Would be caught standing at <paramref name="at"/> (a walk not finished yet); never invalidates the aim.</summary>
         bool ReachesAt(UnitEntityData recipient, Vector3 at);
         /// <summary>All-or-none selection; a failed query cannot silently drop a recipient.</summary>
         bool TryRecipients(IEnumerable<UnitEntityData> pool, out List<UnitEntityData> reached);
+        /// <summary>Re-aims from the same casting origin reusing the native execution context and shape parameters.</summary>
+        bool WithAim(Vector3 aimPoint, out IProjectileArea area);
     }
 
     internal static class ProjectileArea
@@ -256,6 +259,37 @@ namespace CompanionAI_Pathfinder.Tactics
                 Range = range;
                 HalfWidth = halfWidth;
                 m_BlueprintKey = blueprintKey;
+            }
+
+            public bool WithAim(Vector3 aimPoint, out IProjectileArea area)
+            {
+                bool ok = WithAim(aimPoint, out Query reaimed);
+                area = reaimed;
+                return ok;
+            }
+
+            public bool WithAim(Vector3 aimPoint, out Query query)
+            {
+                query = null;
+                if (!IsValid || m_Caster == null) return false;
+                try
+                {
+                    Vector3 eye = Origin + (m_Caster.EyePosition - m_Caster.Position);
+                    Vector3 direction = aimPoint - eye;
+                    direction.y = 0f;
+                    if (!Finite(eye) || !Finite(direction) || !(direction.sqrMagnitude > 1e-6f)) return false;
+                    direction.Normalize();
+                    Vector3 launch = eye + direction * m_Caster.Corpulence;
+                    if (!Finite(launch)) return false;
+                    query = new Query(m_Projectile, m_Context, m_Caster, Origin, launch,
+                        new Vector2(direction.x, direction.z), Range, HalfWidth, m_BlueprintKey);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Report(m_BlueprintKey, ex);
+                    return false;
+                }
             }
 
             /// <summary>The native target rule alone (Selective): whether the line can affect the unit wherever it stands.</summary>

@@ -1328,7 +1328,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (CombatMath.IsDisabled(enemy)) continue;
                         float part = Math.Max(0f, CombatMath.Threat(enemy));
                         threat += part;
-                        if (CombatMath.SwarmSpaceOf(enemy) == null) attackThreat += part;
+                        if (CombatMath.SwarmSpaceOf(enemy) == null) attackThreat += part * EnemyThreat.AttackThreatShare(enemy);
                     }
                     bool melee = !(ally.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false);
                     def.Incoming = threat * ctx.DangerScale / ctx.Allies.Count * (melee ? 0.6f : 0.3f);
@@ -1339,9 +1339,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 def.Worth = AllyWorth(ctx, ally);
                 // Known swarm casts/round actions deal damage directly, with no RuleAttackRoll. They cannot spend an
                 // image or be stopped by AC/concealment. Preserve their HP/DR/energy/save danger and split only attack
-                // defences, by the existing exposure weights; no additional enemy ability or battlefield scan.
+                // defences, by the existing exposure weights and each enemy's weapon-attack share; no extra scan.
                 var incoming = IncomingParts(ctx, ally, ally.Position);
-                float totalWeight = 0f, attackWeight = 0f;
+                float totalWeight = 0f, attackWeight = 0f, attackTopWeight = 0f;
                 KeyValuePair<UnitEntityData, float> top = default, attackTop = default;
                 foreach (var part in incoming)
                 {
@@ -1349,8 +1349,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     totalWeight += partWeight;
                     if (partWeight > top.Value) top = part;
                     if (CombatMath.SwarmSpaceOf(part.Key) != null) continue;
-                    attackWeight += partWeight;
-                    if (partWeight > attackTop.Value) attackTop = part;
+                    float attackPart = partWeight * EnemyThreat.AttackThreatShare(part.Key);
+                    if (!(attackPart > 0f)) continue;
+                    attackWeight += attackPart;
+                    if (attackPart > attackTopWeight) { attackTop = part; attackTopWeight = attackPart; }
                 }
                 if (!def.Expected)
                     def.AttackIncoming = ValueModel.AttackMitigationIncoming(def.Incoming, attackWeight, totalWeight);

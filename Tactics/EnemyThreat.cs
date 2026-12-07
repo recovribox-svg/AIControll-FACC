@@ -184,6 +184,13 @@ namespace CompanionAI_Pathfinder.Tactics
             return a.Weapon >= other ? 1f : a.Weapon / (a.Weapon + other);
         }
 
+        /// <summary>O(1) cached lookup for DefenceOf: 1 when unassessed or non-casting, else weapon share vs spells/heals.</summary>
+        internal static float AttackThreatShare(UnitEntityData enemy)
+        {
+            if (enemy == null || !Assessed.TryGetValue(enemy.UniqueId, out var a)) return 1f;
+            return ValueModel.AttackThreatShare(a.Weapon, Math.Max(a.Spell, a.Heal));
+        }
+
         internal static float WeaponThreatOnParty(UnitEntityData enemy, out float rollPass)
         {
             rollPass = 0f;

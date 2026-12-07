@@ -27,7 +27,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// aim catches none, no turned aim keeps the target and catches fewer, or the ability cannot be aimed at a point.
         /// </summary>
         private static TargetWrapper ConeAimPastAllies(TacticalContext ctx, AbilityData ability, AbilityProfile profile,
-            UnitEntityData target, IReadOnlyCollection<UnitEntityData> directRecipients, out string note)
+            UnitEntityData target, IReadOnlyCollection<UnitEntityData> directRecipients, out string note,
+            ProjectileCone.Query baseCone = null)
         {
             note = null;
             var unit = ctx.Unit;
@@ -43,7 +44,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 float along = axis.magnitude;
                 if (along < 0.5f) return null;
                 axis /= along;
+                var allySet = new HashSet<UnitEntityData>(allies);
+                var enemySet = new HashSet<UnitEntityData>(ctx.Enemies);
                 var pool = ctx.Enemies.Concat(allies).Distinct().ToList();
+                var reusable = baseCone != null && baseCone.IsValid && baseCone.Origin == origin ? baseCone : null;
                 TargetWrapper best = null;
                 int bestAllies = caughtNow.Count, bestEnemies = -1;
                 float bestTurn = 0f;
@@ -54,10 +58,25 @@ namespace CompanionAI_Pathfinder.Tactics
                     var dir = new Vector3(axis.x * cos + axis.z * sin, 0f, axis.z * cos - axis.x * sin);   // about the vertical
                     var point = new TargetWrapper(origin + dir * Math.Max(1f, Math.Min(along, 3f)));
                     if (!ability.CanTarget(point)) continue;
-                    if (!ProjectileCone.TryCreate(ability, point, origin, out var cone) || !cone.TryRecipients(pool, out var reached)) continue;
-                    if (!reached.Contains(target)) continue;
-                    int caught = reached.Count(allies.Contains);
-                    int enemies = reached.Count(ctx.Enemies.Contains);
+                    ProjectileCone.Query cone;
+                    if (reusable != null && reusable.IsValid)
+                    {
+                        if (!reusable.WithAim(point.Point, out cone)) continue;
+                    }
+                    else
+                    {
+                        if (!ProjectileCone.TryCreate(ability, point, origin, out cone)) continue;
+                        reusable = cone;
+                    }
+                    if (!cone.TryRecipients(pool, out var reached)) continue;
+                    var reachedSet = new HashSet<UnitEntityData>(reached);
+                    if (!reachedSet.Contains(target)) continue;
+                    int caught = 0, enemies = 0;
+                    foreach (var r in reachedSet)
+                    {
+                        if (allySet.Contains(r)) caught++;
+                        if (enemySet.Contains(r)) enemies++;
+                    }
                     bool better = caught < bestAllies || caught == bestAllies && best != null &&
                                   (enemies > bestEnemies || enemies == bestEnemies && Math.Abs(turn) < Math.Abs(bestTurn));
                     if (!better) continue;
@@ -65,7 +84,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     bestAllies = caught;
                     bestEnemies = enemies;
                     bestTurn = turn;
-                    bestSpared = caughtNow.Where(a => !reached.Contains(a)).ToList();
+                    bestSpared = caughtNow.Where(a => !reachedSet.Contains(a)).ToList();
                 }
                 if (best == null) return null;
                 note = $"turned {bestTurn:+0;-0} deg past {string.Join(", ", bestSpared.Select(a => a.CharacterName))}";
