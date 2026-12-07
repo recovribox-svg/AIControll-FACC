@@ -1,22 +1,22 @@
 {
  "title": "Item reading inventory",
- "date": "2026-12-05",
- "author": "Claude",
+ "date": "2026-12-07",
+ "author": "Antigravity",
  "plan": "docs/ITEM_READING_PLAN.md",
- "source": "ProfileAudit Slice 2 on antigravity/item-reading-s2 (b4f7a73, stacked on Slice 1 PR #139 5cd673d) with the author's blueprint exports (44,819 loaded, 1 allowed failure) and 182 missing-only supplementary fixtures; all 6 S2-shadow and 15 S2-debuff worklist items resolved under live readers. No raw export data is included.",
+ "source": "ProfileAudit Slice 3 on antigravity/item-reading-s3 (95af5e1, stacked on antigravity/v070-magic-fusion-only PR #144 9f60027) with 44,820 loaded blueprints (1 allowed failure) and supplementary fixtures; all 23 S3-shape and 5 movement speed items in later-movement-exploration resolved (78 read, 8 flat guess, 43 worth 0, 41 kept unread). No raw export data is included.",
  "totals": {
   "usable_items": 1204,
   "usable_no_combat_action": 111,
-  "usable_read": 986,
-  "usable_not_read": 107,
+  "usable_read": 1011,
+  "usable_not_read": 82,
   "equipment_use_powers": 202,
-  "equipment_not_read": 13,
+  "equipment_not_read": 10,
   "feature_granted_weapon_powers_listed": 1,
   "feature_granted_weapon_powers_read": 1,
   "rows": 170,
-  "worklist_read": 50,
-  "used_in_play_on_a_flat_guess": 28,
-  "worklist_worth_0": 51,
+  "worklist_read": 78,
+  "used_in_play_on_a_flat_guess": 8,
+  "worklist_worth_0": 43,
   "kept_unread_by_mechanism": 41
  },
  "groups": {
@@ -477,177 +477,177 @@
    "item": "Artifact_TigerArmorItem",
    "type": "Equipment use power",
    "ability": "Artifact_TigerArmorSmilodon",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfAnimalAspectGorilla",
    "type": "Scroll",
    "ability": "AnimalAspectGorilla",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S3-shape",
-   "in_play_today": "worth 0 (item rule)"
+   "in_play_today": "resolved in Slice 3: reads PolymorphBonuses (MasterShapeshifter gated), WeaponCategoryAttackBonus, and/or positive BuffMovementSpeed"
   },
   {
    "item": "ScrollOfAnimalAspectGreaterMonkey",
    "type": "Scroll",
    "ability": "AnimalAspectGreaterMonkey",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S3-shape",
-   "in_play_today": "worth 0 (item rule)"
+   "in_play_today": "resolved in Slice 3: reads PolymorphBonuses (MasterShapeshifter gated), WeaponCategoryAttackBonus, and/or positive BuffMovementSpeed"
   },
   {
    "item": "ScrollOfAnimalAspectGreaterRacoon",
    "type": "Scroll",
    "ability": "AnimalAspectGreaterRacoon",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S3-shape",
-   "in_play_today": "worth 0 (item rule)"
+   "in_play_today": "resolved in Slice 3: reads PolymorphBonuses (MasterShapeshifter gated), WeaponCategoryAttackBonus, and/or positive BuffMovementSpeed"
   },
   {
    "item": "ScrollOfAnimalAspectGreaterRaptor",
    "type": "Scroll",
    "ability": "AnimalAspectGreaterRaptor",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: buff parts",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: reads PolymorphBonuses (MasterShapeshifter gated), WeaponCategoryAttackBonus, and/or positive BuffMovementSpeed"
   },
   {
    "item": "ScrollOfAnimalAspectMonkey",
    "type": "Scroll",
    "ability": "AnimalAspectMonkey",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S3-shape",
-   "in_play_today": "worth 0 (item rule)"
+   "in_play_today": "resolved in Slice 3: reads PolymorphBonuses (MasterShapeshifter gated), WeaponCategoryAttackBonus, and/or positive BuffMovementSpeed"
   },
   {
    "item": "ScrollOfAnimalAspectRacoon",
    "type": "Scroll",
    "ability": "AnimalAspectRacoon",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S3-shape",
-   "in_play_today": "worth 0 (item rule)"
+   "in_play_today": "resolved in Slice 3: reads PolymorphBonuses (MasterShapeshifter gated), WeaponCategoryAttackBonus, and/or positive BuffMovementSpeed"
   },
   {
    "item": "ScrollOfAnimalAspectRaptor",
    "type": "Scroll",
    "ability": "AnimalAspectRaptor",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: buff parts",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: reads PolymorphBonuses (MasterShapeshifter gated), WeaponCategoryAttackBonus, and/or positive BuffMovementSpeed"
   },
   {
    "item": "ScrollOfAnimalShapes",
    "type": "Scroll",
    "ability": "AnimalShapes",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfAspectOfTheStag",
    "type": "Scroll",
    "ability": "AspectOfTheStag",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: buff parts",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: reads PolymorphBonuses (MasterShapeshifter gated), WeaponCategoryAttackBonus, and/or positive BuffMovementSpeed"
   },
   {
    "item": "ScrollOfBeastShapeI",
    "type": "Scroll",
    "ability": "BeastShapeI",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfBeastShapeII",
    "type": "Scroll",
    "ability": "BeastShapeII",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfBeastShapeIII",
    "type": "Scroll",
    "ability": "BeastShapeIII",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfBeastShapeIVSmilodon",
    "type": "Scroll",
    "ability": "BeastShapeIVSmilodon",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfBeastShapeIVWyvern",
    "type": "Scroll",
    "ability": "BeastShapeIVWyvern",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfPolymorphAnimal",
    "type": "Scroll",
    "ability": "PolymorphAnimal",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfPolymorphGreaterSmilodon",
    "type": "Scroll",
    "ability": "PolymorphGreaterSmilodon",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfPolymorphGreaterWyvern",
    "type": "Scroll",
    "ability": "PolymorphGreaterWyvern",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfShapechangeShapeSmilodon",
    "type": "Scroll",
    "ability": "ShapechangeShapeSmilodon",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "ScrollOfShapechangeShapeWevern",
    "type": "Scroll",
    "ability": "ShapechangeShapeWyvern",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "WandOfBeastShapeI",
    "type": "Wand",
    "ability": "BeastShapeI",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "WandOfBeastShapeII",
    "type": "Wand",
    "ability": "BeastShapeII",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "BladeOfBloodKnightFalcionItem",
@@ -702,9 +702,9 @@
    "item": "RoguesCompanionItem",
    "type": "Equipment use power",
    "ability": "ExpeditiousRetreat",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: buff parts",
    "group": "later-movement-exploration",
-   "in_play_today": "flat guess 0.5 (ExpeditiousRetreat equipment use power)"
+   "in_play_today": "resolved in Slice 3: positive BuffMovementSpeed valued for melee gap closing via ItemReadingRules.MovementSpeedValue"
   },
   {
    "item": "RovagugSpawnCloakItem",
@@ -718,9 +718,9 @@
    "item": "StoicWolfLeathArmorItem",
    "type": "Equipment use power",
    "ability": "BeastShapeI",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: polymorph form projection",
    "group": "S3-shape",
-   "in_play_today": "flat guess 0.5 (BeastShapeI equipment use power; move to slice 3)"
+   "in_play_today": "resolved in Slice 3: general Polymorph whole-form natural-weapon projection via ShifterFormProjection & AppraiseShifterForm"
   },
   {
    "item": "WhiteWindsCloakItem",
@@ -1054,9 +1054,9 @@
    "item": "ScrollOfExpeditiousRetreat",
    "type": "Scroll",
    "ability": "ExpeditiousRetreat",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: buff parts",
    "group": "later-movement-exploration",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: positive BuffMovementSpeed valued for melee gap closing via ItemReadingRules.MovementSpeedValue"
   },
   {
    "item": "ScrollOfFeatherStep",
@@ -1086,17 +1086,17 @@
    "item": "ScrollOfLongstrider",
    "type": "Scroll",
    "ability": "Longstrider",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: buff parts",
    "group": "later-movement-exploration",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: positive BuffMovementSpeed valued for melee gap closing via ItemReadingRules.MovementSpeedValue"
   },
   {
    "item": "ScrollOfLongstriderGreater",
    "type": "Scroll",
    "ability": "LongstriderGreater",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: buff parts",
    "group": "later-movement-exploration",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: positive BuffMovementSpeed valued for melee gap closing via ItemReadingRules.MovementSpeedValue"
   },
   {
    "item": "ScrollOfWalkThroughSpace",
@@ -1110,9 +1110,9 @@
    "item": "WandOfExpeditiousRetreat",
    "type": "Wand",
    "ability": "ExpeditiousRetreat",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.5)",
+   "verdict": "valued: buff parts",
    "group": "later-movement-exploration",
-   "in_play_today": "flat guess 0.5"
+   "in_play_today": "resolved in Slice 3: positive BuffMovementSpeed valued for melee gap closing via ItemReadingRules.MovementSpeedValue"
   },
   {
    "item": "WandOfFindTraps",
