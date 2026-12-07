@@ -2540,6 +2540,8 @@ namespace CompanionAI_Pathfinder.Tactics
                                        : others.Any(u => Vector3.Distance(u.Position, point) < (u.Corpulence + body) * 0.9f)) { taken++; continue; }
                         if (onlyTaken && priced >= SpotRules.PricedSpots) { dearer++; continue; }
                         if (AoeDangerAnalyzer.EnteringDanger(unit, unit.Position, point, out _) > 0f) { inArea++; continue; }
+                        bool grazedArea = directArea != null &&
+                            AoeDangerAnalyzer.EnteringDanger(unit, unit.Position, point, SpotRules.DetourAreaMargin, out _) > 0f;
                         if (!AoeDangerAnalyzer.IsPositionValid(unit.Position, point)) { unwalkable++; continue; }
                         priced++;
                         var risk = MoveRisk(ctx, point, alwaysExposure);
@@ -2547,8 +2549,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (directSwarm != null && StruckBySwarm(ctx, point) != null) { inSwarm++; continue; }
                         bool spotExposed = avoidExposure && ((risk?.Exposed ?? false) || ctx.Enemies.Any(e => Threatens(e, unit, point)));
                         if (avoidExposure && (bestUnexposed || exposureOnly) && spotExposed) { dearer++; continue; }
-                        // Cheapest by risk; a shorter walk breaks ties (an unexposed spot beats an exposed direct path).
-                        float cost = (risk?.Cost ?? 0f) + 0.05f * walk;
+                        // Cheapest by risk; a shorter walk breaks ties, and detours keeping clear lateral margin beat area-grazing spots.
+                        float cost = SpotRules.DetourCost(risk?.Cost ?? 0f, walk, grazedArea);
                         if (!(avoidExposure && !bestUnexposed && !spotExposed) && cost >= best) { dearer++; continue; }
                         best = cost;
                         if (avoidExposure && !spotExposed) bestUnexposed = true;
@@ -4134,6 +4136,7 @@ namespace CompanionAI_Pathfinder.Tactics
             bool hasFearsomeness = profile.Intimidation != null && (ctx.Unit.Descriptor?.State?.Features?.HellknightFearsomeness ?? false);
             float minWalkBar = ignorePolicy ? itemBar : Math.Max(itemBar, MinMainValue);
             var distinctTargets = targets.Distinct().ToList();
+            IProjectileArea sameOriginArea = null;
             List<DeferredWalk> deferredWalks = null;
             int targetOrder = 0;
             for (int pass = 0; pass < 2; pass++)
@@ -4282,9 +4285,10 @@ namespace CompanionAI_Pathfinder.Tactics
                                 ctx.ScoredInfusionHits = IsOwnBlast(ctx.Unit.Get<Kingmaker.UnitLogic.Class.Kineticist.UnitPartKineticist>(), ability)
                                     ? new List<InfusionHit>() : null;
                                 ctx.Burst = null;
+                                IProjectileArea unusedArea = null;
                                 using (AbilityProfile.AimedAt(wrapper))
                                     value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, ctx.Unit.Position,
-                                        out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null);
+                                        out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null, ref unusedArea);
                                 bool deathPreSuppressed = ctx.DeathTriggerHarm > 0f && value <= 0f &&
                                     value + ctx.DeathTriggerHarm >= MinMainValue;
                                 if (!deathPreSuppressed && ApproachPruningRules.ShouldSkipApproach(value, itemDelivery, itemBar))
@@ -4434,9 +4438,13 @@ namespace CompanionAI_Pathfinder.Tactics
                     ctx.Burst = burst;   // ★ burst aim: the forecast reads it (BurstFor); one ScoreAbility call only
                     try
                     {
+                        IProjectileArea walkArea = null;
                         using (AbilityProfile.AimedAt(wrapper))   // ★ v0.3.18 (test10): conditions see the real main target
-                            value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, approach?.Point ?? ctx.Unit.Position,
-                                out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null);
+                            value = needsMove
+                                ? ScoreAbility(ctx, ability, profile, slot, target, wrapper, approach?.Point ?? ctx.Unit.Position,
+                                    out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null, ref walkArea)
+                                : ScoreAbility(ctx, ability, profile, slot, target, wrapper, ctx.Unit.Position,
+                                    out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null, ref sameOriginArea);
                     }
                     finally { ctx.Burst = null; }
                 }
@@ -4448,9 +4456,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 // catches or along other enemies (TacticalEngine.LineAim.cs), the same way.
                 TargetWrapper turned = null;
                 if ((friendlyFire != null || ctx.FriendlyFireVeto) && !needsMove && profile.IsProjectileCone)
-                    turned = ConeAimPastAllies(ctx, ability, profile, target, geometryRecipients, out turnedNote);
+                    turned = ConeAimPastAllies(ctx, ability, profile, target, geometryRecipients, out turnedNote, sameOriginArea as ProjectileCone.Query);
                 else if (!needsMove && profile.IsProjectileLine)
-                    turned = LineAimAlong(ctx, ability, profile, target, geometryRecipients, out turnedNote);
+                    turned = LineAimAlong(ctx, ability, profile, target, geometryRecipients, out turnedNote, sameOriginArea as ProjectileLine.Query);
                 if (turned != null)
                 {
                     var straightHits = ctx.ScoredInfusionHits;
@@ -4462,7 +4470,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     float? turnedChance;
                     using (AbilityProfile.AimedAt(turned))
                         turnedValue = ScoreAbility(ctx, ability, profile, slot, target, turned, ctx.Unit.Position,
-                            out turnedWhy, out turnedInfusion, out turnedRecipients, out turnedChance, valueActiveInfusions, pricedItem != null);
+                            out turnedWhy, out turnedInfusion, out turnedRecipients, out turnedChance, valueActiveInfusions, pricedItem != null, ref sameOriginArea);
                     if (turnedValue > value)
                     {
                         wrapper = turned;
@@ -4502,9 +4510,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         string upWhy, upInfusion;
                         IReadOnlyCollection<UnitEntityData> upRecipients;
                         float? upChance;
+                        IProjectileArea lineUpArea = null;
                         using (AbilityProfile.AimedAt(upAim))
                             upValue = ScoreAbility(ctx, ability, profile, slot, target, upAim, lineUp.Spot,
-                                out upWhy, out upInfusion, out upRecipients, out upChance, valueActiveInfusions, pricedItem != null);
+                                out upWhy, out upInfusion, out upRecipients, out upChance, valueActiveInfusions, pricedItem != null, ref lineUpArea);
                         float hereNet = ValueModel.WalkedNet(value, needsMove, walkFactor, risk?.StopChance ?? 0f, risk?.Cost ?? 0f);
                         float upNet = ValueModel.WalkedNet(upValue, true, upWalk, upRisk?.StopChance ?? 0f, upRisk?.Cost ?? 0f);
                         if (ValueModel.LineUpWorthIt(hereNet, upNet))
@@ -4943,7 +4952,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                           UnitEntityData target, TargetWrapper actualAim, Vector3 castOrigin,
                                           out string why, out string infusionNote,
                                           out IReadOnlyCollection<UnitEntityData> geometryRecipients, out float? geometryChance,
-                                          bool valueActiveInfusions, bool consumable = false)
+                                          bool valueActiveInfusions, bool consumable, ref IProjectileArea reusableArea)
         {
             infusionNote = null;
             geometryRecipients = null;
@@ -5012,8 +5021,25 @@ namespace CompanionAI_Pathfinder.Tactics
                 // Query all relevant enemies and allies together. A failed ally query invalidates the whole aim,
                 // rather than silently making a harmful cone look safe. No actor is moved to preview the origin.
                 // ★ Fusion coverage C4: a line the same way, by the native line query (ProjectileLine).
-                if (!ProjectileArea.TryCreate(profile, ability, actualAim, castOrigin, out var cone) ||
-                    !cone.TryRecipients(ctx.Enemies.Concat(ctx.Allies).Concat(ctx.DownedAllies).Concat(ctx.TurnedAllies), out var recipients))
+                IProjectileArea cone;
+                if (reusableArea != null && reusableArea.IsValid && reusableArea.Origin == castOrigin)
+                {
+                    if (!reusableArea.WithAim(actualAim.Point, out cone))
+                    {
+                        why = profile.IsProjectileLine ? "native line geometry unavailable" : "native cone geometry unavailable";
+                        return 0f;
+                    }
+                }
+                else
+                {
+                    if (!ProjectileArea.TryCreate(profile, ability, actualAim, castOrigin, out cone))
+                    {
+                        why = profile.IsProjectileLine ? "native line geometry unavailable" : "native cone geometry unavailable";
+                        return 0f;
+                    }
+                    if (reusableArea == null) reusableArea = cone;
+                }
+                if (!cone.TryRecipients(ctx.Enemies.Concat(ctx.Allies).Concat(ctx.DownedAllies).Concat(ctx.TurnedAllies), out var recipients))
                 {
                     why = profile.IsProjectileLine ? "native line geometry unavailable" : "native cone geometry unavailable";
                     return 0f;

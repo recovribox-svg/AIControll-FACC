@@ -157,5 +157,20 @@ namespace CompanionAI_Pathfinder.Tactics
             endX = toX + dx * keep;
             endZ = toZ + dz * keep;
         }
+
+        /// <summary>
+        /// ★ v0.6.70 review1: lateral clearance (metres) preferred beyond the unit's body when picking a detour around a
+        /// harmful area so minor navmesh curves around obstacles do not immediately clip the area edge in preflight.
+        /// </summary>
+        public const float DetourAreaMargin = 0.75f;
+
+        /// <summary>Cost surcharge on a detour spot that stays clear at exact radius yet clips the lateral clearance margin.</summary>
+        public const float GrazingDetourPenalty = 1.5f;
+
+        public static float DetourCost(float riskCost, float walk, bool grazedArea)
+        {
+            float baseCost = (float.IsNaN(riskCost) ? 0f : riskCost) + 0.05f * Math.Max(0f, float.IsNaN(walk) ? 0f : walk);
+            return grazedArea ? baseCost + GrazingDetourPenalty : baseCost;
+        }
     }
 }

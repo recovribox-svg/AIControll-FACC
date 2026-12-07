@@ -187,8 +187,20 @@ namespace CompanionAI_Pathfinder.Tactics
                         rounds = MovingAreaStay(ability, recipient, areaBuff, rounds);
                         if (!(rounds > 0f)) continue;
                     }
+                    // ★ v0.6.70 review1: AbilityAreaEffectBuff ends as soon as the bearer steps clear (OnUnitExit).
+                    // Without control/immobilization holding them in place, mobile enemies do not soak multi-round ticks.
+                    // Friendly-fire safety (assumeUnknown = true) keeps the unreduced hazard estimate.
+                    float roundWeight = 1f;
+                    if (!assumeUnknown)
+                    {
+                        bool areaControls = profile.ControlStrength != ControlStrength.None || profile.Pit != null;
+                        bool recipientHeld = CombatMath.IsDisabled(recipient) || HasMovementHold(recipient);
+                        rounds = MovingAreaRules.AreaBuffMobileStay(rounds, recipientHeld, areaControls);
+                        if (!(rounds > 0f)) continue;
+                        roundWeight = MovingAreaRules.MobileAreaBuffTickWeight(recipientHeld, areaControls, CombatMemory.IsRealTime);
+                    }
                     float harm;
-                    try { harm = PeriodicCarrierDamage(ability, buff, recipient, rounds, horizonRounds); }
+                    try { harm = PeriodicCarrierDamage(ability, buff, recipient, rounds, horizonRounds, roundWeight); }
                     catch { if (!assumeUnknown) return false; harm = float.PositiveInfinity; }
                     if (float.IsNaN(harm) || float.IsInfinity(harm))
                     { if (!assumeUnknown) return false; harm = float.PositiveInfinity; }
@@ -197,6 +209,20 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
             return true;
+        }
+
+        private static bool HasMovementHold(UnitEntityData recipient)
+        {
+            var state = recipient?.Descriptor?.State;
+            if (state == null) return false;
+            try
+            {
+                return state.HasCondition(Kingmaker.UnitLogic.UnitCondition.CantMove) ||
+                       state.HasCondition(Kingmaker.UnitLogic.UnitCondition.MovementBan) ||
+                       state.HasCondition(Kingmaker.UnitLogic.UnitCondition.Prone) ||
+                       state.Prone.Active || !state.CanMove;
+            }
+            catch { return false; }
         }
 
         /// <summary>
@@ -226,11 +252,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>One carrier's expected damage over the horizon: its ticks (first one interval after it lands), each
         /// weighted by the chance the earlier ticks' saves left it on.</summary>
         private static float PeriodicCarrierDamage(AbilityData ability, Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff buff,
-            UnitEntityData recipient, float durationRounds, float horizonRounds)
+            UnitEntityData recipient, float durationRounds, float horizonRounds, float roundWeight = 1f)
         {
             var plan = CombatMath.PeriodicPlanOf(buff);
             // ★ Fusion coverage C6: a damage carrier the round-tick reader does not take (CombatMath.Carriers.cs).
-            if (plan?.Round == null || !plan.Supported) return CarrierDamage(ability, buff, recipient, durationRounds, horizonRounds);
+            if (plan?.Round == null || !plan.Supported) return CarrierDamage(ability, buff, recipient, durationRounds, horizonRounds, roundWeight);
             double interval = buff.TickTime.TotalSeconds;
             int ticks = ValueModel.PeriodicTicks(interval, interval, durationRounds * ValueModel.RealTimeRoundSeconds,
                 horizonRounds * ValueModel.RealTimeRoundSeconds);
@@ -256,7 +282,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     return harm;
                 },
                 apply => new CombatMath.Affliction());
-            return Math.Max(0f, tick.Harm.HitPoints) * ValueModel.PeriodicWeight(ticks, tick.Survives);
+            return Math.Max(0f, tick.Harm.HitPoints) * ValueModel.PeriodicWeight(ticks, tick.Survives) * roundWeight;
         }
 
         /// <summary>
@@ -266,7 +292,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// removal deactivates it too), and the damage its bearer takes when it attacks, once a round, by the chance it attacks.
         /// </summary>
         private static float CarrierDamage(AbilityData ability, Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff buff,
-            UnitEntityData recipient, float durationRounds, float horizonRounds)
+            UnitEntityData recipient, float durationRounds, float horizonRounds, float roundWeight = 1f)
         {
             var plan = CombatMath.CarrierPlanOf(buff);
             if (plan.Kind == CombatMath.CarrierKind.ScheduledRound && plan.RoundSchedule != null)
@@ -283,7 +309,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (entry.Key < 1 || entry.Key > maxTick) continue;
                     scheduled += Math.Max(0f, CombatMath.CarrierListHarm(ability, buff, recipient, entry.Value).Harm.HitPoints);
                 }
-                return scheduled;
+                return scheduled * roundWeight;
             }
             if (plan.Kind != CombatMath.CarrierKind.Damage) return 0f;
             float total = 0f, survives = 1f;
@@ -297,7 +323,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         horizonRounds * ValueModel.RealTimeRoundSeconds);
                 var tick = CombatMath.CarrierListHarm(ability, buff, recipient, plan.Round);
                 survives = tick.Survives;
-                total += Math.Max(0f, tick.Harm.HitPoints) * ValueModel.PeriodicWeight(ticks, survives);
+                total += Math.Max(0f, tick.Harm.HitPoints) * ValueModel.PeriodicWeight(ticks, survives) * roundWeight;
             }
             if (plan.Deactivated != null)
             {

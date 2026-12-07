@@ -180,6 +180,37 @@ namespace CompanionAI_Pathfinder.Tactics
                 m_BlueprintKey = blueprintKey;
             }
 
+            public bool WithAim(Vector3 aimPoint, out IProjectileArea area)
+            {
+                bool ok = WithAim(aimPoint, out Query reaimed);
+                area = reaimed;
+                return ok;
+            }
+
+            public bool WithAim(Vector3 aimPoint, out Query query)
+            {
+                query = null;
+                if (!IsValid || m_Caster == null) return false;
+                try
+                {
+                    Vector3 eye = Origin + (m_Caster.EyePosition - m_Caster.Position);
+                    Vector3 direction = aimPoint - eye;
+                    direction.y = 0f;
+                    if (!Finite(eye) || !Finite(direction) || !(direction.sqrMagnitude > 0f)) return false;
+                    direction.Normalize();
+                    Vector3 launch = eye + direction * m_Caster.Corpulence;
+                    if (!Finite(launch)) return false;
+                    query = new Query(m_Projectile, m_Context, m_Caster, Origin, launch,
+                        new Vector2(direction.x, direction.z), Range, m_BlueprintKey);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Report(m_BlueprintKey, ex);
+                    return false;
+                }
+            }
+
             /// <summary>
             /// Includes unconscious recipients like native delivery. Any native failure invalidates this whole aim;
             /// callers must not keep an earlier enemy result after an ally query fails.

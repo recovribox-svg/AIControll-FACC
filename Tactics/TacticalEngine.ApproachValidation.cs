@@ -69,6 +69,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     try
                     {
+                        CommandDispatcher.LastAreaCrossing = null;
                         var command = ApproachCommand(ctx, c, out bool avoidAreas);
                         var counter = c.RiskAt.HasValue ? RealPathCounter(ctx, c) : c.CountPathAttackers;
                         bool ready = CommandDispatcher.CanPrepare(ctx.Unit, command, out string failure,
@@ -89,11 +90,18 @@ namespace CompanionAI_Pathfinder.Tactics
                 c =>
                 {
                     string failure = failures[c];
+                    var crossing = CommandDispatcher.LastAreaCrossing;
+                    CommandDispatcher.LastAreaCrossing = null;
                     rejectedOffense |= IsOffensiveApproach(c);
                     // Retain only the existing real-path risk evidence. A path refusal must not make another
                     // range/action against this target globally unreachable, or survive into a changed frame.
                     if (memory != null && failure.StartsWith(CommandDispatcher.MoreAttacksOfOpportunityFailure) && c.SeenPathAttackers != null)
                         memory.PathAttackers[c.Key] = (c.SeenPathFrom, c.SeenPathAttackers);
+                    // ★ v0.6.70 review1: record where a preflight-refused approach path entered a harmful area so
+                    // IdleAdvanceCandidates / AddAdvanceCandidate can price [through X] advances immediately (unmounted only).
+                    if (failure.StartsWith(CommandDispatcher.WalksIntoAreaFailure) && crossing != null &&
+                        crossing.Unit == ctx.Unit && c.Target != null && ctx.Unit.IsEnemy(c.Target) && (c.CheckPath || c.MoveFirst))
+                        CombatMemory.NoteAreaCrossing(ctx.Unit, c.Target, crossing.From, crossing.To);
                     // ★ v0.3.29 test 1: farther than this turn's walk-then-act allows - the next decision offers an advance on
                     // it at the refused option's worth, as when the dispatcher refuses the walk (TacticalDriver).
                     if (memory != null && c.Target != null && failure.Contains(CommandDispatcher.LongerThanOneMoveFailure))

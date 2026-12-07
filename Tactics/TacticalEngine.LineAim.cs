@@ -101,15 +101,21 @@ namespace CompanionAI_Pathfinder.Tactics
         /// null when none is better, the ability cannot be aimed at a point, or the line cannot be read.
         /// </summary>
         private static TargetWrapper LineAimAlong(TacticalContext ctx, AbilityData ability, AbilityProfile profile, UnitEntityData target,
-            IReadOnlyCollection<UnitEntityData> directRecipients, out string note)
+            IReadOnlyCollection<UnitEntityData> directRecipients, out string note, ProjectileLine.Query baseLine = null)
         {
             note = null;
             var unit = ctx.Unit;
             if (target == null || target == unit || directRecipients == null || !profile.IsProjectileLine || !ability.CanTargetPoint) return null;
             try
             {
-                var straightAim = AbilityProfile.TargetOn(ability, target);
-                if (straightAim == null || !ProjectileLine.TryCreate(ability, straightAim, unit.Position, out var rule)) return null;
+                ProjectileLine.Query rule = null;
+                if (baseLine != null && baseLine.IsValid && baseLine.Origin == unit.Position)
+                    rule = baseLine;
+                if (rule == null)
+                {
+                    var straightAim = AbilityProfile.TargetOn(ability, target);
+                    if (straightAim == null || !ProjectileLine.TryCreate(ability, straightAim, unit.Position, out rule)) return null;
+                }
                 var bodies = LineBodies(ctx, rule);
                 int straightEnemies = 0, straightAllies = 0;
                 foreach (var b in bodies)

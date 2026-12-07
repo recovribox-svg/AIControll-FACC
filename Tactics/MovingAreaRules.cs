@@ -45,5 +45,23 @@ namespace CompanionAI_Pathfinder.Tactics
             float degrees = (float)(Math.Atan2(dx, dz) * 180.0 / Math.PI);
             return degrees < 0f ? degrees + 360f : degrees;
         }
+
+        /// <summary>
+        /// ★ v0.6.70 review1: a non-control ground area buff (AbilityAreaEffectBuff without movement impairment or hard control)
+        /// drops off when the unit steps out (OnUnitExit). Only held/disabled recipients stay through the fight; mobile ones
+        /// take at most one upcoming tick before leaving.
+        /// </summary>
+        public static float AreaBuffMobileStay(float rounds, bool recipientHeld, bool areaControls)
+        {
+            if (!(rounds > 0f) || float.IsNaN(rounds)) return 0f;
+            return recipientHeld || areaControls ? rounds : Math.Min(rounds, 1f);
+        }
+
+        /// <summary>
+        /// Real-time tick discount for mobile units in a non-control area buff: the NewRound tick arrives 6 s after entry,
+        /// so most mobile targets step clear before a periodic tick runs (while instant Activation effects stay full weight).
+        /// </summary>
+        public static float MobileAreaBuffTickWeight(bool recipientHeld, bool areaControls, bool realTime) =>
+            recipientHeld || areaControls || !realTime ? 1f : 0.35f;
     }
 }

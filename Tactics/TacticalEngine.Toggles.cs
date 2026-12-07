@@ -886,6 +886,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.5.0 audit (MOD-02): re-check fresh summon/companion authority and CodexLib manual-lock sentinels right at issue.
             if (!GameInterface.SummonControl.AllowsIssue(unit, out string summonRefusal))
             { failure = summonRefusal ?? "unit is no longer driven by AI Control"; return false; }
+            var magusKind = MagusMechanics.Kind(toggle.Blueprint);
             // ★ v0.3.19 (test6): an infusion switched off (TacticalEngine.Kinetic.cs) - at once, as the action bar does.
             if (c.ToggleOff)
             {
@@ -901,6 +902,17 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     else toggle.IsOn = false;
                     if (toggle.IsOn) { failure = "the game did not switch it off"; return false; }
+                    if (magusKind != MagusMechanics.Mode.None)
+                    {
+                        var magus = unit.Get<Kingmaker.UnitLogic.Parts.UnitPartMagus>();
+                        var magusFeature = magus == null ? null : (magusKind == MagusMechanics.Mode.Combat ? magus.SpellCombat : magus.Spellstrike);
+                        if (magusFeature != null && magusFeature.Active)
+                        {
+                            failure = "the game kept the Magus mode active";
+                            return false;
+                        }
+                        MagusStateChanged();
+                    }
                     CombatMemory.RecordToggle(unit, toggle, false, wasOn);
                     Main.Log($"[Toggle] {unit.CharacterName}: {toggle.Name} off - {c.Label} = {c.Value:F1}");
                     return true;
@@ -920,6 +932,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 command = unit.Commands.Raw.FirstOrDefault(x => x is UnitActivateAbility a && a.Ability == toggle);
                 CombatMemory.RecordToggle(unit, toggle, true, false);
                 CastOutcome.Forget(unit);
+                if (magusKind != MagusMechanics.Mode.None) MagusStateChanged();
                 Main.Log($"[Toggle] {unit.CharacterName}: {toggle.Name} on - {c.Label} = {c.Value:F1}" +
                          (command == null ? " (started without a command)" : ""));
                 return true;

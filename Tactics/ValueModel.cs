@@ -417,6 +417,19 @@ namespace CompanionAI_Pathfinder.Tactics
             return Math.Min(1f, triggerChance) * Math.Min(1f, checkChance) * targetWorth * controlShare;
         }
 
+        /// <summary>
+        /// ★ v0.6.70 review1: share of an enemy's threat that is weapon-attack danger rather than spell/heal threat.
+        /// Keeps pure/primary casters from inflating AC-mitigated incoming damage or supplying their low backup attack roll
+        /// as the whole fight's attack quote. Unassessed / non-casting sources keep 1.
+        /// </summary>
+        public static float AttackThreatShare(float weaponOffence, float spellOrHealOffence)
+        {
+            if (float.IsNaN(weaponOffence) || float.IsNaN(spellOrHealOffence)) return 1f;
+            if (!(spellOrHealOffence > 0f)) return 1f;
+            if (!(weaponOffence > 0f)) return 0f;
+            return weaponOffence >= spellOrHealOffence ? 1f : weaponOffence / (weaponOffence + spellOrHealOffence);
+        }
+
         // ★ v0.5.0 audit (LOGIC-04): NaN inputs clamp safely to min instead of propagating through scoring.
         private static float Clamp(float v, float min, float max) => float.IsNaN(v) || v < min ? min : v > max ? max : v;
     }
