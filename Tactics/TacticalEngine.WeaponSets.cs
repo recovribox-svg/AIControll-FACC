@@ -102,7 +102,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     ? UnitCommand.IsUnitCloseEnough(enemy.Position, unit.Position, unit.Position + eye, full.Reach, true, 0f)
                     : InRangeNow(unit, enemy.Position, full.Reach, true);
                 if (!inReach) continue;
-                float roleWeight = RoleWeight(ctx, "damage");
+                float roleWeight = RoleWeight(ctx, RoleCategory.Damage);
                 float wake = WakeFactor(enemy, full.ExpectedDamage);
                 float fullValue = DamageValue(enemy, full.ExpectedDamage, full.AnyHitChance) * roleWeight * wake;
                 float nowValue = 0f;

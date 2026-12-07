@@ -267,7 +267,7 @@ namespace CompanionAI_Pathfinder.Tactics
             resultingDamage = after;
             bool endsRegeneration = CombatMath.AbilityEndsRegeneration(profile, hit.Target);
             return (DamageValue(hit.Target, after * resultingChance, resultingChance, endsRegeneration) * WakeFactor(hit.Target, after * resultingChance) -
-                DamageValue(hit.Target, before * hit.Chance, hit.Chance, endsRegeneration) * WakeFactor(hit.Target, before * hit.Chance)) * RoleWeight(ctx, "damage");
+                DamageValue(hit.Target, before * hit.Chance, hit.Chance, endsRegeneration) * WakeFactor(hit.Target, before * hit.Chance)) * RoleWeight(ctx, RoleCategory.Damage);
         }
 
         private static float InfusionEffectValue(TacticalContext ctx, AbilityData blast, BlueprintBuff buff,

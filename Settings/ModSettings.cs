@@ -199,8 +199,8 @@ namespace CompanionAI_Pathfinder.Settings
                 { Language.Korean, "공격력에 집중합니다. 적을 공격하고 디버프를 사용합니다." }
             },
             ["RoleDesc_Tank"] = new() {
-                { Language.English, "Focus on survival and protection. Uses self-buffs, taunts enemies." },
-                { Language.Korean, "생존과 보호에 집중합니다. 자기 버프와 도발을 사용합니다." }
+                { Language.English, "Focus on survival and frontline protection. Prioritizes self-buffs and engages enemies threatening allies." },
+                { Language.Korean, "생존과 전위 보호에 집중합니다. 자기 버프를 우선하고 아군을 위협하는 적을 견제합니다." }
             },
             ["RoleDesc_Support"] = new() {
                 { Language.English, "Focus on healing and buffing allies. Heals wounded party members." },

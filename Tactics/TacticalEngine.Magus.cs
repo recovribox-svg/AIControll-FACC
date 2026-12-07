@@ -162,7 +162,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     out _, out _, out _, out _, valueActiveInfusions: false, consumable: false, ref unusedArea);
                 float damageChance = profile.DealsDamage ? CombatMath.EffectChance(ctx.Unit, target, held, profile, true) : 0f;
                 float damage = profile.DealsDamage ? CombatMath.EstimateAbilityDamage(held, profile, target) * damageChance : 0f;
-                float role = RoleWeight(ctx, "damage");
+                float role = RoleWeight(ctx, RoleCategory.Damage);
                 return ctx.MagusPayloads[key] = new MagusPayload { Ability = held, Damage = damage, DamageRole = role,
                     Other = Math.Max(0f, value - DamageValue(target, damage, damageChance, CombatMath.AbilityEndsRegeneration(profile, target)) * role),
                     Critical = profile.Damage.Count > 0 && profile.Damage.All(d => d is ContextActionDealDamage damagePart && !damagePart.IgnoreCritical),

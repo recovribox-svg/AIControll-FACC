@@ -806,7 +806,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float critKeep = crits ? SneakRules.FortificationKeep(CombatMath.FortificationChance(target)) : 1f;
             float scale = DamageObserver.BlastFactor(unit, c.Ability.Blueprint);
             bool endsRegeneration = CombatMath.AbilityEndsRegeneration(profile, target);
-            float weight = RoleWeight(ctx, "damage");
+            float weight = RoleWeight(ctx, RoleCategory.Damage);
             Func<HashSet<UnitMode>, float> valueOf = set =>
             {
                 int dab = 0;

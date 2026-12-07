@@ -150,8 +150,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 return Enumerable.Empty<Candidate>();
             }
             var advances = new List<Candidate>();
-            bool rangedStyle = ctx.HasRangedWeapon || ctx.Settings.RangePreference == RangePreference.Ranged ||
-                               ctx.Settings.Role == AIRole.Support;
+            bool rangedStyle = PrefersBackline(ctx);
             AddClosingCandidates(ctx, advances, rangedStyle);
             // ★ v0.5.50 review (review4 log, turn-based fight 2): this decision's preflight refused the walk-then-act on a
             // target as longer than one move (TurnMemory.TooFar) - the advance on it is worth a share of that refused option,
