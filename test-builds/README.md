@@ -1,12 +1,35 @@
 # Test builds
 
+## v0.6.70 review1: Playtest v0.6.70 review & fixes (Magus toggles, crossing/detour clearance, cone/line context reuse, DefenceOf threat share, Cloudkill mobile stay cap) (6 December 2026, Antigravity)
+
+[UMM ZIP](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.sha256)
+ · [Review and replay](../docs/V0670_PLAYTEST_REVIEW.md) · [Design log §259](../docs/TACTICAL_AI.md#259-v0670-review1-playtest-v0670-review--fixes-6-december-2026-antigravity) · [Checks](../docs/competence/V0670_REVIEW1_CHECKS.json).
+
+UMM **0.6.70**, checked source `55d7597` on `antigravity/v0670-playtest-fixes` (based on development `e7ead00`), startup
+module `cf45d159-0b5c-445e-bf1e-98cc4269ff72`, DLL SHA-256
+`0594982a284aa174c17409b2b42dd5b7a8a55fa9f23fd1ec01c6c9265e724257`, **unplayed**. Retains played
+`AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`. Both modes unless noted:
+- **Magus toggle-off guard (`MagusToggleRules`, `AddMagusCastPlansCore`, `ExecuteToggle`):** stops trying to switch off
+  unstarted/buffless `Spell Combat` / `Spellstrike` toggles where `ActivatableAbility.OnDidTurnOff()` silently no-ops,
+  verifies `magusFeature.Active` actually cleared, and invalidates Magus state on toggle transitions.
+- **Preflight area crossing & detour margin (`PreflightMainCandidates`, `SpotRules.DetourAreaMargin`, `PlanApproachMiss`):**
+  forwards preflight `LastAreaCrossing` into `CombatMemory.NoteAreaCrossing` for immediate `[through ...]` advance fallback
+  and adds a `0.75 m` lateral clearance surcharge on detour spots that graze harmful areas.
+- **Cone/Line aim `WithAim` reuse (`ProjectileCone`, `ProjectileLine`, `ScoreAbility`):** reuses a single same-origin
+  native `AbilityExecutionContext` across targets and turned aims (`0` new `TacticalContext` fields).
+- **`DefenceOf` spellcaster weighting (`ValueModel.AttackThreatShare`, `EnemyThreat.AttackThreatShare`):** splits attack
+  danger vs spell/heal threat so pure spellcasters stop inflating AC/Mirror Image buffs or supplying fight-wide hit rolls.
+- **Non-control `AreaBuff` (`Cloudkill`) mobile stay cap (`MovingAreaRules`, `TryPeriodicDamage`):** caps unheld mobile
+  enemies in non-control area buffs to at most 1 upcoming tick (`0.35x` in real time), keeping ally friendly-fire safety and
+  `<=6` HD instant kills unscaled.
+
 ## v0.6.70 test1 (released as v0.6.70): permanent-affliction veto holds only effects that outlast the fight (5 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.sha256)
- · [Design log §258](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V0670_TEST1_CHECKS.json).
+ · [Review](../docs/V0670_PLAYTEST_REVIEW.md) · [Design log §258](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V0670_TEST1_CHECKS.json).
 
 UMM **0.6.70**, checked source `b83c498` on development, startup module `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`, DLL SHA-256
-`a2b876fe278703712e514cebad434981b0061746a70c9086d802ce4daf1db14a`, **unplayed**. Byte-identical to
+`a2b876fe278703712e514cebad434981b0061746a70c9086d802ce4daf1db14a`, **played** (see [the v0.6.70 review](../docs/V0670_PLAYTEST_REVIEW.md)). Byte-identical to
 `release/CompanionAI_Pathfinder_v0.6.70.zip`. It is v0.6.0 plus one change, both modes:
 PR #137's veto on permanent afflictions for companions no longer counts effects that end with the fight or on any heal
 (Restless Slumber, Deadly Fascination, Rain of Blood, Sithhud's frozen petrification). Paralysis that the game removes after

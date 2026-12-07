@@ -1,0 +1,220 @@
+{
+  "review": "Playtest v0.6.70 analysis (b83c498, played) and v0.6.70-dev-review1 fixes (Magus toggle-off guard/invalidation, PreflightMainCandidates LastAreaCrossing handoff + DetourAreaMargin, Cone/Line WithAim context reuse, DefenceOf AttackThreatShare weighting, non-control AreaBuff mobile stay cap & RT tick weight)",
+  "date": "2026-12-06",
+  "reviewer": "Antigravity",
+  "branch": "antigravity/v0670-playtest-fixes",
+  "inputs": {
+    "drive_folder": "Playtest v0.6.70",
+    "loaded_build_observed": "v0.6.70 (b83c498)",
+    "loaded_module_observed": "a86e42a9-2c26-4c05-8b01-2ba6edb3680b",
+    "Log.txt": {
+      "size": 1453534,
+      "lines": 6747,
+      "sha256": "b2ca7709ef3a3153b421ca47ab9bff14d09fb45015cf11099980b1b42ce625a9"
+    },
+    "combatLog.txt": {
+      "size": 1245120,
+      "lines": 30466,
+      "splitlines_count": 34403,
+      "sha256": "e0aacaf9e97c5d0be7d0529665411df1e635c3a2c30f365aee0ec6bb205afd35"
+    },
+    "Crowd_control_conjuration_sorcerer.txt": {
+      "size": 1307,
+      "lines": 11,
+      "sha256": "55ff5816a7de58923755ccbaf2c745ceff3a74b37004f372cdf25136b104a293"
+    },
+    "fights": 6,
+    "tb_fights": 3,
+    "rt_fights": 3,
+    "commands_issued": 526,
+    "commands_ended": 525,
+    "combat_commands_issued": 519,
+    "ooc_commands_issued": 7,
+    "tb_acting_commands": 103,
+    "tb_preparing_commands": 141,
+    "rt_commands": 275,
+    "perf_slow_decisions": 30,
+    "cloudkill_casts_issued": 16,
+    "cloudkill_casts_acted": 14,
+    "cloudkill_enemy_hits_in_combat_log": 0,
+    "cloudkill_ooc_ally_kills": 2,
+    "approach_area_refusals": 30,
+    "ai_control_exceptions": 0,
+    "unrelated_mod_errors": "47 WrathPatches OwnerBlueprint startup errors (ClashingRocks / OracleGodclawFinalRevelationAbility)",
+    "raw_inputs_committed": false
+  },
+  "checked_source": "55d7597",
+  "checked_source_full": "55d7597df6e1d523e3654f1c4e5dca4b342d5f57",
+  "base": "e7ead00 (origin/claude/dreamy-pasteur-b9h3rn)",
+  "previous_review_baseline": "b83c498 / e7ead00 (v0.6.70 release)",
+  "changes": [
+    "Tactics/MagusToggleRules.cs (new, pure, linked into tests): CanChangeNow(featureActive, isOn, isStarted, hasAppliedBuff, deactivateImmediately)",
+    "Tactics/TacticalEngine.Magus.cs: AddMagusCastPlansCore gates Spell Combat / Spellstrike toggle candidates via MagusToggleRules.CanChangeNow",
+    "Tactics/TacticalEngine.Toggles.cs: ExecuteToggle verifies magusFeature.Active went false before recording off-switch and calls MagusStateChanged() on both Magus toggle-off and toggle-on",
+    "Tactics/TacticalEngine.ApproachValidation.cs: PreflightMainCandidates clears CommandDispatcher.LastAreaCrossing before CanPrepare and records CombatMemory.NoteAreaCrossing(ctx.Unit, c.Target, crossing.From, crossing.To) on unmounted enemy WalksIntoAreaFailure",
+    "Tactics/SpotRules.cs: DetourAreaMargin (0.75f), GrazingDetourPenalty (1.5f), DetourCost(riskCost, walk, grazedArea)",
+    "Analysis/AoeDangerAnalyzer.cs: EnteringDanger(..., float margin, out string), EnteringDangerCore(..., float margin), PendingCovers(..., float margin), PendingOnWay(..., float margin)",
+    "Tactics/TacticalEngine.cs: PlanApproachMiss probes DetourAreaMargin and ranks detours via SpotRules.DetourCost",
+    "Tactics/ProjectileLine.cs, Tactics/ProjectileCone.cs: IProjectileArea.Origin + WithAim(Vector3, out IProjectileArea) + typed Query.WithAim reusing native AbilityExecutionContext and range",
+    "Tactics/TacticalEngine.ConeAim.cs, Tactics/TacticalEngine.LineAim.cs, Tactics/TacticalEngine.cs, Tactics/TacticalEngine.Magus.cs: single ScoreAbility signature taking ref IProjectileArea reusableArea, sharing sameOriginArea across stationary casts and turned aims (0 new TacticalContext fields)",
+    "Tactics/ValueModel.cs, Tactics/EnemyThreat.cs, Tactics/TacticalEngine.Buffs.cs: AttackThreatShare splits weapon vs spell/heal threat in O(1); DefenceOf scales attackThreat, attackWeight, and attackTop selection by AttackThreatShare while preserving Total Incoming, DR, and swarm exclusion",
+    "Tactics/MovingAreaRules.cs, Tactics/TacticalEngine.FusionPeriodic.cs: AreaBuffMobileStay and MobileAreaBuffTickWeight (0.35x RT, 1x TB/held) applied inside TryPeriodicDamage only when !assumeUnknown, plus roundWeight parameter on PeriodicCarrierDamage/CarrierDamage (Activated instant kills and ally friendly-fire safety unreduced)",
+    "tests/CompanionAI.Tests/V0670PlaytestFixesTests.cs (15 new tests) & CompanionAI.Tests.csproj",
+    "tools/ProfileAudit/V0670Review1Check.cs & Program.cs: V0670-REVIEW1 (5 checks)"
+  ],
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1458 passed, 0 failed, 0 skipped (+15 new tests in V0670PlaytestFixesTests)",
+    "script_tests": "27/21/3 passed (BlueprintInventory 27, InvocationLedger 21, ProfileAudit 3)",
+    "profileaudit": "exit 1 solely due to pre-existing V0670-AFFLICTION RetrieverEyerRay_Petrify=wrong (Common/Petrified ea0361160ee769242b6de33b4e82c093 absent from offline 44819-blueprint dump; identical to clean e7ead00 baseline). All other 85 standard-summary sections (2050 checks) + ITEM-READING (46/46) passed with 0 failures: V0670-REVIEW1 5/5, V060-REVIEW6 6/6, V060-REVIEW5 7/7, AUDIT-V050 43/43, BUFF-DEFENCE 19/0, COVERAGE7-FOLLOWUPS 20/0, COVERAGE8-REVIEW 25/0, BUFF-CONTEXT 39/0 (0 bytes), FUSION-CONE 34/0 (0 bytes), LINE 22/0, CARRIERS 29/0, PERIODIC 13/0, MAGUS 32/0, ELDRITCH-ARCHER 29/0, SUMMON-KITS 8/0, ITEM-READING 46/0 (worklist 170/170: 50 read, 28 flat guess, 51 worth 0, 41 kept unread)",
+    "profileaudit_vs_e7ead00": "report.diff = 27 lines (only +V0670-REVIEW1 5/5 block and BLOCKLIST timing variance); fusion.diff = 0 lines; summon_kits.diff = 0 lines",
+    "native_harnesses": {
+      "status": "blocked_by_dump_gap",
+      "compiled_cleanly": true,
+      "ToggleCosts_Native": "compiled cleanly; returned exit 1 from initial ProfileAudit run before ToggleCosts/Psionics assertions due to pre-existing V0670-AFFLICTION missing Common/Petrified in 44819-blueprint dump",
+      "TomeBurn_Native": "compiled cleanly; returned exit 1 from initial ProfileAudit run before 14 assertions due to the same dump gap",
+      "ToyBoxSpend_Native": "compiled cleanly; returned exit 1 from initial ProfileAudit run before 10 assertions due to the same dump gap",
+      "action_requested_for_claude": "Re-run ProfileAudit (expect 0 failures) and ToggleCosts.Native / TomeBurn.Native / ToyBoxSpend.Native (98/14/10) against the 45244-blueprint dump"
+    },
+    "sigdump": "2179 references (e7ead00: 2179); sigs.diff = 0 lines"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip",
+    "mvid": "cf45d159-0b5c-445e-bf1e-98cc4269ff72",
+    "dll_sha256": "0594982a284aa174c17409b2b42dd5b7a8a55fa9f23fd1ec01c6c9265e724257",
+    "dll_size": 1624064,
+    "zip_sha256": "4c20385e3ed262c10ab3560a5f88516806771890f8213dd32364c31fd2efc94d",
+    "zip_size": 663004,
+    "manifest_sha256": "06e465bd3317fe962e92855aee415cef0bb2ae9941011b11f909cfe5585ff72f",
+    "umm_version": "0.6.70",
+    "gameplay": "unplayed",
+    "retained_played_archive": "test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip"
+  },
+  "provenance": {
+    "recorded_at_utc": "2026-12-07T01:55:12.921039+00:00",
+    "checked_source_commit": "55d7597df6e1d523e3654f1c4e5dca4b342d5f57",
+    "worktree_dirty_at_build": false,
+    "toolchain": {
+      "dotnet_sdk": "10.0.115",
+      "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+      "components_sha256": {
+        "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+        "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+        "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6c441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+        "MSBuild.dll": "c512827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+      },
+      "global_json": null,
+      "compiler_override": false
+    },
+    "effective_release_properties": {
+      "Configuration": "Release",
+      "TargetFramework": "net48",
+      "LangVersion": "latest",
+      "Deterministic": "true",
+      "ContinuousIntegrationBuild": "",
+      "DebugType": "portable",
+      "Optimize": "true",
+      "PathMap": "",
+      "MSBuildVersion": "18.0.37",
+      "NETCoreSdkVersion": "10.0.115",
+      "DefineConstants": "TRACE;RELEASE;NETFRAMEWORK;NET48;",
+      "Nullable": "disable",
+      "AllowUnsafeBlocks": "true",
+      "GenerateAssemblyInfo": "false",
+      "CheckForOverflowUnderflow": "false"
+    },
+    "resolved_compiler_references": [
+      {
+        "name": "Assembly-CSharp.dll",
+        "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953"
+      },
+      {
+        "name": "AstarPathfindingProject.dll",
+        "sha256": "9cc4a4c6906ab9d48c18d03fdfb45b0ab36347a77b4314b972aee7f9bd6fcf54"
+      },
+      {
+        "name": "Newtonsoft.Json.dll",
+        "sha256": "4b3266c9f61eee8b832813c7203ac7c5e3cb97131e723abbba515c176e93d155"
+      },
+      {
+        "name": "Owlcat.Runtime.Core.dll",
+        "sha256": "76fcef053707ba99b9760496f1e71e3d254bab203fb9b28e04427d8da4f6a996"
+      },
+      {
+        "name": "Owlcat.Runtime.UI.dll",
+        "sha256": "c7ec072d6591382bb8ceeb9fabac4e3440ef19bdcbf322c1ebaed3771e27634b"
+      },
+      {
+        "name": "Owlcat.Runtime.Validation.dll",
+        "sha256": "3a3e913f56ba647a4efd2463282823ace7b507939b7b6b767a8f91982fed54e0"
+      },
+      {
+        "name": "Owlcat.Runtime.Visual.dll",
+        "sha256": "391b971a24d837554e8b5c6aa4f0154b4e7cae32264ae55ba7113ef3d0ef06e7"
+      },
+      {
+        "name": "Owlcat.SharedTypes.dll",
+        "sha256": "d1567493401788679bc01b741b64bb26497f906108cbe4fbe812807d745a9a37"
+      },
+      {
+        "name": "UniRx.dll",
+        "sha256": "4146baaab262f585be431f8c6db4ee084de678f03ce4db57a55e1f9d6019bf25"
+      },
+      {
+        "name": "UnityEngine.AIModule.dll",
+        "sha256": "e50b5a2b8621a88a1af0b9b45fe2590d975020e28c7719f70fbe8d9c6dfe5b0b"
+      },
+      {
+        "name": "UnityEngine.AnimationModule.dll",
+        "sha256": "deb1b739c1844571c8fd365757fdd51218d79fad38e7087f2f411dffef500c74"
+      },
+      {
+        "name": "UnityEngine.CoreModule.dll",
+        "sha256": "b040598ec99a249779661605123e1a09aeb845c2d7cf623940ab07a775440365"
+      },
+      {
+        "name": "UnityEngine.IMGUIModule.dll",
+        "sha256": "2e627374d56a04cb8021b4adaa124c8ace1f43f7907cdaa68e11c965ab0f017f"
+      },
+      {
+        "name": "UnityEngine.PhysicsModule.dll",
+        "sha256": "1af6cfa1ecd8c3e2b1fbcf453db55600becb08faf71d78469319a1c025415cff"
+      },
+      {
+        "name": "UnityEngine.TextRenderingModule.dll",
+        "sha256": "a1fecfdfc8f6f40a7274549c26f04529842ae7a1f6fe6ee5d540cfb1dac424ea"
+      },
+      {
+        "name": "UnityEngine.dll",
+        "sha256": "b44ec9eb6fd93a3c2d3953f9653ee7c6f141dade60505dea015db78868f85f5e"
+      },
+      {
+        "name": "UnityModManager.dll",
+        "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa"
+      }
+    ],
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "built_dll": {
+      "mvid": "cf45d159-0b5c-445e-bf1e-98cc4269ff72",
+      "sha256": "0594982a284aa174c17409b2b42dd5b7a8a55fa9f23fd1ec01c6c9265e724257",
+      "size": 1624064
+    },
+    "reproduction_limit": "Compiler, source path/line endings, debug/Source Link metadata and reference bytes affect DLL identity; this records the inputs of this build, not byte identity with builds made elsewhere."
+  },
+  "limits": [
+    "v0.6.70-dev-review1 (55d7597) is unplayed; verify Log.txt [Build] v0.6.70 module=cf45d159-0b5c-445e-bf1e-98cc4269ff72",
+    "Native harnesses compiled cleanly against 55d7597 but returned exit 1 offline before native assertions because V0670-AFFLICTION failed 1/9 on missing Common/Petrified in the 44819-blueprint dump",
+    "raw inputs (logs, game DLLs, exports) are not committed"
+  ]
+}

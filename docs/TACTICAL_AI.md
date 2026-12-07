@@ -8698,3 +8698,55 @@ any chance, should be adjusted, for example to the 1 % threshold of the permanen
 - **Release** (author request): `release/CompanionAI_Pathfinder_v0.6.70.zip`, byte-identical to the test package; notes
   `release/CHANGELOG_v0.6.70.md`; `main` brought to the release revision. The author creates tag `v0.6.70` and the GitHub
   release (`release/README.md`).
+
+## 259. v0.6.70 review1: Playtest v0.6.70 review & fixes (6 December 2026, Antigravity)
+
+Playtest of stable `v0.6.70` (`b83c498`, module `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`): `3` turn-based and `3` real-time
+fights, `526` commands issued (`525` ended), `0` AI Control exceptions. Read [docs/V0670_PLAYTEST_REVIEW.md](V0670_PLAYTEST_REVIEW.md)
+and the [receipt](competence/V0670_REVIEW1_CHECKS.json). Fixes (`55d7597`, both modes unless noted):
+
+1. **Magus `Spellstrike` / `Spell Combat` silent toggle-off no-op (`Log.txt` `L981..L987`, `L1268`):**
+   - `AddMagusMechanicPart.OnActivate()` sets `Feature.Unlocked = true; m_Active = true` before the underlying `ActivatableAbility`
+     has started or applied its carrier buff. Native `ActivatableAbility.OnDidTurnOff()` returns immediately when `!IsStarted`, so
+     flipping `toggle.IsOn = false` left `Feature.Active == true`, causing `Drow Magus` to log `[Toggle] ... off` and still run
+     `[native Ranged Spell Combat]`.
+   - Added [`Tactics/MagusToggleRules.cs`](../Tactics/MagusToggleRules.cs) (`CanChangeNow`), wired into `AddMagusCastPlansCore`
+     ([`Tactics/TacticalEngine.Magus.cs`](../Tactics/TacticalEngine.Magus.cs)), and updated `ExecuteToggle`
+     ([`Tactics/TacticalEngine.Toggles.cs`](../Tactics/TacticalEngine.Toggles.cs)) to verify `magusFeature.Active` went false and
+     invalidate cached Magus state (`MagusStateChanged()`) on both toggle-off and toggle-on.
+2. **Preflight `LastAreaCrossing` handoff & detour lateral clearance margin (`L2434..L2438`, `30` area-refusal traces):**
+   - `PreflightMainCandidates` ([`Tactics/TacticalEngine.ApproachValidation.cs`](../Tactics/TacticalEngine.ApproachValidation.cs))
+     now clears `CommandDispatcher.LastAreaCrossing` before `CanPrepare` and forwards enemy unmounted crossings to
+     `CombatMemory.NoteAreaCrossing(ctx.Unit, c.Target, crossing.From, crossing.To)` inside its rejection callback so
+     `IdleAdvanceCandidates` (`AddAdvanceCandidate`) can immediately offer `[through ...]` advances instead of falling idle.
+   - Added [`SpotRules.DetourAreaMargin`](../Tactics/SpotRules.cs) (`0.75f`) / `DetourCost` and margin overloads on
+     [`AoeDangerAnalyzer.EnteringDanger`](../Analysis/AoeDangerAnalyzer.cs) so `PlanApproachMiss`
+     ([`Tactics/TacticalEngine.cs`](../Tactics/TacticalEngine.cs)) prefers detour spots clear of grazing the area boundary.
+3. **Cone/Line aim `AbilityExecutionContext` allocation reuse (`L1851`, `L2093`, `L2098` `79` contexts / `+1,568 KB` on `Dragon's Breath`, `L6701` `604.2 ms`):**
+   - Native IL confirms `AbilityDeliverProjectile.WouldTargetUnitCone`, `WouldTargetUnitLine`, `CanTargetUnit`, and
+     `GetProjectileRange` never inspect `context.MainTarget` or `context.ClickedTarget`.
+   - Added `Origin` and `WithAim(Vector3, out IProjectileArea)` on `IProjectileArea` (`ProjectileLine.cs`, `ProjectileCone.cs`),
+     reusing a local `sameOriginArea` via `ref IProjectileArea reusableArea` in `ScoreAbility`, `ConeAimPastAllies`, and
+     `LineAimAlong` (keeping a single `ScoreAbility` overload and zero new `TacticalContext` fields; `BUFF-CONTEXT` stays `0` bytes).
+4. **`DefenceOf` spellcaster-threat weighting on AC buffs (`L726..L727`, `L5897..L5898`):**
+   - Added [`ValueModel.AttackThreatShare`](../Tactics/ValueModel.cs) and cached O(1)
+     [`EnemyThreat.AttackThreatShare`](../Tactics/EnemyThreat.cs). `DefenceOf` ([`Tactics/TacticalEngine.Buffs.cs`](../Tactics/TacticalEngine.Buffs.cs))
+     now weights pre-contact `attackThreat`, active `attackWeight`, and `attackTop` selection by each enemy's weapon-attack share,
+     keeping pure casters from inflating AC/Mirror Image mitigation or supplying backup staff rolls as fight-wide `EnemyHitChance`.
+5. **Non-control `AreaBuff` (`Cloudkill`) mobile stay cap & RT tick weighting (`14` completed casts, `0` enemy hits in `combatLog.txt`):**
+   - `AbilityAreaEffectBuff` removes `CloudkillBuff` on `OnUnitExit`, and `Activated` does nothing above `6` HD.
+   - Added [`MovingAreaRules.AreaBuffMobileStay`](../Tactics/MovingAreaRules.cs) (`<= 1` round on unheld targets in non-control area
+     buffs) and `MobileAreaBuffTickWeight` (`0.35x` RT, `1x` TB/held), applied inside `TryPeriodicDamage`
+     ([`Tactics/TacticalEngine.FusionPeriodic.cs`](../Tactics/TacticalEngine.FusionPeriodic.cs)) strictly when `!assumeUnknown`
+     (leaving companion friendly-fire safety and instant `Activated` `<=6` HD kills unscaled).
+- **Checks on `55d7597`:** Release `0` warnings; `1,458` unit tests (`+15` in `V0670PlaytestFixesTests`) + `27/21/3` script tests;
+  `ProfileAudit`: `V0670-REVIEW1` `5/5`, `85` standard-summary sections (`2,050` checks) + `ITEM-READING` (`46/46`) passed with `0`
+  failures, EXCEPT pre-existing `V0670-AFFLICTION` `8/9` (`RetrieverEyerRay_Petrify=wrong`: `Common/Petrified` absent from offline
+  `44,819`-blueprint dump, identical to clean `e7ead00` baseline). `SigDump` `2,179` (`sigs.diff = 0`); `fusion.diff = 0`;
+  `summon_kits.diff = 0`; `report.diff` `27` lines (`+V0670-REVIEW1 5/5` + timing variance). Native harnesses (`ToggleCosts`,
+  `TomeBurn`, `ToyBoxSpend`) compiled cleanly against `55d7597` and exited `1` from their initial `ProfileAudit` run before native
+  assertions due to the same dump gap (ask Claude to run `ProfileAudit` + `98/14/10` on the `45,244`-blueprint dump).
+- **Package (`unplayed`):** `test-builds/AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip`, MVID
+  `cf45d159-0b5c-445e-bf1e-98cc4269ff72`, DLL SHA-256 `0594982a284aa174c17409b2b42dd5b7a8a55fa9f23fd1ec01c6c9265e724257`, UMM
+  `0.6.70` (Info.json unchanged at `0.6.70`).
+

@@ -1,0 +1,26 @@
+{
+  "build_label": "v0.6.70-dev-review1",
+  "kind": "development-test",
+  "version": "0.6.70",
+  "source_branch": "antigravity/v0670-playtest-fixes",
+  "source_commit": "55d7597",
+  "source_commit_full": "55d7597df6e1d523e3654f1c4e5dca4b342d5f57",
+  "base_commit": "e7ead00",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "cf45d159-0b5c-445e-bf1e-98cc4269ff72",
+    "sha256": "0594982a284aa174c17409b2b42dd5b7a8a55fa9f23fd1ec01c6c9265e724257",
+    "size": 1624064
+  },
+  "archive": "AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip",
+  "zip_sha256": "4c20385e3ed262c10ab3560a5f88516806771890f8213dd32364c31fd2efc94d",
+  "zip_size": 663004,
+  "manifest_sha256": "06e465bd3317fe962e92855aee415cef0bb2ae9941011b11f909cfe5585ff72f",
+  "checks_receipt": "docs/competence/V0670_REVIEW1_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false
+}
