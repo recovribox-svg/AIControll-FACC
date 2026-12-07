@@ -1335,6 +1335,52 @@ namespace ProfileAudit
                       CallsMember(appraiseBody, typeof(ItemReadingRules), "MovementSpeedValue"),
                     "compiled route: AppraiseBuff routes all Polymorph buffs to AppraiseShifterForm; AppraiseParts calls MovementSpeedValue");
 
+                // Slice 4a: 17 S4-hit-crit-defence items read, 2 flat guesses left (NaturalRythm, GogglesOfPureSight)
+                Check(byGroup["S4-hit-crit-defence"].Count(x => IsReadVerdict(x.Verdict)) == 17 &&
+                      byGroup["S4-hit-crit-defence"].Count(x => IsGuessedVerdict(x.Verdict)) == 2 &&
+                      totalRead == 95 && totalGuess == 2 && totalZero == 32 && totalKept == 41,
+                    "Slice 4a progress: S4-hit-crit-defence 17/34 read (2 flat guesses left); worklist 95 read, 2 flat guess, 32 worth 0, 41 kept unread");
+
+                var acFactIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.Designers.Mechanics.Facts.ACBonusAgainstFactOwner), "OnEventAboutToTrigger");
+                Check(acFactIl.Any(m => m.Name == "get_CheckedFact") && acFactIl.Any(m => m.Name == "HasFact"),
+                    "native IL: ACBonusAgainstFactOwner checks target CheckedFact");
+
+                var nimbusIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.UnitLogic.FactLogic.AddNimbusDamageDivisor), "OnEventAboutToTrigger");
+                Check(nimbusIl.Any(m => m.Name == "get_SpellDescriptor") && nimbusIl.Any(m => m.Name == "AddDecline"),
+                    "native IL: AddNimbusDamageDivisor checks SpellDescriptor and adds DamageDecline");
+
+                var veilBuff = buffsByName["VeilOfPositiveEnergyBuff"].FirstOrDefault();
+                var swiftBuff = buffsByName["SwiftDeathBuff"].FirstOrDefault();
+                var graceBuff = buffsByName["BestowGraceBuff"].FirstOrDefault();
+                var knotBuff = buffsByName["StrandOfTheTangledKnotBuff"].FirstOrDefault();
+                var knotCritBuff = buffsByName["StrandOfTheTangledKnotBuffCritImmunity"].FirstOrDefault();
+                var shieldDawnBuff = buffsByName["ShieldOfDawnBuff"].FirstOrDefault();
+                var disruptingEnch = all.OfType<Kingmaker.Blueprints.Items.Ecnchantments.BlueprintItemEnchantment>()
+                    .FirstOrDefault(e => e.name == "DisruptingWeapon");
+                var veilParts = veilBuff != null ? BuffPartsReader.Read(veilBuff).Parts : null;
+                var swiftParts = swiftBuff != null ? BuffPartsReader.Read(swiftBuff).Parts : null;
+                var graceParts = graceBuff != null ? BuffPartsReader.Read(graceBuff).Parts : null;
+                var knotParts = knotBuff != null ? BuffPartsReader.Read(knotBuff).Parts : null;
+                var knotCritParts = knotCritBuff != null ? BuffPartsReader.Read(knotCritBuff).Parts : null;
+                var shieldDawnParts = shieldDawnBuff != null ? BuffPartsReader.Read(shieldDawnBuff).Parts : null;
+                var disruptingParts = disruptingEnch != null ? BuffPartsReader.ReadEnchantment(disruptingEnch).Parts : null;
+                Check(veilParts != null && veilParts.Any(p => p.Kind == BuffPartKind.ArmorClass && (p.FactConditions != null || p.Conditional)) &&
+                      swiftParts != null && swiftParts.Count(p => p.Kind == BuffPartKind.CritMultiplier) == 2 &&
+                      graceParts != null && graceParts.Count(p => p.Kind == BuffPartKind.DerivativeSaves) == 3 &&
+                      knotParts != null && knotParts.Any(p => p.Kind == BuffPartKind.NextAttackPenalty && p.Fixed == 10 && p.OneAttack) &&
+                      knotCritParts != null && knotCritParts.Any(p => p.Kind == BuffPartKind.CritImmunity && p.OneAttack) &&
+                      shieldDawnParts != null && shieldDawnParts.Any(p => p.Kind == BuffPartKind.Retaliation) &&
+                      disruptingParts != null && disruptingParts.Any(p => p.Kind == BuffPartKind.OnHitKill && (p.FactConditions != null || p.Conditional)),
+                    "Slice 4a readers: VeilOfPositiveEnergy, SwiftDeath (Melee/Ranged CritMultiplier), BestowGrace (3 DerivativeSaves), TangledKnot (1-attack -10 & CritImmunity), ShieldOfDawn (Retaliation), DisruptingWeapon (fact-gated OnHitKill)");
+
+                Check(CallsMember(appraiseBody, typeof(ItemReadingRules), "CritUpgradeValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "RetaliationValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "NextAttackDefenseValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "CritImmunityValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "NimbusDamageValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "OnHitKillValue"),
+                    "compiled route: AppraiseParts wires all Slice 4a ItemReadingRules evaluators");
+
                 lines.Insert(0, $"ITEM-READING: corpus {usables.Count} usable + {equipUses.Count} equipment + {featureWeaponAbilities.Count} feature weapon; " +
                                 $"worklist {Worklist.Length - missingWorklist}/{Worklist.Length} ({totalRead} read, {totalGuess} flat guess, {totalZero} worth 0, {totalKept} kept unread), " +
                                 $"{untracked.Count} untracked, {checks} checks, {bad} failures");

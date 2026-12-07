@@ -397,6 +397,24 @@ Offline `ProfileAudit` (`44,820` loaded + supplementary fixtures; `ITEM-READING`
 - **Design section:** [TACTICAL_AI.md](TACTICAL_AI.md) §263.
 - **Package:** None for Slice 3 (`Info.json` stays `0.7.0`; Slice 4b packages the combined Milestone 2 `v0.7.50` test archive).
 
+### Slice 4a: hit/crit upgrades, retaliation, Nimbus, Bestow Grace, Tangled Knot, Ring of Foe Focus, and fact-gated defences (`fd07972`, `antigravity/item-reading-s4a`, stacked on Draft PR `#145` `a872e94`)
+
+Offline `ProfileAudit` (`44,820` loaded + supplementary fixtures; `ITEM-READING` `61` checks, `0` failures; `BUFF-CONTEXT` `39/0`, `0` bytes warm; `fusion.diff = 0`; `summon_kits.diff = 0`) and unit suite (`1,552` passed, including `5` new tests in `ItemReadingSlice4aTests.cs`) verify Slice 4a across both modes:
+- `S4-hit-crit-defence` (`17` read, `2` flat guess, `15` worth `0`): `DisruptingWeapon` (`Potion`/`Scroll`), `VeilOfPositiveEnergy`, `VeilOfHeaven`, `KnightsEmblemSunsetShortswordItem`, `SharpRazor`, `SwiftDeath` (max across range-filtered `AttackTypeCriticalMultiplierIncrease`, never 4x summed), `ShieldOfDawn` (`Potion`/`Scroll`), `VampiricShadowShield` (`x2`), `SacredNimbus`/`WhiteWindsCloakItem`, `ProfaneNimbus`, `BestowGrace`, `StrandOfTheTangledKnot`, and `RingOfFoeFocusItem` (runtime already valued via `CasterMarkOf`; `Audit` aligned via `GetCasterSideMarkBuffs`).
+- Only `2` flat guesses remain across the entire 1,407-item corpus (`GogglesOfPureSightItem` and `ScrollOfNaturalRythm`, scheduled for Slice 4b).
+
+| Group / corpus bucket | Slice 3 audit (`95af5e1`) | Slice 4a audit (`fd07972`) |
+|---|---|---|
+| Usable items (`1,204`) | `1,011` read, `5` flat guess, `39` worth `0`, `38` kept unread, `111` no combat action | `1,025` read, `1` flat guess, `29` worth `0`, `38` kept unread, `111` no combat action |
+| Equipment use powers (`202`) | `192` read, `3` flat guess, `4` worth `0`, `3` kept unread | `195` read, `1` flat guess, `3` worth `0`, `3` kept unread |
+| Feature weapon power (`1`) | `1` read (`NaturesAgonyAbility`) | `1` read (`NaturesAgonyAbility`) |
+| Worklist `S4-hit-crit-defence` (`34`) | `0` read, `8` flat guess, `26` worth `0` | `17` read, `2` flat guess, `15` worth `0` |
+| **Total worklist (`170`)** | **`78` read, `8` flat guess, `43` worth `0`, `41` kept unread** | **`95` read, `2` flat guess, `32` worth `0`, `41` kept unread; `0` untracked** |
+
+- **Receipt:** [ITEM_READING_S4A_CHECKS.json](competence/ITEM_READING_S4A_CHECKS.json).
+- **Design section:** [TACTICAL_AI.md](TACTICAL_AI.md) §264.
+- **Package:** None for Slice 4a (`Info.json` stays `0.7.0`; Slice 4b packages the combined Milestone 2 `v0.7.50` test archive).
+
 ## Method changes
 
 (Antigravity records its deviations from this plan here, each with its reason.)
@@ -440,3 +458,5 @@ Offline `ProfileAudit` (`44,820` loaded + supplementary fixtures; `ITEM-READING`
     - **Why:** `FaerieFire` and `SymbolOfRevelation` share `FaerieFireBuff` (`DoNotBenefitFromConcealment` + Stealth penalty + invisibility immunity, zero penalties or control), whereas `GlitterdustBuff` combines blindness control with conceal removal (`ActivatedControl` runs first so `Glitterdust` does not double-count `RevealCombatGain`) and `GamekeeperOfTheFirstWorldBuff` keeps its `AC -4` debuff reading. `BriarAbility` (`ContextActionRandomize` + `SongOfDiscordEnragedBuff`) and `RovagugSpawnCloakCorruptAbility` (`AbilityTargetsAround(100, Any)` `ContextActionRandomize`) share the non-area, non-fusion `RandomizedOutcomes` reader (with `CanReachOtherTargets` keeping the 3 `keep-unread` self-only randomizers at `0`); `SongOfDiscordGreater` has stat penalties read before `AttackNearestOnly`; and `Cloudkill_VordakaiTombTrap` uses its own non-standard trap area buff rather than `CloudkillBuff`.
 16. **Milestone 2 (`v0.7.50`) Slice 3 resolves `later-movement-exploration` positive `BuffMovementSpeed` items (`5` items) alongside `S3-shape` (`23` items), and routes all `Polymorph` buffs cleanly through `AppraiseShifterForm`:**
     - **Why:** Resolving positive `BuffMovementSpeed` (ignoring negative slows and skipping ranged or already-in-reach targets) alongside `S3-shape` (`Polymorph`, `PolymorphBonuses` Master Shapeshifter gating, and `WeaponCategoryAttackBonus`) reduces flat guesses from `28` to `8` in one clean slice (`5` `ExpeditiousRetreat`/`Longstrider` items share `BuffMovementSpeed` with `AspectOfTheStag`/`AnimalAspectRaptor`), and aligns `Audit.BuffVerdict` 1:1 with `TacticalEngine.AppraiseBuff` for `Polymorph` abilities (preserving the `SHIFTER-REFERENCE` no-`.FirstOrDefault()` and `BUFF-CONTEXT` 0-byte invariants). Packaging is consolidated into a single Milestone 2 `v0.7.50` test archive at the end of Slice 4b under explicit author authorization (`Info.json` stays `0.7.0` in Slices 3 and 4a).
+17. **Milestone 2 Slice 4a splits `S4-hit-crit-defence` into 4a (`17` items, `8 -> 2` flat guesses) + 4b (`16` read + `1` worth `0`, `2 -> 0`), handles unloaded offline `CheckedFact` references safely, and aligns `RingOfFoeFocus` in `Audit.cs`:**
+    - **Why:** Splitting `S4-hit-crit-defence` keeps Slice 4a focused on fact-gated AC/save bonuses, weapon enchantments (`KnightsEmblem`, `DisruptingWeapon`), crit threat/multiplier upgrades, melee retaliation, Nimbus damage divisor, `BestowGrace`, `StrandOfTheTangledKnot`, and `RingOfFoeFocus`. Because `UndeadType` (`734a29...`) is absent from the offline 44,820-blueprint dump (while present at runtime), `ACBonusAgainstFactOwner*` and `SavingThrowBonusAgainstFact*` keep reading cleanly as `Conditional = true` when `CheckedFact == null` instead of dropping to `Unread` (with `Bonus`/`Value > 0` keeping negative `ShadowbloodAddictionDebuff` `-4` unread). `Audit.cs` indexes `ACBonusAgainstBuffOwner` (`GetCasterSideMarkBuffs`) to mirror `TacticalEngine.CasterMarkOf` accurately.

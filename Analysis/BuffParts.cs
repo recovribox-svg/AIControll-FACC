@@ -104,7 +104,14 @@ namespace CompanionAI_Pathfinder.Analysis
         MovementDescriptorImmunity,
         EnergyDrainImmunity,
         CompleteDamageImmunity,
-        MovementSpeed
+        MovementSpeed,
+        DerivativeSaves,
+        CritEdgeFlat,
+        CritMultiplier,
+        Retaliation,
+        NimbusDivisor,
+        NextAttackPenalty,
+        CritImmunity
     }
 
     public sealed class BuffPart
@@ -163,6 +170,7 @@ namespace CompanionAI_Pathfinder.Analysis
         /// bearer's hits it takes effect on (a natural 20: 0.05), on a critical hit only, on its first attack or hit only.</summary>
         public BlueprintBuff HitBuff;
         public SavingThrowType HitSave = SavingThrowType.Unknown;
+        public int HitDC;
         public float Chance = 1f;
         public bool CritOnly, FirstOnly;
         /// <summary>★ v0.3.21: the empty-hand weapon a <see cref="BuffPartKind.NaturalWeapon"/> part gives.</summary>
@@ -178,6 +186,15 @@ namespace CompanionAI_Pathfinder.Analysis
         public Kingmaker.Blueprints.Facts.BlueprintUnitFact ForbidIgnore;
         /// <summary>True when the part comes from PolymorphBonuses and only applies if the recipient has MasterShapeshifter.</summary>
         public bool RequiresMasterShapeshifter;
+        public Kingmaker.Blueprints.Facts.BlueprintUnitFact[] FactConditions;
+        public AlignmentComponent FactAlignment;
+        public bool FactInverted;
+        public StatType DerivativeBaseStat;
+        public bool NimbusEvil;
+        public Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility RetaliationSpell;
+        public Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage RetaliationDamage;
+        public bool RetaliationOnlyMelee;
+        public bool OneAttack;
 
         /// <summary>★ v0.3.21: a copy for some weapons only.</summary>
         public BuffPart ForWeapons(Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool> weapon, BlueprintBuff owner)
@@ -294,6 +311,11 @@ namespace CompanionAI_Pathfinder.Analysis
                                 Descriptor = ModifierDescriptor.Enhancement
                             });
                             break;
+                        case AdditionalDiceOnAttack dice:
+                            ReadAdditionalDice(null, dice, list);
+                            break;
+                        case AddInitiatorAttackWithWeaponTrigger hit when ReadOnHit(null, hit, list):
+                            break;
                         default:
                             if (!IsBookkeeping(c)) list.Unread.Add(c.GetType().Name);
                             break;
@@ -388,19 +410,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         });
                         break;
                     case AdditionalDiceOnAttack dice:
-                        // Extra damage dice on weapon hits (Geniekind forms, elemental weapon buffs). Only some attacks
-                        // (the first, a charge, sneak attacks, one weapon kind, an extra condition): half.
-                        if (dice.AttackType == AdditionalDiceOnAttack.WeaponOptions.OnlyNonWeaponAttacks || dice.Value == null) break;
-                        list.Parts.Add(new BuffPart
-                        {
-                            Kind = BuffPartKind.Damage, Owner = owner, Dice = dice.Value,
-                            MeleeOnly = dice.CheckWeaponRangeType && dice.RangeType == Kingmaker.Enums.WeaponRangeType.Melee,
-                            RangedOnly = dice.CheckWeaponRangeType && dice.RangeType == Kingmaker.Enums.WeaponRangeType.Ranged,
-                            Conditional = dice.OnlyOnFirstAttack || dice.OnlyOnFirstHit || dice.OnlyOnFullAttack || dice.OnlySneakAttack ||
-                                          dice.OnCharge || dice.OnAttackOfOpportunity || dice.CriticalHit || dice.CheckWeaponCategory ||
-                                          dice.CheckWeaponGroup || (dice.InitiatorConditions?.Conditions?.Length ?? 0) > 0 ||
-                                          (dice.TargetConditions?.Conditions?.Length ?? 0) > 0
-                        });
+                        ReadAdditionalDice(owner, dice, list);
                         break;
                     case AddDamageResistancePhysical dr:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.PhysicalDR, Owner = owner, Value = dr.Value, Pool = dr.UsePool ? dr.Pool : null });
@@ -728,6 +738,110 @@ namespace CompanionAI_Pathfinder.Analysis
                             Conditional = before.OnlyMelee || before.NotReach || before.CheckDescriptor
                         });
                         break;
+                    case AddTargetBeforeAttackRollTrigger before when NextAttackPenaltyOnAttacker(before, owner, out var nextPen):
+                        list.Parts.Add(nextPen);
+                        break;
+                    case ACBonusAgainstFactOwner ac when ac.Bonus > 0:
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.ArmorClass, Owner = owner, Fixed = ac.Bonus, Descriptor = ac.Descriptor,
+                            FactConditions = ac.CheckedFact != null ? new[] { ac.CheckedFact } : null,
+                            Conditional = ac.CheckedFact == null && ac.Alignment == AlignmentComponent.None,
+                            FactAlignment = ac.Alignment, FactInverted = ac.NoFact
+                        });
+                        break;
+                    case ACBonusAgainstFactOwnerMultiple acm when acm.Bonus > 0:
+                    {
+                        var facts = acm.Facts.Where(f => f != null).ToArray();
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.ArmorClass, Owner = owner, Fixed = acm.Bonus, Descriptor = acm.Descriptor,
+                            FactConditions = facts.Length > 0 ? facts : null,
+                            Conditional = facts.Length == 0 && acm.Alignment == AlignmentComponent.None,
+                            FactAlignment = acm.Alignment
+                        });
+                        break;
+                    }
+                    case SavingThrowBonusAgainstFact sv when sv.Value > 0:
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.Saves, Owner = owner, Fixed = sv.Value, Descriptor = sv.Descriptor,
+                            FactConditions = sv.CheckedFact != null ? new Kingmaker.Blueprints.Facts.BlueprintUnitFact[] { sv.CheckedFact } : null,
+                            Conditional = sv.CheckedFact == null && sv.Alignment == AlignmentComponent.None,
+                            FactAlignment = sv.Alignment
+                        });
+                        break;
+                    case SavingThrowBonusAgainstFactMultiple svm when svm.Value > 0:
+                    {
+                        var facts = svm.Facts.Where(f => f != null).ToArray();
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.Saves, Owner = owner, Fixed = svm.Value, Descriptor = svm.Descriptor,
+                            FactConditions = facts.Length > 0 ? facts : null,
+                            Conditional = facts.Length == 0 && svm.Alignment == AlignmentComponent.None,
+                            FactAlignment = svm.Alignment
+                        });
+                        break;
+                    }
+                    case DerivativeStatBonus deriv when deriv.DerivativeStat == StatType.SaveFortitude ||
+                                                       deriv.DerivativeStat == StatType.SaveReflex ||
+                                                       deriv.DerivativeStat == StatType.SaveWill:
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.DerivativeSaves, Owner = owner,
+                            DerivativeBaseStat = deriv.BaseStat, Stat = deriv.DerivativeStat,
+                            SaveShare = 1f / 3f, Descriptor = deriv.Descriptor
+                        });
+                        break;
+                    case WeaponCriticalEdgeIncreaseStackable flatCrit when flatCrit.Value > 0:
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.CritEdgeFlat, Owner = owner, Fixed = flatCrit.Value,
+                            Weapon = WeaponCategoryPredicate(flatCrit.IncludeCategories, flatCrit.ExcludeCategories),
+                            Conditional = (flatCrit.IncludeAttackTypes?.Length ?? 0) > 0 || (flatCrit.ExcludeAttackTypes?.Length ?? 0) > 0
+                        });
+                        break;
+                    case AttackTypeCriticalMultiplierIncrease mult when mult.AdditionalMultiplier > 0 &&
+                                                                       (mult.Type == WeaponRangeType.Melee || mult.Type == WeaponRangeType.Ranged):
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.CritMultiplier, Owner = owner, Fixed = mult.AdditionalMultiplier,
+                            MeleeOnly = mult.Type == WeaponRangeType.Melee,
+                            RangedOnly = mult.Type == WeaponRangeType.Ranged
+                        });
+                        break;
+                    case AddNimbusDamageDivisor nimbus:
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.NimbusDivisor, Owner = owner, Fixed = 1,
+                            NimbusEvil = ReadNimbusIsSacred(nimbus)
+                        });
+                        break;
+                    case AddTargetAttackRollTrigger hitBack:
+                        if (TryReadRetaliation(hitBack.OnlyHit, hitBack.CriticalHit, hitBack.OnlyMelee, hitBack.ActionsOnAttacker, owner, out var retPart))
+                            list.Parts.Add(retPart);
+                        else if (hitBack.OnlyHit || (hitBack.ActionsOnAttacker?.Actions?.Length ?? 0) > 0 || !RemovesSelf(hitBack.ActionOnSelf, owner))
+                            list.Unread.Add(c.GetType().Name);
+                        break;
+                    case AddTargetAttackWithWeaponTrigger hitWpn:
+                        if (TryReadRetaliation(hitWpn.OnlyHit, hitWpn.CriticalHit, hitWpn.OnlyMelee, hitWpn.ActionsOnAttacker, owner, out var retWpnPart))
+                            list.Parts.Add(retWpnPart);
+                        else if (hitWpn.OnlyHit || (hitWpn.ActionsOnAttacker?.Actions?.Length ?? 0) > 0 || !RemovesSelf(hitWpn.ActionOnSelf, owner))
+                            list.Unread.Add(c.GetType().Name);
+                        break;
+                    case AddImmunityToCriticalHits _:
+                    {
+                        bool oneAttack = false;
+                        foreach (var comp in components)
+                            if (comp is AddTargetAttackRollTrigger r && !r.OnlyHit &&
+                                (r.ActionsOnAttacker?.Actions?.Length ?? 0) == 0 && RemovesSelf(r.ActionOnSelf, owner))
+                            { oneAttack = true; break; }
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.CritImmunity, Owner = owner, Fixed = 1, OneAttack = oneAttack
+                        });
+                        break;
+                    }
                     case AddInitiatorAttackRollTrigger _:
                     case AddInitiatorSkillRollTrigger _:
                     case AddInitiatorSavingThrowTrigger _:
@@ -783,7 +897,7 @@ namespace CompanionAI_Pathfinder.Analysis
             {
                 var found = new List<BuffPart>();
                 bool unknown = false;
-                WalkOnHit(owner, t.Action?.Actions, found, false, SavingThrowType.Unknown, 0, ref unknown);
+                WalkOnHit(owner, t.Action?.Actions, found, false, SavingThrowType.Unknown, 0, null, false, 0, ref unknown);
                 if (found.Count == 0) return !unknown;   // only removals (a buff spent by the attack): nothing to value
                 if (t.OnMiss || t.TriggerBeforeAttack || t.ActionsOnInitiator || t.OnAttackOfOpportunity || t.ReduceHPToZero ||
                     t.DamageMoreTargetMaxHP || !t.OnlyHit)
@@ -825,9 +939,10 @@ namespace CompanionAI_Pathfinder.Analysis
         }
 
         private static void WalkOnHit(BlueprintBuff owner, Kingmaker.ElementsSystem.GameAction[] actions, List<BuffPart> found, bool conditional,
-                                      SavingThrowType save, int depth, ref bool unknown)
+                                      SavingThrowType save, int customDc, Kingmaker.Blueprints.Facts.BlueprintUnitFact[] factConds,
+                                      bool factInverted, int depth, ref bool unknown)
         {
-            if (actions == null || depth > 4) return;
+            if (actions == null || depth > 5) return;
             foreach (var action in actions)
             {
                 switch (action)
@@ -835,33 +950,76 @@ namespace CompanionAI_Pathfinder.Analysis
                     // ★ v0.3.21 (review): a buff that kills its bearer as it starts is a kill (True Judgment).
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff killing when killing.Buff != null && !killing.ToCaster &&
                                                                                             CompanionAI_Pathfinder.Tactics.AbilityProfile.KillsOnStart(killing.Buff):
-                        found.Add(new BuffPart { Kind = BuffPartKind.OnHitKill, Owner = owner, HitSave = save, Conditional = conditional });
+                        found.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.OnHitKill, Owner = owner, HitSave = save, HitDC = customDc,
+                            Conditional = conditional, FactConditions = factConds, FactInverted = factInverted
+                        });
                         break;
                     // A debuff on the target; anything else it puts there (a mark of the bearer's) stays unread.
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff apply when apply.Buff != null && !apply.ToCaster &&
                                                                                           CompanionAI_Pathfinder.Tactics.AbilityProfile.IsHarmfulBuff(apply.Buff, carriers: false):
-                        found.Add(new BuffPart { Kind = BuffPartKind.OnHitBuff, Owner = owner, HitBuff = apply.Buff, HitSave = save, Conditional = conditional });
+                        found.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.OnHitBuff, Owner = owner, HitBuff = apply.Buff, HitSave = save, HitDC = customDc,
+                            Conditional = conditional, FactConditions = factConds, FactInverted = factInverted
+                        });
                         break;
                     // ★ v0.3.21 (review): an empty buff on the target is a cooldown marker (True Judgment's), no effect.
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff marker when marker.Buff != null &&
                                                                                            (marker.Buff.ComponentsArray?.All(x => x == null) ?? true):
                         break;
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage deal when deal.Value != null && !deal.IsAoE:
-                        found.Add(new BuffPart { Kind = BuffPartKind.Damage, Owner = owner, Dice = deal.Value, Energy = true, Conditional = conditional || save != SavingThrowType.Unknown });
+                        found.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.Damage, Owner = owner, Dice = deal.Value, Energy = true,
+                            Conditional = conditional || save != SavingThrowType.Unknown,
+                            FactConditions = factConds, FactInverted = factInverted
+                        });
                         break;
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionKill _:
-                        found.Add(new BuffPart { Kind = BuffPartKind.OnHitKill, Owner = owner, HitSave = save, Conditional = conditional });
+                        found.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.OnHitKill, Owner = owner, HitSave = save, HitDC = customDc,
+                            Conditional = conditional, FactConditions = factConds, FactInverted = factInverted
+                        });
                         break;
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSavingThrow saving:
-                        WalkOnHit(owner, saving.Actions?.Actions, found, conditional, saving.Type, depth + 1, ref unknown);
+                    {
+                        int nextDc = saving.HasCustomDC && saving.CustomDC != null &&
+                                     saving.CustomDC.ValueType == ContextValueType.Simple && saving.CustomDC.Value > 0
+                            ? saving.CustomDC.Value : customDc;
+                        WalkOnHit(owner, saving.Actions?.Actions, found, conditional, saving.Type, nextDc, factConds, factInverted, depth + 1, ref unknown);
                         break;
+                    }
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionConditionalSaved saved:
-                        WalkOnHit(owner, saved.Failed?.Actions, found, conditional, save, depth + 1, ref unknown);
+                        WalkOnHit(owner, saved.Failed?.Actions, found, conditional, save, customDc, factConds, factInverted, depth + 1, ref unknown);
                         break;
                     case Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional branch:
-                        WalkOnHit(owner, branch.IfTrue?.Actions, found, true, save, depth + 1, ref unknown);
-                        WalkOnHit(owner, branch.IfFalse?.Actions, found, true, save, depth + 1, ref unknown);
+                    {
+                        var conds = branch.ConditionsChecker?.Conditions;
+                        if (factConds == null && conds != null && conds.Length == 1 &&
+                            conds[0] is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionHasFact hasFact &&
+                            hasFact.Fact != null)
+                        {
+                            var arr = new[] { hasFact.Fact };
+                            WalkOnHit(owner, branch.IfTrue?.Actions, found, conditional, save, customDc, arr, hasFact.Not, depth + 1, ref unknown);
+                            WalkOnHit(owner, branch.IfFalse?.Actions, found, conditional, save, customDc, arr, !hasFact.Not, depth + 1, ref unknown);
+                        }
+                        else if (conds != null && conds.Length == 1 &&
+                                 conds[0] is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionCasterHasFact &&
+                                 (branch.IfTrue?.Actions?.Length ?? 0) > 0 && (branch.IfFalse?.Actions?.Length ?? 0) > 0)
+                        {
+                            // E.g. DisruptingWeapon: spell-DC branch when Buff is present, fallback CustomDC=14 otherwise (do not duplicate/halve).
+                            WalkOnHit(owner, branch.IfTrue?.Actions, found, conditional, save, customDc, factConds, factInverted, depth + 1, ref unknown);
+                        }
+                        else
+                        {
+                            WalkOnHit(owner, branch.IfTrue?.Actions, found, true, save, customDc, factConds, factInverted, depth + 1, ref unknown);
+                            WalkOnHit(owner, branch.IfFalse?.Actions, found, true, save, customDc, factConds, factInverted, depth + 1, ref unknown);
+                        }
                         break;
+                    }
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRemoveSelf _:
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRemoveBuff _:
                     case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionChangeSharedValue _:
@@ -1097,6 +1255,169 @@ namespace CompanionAI_Pathfinder.Analysis
                         return true;
             }
             return false;
+        }
+
+        private static void ReadAdditionalDice(BlueprintBuff owner, AdditionalDiceOnAttack dice, BuffPartList list)
+        {
+            // Extra damage dice on weapon hits (Geniekind forms, elemental weapon buffs, KnightsEmblem). Only some attacks
+            // (the first, a charge, sneak attacks, one weapon kind, an extra condition): half.
+            if (dice.AttackType == AdditionalDiceOnAttack.WeaponOptions.OnlyNonWeaponAttacks || dice.Value == null) return;
+            list.Parts.Add(new BuffPart
+            {
+                Kind = BuffPartKind.Damage, Owner = owner, Dice = dice.Value,
+                MeleeOnly = dice.CheckWeaponRangeType && dice.RangeType == WeaponRangeType.Melee,
+                RangedOnly = dice.CheckWeaponRangeType && dice.RangeType == WeaponRangeType.Ranged,
+                Conditional = dice.OnlyOnFirstAttack || dice.OnlyOnFirstHit || dice.OnlyOnFullAttack || dice.OnlySneakAttack ||
+                              dice.OnCharge || dice.OnAttackOfOpportunity || dice.CriticalHit || dice.CheckWeaponCategory ||
+                              dice.CheckWeaponGroup || (dice.InitiatorConditions?.Conditions?.Length ?? 0) > 0 ||
+                              (dice.TargetConditions?.Conditions?.Length ?? 0) > 0
+            });
+        }
+
+        private static bool NextAttackPenaltyOnAttacker(AddTargetBeforeAttackRollTrigger trigger, BlueprintBuff owner, out BuffPart part)
+        {
+            part = null;
+            var actions = trigger.ActionsOnAttacker?.Actions;
+            if (actions == null) return false;
+            int penalty = 0;
+            foreach (var apply in actions.OfType<Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff>())
+            {
+                if (apply.Buff == null) continue;
+                foreach (var comp in apply.Buff.ComponentsArray ?? new BlueprintComponent[0])
+                {
+                    if (comp is AddStatBonus s && s.Stat == StatType.AdditionalAttackBonus && s.Value < 0)
+                        penalty += -s.Value;
+                    else if (comp is AddContextStatBonus cs && cs.Stat == StatType.AdditionalAttackBonus &&
+                             cs.Value != null && cs.Value.ValueType == ContextValueType.Simple && cs.Value.Value * cs.Multiplier < 0)
+                        penalty += -(cs.Value.Value * cs.Multiplier);
+                    else if (comp is AddGenericStatBonus g && g.Stat == StatType.AdditionalAttackBonus && g.Value < 0)
+                        penalty += -g.Value;
+                }
+            }
+            if (penalty <= 0) return false;
+            part = new BuffPart
+            {
+                Kind = BuffPartKind.NextAttackPenalty, Owner = owner, Fixed = penalty,
+                OneAttack = RemovesSelf(trigger.ActionOnSelf, owner),
+                Conditional = trigger.OnlyMelee || trigger.NotReach || trigger.CheckDescriptor
+            };
+            return true;
+        }
+
+        private static bool RemovesSelf(Kingmaker.ElementsSystem.ActionList list, BlueprintBuff owner)
+        {
+            var actions = list?.Actions;
+            if (actions == null) return false;
+            for (int i = 0; i < actions.Length; i++)
+            {
+                if (actions[i] is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRemoveSelf)
+                    return true;
+                if (actions[i] is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRemoveBuff rm &&
+                    (owner == null || rm.Buff == owner))
+                    return true;
+            }
+            return false;
+        }
+
+        private static Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool> WeaponCategoryPredicate(
+            WeaponCategory[] include, WeaponCategory[] exclude)
+        {
+            bool hasInc = include != null && include.Length > 0;
+            bool hasExc = exclude != null && exclude.Length > 0;
+            if (!hasInc && !hasExc) return null;
+            return w =>
+            {
+                if (w == null) return false;
+                if (hasInc)
+                {
+                    bool matched = false;
+                    for (int i = 0; i < include.Length; i++) if (w.Category == include[i]) { matched = true; break; }
+                    if (!matched) return false;
+                }
+                if (hasExc)
+                {
+                    for (int i = 0; i < exclude.Length; i++) if (w.Category == exclude[i]) return false;
+                }
+                return true;
+            };
+        }
+
+        private static readonly System.Reflection.FieldInfo NimbusTypeField =
+            HarmonyLib.AccessTools.Field(typeof(AddNimbusDamageDivisor), "m_Type");
+
+        private static bool ReadNimbusIsSacred(AddNimbusDamageDivisor nimbus)
+        {
+            try
+            {
+                if (nimbus == null || NimbusTypeField == null) return true;
+                return string.Equals(NimbusTypeField.GetValue(nimbus)?.ToString(), "Sacred", StringComparison.Ordinal);
+            }
+            catch { return true; }
+        }
+
+        private static bool TryReadRetaliation(bool onlyHit, bool criticalHit, bool onlyMelee,
+            Kingmaker.ElementsSystem.ActionList actionsOnAttacker, BlueprintBuff owner, out BuffPart part)
+        {
+            part = null;
+            if (!onlyHit || criticalHit || actionsOnAttacker?.Actions == null) return false;
+            Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility spell = null;
+            Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage deal = null;
+            AlignmentComponent align = AlignmentComponent.None;
+            bool cond = false;
+            WalkRetaliation(actionsOnAttacker.Actions, ref spell, ref deal, ref align, ref cond, 0);
+            if (spell == null && deal == null) return false;
+            part = new BuffPart
+            {
+                Kind = BuffPartKind.Retaliation, Owner = owner, Fixed = 1,
+                RetaliationSpell = spell, RetaliationDamage = deal,
+                RetaliationOnlyMelee = onlyMelee, FactAlignment = align, Conditional = cond
+            };
+            return true;
+        }
+
+        private static void WalkRetaliation(Kingmaker.ElementsSystem.GameAction[] actions,
+            ref Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility spell,
+            ref Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage deal,
+            ref AlignmentComponent align, ref bool cond, int depth)
+        {
+            if (actions == null || depth > 2) return;
+            foreach (var action in actions)
+            {
+                if (action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage d && d.Value != null && !d.IsAoE)
+                {
+                    deal = d;
+                    return;
+                }
+                if (action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionCastSpell cast && cast.Spell != null)
+                {
+                    var run = cast.Spell.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AbilityEffectRunAction>();
+                    var runActions = run?.Actions?.Actions;
+                    if (runActions != null && runActions.Any(a => a is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage rd && rd.Value != null))
+                    {
+                        spell = cast.Spell;
+                        return;
+                    }
+                }
+                if (action is Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional branch)
+                {
+                    var conds = branch.ConditionsChecker?.Conditions;
+                    if (conds != null && conds.Length == 1 &&
+                        conds[0] is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionAlignment al &&
+                        !al.CheckCaster && !al.Not && al.Alignment != AlignmentComponent.None)
+                    {
+                        align = al.Alignment;
+                        WalkRetaliation(branch.IfTrue?.Actions, ref spell, ref deal, ref align, ref cond, depth + 1);
+                    }
+                    else
+                    {
+                        cond = true;
+                        WalkRetaliation(branch.IfTrue?.Actions, ref spell, ref deal, ref align, ref cond, depth + 1);
+                        if (spell == null && deal == null)
+                            WalkRetaliation(branch.IfFalse?.Actions, ref spell, ref deal, ref align, ref cond, depth + 1);
+                    }
+                    if (spell != null || deal != null) return;
+                }
+            }
         }
 
         private static readonly System.Reflection.FieldInfo PolymorphBonusesField =

@@ -26,7 +26,8 @@ namespace CompanionAI_Pathfinder.Tactics
                                   p.Kind == BuffPartKind.Constitution || p.Kind == BuffPartKind.MentalStat)) return false;
                 if (p.Value != null && p.Value.ValueType != ContextValueType.Simple || p.Dice != null || p.Pool != null ||
                     p.Formula.Rolls != 0 || p.FormulaBonusByCasterLevel || p.Granted != null || p.CasterFact != null ||
-                    p.Weapon != null || p.RequiresMasterShapeshifter) return false;
+                    p.Weapon != null || p.RequiresMasterShapeshifter || p.FactConditions != null ||
+                    p.FactAlignment != Kingmaker.Enums.AlignmentComponent.None) return false;
             }
             foreach (var buff in buffs)
             {
