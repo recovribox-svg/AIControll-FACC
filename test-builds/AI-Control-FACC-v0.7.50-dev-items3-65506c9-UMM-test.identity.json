@@ -1,0 +1,26 @@
+{
+  "build_label": "v0.7.50 items3",
+  "kind": "development-test",
+  "version": "0.7.50",
+  "source_branch": "antigravity/item-reading-s4b",
+  "source_commit": "65506c9",
+  "source_commit_full": "65506c91d4d2522e09e2ac68305b4e01341af89d",
+  "base_commit": "0d505b6fd7a68d36bfa5a64867f1ec347ae0483e",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "ee9b8ef7-f46e-4c27-bf5d-959ca0e2bbe1",
+    "sha256": "51fbb374f78eed2f5c1de9af2a6ec502dd5c397f663ef04d564630128bc47954",
+    "size": 1668608
+  },
+  "archive": "AI-Control-FACC-v0.7.50-dev-items3-65506c9-UMM-test.zip",
+  "zip_sha256": "2eec4594c2891db82a071314058dfdb1390cb5306db13931cb433e9403443c06",
+  "zip_size": 679558,
+  "manifest_sha256": "69d1a0e785800464712014ad3a55d538789d3718197f2b38848a380db58baa30",
+  "checks_receipt": "docs/competence/ITEM_READING_S4B_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false
+}

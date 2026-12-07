@@ -1,6 +1,6 @@
 # Item reading programme: read the real effects of unread items
 
-**For:** Antigravity. **From:** Claude, at the author's request (4 December 2026). **Status:** Slice 0 (`PR #138`) and Slice 1 (this PR, unplayed test package) implemented; Slices 2–4 pending.
+**For:** Antigravity. **From:** Claude, at the author's request (4 December 2026). **Status:** Slices 0–4b implemented (Milestone 2 `v0.7.50`, `28` → `0` flat guesses across all `1,407` items; combined `v0.7.50 items3` test package `unplayed`).
 
 The worklist is [ITEM_READING_INVENTORY.json](competence/ITEM_READING_INVENTORY.json): every item and equipment use
 power the mod does not read yet, with its ability, its current verdict, how the AI uses it today, and its slice.
@@ -415,6 +415,26 @@ Offline `ProfileAudit` (`44,820` loaded + supplementary fixtures; `ITEM-READING`
 - **Design section:** [TACTICAL_AI.md](TACTICAL_AI.md) §264.
 - **Package:** None for Slice 4a (`Info.json` stays `0.7.0`; Slice 4b packages the combined Milestone 2 `v0.7.50` test archive).
 
+### Slice 4b: offensive procs, granted traps, AoO/armor/sneak/dispel/metamagic/summon buffs, opt-in combat resurrection, and `0` flat guesses (`65506c9`, `antigravity/item-reading-s4b`, stacked on Draft PR `#146` `0d505b6`)
+
+Offline `ProfileAudit` (`44,820` loaded + supplementary fixtures; `ITEM-READING` `61` checks, `0` failures; `BUFF-CONTEXT` `39/0`, `0` bytes warm; `DRAIN ok`; `DAMAGE-CONTEXT ok`; `fusion.diff = 0`; `summon_kits.diff = 80`) and unit suite (`1,558` passed, including `+6` tests across `ItemReadingSlice4bTests.cs` and `ResurrectionRulesTests.cs` with `0`-byte warm allocation checks) verify Slice 4b and Milestone 2 completion across both combat modes:
+- `S4-hit-crit-defence` (`33` read, **`0` flat guess**, `1` intentional worth `0` — `ScrollOfResourcefulRageItem`): resolves all remaining `16` readable items (`GogglesOfPureSightItem` + `LawDomain`/`TrickFate`/`ZoneOfPredetermination`/`EdictOfPredetermination`/`AeonPowerOfLawGazeAbility` `GuaranteedDispel`, `ScrollOfNaturalRythm` `CumulativeHitDamage`, `Scroll/WandOfHurricaneBow` `WeaponDiceUp`, `ScrollOfBombersEye` `Attack` Insight, `ScrollOfTargetedBombAdmixture` `BombIntDamage`, `ScrollOfCaveFangsStalactites/Stalagmites` `GrantedTrapAbility`, `SecretIngredientItem` `ConsumableMetamagic`, `DLC5_MinorNightglassItem` `SummonInfusion`, `PotionOfLifeKiss` `DeathSaveNet`, `PotionOfThirdEye` `MissStackAttack`, `ScrollOfGrace` `AoOImmunity`, `ScrollOfEffortlessArmor` `ArmorSpeedImmunity`, and `Scroll/WandOfSenseVitals` `SneakAttack`).
+- `later-resurrection` (`5` read, `0` flat guess, `2` worth `0`): adds `ModSettings.UseResurrectionItems` (default `false`, EN/KO toggle under Consumables with `UiScale`) and `ResurrectionRules`'s 7 tactical gates for `TerendelevScaleItem`, `PotionOfRaiseDead`, `ScrollOfRaiseDead`, `ScrollOfRaiseAnimalCompanion`, and `ScrollOfResurrection`; permanently withholds `SarenraeLifeSourceScalemailItem` (`BuffKillsOnDeactivate`) and `BladeOfBloodKnightFalcionItem` (`worth 0`).
+- **Flat guesses across all `1,407` usable/equipment/feature items:** **`28` → `0`**.
+
+| Group / corpus bucket | Slice 4a audit (`fd07972`) | Slice 4b / Milestone 2 audit (`65506c9`) |
+|---|---|---|
+| Usable items (`1,204`) | `1,025` read, `1` flat guess, `29` worth `0`, `38` kept unread, `111` no combat action | `1,045` read, **`0` flat guess**, `10` worth `0`, `38` kept unread, `111` no combat action |
+| Equipment use powers (`202`) | `195` read, `1` flat guess, `3` worth `0`, `3` kept unread | `196` read, **`0` flat guess**, `3` worth `0`, `3` kept unread |
+| Feature weapon power (`1`) | `1` read (`NaturesAgonyAbility`) | `1` read (`NaturesAgonyAbility`) |
+| Worklist `S4-hit-crit-defence` (`34`) | `17` read, `2` flat guess, `15` worth `0` | `33` read, **`0` flat guess**, `1` worth `0` (`ScrollOfResourcefulRageItem`) |
+| Worklist `later-resurrection` (`7`) | `0` read, `0` flat guess, `7` worth `0` | `5` read, `0` flat guess, `2` worth `0` (`SarenraeLifeSourceScalemailItem`, `BladeOfBloodKnightFalcionItem`) |
+| **Total worklist (`170`)** | **`95` read, `2` flat guess, `32` worth `0`, `41` kept unread** | **`116` read, `0` flat guess, `13` worth `0`, `41` kept unread; `0` untracked** |
+
+- **Receipt:** [ITEM_READING_S4B_CHECKS.json](competence/ITEM_READING_S4B_CHECKS.json).
+- **Design section:** [TACTICAL_AI.md](TACTICAL_AI.md) §265.
+- **Combined Milestone 2 test package (`unplayed`):** `test-builds/AI-Control-FACC-v0.7.50-dev-items3-65506c9-UMM-test.zip` (`Info.json` bumped `0.7.0` → `0.7.50`, MVID `ee9b8ef7-f46e-4c27-bf5d-959ca0e2bbe1`, ZIP SHA-256 `2eec4594c2891db82a071314058dfdb1390cb5306db13931cb433e9403443c06`).
+
 ## Method changes
 
 (Antigravity records its deviations from this plan here, each with its reason.)
@@ -460,3 +480,6 @@ Offline `ProfileAudit` (`44,820` loaded + supplementary fixtures; `ITEM-READING`
     - **Why:** Resolving positive `BuffMovementSpeed` (ignoring negative slows and skipping ranged or already-in-reach targets) alongside `S3-shape` (`Polymorph`, `PolymorphBonuses` Master Shapeshifter gating, and `WeaponCategoryAttackBonus`) reduces flat guesses from `28` to `8` in one clean slice (`5` `ExpeditiousRetreat`/`Longstrider` items share `BuffMovementSpeed` with `AspectOfTheStag`/`AnimalAspectRaptor`), and aligns `Audit.BuffVerdict` 1:1 with `TacticalEngine.AppraiseBuff` for `Polymorph` abilities (preserving the `SHIFTER-REFERENCE` no-`.FirstOrDefault()` and `BUFF-CONTEXT` 0-byte invariants). Packaging is consolidated into a single Milestone 2 `v0.7.50` test archive at the end of Slice 4b under explicit author authorization (`Info.json` stays `0.7.0` in Slices 3 and 4a).
 17. **Milestone 2 Slice 4a splits `S4-hit-crit-defence` into 4a (`17` items, `8 -> 2` flat guesses) + 4b (`16` read + `1` worth `0`, `2 -> 0`), handles unloaded offline `CheckedFact` references safely, and aligns `RingOfFoeFocus` in `Audit.cs`:**
     - **Why:** Splitting `S4-hit-crit-defence` keeps Slice 4a focused on fact-gated AC/save bonuses, weapon enchantments (`KnightsEmblem`, `DisruptingWeapon`), crit threat/multiplier upgrades, melee retaliation, Nimbus damage divisor, `BestowGrace`, `StrandOfTheTangledKnot`, and `RingOfFoeFocus`. Because `UndeadType` (`734a29...`) is absent from the offline 44,820-blueprint dump (while present at runtime), `ACBonusAgainstFactOwner*` and `SavingThrowBonusAgainstFact*` keep reading cleanly as `Conditional = true` when `CheckedFact == null` instead of dropping to `Unread` (with `Bonus`/`Value > 0` keeping negative `ShadowbloodAddictionDebuff` `-4` unread). `Audit.cs` indexes `ACBonusAgainstBuffOwner` (`GetCasterSideMarkBuffs`) to mirror `TacticalEngine.CasterMarkOf` accurately.
+18. **Milestone 2 Slice 4b completes `28` → `0` flat guesses, adds opt-in `ModSettings.UseResurrectionItems` 7-gate triage, keeps `ScrollOfResourcefulRageItem` at `worth 0`, and ships combined `v0.7.50` package:**
+    - **Why:** Pure resurrection detection (`AbilityProfile.IsResurrection`) requires `ContextActionResurrect` paired with `AbilityTargetIsDeadCompanion` or `AbilityCanTargetDead` and `!Dispels && !RemovesAnything && Heals.Count == 0`, and strips non-HP `EnergyDrain` negative levels from `Damage` on pure resurrection so `RaiseDead` is not misclassified as an offensive attack (moving `RaiseDead` cleanly out of `NEVER OFFERED` and `DRAIN`/`DAMAGE-CONTEXT`) while keeping `BreakEnchantment`, `StoneToFlesh`, and `TrueForm` at `IsResurrection = false`. Per author confirmation, `ModSettings.UseResurrectionItems` defaults to `false` under Consumables and enforces `ResurrectionRules`'s 7 gates (hard fight, key member, caster safety + living-ally triage, follow-up heal feasibility for partial-HP revives, pet-only constraint, plus permanent refusal of `Deactivated -> ContextActionKill` traps like `SarenraeLifeSourceScalemailAbility`). `IncreaseResourceAmount` (`ScrollOfResourcefulRageItem`) is intentionally kept unread (`worth 0`) because refueling a narrow class rage pool via consumable adds more complexity than tactical value. `Info.json` is bumped `0.7.0` → `0.7.50` under standing author authorization and packaged into the combined Milestone 2 test archive `test-builds/AI-Control-FACC-v0.7.50-dev-items3-65506c9-UMM-test.zip`.
+

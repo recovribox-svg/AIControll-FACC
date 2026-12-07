@@ -3,20 +3,20 @@
  "date": "2026-12-07",
  "author": "Antigravity",
  "plan": "docs/ITEM_READING_PLAN.md",
- "source": "ProfileAudit Slice 4a on antigravity/item-reading-s4a (fd07972, stacked on antigravity/item-reading-s3 PR #145 a872e94) with 44,820 loaded blueprints and supplementary fixtures; 17 S4-hit-crit-defence items resolved (95 read, 2 flat guess, 32 worth 0, 41 kept unread). No raw export data is included.",
+ "source": "ProfileAudit Slice 4b on antigravity/item-reading-s4b (65506c9, stacked on antigravity/item-reading-s4a PR #146 0d505b6) with 44,820 loaded blueprints and supplementary fixtures; Milestone 2 complete (116 read, 0 flat guess, 13 worth 0, 41 kept unread). No raw export data is included.",
  "totals": {
   "usable_items": 1204,
   "usable_no_combat_action": 111,
-  "usable_read": 1025,
-  "usable_not_read": 68,
+  "usable_read": 1045,
+  "usable_not_read": 48,
   "equipment_use_powers": 202,
-  "equipment_not_read": 7,
+  "equipment_not_read": 6,
   "feature_granted_weapon_powers_listed": 1,
   "feature_granted_weapon_powers_read": 1,
   "rows": 170,
-  "worklist_read": 95,
-  "used_in_play_on_a_flat_guess": 2,
-  "worklist_worth_0": 32,
+  "worklist_read": 116,
+  "used_in_play_on_a_flat_guess": 0,
+  "worklist_worth_0": 13,
   "kept_unread_by_mechanism": 41
  },
  "groups": {
@@ -42,19 +42,19 @@
   },
   "S3-shape": {
    "count": 23,
-   "meaning": "Shape-changing (Polymorph) and animal aspects (22) + Stoic Wolf Leather Armor (slice 3)."
+   "meaning": "Resolved in Slice 3 (23/23 read, 0 flat guess): general Polymorph form projection + PolymorphBonuses Master Shapeshifter + WeaponCategoryAttackBonus + StoicWolfLeathArmorItem."
   },
   "S4-hit-crit-defence": {
    "count": 34,
-   "meaning": "Buffs that act on hits, crits and defences, plus remaining equipment rows (GogglesOfPureSightItem, KnightsEmblemSunsetShortswordItem, RingOfFoeFocusItem, WhiteWindsCloakItem) after Slice 0 equipment triage (slice 4)."
+   "meaning": "Resolved across Slices 4a-4b (33/34 read, 0 flat guess, 1 intentional worth 0): Slice 4a fact-gated defences, crit upgrades, retaliation, Nimbus, BestowGrace, TangledKnot, RingOfFoeFocus, KnightsEmblem; Slice 4b GuaranteedDispel, CumulativeHitDamage, WeaponDiceUp, BombIntDamage, ConsumableMetamagic, SummonInfusion, GrantedTrapAbility, ArmorSpeedImmunity, AoOImmunity, DeathSaveNet, MissStackAttack, SneakAttack; ScrollOfResourcefulRageItem intentionally kept worth 0."
   },
   "later-resurrection": {
    "count": 7,
-   "meaning": "Resurrection and dead-target corpse explosion (6 + BladeOfBloodKnightFalcionItem); needs dead-target selection (later)."
+   "meaning": "Resolved in Slice 4b (5 read, 0 flat guess, 2 worth 0): opt-in ModSettings.UseResurrectionItems (default false) + 7-gate ResurrectionRules triage; SarenraeLifeSourceScalemailItem (Deactivated ContextActionKill) and BladeOfBloodKnightFalcionItem (corpse explosion) remain worth 0."
   },
   "later-movement-exploration": {
    "count": 15,
-   "meaning": "Movement and exploration buffs (14 + RoguesCompanionItem ExpeditiousRetreat); little fight value (later)."
+   "meaning": "Resolved across Slices 3 & 4b (5 read, 0 flat guess, 10 worth 0): positive BuffMovementSpeed items read in Slice 3; remaining 10 movement/exploration utility items worth 0 under item rule."
   },
   "keep-unread": {
    "count": 41,
@@ -669,9 +669,9 @@
    "item": "GogglesOfPureSightItem",
    "type": "Equipment use power",
    "ability": "GogglesOfPureSightAbility",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "flat guess 0.7"
+   "in_play_today": "resolved in Slice 4b: ModifyD20 DispelMagic Replace -> GuaranteedDispel (20) via GuaranteedDispelValue"
   },
   {
    "item": "KnightsEmblemSunsetShortswordItem",
@@ -734,9 +734,9 @@
    "item": "DLC5_MinorNightglassItem",
    "type": "Other",
    "ability": "DLC5_MinorNightglassAbility",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: OnSpawnBuff -> SummonInfusion via SummonInfusionValue"
   },
   {
    "item": "ScrollOfResourcefulRageItem",
@@ -744,15 +744,15 @@
    "ability": "ScrollOfResourcefulRageAbility",
    "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "worth 0 (IncreaseResourceAmount intentionally kept unread)"
   },
   {
    "item": "SecretIngredientItem",
    "type": "Other",
    "ability": "SecretIngredientAbility",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: AutoMetamagic FromPotion/FromScroll -> ConsumableMetamagic via ConsumableMetamagicValue"
   },
   {
    "item": "PotionOfDisruptingWeapon",
@@ -766,9 +766,9 @@
    "item": "PotionOfLifeKiss",
    "type": "Potion",
    "ability": "LifeKiss",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: DeathActions ContextActionBreathOfLife -> DeathSaveNet via DeathSaveNetValue"
   },
   {
    "item": "PotionOfSharpRazor",
@@ -798,9 +798,9 @@
    "item": "PotionOfThirdEye",
    "type": "Potion",
    "ability": "ThirdEye",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: AddInitiatorAttackWithWeaponTrigger OnMiss -> MissStackAttack via MissEscalationAttackBonus"
   },
   {
    "item": "ScrollOfBestowGrace",
@@ -814,25 +814,25 @@
    "item": "ScrollOfBombersEye",
    "type": "Scroll",
    "ability": "BombersEye",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: WeaponGroupAttackBonus Thrown -> Attack Insight for bomb throwers"
   },
   {
    "item": "ScrollOfCaveFangsStalactites",
    "type": "Scroll",
    "ability": "CaveFangsStalactites",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: AddFacts enemy area trap -> GrantedTrapAbility via TrapGrantValue"
   },
   {
    "item": "ScrollOfCaveFangsStalagmites",
    "type": "Scroll",
    "ability": "CaveFangsStalagmites",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: AddFacts enemy area trap -> GrantedTrapAbility via TrapGrantValue"
   },
   {
    "item": "ScrollOfDisruptingWeapon",
@@ -846,33 +846,33 @@
    "item": "ScrollOfEffortlessArmor",
    "type": "Scroll",
    "ability": "EffortlessArmor",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: AddMechanicsFeature(ImmunityToArmorSpeedPenalty) -> ArmorSpeedImmunity for medium/heavy armor"
   },
   {
    "item": "ScrollOfGrace",
    "type": "Scroll",
    "ability": "Grace",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: AddCondition(ImmuneToAttackOfOpportunity) -> AoOImmunity via AoOImmunityValue"
   },
   {
    "item": "ScrollOfHurricaneBow",
    "type": "Scroll",
    "ability": "HurricaneBow",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: RangedWeaponSizeChange -> WeaponDiceUp (+1 die step for ranged weapon wielders)"
   },
   {
    "item": "ScrollOfNaturalRythm",
    "type": "Scroll",
    "ability": "NaturalRythm",
-   "verdict": "GUESSED: buff by old quality (analyzer 1)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "flat guess 1"
+   "in_play_today": "resolved in Slice 4b: AddCumulativeDamageBonus -> CumulativeHitDamage via CumulativeHitDamageBonus"
   },
   {
    "item": "ScrollOfProfaneNimbus",
@@ -894,9 +894,9 @@
    "item": "ScrollOfSenseVitals",
    "type": "Scroll",
    "ability": "SenseVitals",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0 (item rule)"
+   "in_play_today": "resolved in Slice 4b: StatType.SneakAttack -> SneakAttack via SneakDiceDamage"
   },
   {
    "item": "ScrollOfShieldOfDawn",
@@ -918,9 +918,9 @@
    "item": "ScrollOfTargetedBombAdmixture",
    "type": "Scroll",
    "ability": "TargetedBombAdmixture",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: AddAbilityUseTrigger INT bomb bonus -> BombIntDamage via BombIntDamageValue"
   },
   {
    "item": "ScrollOfVampiricShadowShield",
@@ -958,65 +958,65 @@
    "item": "WandOfHurricaneBow",
    "type": "Wand",
    "ability": "HurricaneBow",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: RangedWeaponSizeChange -> WeaponDiceUp (+1 die step for ranged weapon wielders)"
   },
   {
    "item": "WandOfSenseVitals",
    "type": "Wand",
    "ability": "SenseVitals",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0 (item rule)"
+   "in_play_today": "resolved in Slice 4b: StatType.SneakAttack -> SneakAttack via SneakDiceDamage"
   },
   {
    "item": "SarenraeLifeSourceScalemailItem",
    "type": "Equipment use power",
    "ability": "SarenraeLifeSourceScalemailAbility",
-   "verdict": "nothing: unreadable buff with harmful fact actions (worth 0)",
+   "verdict": "nothing: temporary reanimation kills target when buff expires (worth 0)",
    "group": "later-resurrection",
-   "in_play_today": "worth 0"
+   "in_play_today": "worth 0 (temporary reanimation kills target on expiry; permanently refused)"
   },
   {
    "item": "TerendelevScaleItem",
    "type": "Other",
    "ability": "RaiseDead",
-   "verdict": "NEVER OFFERED: no side to aim at",
+   "verdict": "valued: combat resurrection (setting-gated)",
    "group": "later-resurrection",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: ContextActionResurrect gated on opt-in UseResurrectionItems + 7-gate ResurrectionRules triage"
   },
   {
    "item": "PotionOfRaiseDead",
    "type": "Potion",
    "ability": "RaiseDead",
-   "verdict": "NEVER OFFERED: no side to aim at",
+   "verdict": "valued: combat resurrection (setting-gated)",
    "group": "later-resurrection",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: ContextActionResurrect (partial HP, needs follow-up heal or >=35% HP) gated on UseResurrectionItems + ResurrectionRules"
   },
   {
    "item": "ScrollOfRaiseAnimalCompanion",
    "type": "Scroll",
    "ability": "RaiseAnimalCompanion",
-   "verdict": "nothing: effect not understood",
+   "verdict": "valued: combat resurrection (setting-gated)",
    "group": "later-resurrection",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: ContextActionResurrect (ResurrectionPetOnly) gated on UseResurrectionItems + ResurrectionRules"
   },
   {
    "item": "ScrollOfRaiseDead",
    "type": "Scroll",
    "ability": "RaiseDead",
-   "verdict": "NEVER OFFERED: no side to aim at",
+   "verdict": "valued: combat resurrection (setting-gated)",
    "group": "later-resurrection",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: ContextActionResurrect (partial HP, needs follow-up heal or >=35% HP) gated on UseResurrectionItems + ResurrectionRules"
   },
   {
    "item": "ScrollOfResurrection",
    "type": "Scroll",
    "ability": "Resurrection",
-   "verdict": "nothing: effect not understood",
+   "verdict": "valued: combat resurrection (setting-gated)",
    "group": "later-resurrection",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4b: ContextActionResurrect (full restore) gated on UseResurrectionItems + ResurrectionRules"
   },
   {
    "item": "StaffofMovement",
