@@ -544,34 +544,7 @@ namespace CompanionAI_Pathfinder.Analysis
             var rangePreference = settings?.RangePreference ?? RangePreference.Mixed;
 
             // 역할 기반 점수
-            if ((affinity & BuffTargetAffinity.Frontline) != 0)
-            {
-                // 탱커/근접 딜러에게 높은 점수
-                if (role == AIRole.Tank)
-                    score += 0.4f;
-                else if (rangePreference == RangePreference.Melee)
-                    score += 0.3f;
-                else if (role == AIRole.DPS && rangePreference == RangePreference.Mixed)
-                    score += 0.2f;
-            }
-
-            if ((affinity & BuffTargetAffinity.DPS) != 0)
-            {
-                // DPS에게 높은 점수
-                if (role == AIRole.DPS)
-                    score += 0.4f;
-                else if (role == AIRole.Tank) // 탱커도 데미지 필요
-                    score += 0.2f;
-            }
-
-            if ((affinity & BuffTargetAffinity.Caster) != 0)
-            {
-                // 서포터/원거리(캐스터)에게 높은 점수
-                if (role == AIRole.Support)
-                    score += 0.4f;
-                else if (rangePreference == RangePreference.Ranged)
-                    score += 0.3f;
-            }
+            score += RoleAffinityBonus(role, rangePreference, affinity);
 
             if ((affinity & BuffTargetAffinity.WeakSave) != 0)
             {
@@ -594,6 +567,44 @@ namespace CompanionAI_Pathfinder.Analysis
             }
 
             return score;
+        }
+
+        internal static float RoleAffinityBonus(AIRole role, RangePreference rangePreference, BuffTargetAffinity affinity)
+        {
+            float bonus = 0f;
+            if ((affinity & BuffTargetAffinity.Frontline) != 0)
+            {
+                if (role == AIRole.Tank)
+                    bonus += 0.4f;
+                else if (rangePreference == RangePreference.Melee)
+                    bonus += 0.3f;
+                else if (role == AIRole.Balanced && rangePreference == RangePreference.Mixed)
+                    bonus += 0.25f;
+                else if (role == AIRole.DPS && rangePreference == RangePreference.Mixed)
+                    bonus += 0.2f;
+            }
+
+            if ((affinity & BuffTargetAffinity.DPS) != 0)
+            {
+                if (role == AIRole.DPS)
+                    bonus += 0.4f;
+                else if (role == AIRole.Balanced)
+                    bonus += 0.25f;
+                else if (role == AIRole.Tank) // 탱커도 데미지 필요
+                    bonus += 0.2f;
+            }
+
+            if ((affinity & BuffTargetAffinity.Caster) != 0)
+            {
+                if (role == AIRole.Support || role == AIRole.Controller)
+                    bonus += 0.4f;
+                else if (rangePreference == RangePreference.Ranged)
+                    bonus += 0.3f;
+                else if (role == AIRole.Balanced)
+                    bonus += 0.25f;
+            }
+
+            return bonus;
         }
 
         /// <summary>
@@ -626,18 +637,23 @@ namespace CompanionAI_Pathfinder.Analysis
             var range = settings?.RangePreference ?? RangePreference.Mixed;
 
             var reasons = new List<string>();
-
-            if ((affinity & BuffTargetAffinity.Frontline) != 0 &&
-                (role == AIRole.Tank || range == RangePreference.Melee))
-                reasons.Add("Frontline");
-
-            if ((affinity & BuffTargetAffinity.DPS) != 0 && role == AIRole.DPS)
-                reasons.Add("DPS");
-
-            if ((affinity & BuffTargetAffinity.Caster) != 0 && role == AIRole.Support)
-                reasons.Add("Caster");
+            AppendRoleReasons(role, range, affinity, reasons);
 
             return string.Join(", ", reasons);
+        }
+
+        internal static void AppendRoleReasons(AIRole role, RangePreference range, BuffTargetAffinity affinity, List<string> reasons)
+        {
+            if ((affinity & BuffTargetAffinity.Frontline) != 0 &&
+                (role == AIRole.Tank || range == RangePreference.Melee || (role == AIRole.Balanced && range != RangePreference.Ranged)))
+                reasons.Add("Frontline");
+
+            if ((affinity & BuffTargetAffinity.DPS) != 0 && (role == AIRole.DPS || role == AIRole.Balanced))
+                reasons.Add("DPS");
+
+            if ((affinity & BuffTargetAffinity.Caster) != 0 &&
+                (role == AIRole.Support || role == AIRole.Controller || role == AIRole.Balanced))
+                reasons.Add("Caster");
         }
 
         #endregion

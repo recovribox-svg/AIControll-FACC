@@ -21,7 +21,10 @@ namespace CompanionAI_Pathfinder.UI
         // ★ v0.5.0 audit (UI-01, UI-02): static enum arrays, short-TTL party cache (refreshed on Layout only so IMGUI
         // Layout/Repaint row counts always match), and debounced slider writes flushed on MouseUp/KeyUp/OnSaveGUI.
         private static readonly Language[] AllLanguages = (Language[])Enum.GetValues(typeof(Language));
-        private static readonly AIRole[] AllRoles = (AIRole[])Enum.GetValues(typeof(AIRole));
+        private static readonly AIRole[] DisplayRoles =
+        {
+            AIRole.Balanced, AIRole.DPS, AIRole.Tank, AIRole.Support, AIRole.Controller
+        };
         private static readonly RangePreference[] AllRanges = (RangePreference[])Enum.GetValues(typeof(RangePreference));
         private static readonly SpellResourcePolicy[] AllSpellPolicies = (SpellResourcePolicy[])Enum.GetValues(typeof(SpellResourcePolicy));
         private static List<CharacterInfo> _cachedParty;
@@ -46,7 +49,7 @@ namespace CompanionAI_Pathfinder.UI
         private const float CHECKBOX_SIZE = 40f;
         private const float BUTTON_HEIGHT = 40f;
         private const float RANGE_BUTTON_WIDTH = 100f;
-        private const float ROLE_BUTTON_WIDTH = 100f;
+        private const float ROLE_BUTTON_WIDTH = 88f;
         private const float CHAR_NAME_WIDTH = 260f;  // v0.2.20: 펫 표시를 위해 확장
         private const float RANGE_LABEL_WIDTH = 80f;
         private const float ROLE_LABEL_WIDTH = 80f;
@@ -521,9 +524,11 @@ namespace CompanionAI_Pathfinder.UI
         // v0.2.3: AI Role color
         private static string GetRoleColor(AIRole role) => role switch
         {
-            AIRole.DPS => "#FF4500",      // Orange Red
-            AIRole.Tank => "#4169E1",     // Royal Blue
-            AIRole.Support => "#32CD32",  // Lime Green
+            AIRole.DPS => "#FF4500",         // Orange Red
+            AIRole.Tank => "#4169E1",        // Royal Blue
+            AIRole.Support => "#32CD32",     // Lime Green
+            AIRole.Balanced => "#E6C229",    // Gold
+            AIRole.Controller => "#BA55D3",  // Orchid
             _ => "#FFFFFF"
         };
 
@@ -608,7 +613,7 @@ namespace CompanionAI_Pathfinder.UI
             UiScale.Space(5);
 
             GUILayout.BeginHorizontal();
-            foreach (AIRole role in AllRoles)
+            foreach (AIRole role in DisplayRoles)
             {
                 string roleColor = GetRoleColor(role);
                 bool isSelected = _editingSettings.Role == role;

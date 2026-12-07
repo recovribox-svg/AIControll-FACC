@@ -103,6 +103,67 @@ namespace CompanionAI.Tests
             Assert.Equal(1.00f, RoleRules.TankPeelMultiplier(AIRole.Tank, false), precision: 4);
             Assert.Equal(1.00f, RoleRules.TankPeelMultiplier(AIRole.DPS, true), precision: 4);
             Assert.Equal(1.00f, RoleRules.TankPeelMultiplier(AIRole.Support, true), precision: 4);
+            Assert.Equal(1.00f, RoleRules.RiskTolerance(AIRole.Balanced), precision: 4);
+            Assert.Equal(1.00f, RoleRules.RiskTolerance(AIRole.Controller), precision: 4);
+            Assert.Equal(0.50f, RoleRules.CautionBelow(AIRole.Balanced), precision: 4);
+            Assert.Equal(0.50f, RoleRules.CautionBelow(AIRole.Controller), precision: 4);
+        }
+
+        [Theory]
+        [InlineData(AIRole.Balanced, RoleCategory.Damage, 1.00f)]
+        [InlineData(AIRole.Balanced, RoleCategory.SelfBuff, 1.00f)]
+        [InlineData(AIRole.Balanced, RoleCategory.AllyBuff, 1.00f)]
+        [InlineData(AIRole.Balanced, RoleCategory.Heal, 1.00f)]
+        [InlineData(AIRole.Balanced, RoleCategory.Control, 1.00f)]
+        [InlineData(AIRole.Balanced, RoleCategory.Summon, 1.00f)]
+        [InlineData(AIRole.Controller, RoleCategory.Damage, 0.85f)]
+        [InlineData(AIRole.Controller, RoleCategory.SelfBuff, 1.05f)]
+        [InlineData(AIRole.Controller, RoleCategory.AllyBuff, 1.05f)]
+        [InlineData(AIRole.Controller, RoleCategory.Heal, 0.95f)]
+        [InlineData(AIRole.Controller, RoleCategory.Control, 1.30f)]
+        [InlineData(AIRole.Controller, RoleCategory.Summon, 1.25f)]
+        public void Weight_BalancedAndControllerMatchMatrix(AIRole role, RoleCategory category, float expected)
+        {
+            Assert.Equal(expected, RoleRules.Weight(role, category), precision: 4);
+        }
+
+        [Fact]
+        public void ControllerScaleControlNet_AmplifiesPositiveControlWithoutShrinkingFriendlyFire()
+        {
+            Assert.Equal((30f - 10f) * 1.30f, RoleRules.ScaleControlNet(30f, 10f, AIRole.Controller), precision: 4);
+            Assert.Equal(-5f, RoleRules.ScaleControlNet(20f, 25f, AIRole.Controller), precision: 4);
+            Assert.Equal(0f, RoleRules.ScaleControlNet(15f, 15f, AIRole.Controller), precision: 4);
+            Assert.Equal(20f, RoleRules.ScaleControlNet(30f, 10f, AIRole.Balanced), precision: 4);
+        }
+
+        [Theory]
+        [InlineData(AIRole.Controller, 1, 0, 1.12f)]
+        [InlineData(AIRole.Controller, 2, 0, 1.12f)]
+        [InlineData(AIRole.Controller, 2, 1, 1.00f)]
+        [InlineData(AIRole.Controller, 3, 0, 1.00f)]
+        [InlineData(AIRole.Balanced, 1, 0, 1.00f)]
+        [InlineData(AIRole.DPS, 1, 0, 1.00f)]
+        [InlineData(AIRole.Support, 1, 0, 1.00f)]
+        public void OpeningSummonFactor_GivesSmallBoundedRoundOneTwoTieBreakerOnly(
+            AIRole role, int round, int livingOwnSummons, float expected)
+        {
+            Assert.Equal(expected, RoleRules.OpeningSummonFactor(role, round, livingOwnSummons), precision: 4);
+        }
+
+        [Fact]
+        public void EnumOrdinalsStayBackwardsCompatible_AndSanitizeRoleRejectsOutOfRangeValues()
+        {
+            Assert.Equal(0, (int)AIRole.DPS);
+            Assert.Equal(1, (int)AIRole.Tank);
+            Assert.Equal(2, (int)AIRole.Support);
+            Assert.Equal(3, (int)AIRole.Balanced);
+            Assert.Equal(4, (int)AIRole.Controller);
+
+            for (int i = 0; i <= 4; i++)
+                Assert.Equal((AIRole)i, SettingsSanitizer.SanitizeRole((AIRole)i));
+
+            Assert.Equal(AIRole.DPS, SettingsSanitizer.SanitizeRole((AIRole)(-1)));
+            Assert.Equal(AIRole.DPS, SettingsSanitizer.SanitizeRole((AIRole)99));
         }
     }
 }

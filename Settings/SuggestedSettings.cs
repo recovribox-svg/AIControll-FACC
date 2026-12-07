@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Class.Kineticist;
@@ -15,6 +16,12 @@ namespace CompanionAI_Pathfinder.Settings
     /// </summary>
     internal static class SuggestedSettings
     {
+        private static bool IsControlSchool(SpellSchool school) =>
+            school == SpellSchool.Conjuration ||
+            school == SpellSchool.Enchantment ||
+            school == SpellSchool.Illusion ||
+            school == SpellSchool.Transmutation;
+
         internal static SuggestedSettingsRules.BuildFacts Read(UnitEntityData unit)
         {
             var f = new SuggestedSettingsRules.BuildFacts();
@@ -27,11 +34,18 @@ namespace CompanionAI_Pathfinder.Settings
                 int level = Math.Max(1, unit.Descriptor.Progression?.CharacterLevel ?? 1);
                 foreach (var book in unit.Descriptor.Spellbooks)
                 {
-                    if (book?.Blueprint == null || book.Blueprint.MaxSpellLevel < 9) continue;
+                    if (book?.Blueprint == null) continue;
                     // The character's main progression: its caster level at least half its character level.
                     if (book.CasterLevel * 2 < level) continue;
-                    f.FullCaster = true;
-                    f.Divine |= !book.Blueprint.IsArcane;
+                    if (book.Blueprint.MaxSpellLevel >= 9)
+                    {
+                        f.FullCaster = true;
+                        f.Divine |= !book.Blueprint.IsArcane;
+                    }
+                    else if (book.Blueprint.MaxSpellLevel >= 6)
+                    {
+                        f.PartCaster = true;
+                    }
                 }
                 var category = weapon?.Blueprint?.Category;
                 var features = unit.Descriptor.Progression?.Features?.Enumerable;
@@ -40,13 +54,25 @@ namespace CompanionAI_Pathfinder.Settings
                     {
                         var bp = feature?.Blueprint;
                         if (bp == null) continue;
-                        if (bp.GetComponent<AttackStatReplacement>() != null ||
-                            category.HasValue && bp.GetComponent<WeaponFocusParametrized>() != null &&
-                            feature.Param?.WeaponCategory == category)
+                        if (!f.WeaponFeats &&
+                            (bp.GetComponent<AttackStatReplacement>() != null ||
+                             category.HasValue && bp.GetComponent<WeaponFocusParametrized>() != null &&
+                             feature.Param?.WeaponCategory == category))
                         {
                             f.WeaponFeats = true;
-                            break;
                         }
+                        if (!f.ControlOrSummonFocus)
+                        {
+                            var paramSchool = feature.Param?.SpellSchool;
+                            var schoolDc = bp.GetComponent<IncreaseSpellSchoolDC>();
+                            if ((bp.GetComponent<SpellFocusParametrized>() != null && paramSchool.HasValue && IsControlSchool(paramSchool.Value)) ||
+                                (schoolDc != null && schoolDc.BonusDC > 0 && IsControlSchool(schoolDc.School)) ||
+                                bp.GetComponent<OnSpawnBuff>() != null)
+                            {
+                                f.ControlOrSummonFocus = true;
+                            }
+                        }
+                        if (f.WeaponFeats && f.ControlOrSummonFocus) break;
                     }
                 f.BlastKineticist = unit.Get<UnitPartKineticist>() != null &&
                     (weapon?.Blueprint == null || Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<WeaponKineticBlade>(weapon.Blueprint) == null) &&
