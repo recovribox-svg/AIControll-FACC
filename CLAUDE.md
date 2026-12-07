@@ -13,7 +13,15 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (7 December 2026, Claude): PR #141 (Antigravity's v0.6.70 review1) reviewed and merged into development
+**Current handover (7 December 2026, Antigravity): v0.7.0 roles slice 1 (`RoleRules` kernel, `SelfBuff`/`AllyBuff`, positive-only `Control`/`Summon` scaling, melee `Support` positioning, `RoleDesc_Tank` EN+KO) on Draft PR branch `antigravity/roles-fix-existing` (code `261bf34`, based on `ad3f400`). Not played.** Read `docs/TACTICAL_AI.md` §260 and the [receipt](docs/competence/V070_ROLES_S1_CHECKS.json). Both modes.
+- **Changes (`261bf34`):**
+  - `Tactics/RoleRules.cs` (linked into tests): zero-allocation `RoleCategory`, `Weight` (Tank `SelfBuff 1.15 > AllyBuff 0.95`; DPS `Damage 1.15 / SelfBuff 0.85 > AllyBuff 0.70`; Support `Heal 1.55 / AllyBuff 1.45 > SelfBuff 1.10`), positive-only `ScaleControlNet` (never shrinks `allyControlCost`), `PrefersBackline`, `RiskTolerance`, `CautionBelow`, `TankPeelMultiplier`.
+  - Wired across `TacticalEngine*` (`HasMeleeOrShield`, `PrefersBackline`, `ScaleControlNet`, `Maneuver`, `Summon`, `SelfBuff`/`AllyBuff`, `Toggles` harmful aura -> `Control`, remaining raw-string callers) and updated `RoleDesc_Tank` (EN + KO) in `Settings/ModSettings.cs`.
+  - Added `tests/CompanionAI.Tests/RoleRulesTests.cs` (`+32` tests) and `tools/ProfileAudit/V070RolesCheck.cs` (`V070-ROLES` 6 checks).
+- **Checks on `261bf34`:** Release `0W/0E`; `1,490` unit + `27/21/3` script tests; `ProfileAudit` exit `0` (`V070-ROLES 6/0` including `0` bytes warm over 10k calls, `V0670-AFFLICTION 9/0` with local scratch `Petrified` supplement, `V0670-REVIEW1 5/0`, `AUDIT-V050 43/0`, `ITEM-READING 46/0`); harnesses `98/14/10`; `sigs.diff = 0` (`2,179`), `fusion.diff = 0`, `summon_kits.diff = 0`, `report.diff = 28` lines.
+- **Package:** None for Slice 1.1 (`Info.json` stays `0.6.70`); Slice 1.2 builds the Milestone 1 UMM test package after adding `Balanced` & `Controller` roles.
+
+**Earlier handover (7 December 2026, Claude): PR #141 (Antigravity's v0.6.70 review1) reviewed and merged into development
 (merge `01c15af`; its tree equals the PR head `cdf280c`). No code changed. Not played.** Read `docs/TACTICAL_AI.md` §259
 (Review), section 6 of [docs/V0670_PLAYTEST_REVIEW.md](docs/V0670_PLAYTEST_REVIEW.md) and the `claude_review` block of the
 [receipt](docs/competence/V0670_REVIEW1_CHECKS.json). Both modes.
