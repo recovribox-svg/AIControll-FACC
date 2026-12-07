@@ -82,16 +82,17 @@ namespace ProfileAudit
                 // --- the temporary view: neutral style, the summoner's party-facing choices, never the summoner's row ---
                 var owner = new CharacterSettings
                 {
-                    CharacterId = "nenio", RangePreference = RangePreference.Ranged, PureMage = true, Role = AIRole.Support,
+                    CharacterId = "nenio", RangePreference = RangePreference.Ranged, PureMage = true, MagicFusionOnly = true, Role = AIRole.Support,
                     HealAtHPPercent = 55, SpellPolicy = SpellResourcePolicy.Progressive, AvoidFriendlyFire = false,
                 };
                 owner.BlockedAbilities.Add(new AbilityBlockEntry());
-                var view = new CharacterSettings { RangePreference = RangePreference.Melee, PureMage = true, Role = AIRole.Tank };
+                var view = new CharacterSettings { RangePreference = RangePreference.Melee, PureMage = true, MagicFusionOnly = true, Role = AIRole.Tank };
                 view.BlockedAbilities.Add(new AbilityBlockEntry());
                 SummonSettingsRule.Refresh(view, owner);
-                Check(view.RangePreference == RangePreference.Mixed && view.Role == AIRole.Balanced && !view.PureMage,
-                    "the view is Mixed / Balanced / no Pure Mage whatever the summoner chose");
-                Check(!PureMagePolicy.IsActive(view), "a Pure Mage summoner does not take a melee summon's weapon attacks away");
+                Check(view.RangePreference == RangePreference.Mixed && view.Role == AIRole.Balanced && !view.PureMage && !view.MagicFusionOnly,
+                    "the view is Mixed / Balanced / no Pure Mage / no MagicFusionOnly whatever the summoner chose");
+                Check(!PureMagePolicy.IsActive(view) && !MagicFusionPolicy.IsActive(view),
+                    "a Pure Mage or MagicFusionOnly summoner does not take a melee summon's attacks or unfused spells away");
                 Check(view.HealAtHPPercent == 55 && view.SpellPolicy == SpellResourcePolicy.Progressive && !view.AvoidFriendlyFire,
                     "the view inherits the summoner's heal threshold, spell policy and friendly-fire rule");
                 Check(view.BlockedAbilities.Count == 0 && view.CharacterId == "" && view.EnableCustomAI,

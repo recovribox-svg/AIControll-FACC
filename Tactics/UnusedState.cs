@@ -12,6 +12,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.5.80 review: walking to hand over a healing potion is too risky (★ review2: or to heal an ally with a
         /// scroll or wand).</summary>
         HandoffTooRisky,
+        /// <summary>★ v0.7.0: unfused offensive spellbook spell withheld when Magic Fusion only is enabled.</summary>
+        MagicFusionOnly,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }

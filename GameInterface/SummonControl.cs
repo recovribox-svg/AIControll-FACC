@@ -349,6 +349,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             view.EnableCustomAI = true;
             view.RangePreference = RangePreference.Mixed;
             view.PureMage = false;
+            view.MagicFusionOnly = false;
             view.Role = AIRole.Balanced;
             if (view.BlockedAbilities == null || view.BlockedAbilities.Count > 0)
                 view.BlockedAbilities = new List<AbilityBlockEntry>();

@@ -3368,6 +3368,9 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             finally { ctx.Timings?.NoteDiscovery(discoveryStarted, ctx.DiscoveredAbilities?.Count ?? 0, ctx.AllowedAbilities?.Count ?? 0); }
             if (!ReferenceEquals(ctx.AllowedAbilities, ctx.DiscoveredAbilities)) ReserveBlockedCharge(ctx);
+            if (MagicFusionPolicy.IsActive(ctx.Settings) && !ctx.AllowedAbilities.Any(a => a?.MagicHackData != null))
+                ReportOnce($"magic-fusion-none|{ctx.Unit.UniqueId}",
+                    () => $"[MagicFusion] {ctx.Unit.CharacterName}: Magic Fusion only is enabled, but this character has no fused spells in its spellbook");
             // ★ v0.3.25 (test1 logs, performance): an offence the unit cannot afford now is read by one consumer only - real
             // time's "can it hurt someone from here once the cooldown ends?" (AddMovementCandidates). Turn-based every reader
             // checks Affordable, so such an ability is not scored; real time scores them only until that question is
@@ -3395,6 +3398,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     long profileStarted = ctx.Timings != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                     try { profile = AbilityProfile.Get(ability); }
                     finally { ctx.Timings?.NoteProfileRead(profileStarted); }
+                    if (MagicFusionPolicy.WithholdBeforeEvaluation(ctx.Settings, ability, profile))
+                    {
+                        ctx.Unused?.Record(witness, UnusedReason.MagicFusionOnly);
+                        continue;
+                    }
                     if (profile?.TeleportDelivery != null)
                     {
                         available = available && TeleportSlotAvailable(ctx.Unit, slot);
@@ -3853,8 +3861,10 @@ namespace CompanionAI_Pathfinder.Tactics
 
             foreach (var copy in matching)
             {
+                var copyProfile = AbilityProfile.Get(copy);
                 bool copyAllowed = !AbilityClassifier.IsBlacklistedForCombat(copy, valuedByEffect: true) &&
-                                   PureMagePolicy.AllowsAbility(ctx.Settings, copy, AbilityProfile.Get(copy));
+                                   PureMagePolicy.AllowsAbility(ctx.Settings, copy, copyProfile) &&
+                                   MagicFusionPolicy.AllowsBookCopy(ctx.Settings, copy, copyProfile);
                 var copySlot = SlotOf(copy);
                 bool copyAffordable = SlotAffordableNow(ctx, copySlot);
                 var copyParams = copy.IsAvailable && copyAllowed ? CombatMath.ParamsOf(copy) : null;
@@ -4020,6 +4030,8 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             if (!PureMagePolicy.AllowsAbility(ctx.Settings, ability, profile))
             { unused?.Record(witness, UnusedReason.PureMage); return none; }
+            if (!ignorePolicy && MagicFusionPolicy.WithholdBeforeEvaluation(ctx.Settings, ability, profile))
+            { unused?.Record(witness, UnusedReason.MagicFusionOnly); return none; }
             var targetingBlueprint = ability.GetDeliverBlueprint() ?? ability.Blueprint;
 
             var sourceItem = ability.SourceItem as ItemEntityUsable;
@@ -4286,6 +4298,11 @@ namespace CompanionAI_Pathfinder.Tactics
                                 using (AbilityProfile.AimedAt(wrapper))
                                     value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, ctx.Unit.Position,
                                         out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null, ref unusedArea);
+                                if (!ignorePolicy && MagicFusionPolicy.WithholdScoredTarget(ctx.Settings, ctx.Unit, ability, profile, target, ctx.TurnedAllies.Contains(target), why))
+                                {
+                                    unused?.Record(witness, UnusedReason.MagicFusionOnly);
+                                    continue;
+                                }
                                 bool deathPreSuppressed = ctx.DeathTriggerHarm > 0f && value <= 0f &&
                                     value + ctx.DeathTriggerHarm >= MinMainValue;
                                 if (!deathPreSuppressed && ApproachPruningRules.ShouldSkipApproach(value, itemDelivery, itemBar))
@@ -4445,6 +4462,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     finally { ctx.Burst = null; }
                 }
+                if (!ignorePolicy && MagicFusionPolicy.WithholdScoredTarget(ctx.Settings, ctx.Unit, ability, profile, target, ctx.TurnedAllies.Contains(target), why))
+                {
+                    unused?.Record(witness, UnusedReason.MagicFusionOnly);
+                    continue;
+                }
                 string friendlyFire = ctx.FriendlyFireNote;
                 string turnedNote = null;
                 // ★ v0.3.28 test 12: a cone that catches allies, cast from where the caster stands, is also tried turned past
@@ -4538,6 +4560,12 @@ namespace CompanionAI_Pathfinder.Tactics
                             ctx.FriendlyFireNote = hereFriendly;
                         }
                     }
+                }
+                if ((turned != null || lineUpWalk) && !ignorePolicy &&
+                    MagicFusionPolicy.WithholdScoredTarget(ctx.Settings, ctx.Unit, ability, profile, target, ctx.TurnedAllies.Contains(target), why))
+                {
+                    unused?.Record(witness, UnusedReason.MagicFusionOnly);
+                    continue;
                 }
                 // ★ v0.3.28 test 12: a cone that needs a walk first walks to the spot it was priced from and is aimed on the
                 // next decision. Issued as one command, the game stopped as soon as the target was in range - up to 1.6 m
@@ -7259,6 +7287,11 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!PureMageAllowsIssue(unit, c))
             {
                 failure = "Pure Mage: physical action withheld";
+                return false;
+            }
+            if (!MagicFusionPolicy.AllowsIssue(unit, c))
+            {
+                failure = "Magic Fusion only: non-fusion offensive spell withheld";
                 return false;
             }
             // ★ user-ability-blacklist: checked again right before acting, before an infusion switch, an approach walk, a
