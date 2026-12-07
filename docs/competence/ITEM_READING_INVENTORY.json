@@ -3,20 +3,20 @@
  "date": "2026-12-07",
  "author": "Antigravity",
  "plan": "docs/ITEM_READING_PLAN.md",
- "source": "ProfileAudit Slice 3 on antigravity/item-reading-s3 (95af5e1, stacked on antigravity/v070-magic-fusion-only PR #144 9f60027) with 44,820 loaded blueprints (1 allowed failure) and supplementary fixtures; all 23 S3-shape and 5 movement speed items in later-movement-exploration resolved (78 read, 8 flat guess, 43 worth 0, 41 kept unread). No raw export data is included.",
+ "source": "ProfileAudit Slice 4a on antigravity/item-reading-s4a (fd07972, stacked on antigravity/item-reading-s3 PR #145 a872e94) with 44,820 loaded blueprints and supplementary fixtures; 17 S4-hit-crit-defence items resolved (95 read, 2 flat guess, 32 worth 0, 41 kept unread). No raw export data is included.",
  "totals": {
   "usable_items": 1204,
   "usable_no_combat_action": 111,
-  "usable_read": 1011,
-  "usable_not_read": 82,
+  "usable_read": 1025,
+  "usable_not_read": 68,
   "equipment_use_powers": 202,
-  "equipment_not_read": 10,
+  "equipment_not_read": 7,
   "feature_granted_weapon_powers_listed": 1,
   "feature_granted_weapon_powers_read": 1,
   "rows": 170,
-  "worklist_read": 78,
-  "used_in_play_on_a_flat_guess": 8,
-  "worklist_worth_0": 43,
+  "worklist_read": 95,
+  "used_in_play_on_a_flat_guess": 2,
+  "worklist_worth_0": 32,
   "kept_unread_by_mechanism": 41
  },
  "groups": {
@@ -677,17 +677,17 @@
    "item": "KnightsEmblemSunsetShortswordItem",
    "type": "Equipment use power",
    "ability": "KnightsEmblemSunsetShortswordAbility",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.8)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "flat guess 0.8"
+   "in_play_today": "resolved in Slice 4a: BuffEnchantWornItem + ReadEnchantment AdditionalDiceOnAttack (3d6)"
   },
   {
    "item": "RingOfFoeFocusItem",
    "type": "Equipment use power",
    "ability": "RingOfFoeFocusAbility",
-   "verdict": "GUESSED: mark (0.15 of worth)",
+   "verdict": "valued: caster-side defensive mark",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "flat guess: 0.15 of the target"
+   "in_play_today": "resolved in Slice 4a: already valued by TacticalEngine CasterMarkOf; Audit aligned via ACBonusAgainstBuffOwner"
   },
   {
    "item": "RobeOfRunes",
@@ -726,9 +726,9 @@
    "item": "WhiteWindsCloakItem",
    "type": "Equipment use power",
    "ability": "SacredNimbus",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: AddNimbusDamageDivisor + AddTargetAttackWithWeaponTrigger retaliation"
   },
   {
    "item": "DLC5_MinorNightglassItem",
@@ -758,9 +758,9 @@
    "item": "PotionOfDisruptingWeapon",
    "type": "Potion",
    "ability": "DisruptingWeaponCast",
-   "verdict": "GUESSED: buff by old quality (enchant carrier 0.8)",
+   "verdict": "valued: buff parts, weapon enchantment",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "flat guess 0.8"
+   "in_play_today": "resolved in Slice 4a: ReadEnchantment + WalkOnHit read fact-gated OnHitKill vs Undead"
   },
   {
    "item": "PotionOfLifeKiss",
@@ -774,25 +774,25 @@
    "item": "PotionOfSharpRazor",
    "type": "Potion",
    "ability": "SharpRazor",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: WeaponCriticalEdgeIncreaseStackable via CritUpgradeValue"
   },
   {
    "item": "PotionOfShieldOfDawn",
    "type": "Potion",
    "ability": "ShieldOfDawn",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: AddTargetAttackRollTrigger retaliation via RetaliationValue"
   },
   {
    "item": "PotionOfSwiftDeath",
    "type": "Potion",
    "ability": "SwiftDeath",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: AttackTypeCriticalMultiplierIncrease via max CritMultiplier"
   },
   {
    "item": "PotionOfThirdEye",
@@ -806,9 +806,9 @@
    "item": "ScrollOfBestowGrace",
    "type": "Scroll",
    "ability": "BestowGraceCast",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: DerivativeStatBonus Charisma -> Fort/Ref/Will Sacred saves"
   },
   {
    "item": "ScrollOfBombersEye",
@@ -838,9 +838,9 @@
    "item": "ScrollOfDisruptingWeapon",
    "type": "Scroll",
    "ability": "DisruptingWeaponCast",
-   "verdict": "GUESSED: buff by old quality (enchant carrier 0.8)",
+   "verdict": "valued: buff parts, weapon enchantment",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "flat guess 0.8"
+   "in_play_today": "resolved in Slice 4a: ReadEnchantment + WalkOnHit read fact-gated OnHitKill vs Undead"
   },
   {
    "item": "ScrollOfEffortlessArmor",
@@ -878,17 +878,17 @@
    "item": "ScrollOfProfaneNimbus",
    "type": "Scroll",
    "ability": "ProfaneNimbus",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: AddNimbusDamageDivisor + AddTargetAttackWithWeaponTrigger retaliation"
   },
   {
    "item": "ScrollOfSacredNimbus",
    "type": "Scroll",
    "ability": "SacredNimbus",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: AddNimbusDamageDivisor + AddTargetAttackWithWeaponTrigger retaliation"
   },
   {
    "item": "ScrollOfSenseVitals",
@@ -902,17 +902,17 @@
    "item": "ScrollOfShieldOfDawn",
    "type": "Scroll",
    "ability": "ShieldOfDawn",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: AddTargetAttackRollTrigger retaliation via RetaliationValue"
   },
   {
    "item": "ScrollOfStrandOfTheTangledKnot",
    "type": "Scroll",
    "ability": "StrandOfTheTangledKnot",
-   "verdict": "GUESSED: buff by old quality (analyzer 0.7)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "flat guess 0.7"
+   "in_play_today": "resolved in Slice 4a: NextAttackPenalty (-10) + one-attack CritImmunity"
   },
   {
    "item": "ScrollOfTargetedBombAdmixture",
@@ -926,33 +926,33 @@
    "item": "ScrollOfVampiricShadowShield",
    "type": "Scroll",
    "ability": "VampiricShadowShield",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: AddTargetAttackRollTrigger -> ContextActionCastSpell via RetaliationValue"
   },
   {
    "item": "ScrollOfVampiricShadowShield",
    "type": "Scroll",
    "ability": "VampiricShadowShield",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0"
+   "in_play_today": "resolved in Slice 4a: AddTargetAttackRollTrigger -> ContextActionCastSpell via RetaliationValue"
   },
   {
    "item": "ScrollOfVeilOfHeaven",
    "type": "Scroll",
    "ability": "VeilOfHeaven",
-   "verdict": "nothing: unreadable or low-value buff on an item (worth 0)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "worth 0 (item rule)"
+   "in_play_today": "resolved in Slice 4a: ACBonusAgainstFactOwnerMultiple and SavingThrowBonusAgainstFactMultiple"
   },
   {
    "item": "ScrollOfVeilOfPositiveEnergy",
    "type": "Scroll",
    "ability": "VeilOfPositiveEnergy",
-   "verdict": "GUESSED: buff by old quality (analyzer 1)",
+   "verdict": "valued: buff parts",
    "group": "S4-hit-crit-defence",
-   "in_play_today": "flat guess 1"
+   "in_play_today": "resolved in Slice 4a: ACBonusAgainstFactOwner and SavingThrowBonusAgainstFact"
   },
   {
    "item": "WandOfHurricaneBow",
