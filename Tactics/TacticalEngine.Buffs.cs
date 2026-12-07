@@ -304,6 +304,9 @@ namespace CompanionAI_Pathfinder.Tactics
             float attack = 0f, damage = 0f, extraAttacks = 0f, armor = 0f, concealment = 0f, miss = 0f, saves = 0f;
             float tempHp = 0f, images = 0f, physicalDr = 0f, conHp = 0f, blastDamage = 0f, speedBonus = 0f;
             float energyDamage = 0f, diceUp = 0f, critExtra = 0f, damagePercent = 0f, fastHealing = 0f, sight = 0f;
+            int flatCritEdge = 0, maxCritMult = 0;
+            float retalDamage = 0f, nimbusShare = 0f, nextAttackPenalty = 0f;
+            bool critImmunity = false, critImmunityOneAttack = false;
             var energyProtection = new Dictionary<DamageEnergyType, List<EnergyLayer>>();
             float spellDc = 0f, spellLevel = 0f, spellPenetration = 0f;
             var onHit = new List<BuffPart>();
@@ -320,6 +323,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v0.3.21 (log review): nor one of the caster's own that this caster does not have.
                 if (p.CasterFact != null && !(caster?.Descriptor?.HasFact(p.CasterFact) ?? false)) continue;
                 if (p.RequiresMasterShapeshifter && !(ally?.Descriptor?.State?.Features?.MasterShapeshifter ?? false)) continue;
+                float factShare = (p.FactConditions != null || p.FactAlignment != AlignmentComponent.None)
+                    ? EnemyFactShare(ctx, p.FactConditions, p.FactAlignment, p.FactInverted) : 1f;
+                if (factShare <= 0f) continue;
                 float amount = PartAmount(p, caster, abilityCtx, ally, casterLevel, out float? amountPool);
                 // ★ v0.3.20 (test5): a bonus against one kind of effect or creature counts for the share of the enemies it
                 // works against; any other condition (a weapon kind) at half. Remove Fear's +4 against fear counted as +2
@@ -355,10 +361,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (p.Energy) energyDamage += amount;
                         else damage += Increment(ally, StatType.AdditionalDamage, p, amount);
                         break;
-                    case BuffPartKind.ArmorClass: armor += Increment(ally, StatType.AC, p, amount); break;
+                    case BuffPartKind.ArmorClass: armor += Increment(ally, StatType.AC, p, amount) * factShare; break;
                     case BuffPartKind.ConditionalAC: armor += amount; break;
                     case BuffPartKind.Saves:
-                        saves += p.SaveShare * (p.SaveShare < 1f ? Increment(ally, p.Stat, p, amount) : Increment(ally, StatType.SaveWill, p, amount));
+                        saves += p.SaveShare * (p.SaveShare < 1f ? Increment(ally, p.Stat, p, amount) : Increment(ally, StatType.SaveWill, p, amount)) * factShare;
                         break;
                     case BuffPartKind.ConditionalSaves: saves += amount; break;
                     // ★ v0.3.30 test 2: every ability score by what it feeds on this recipient, from the game's own links
@@ -477,6 +483,34 @@ namespace CompanionAI_Pathfinder.Tactics
                     case BuffPartKind.ForbidsSpells: forbidsSpells |= !ignoreForbid && BanReaches(p, abilityCtx, ally); break;
                     case BuffPartKind.CompleteDamageImmunity: completeDamageImmunity = true; break;
                     case BuffPartKind.MovementSpeed: speedBonus += Increment(ally, StatType.Speed, p, amount); break;
+                    case BuffPartKind.DerivativeSaves:
+                    {
+                        int baseBonus = 0;
+                        try { baseBonus = (ally.Stats.GetStat(p.DerivativeBaseStat) as ModifiableValueAttributeStat)?.Bonus ?? 0; } catch { }
+                        if (baseBonus > 0) saves += p.SaveShare * Increment(ally, p.Stat, p, baseBonus);
+                        break;
+                    }
+                    case BuffPartKind.CritEdgeFlat:
+                        if (!(p.RangedOnly && !off.Ranged || p.MeleeOnly && off.Ranged))
+                            flatCritEdge += Math.Max(0, Mathf.RoundToInt(amount));
+                        break;
+                    case BuffPartKind.CritMultiplier:
+                        if (!(p.RangedOnly && !off.Ranged || p.MeleeOnly && off.Ranged))
+                            maxCritMult = Math.Max(maxCritMult, Math.Max(0, Mathf.RoundToInt(amount)));
+                        break;
+                    case BuffPartKind.Retaliation:
+                        retalDamage += EstimateRetaliationDamage(ally, abilityCtx, casterLevel, p) * factShare;
+                        break;
+                    case BuffPartKind.NimbusDivisor:
+                        nimbusShare = Math.Max(nimbusShare, EnemyAlignmentShare(ctx, p.NimbusEvil ? AlignmentComponent.Evil : AlignmentComponent.Good));
+                        break;
+                    case BuffPartKind.NextAttackPenalty:
+                        nextAttackPenalty = Math.Max(nextAttackPenalty, amount);
+                        break;
+                    case BuffPartKind.CritImmunity:
+                        critImmunity = true;
+                        critImmunityOneAttack |= p.OneAttack;
+                        break;
                 }
             }
             if (sizeUp)
@@ -554,6 +588,18 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (damagePercent > 0f) notes.Add($"damage +{damagePercent:P0}");
                 // A recipient that also casts spells uses its weapon only part of the time.
                 if (off.Caster) offencePerRound *= 0.5f;
+                if (flatCritEdge > 0 || maxCritMult > 0)
+                {
+                    float critGain = ItemReadingRules.CritUpgradeValue(
+                        off.DamagePerRound * (off.Caster ? 0.5f : 1f),
+                        off.HitChance, off.BaseThreat, off.DoubleEdge, off.CritMultiplier,
+                        flatCritEdge, maxCritMult, off.CanCrit);
+                    if (critGain > 0f)
+                    {
+                        offencePerRound += critGain;
+                        notes.Add($"crit {(flatCritEdge > 0 ? $"+{flatCritEdge} edge" : "")}{(maxCritMult > 0 ? $" +{maxCritMult}x" : "")}");
+                    }
+                }
                 if (attack != 0f) notes.Add($"attack {attack:+0.#;-0.#}");
                 if (damage != 0f || energyDamage != 0f) notes.Add($"damage {damage + energyDamage:+0.#;-0.#} x{hits:0.#} hits");
                 if (extraAttacks > 0f && !oneAttack) notes.Add($"+{extraAttacks:0} attack");
@@ -682,18 +728,43 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     float h = perHitChance * p.Chance * (p.CritOnly ? Mathf.Clamp01(off.BaseThreat) * perHitChance : 1f);
                     float landed = p.FirstOnly ? h : 1f - Mathf.Pow(1f - h, attacks);
-                    float fail = p.HitSave != SavingThrowType.Unknown ? 0.5f : 1f;
-                    float w = landed * fail * (p.Conditional ? 0.5f : 1f) * (off.Caster ? 0.5f : 1f);
-                    if (w <= 0f) continue;
+                    float condWeight = (p.Conditional ? 0.5f : 1f) * (off.Caster ? 0.5f : 1f);
                     if (p.Kind == BuffPartKind.OnHitKill)
-                        onHitOnce = Math.Max(onHitOnce, w * CombatMath.TargetWorth(off.Enemy));
-                    else if (p.HitBuff != null && AbilityProfile.IsHarmfulBuff(p.HitBuff, carriers: false) && !off.Enemy.Buffs.HasFact(p.HitBuff) &&
-                             !CombatMath.BuffImmune(off.Enemy, p.HitBuff, null))
-                        onHitRound = Math.Max(onHitRound, w * CombatMath.ControlWorth(off.Enemy) *
-                                                          HarmShareIn(ctx, abilityCtx, off.Enemy, new List<BlueprintBuff> { p.HitBuff }));
+                    {
+                        float fShare = p.FactConditions != null || p.FactAlignment != AlignmentComponent.None
+                            ? EnemyFactShare(ctx, p.FactConditions, p.FactAlignment, p.FactInverted) : 1f;
+                        var killTarget = (p.FactConditions != null || p.FactAlignment != AlignmentComponent.None)
+                            ? BestFactEnemy(ctx, p.FactConditions, p.FactAlignment, p.FactInverted)
+                            : off.Enemy;
+                        if (fShare <= 0f || killTarget == null) continue;
+                        float fail = p.HitSave != SavingThrowType.Unknown
+                            ? (p.HitDC > 0 ? CombatMath.SaveFailChance((AbilityData)null, p.HitSave, killTarget, p.HitDC - 10)
+                                : ability != null ? CombatMath.SaveFailChance(ability, p.HitSave, killTarget)
+                                : abilityCtx != null ? CombatMath.SaveFailChance(abilityCtx, p.HitSave, killTarget, null) : 0.5f)
+                            : 1f;
+                        float killGain = ItemReadingRules.OnHitKillValue(landed * condWeight, fShare, fail, CombatMath.TargetWorth(killTarget));
+                        onHitOnce = Math.Max(onHitOnce, killGain);
+                    }
+                    else
+                    {
+                        float fail = p.HitSave != SavingThrowType.Unknown ? 0.5f : 1f;
+                        float w = landed * fail * condWeight;
+                        if (w <= 0f) continue;
+                        if (p.HitBuff != null && AbilityProfile.IsHarmfulBuff(p.HitBuff, carriers: false) && !off.Enemy.Buffs.HasFact(p.HitBuff) &&
+                            !CombatMath.BuffImmune(off.Enemy, p.HitBuff, null))
+                            onHitRound = Math.Max(onHitRound, w * CombatMath.ControlWorth(off.Enemy) *
+                                                              HarmShareIn(ctx, abilityCtx, off.Enemy, new List<BlueprintBuff> { p.HitBuff }));
+                    }
                 }
                 if (onHitRound > 0f) { offencePerRound += onHitRound; notes.Add($"hits hinder {off.Enemy.CharacterName}"); }
                 if (onHitOnce > 0f) notes.Add($"hits may kill {off.Enemy.CharacterName}");
+            }
+
+            float retalGain = 0f;
+            if (retalDamage > 0f && def.AttackIncoming > 0f)
+            {
+                retalGain = ItemReadingRules.RetaliationValue(def.AttackIncoming, def.AttackPerHit, retalDamage, rounds);
+                if (retalGain > 0f) notes.Add($"retaliation ~{retalDamage:0.#}/hit");
             }
 
             float speedGain = 0f;
@@ -712,7 +783,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 else notes.Add("no melee speed gain");
             }
 
-            float offenceValue = offencePerRound * rounds + invisibleOnce + onHitOnce + speedGain - SpellEdgeMemory.Loss(spellEdge, rounds);
+            float offenceValue = offencePerRound * rounds + invisibleOnce + onHitOnce + retalGain + speedGain - SpellEdgeMemory.Loss(spellEdge, rounds);
             float currentIncoming = def.Incoming + CombatMath.AttachedDamageOf(ctx, ally).NextRisk;
             if (completeDamageImmunity)
             {
@@ -731,6 +802,25 @@ namespace CompanionAI_Pathfinder.Tactics
             float defenceValue = s_AppraiseWithout == null
                 ? ValueModel.PreventionValue(keptPerRound, rounds, def.Hp, currentIncoming, def.Worth)
                 : ValueModel.HeldPreventionLoss(keptPerRound, rounds, def.Hp, currentIncoming, def.Worth);
+            if (nimbusShare > 0f)
+            {
+                float spellIncoming = Math.Max(0f, def.Incoming - def.AttackIncoming);
+                float nimbusGain = ItemReadingRules.NimbusDamageValue(spellIncoming, nimbusShare, rounds);
+                if (nimbusGain > 0f) { defenceValue += nimbusGain; notes.Add($"nimbus -{nimbusShare:P0} spell dmg"); }
+            }
+            if (nextAttackPenalty > 0f)
+            {
+                float hitPer = def.AttackPerHit > 0f ? def.AttackPerHit : def.PerHit;
+                float nextGain = ItemReadingRules.NextAttackDefenseValue(hitPer, def.AttackHitChance,
+                    Mathf.RoundToInt(nextAttackPenalty), def.Hp, def.Worth);
+                if (nextGain > 0f) { defenceValue += nextGain; notes.Add($"next attacker -{nextAttackPenalty:0}"); }
+            }
+            if (critImmunity && def.AttackIncoming > 0f)
+            {
+                float avgHits = def.AttackPerHit > 0f ? def.AttackIncoming / def.AttackPerHit : 2f;
+                float critImmGain = ItemReadingRules.CritImmunityValue(def.AttackIncoming, 0.10f, rounds, critImmunityOneAttack, avgHits);
+                if (critImmGain > 0f) { defenceValue += critImmGain; notes.Add(critImmunityOneAttack ? "crit immune (1 attack)" : "crit immune"); }
+            }
             // A summon is temporary and replaceable: half (as everywhere, ValueModel.SummonFactor).
             string endNote = null;
             float endDrawback = s_AppraiseWithout == null
@@ -744,6 +834,86 @@ namespace CompanionAI_Pathfinder.Tactics
                             (unread.Count > 0 ? $"; not read: {string.Join(",", unread.Take(3))}" : "");
             s_LastAppraisal[key] = $"{result.Value:0.#}: {result.Detail}";
             return result;
+        }
+
+        private static bool EnemyMatchesFact(UnitEntityData enemy, Kingmaker.Blueprints.Facts.BlueprintUnitFact[] facts,
+                                             AlignmentComponent alignment, bool inverted)
+        {
+            if (enemy?.Descriptor == null || CombatMath.IsDisabled(enemy)) return false;
+            try
+            {
+                if (alignment != AlignmentComponent.None &&
+                    !Kingmaker.Enums.AlignmentExtension.HasComponent(enemy.Descriptor.Alignment.ValueRaw, alignment))
+                    return false;
+                if (facts == null || facts.Length == 0) return true;
+                bool hasAny = false;
+                for (int i = 0; i < facts.Length; i++)
+                {
+                    var f = facts[i];
+                    if (f != null && enemy.Descriptor.HasFact(f)) { hasAny = true; break; }
+                }
+                return inverted ? !hasAny : hasAny;
+            }
+            catch { return false; }
+        }
+
+        private static float EnemyFactShare(TacticalContext ctx, Kingmaker.Blueprints.Facts.BlueprintUnitFact[] facts,
+                                            AlignmentComponent alignment, bool inverted)
+        {
+            if (ctx?.Enemies == null || ctx.Enemies.Count == 0) return 0f;
+            int total = 0, matched = 0;
+            for (int i = 0; i < ctx.Enemies.Count; i++)
+            {
+                var enemy = ctx.Enemies[i];
+                if (enemy == null || CombatMath.IsDisabled(enemy)) continue;
+                total++;
+                if (EnemyMatchesFact(enemy, facts, alignment, inverted)) matched++;
+            }
+            return total == 0 ? 0f : matched / (float)total;
+        }
+
+        private static UnitEntityData BestFactEnemy(TacticalContext ctx, Kingmaker.Blueprints.Facts.BlueprintUnitFact[] facts,
+                                                    AlignmentComponent alignment, bool inverted)
+        {
+            if (ctx?.Enemies == null) return null;
+            UnitEntityData best = null;
+            float bestWorth = -1f;
+            for (int i = 0; i < ctx.Enemies.Count; i++)
+            {
+                var enemy = ctx.Enemies[i];
+                if (!EnemyMatchesFact(enemy, facts, alignment, inverted)) continue;
+                float w = CombatMath.TargetWorth(enemy);
+                if (w > bestWorth) { bestWorth = w; best = enemy; }
+            }
+            return best;
+        }
+
+        private static float EstimateRetaliationDamage(UnitEntityData ally, MechanicsContext abilityCtx, int casterLevel, BuffPart p)
+        {
+            try
+            {
+                var deal = p.RetaliationDamage;
+                if (deal == null && p.RetaliationSpell != null)
+                {
+                    var run = Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AbilityEffectRunAction>(p.RetaliationSpell);
+                    var actions = run?.Actions?.Actions;
+                    if (actions != null)
+                        for (int i = 0; i < actions.Length; i++)
+                            if (actions[i] is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage dd && dd.Value != null)
+                            { deal = dd; break; }
+                }
+                if (deal?.Value == null) return 0f;
+                int cl = casterLevel;
+                var srcBp = (Kingmaker.Blueprints.BlueprintScriptableObject)p.RetaliationSpell ?? p.Owner;
+                var rankCfg = srcBp != null ? Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<ContextRankConfig>(srcBp) : null;
+                if (rankCfg != null && RankUseMax != null && RankMax != null && Equals(RankUseMax.GetValue(rankCfg), true))
+                    cl = Math.Min(cl, Convert.ToInt32(RankMax.GetValue(rankCfg)));
+                float mean = CombatMath.EvaluateDice(deal.Value, abilityCtx, cl);
+                if (deal.Value.BonusValue?.ValueType == ContextValueType.Rank && mean <= CombatMath.EvaluateDice(new ContextDiceValue { DiceType = deal.Value.DiceType, DiceCountValue = deal.Value.DiceCountValue }, abilityCtx, cl))
+                    mean = CombatMath.EvaluateDice(new ContextDiceValue { DiceType = deal.Value.DiceType, DiceCountValue = deal.Value.DiceCountValue }, abilityCtx, cl) + Math.Max(1, cl);
+                return Math.Max(0f, mean);
+            }
+            catch { return 0f; }
         }
 
         internal static bool BuffContextAddsEquipmentParts(AbilityProfile profile, List<BlueprintBuff> buffs)

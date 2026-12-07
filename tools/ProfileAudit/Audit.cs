@@ -54,10 +54,32 @@ namespace ProfileAudit
         }
 
         private static List<SimpleBlueprint> s_All;
+        private static HashSet<BlueprintBuff> s_CasterSideMarkBuffs;
+
+        private static HashSet<BlueprintBuff> GetCasterSideMarkBuffs()
+        {
+            if (s_CasterSideMarkBuffs != null) return s_CasterSideMarkBuffs;
+            var set = new HashSet<BlueprintBuff>();
+            if (s_All != null)
+            {
+                foreach (var bp in s_All.OfType<BlueprintScriptableObject>())
+                {
+                    if (bp.ComponentsArray == null) continue;
+                    foreach (var comp in bp.ComponentsArray)
+                    {
+                        if (comp is Kingmaker.Designers.Mechanics.Facts.ACBonusAgainstBuffOwner ac &&
+                            ac.CheckedBuff != null && ac.Bonus > 0)
+                            set.Add(ac.CheckedBuff);
+                    }
+                }
+            }
+            return s_CasterSideMarkBuffs = set;
+        }
 
         public static void Run(List<SimpleBlueprint> all, string output)
         {
             s_All = all;
+            s_CasterSideMarkBuffs = null;
             var rows = new List<Row>();
             int errors = 0;
             foreach (var bp in all.OfType<BlueprintAbility>())
@@ -273,6 +295,7 @@ namespace ProfileAudit
                     else if (SummonEffectsCheck.Property(p, "AttackMark") != null) modelled.Add("caster weapon mark");
                     else if (SummonEffectsCheck.Property(p, "WorstOfTwoAttacks") != null) modelled.Add("worse of two attack rolls");
                     else if (SummonEffectsCheck.Property(p, "RedirectCarrier") != null) modelled.Add("chance to redirect an attack");
+                    else if (p.TargetBuffs.Any(GetCasterSideMarkBuffs().Contains)) modelled.Add("caster-side defensive mark");
                     else if (!mark)
                     {
                         bool poison = p.TargetBuffs.Any(CombatMath.HasPoisonStatDamage);
