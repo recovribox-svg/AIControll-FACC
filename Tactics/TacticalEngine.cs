@@ -3325,9 +3325,12 @@ namespace CompanionAI_Pathfinder.Tactics
         private static string ProvokeTag(Disengage provoke) =>
             provoke == null ? "" : $" [shot provokes {provoke.Attacks}{(provoke.DropChance >= 0.1f ? $", {provoke.DropChance:P0} down" : "")}]";
 
-        private static float PreferenceWeight(TacticalContext ctx, bool rangedAttack)
+        private static float PreferenceWeight(TacticalContext ctx, bool rangedAttack) =>
+            PreferenceWeight(ctx?.Settings, rangedAttack);
+
+        private static float PreferenceWeight(CharacterSettings settings, bool rangedAttack)
         {
-            switch (ctx.Settings.RangePreference)
+            switch (settings?.RangePreference ?? RangePreference.Mixed)
             {
                 case RangePreference.Ranged: return rangedAttack ? 1.1f : 0.7f;
                 case RangePreference.Melee: return rangedAttack ? 0.8f : 1.1f;

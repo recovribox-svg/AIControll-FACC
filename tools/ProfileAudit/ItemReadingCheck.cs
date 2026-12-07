@@ -1269,6 +1269,72 @@ namespace ProfileAudit
                 Check(CallsMember(randValBody, typeof(DebuffCarrierRules), "RandomizedExpectedValue"),
                     "compiled route: RandomizedEnemyValue calls DebuffCarrierRules.RandomizedExpectedValue");
 
+                // --- Slice 3 worklist, native IL contracts & fixtures ---
+                var s3Shape = byGroup["S3-shape"];
+                Check(s3Shape.Count == 23 && s3Shape.All(e => IsReadVerdict(e.Verdict)),
+                    $"Slice 3 S3-shape ({s3Shape.Count(e => IsReadVerdict(e.Verdict))}/23 read, 0 flat guess)");
+
+                var speedItems = byGroup["later-movement-exploration"];
+                int speedRead = speedItems.Count(e => IsReadVerdict(e.Verdict));
+                int speedGuess = speedItems.Count(e => IsGuessedVerdict(e.Verdict));
+                Check(speedItems.Count == 15 && speedGuess == 0 && speedRead == 5,
+                    $"Slice 3 later-movement-exploration BuffMovementSpeed ({speedRead}/5 read, {speedGuess} flat guess, {speedItems.Count - speedRead} worth 0)");
+
+                var polyActivateIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.UnitLogic.Buffs.Polymorph), "OnActivate");
+                Check(polyActivateIl.Any(m => m.DeclaringType == typeof(Kingmaker.Items.UnitBody) && m.Name == "ApplyPolymorphEffect"),
+                    "native IL: Polymorph.OnActivate calls UnitBody.ApplyPolymorphEffect");
+
+                var polyBonusIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.UnitLogic.Buffs.PolymorphBonuses), "OnActivate");
+                Check(polyBonusIl.Any(m => m.Name == "MasterShapeshifter") &&
+                      polyBonusIl.Any(m => m.Name == "AddModifier"),
+                    "native IL: PolymorphBonuses.OnActivate checks MasterShapeshifter and adds stat modifiers");
+
+                var wcatIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.Designers.Mechanics.Facts.WeaponCategoryAttackBonus), "OnEventAboutToTrigger");
+                Check(wcatIl.Any(m => m.DeclaringType == typeof(Kingmaker.Designers.Mechanics.Facts.WeaponCategoryAttackBonus) && m.Name == "Category") &&
+                      wcatIl.Any(m => m.DeclaringType == typeof(RuleCalculateAttackBonusWithoutTarget) && m.Name == "AddModifier"),
+                    "native IL: WeaponCategoryAttackBonus checks Category and adds attack modifier");
+
+                var speedIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.Designers.Mechanics.Buffs.BuffMovementSpeed), "OnTurnOn");
+                Check(speedIl.Any(m => m.Name == "Speed") && speedIl.Any(m => m.Name == "AddModifierUnique"),
+                    "native IL: BuffMovementSpeed.OnTurnOn adds Speed stat modifier");
+
+                var formSupportsMethod = typeof(ShifterFormProjection).GetMethod("Supports", AllFlags);
+                bool FormSupported(string buffName)
+                {
+                    var b = buffsByName[buffName].FirstOrDefault();
+                    var f = b?.GetComponent<Kingmaker.UnitLogic.Buffs.Polymorph>();
+                    return f != null && (bool)formSupportsMethod.Invoke(null, new object[] { f });
+                }
+                Check(FormSupported("BeastShapeIBuff") && FormSupported("BeastShapeIIBuff") &&
+                      FormSupported("BeastShapeIIIBuff") && FormSupported("BeastShapeIVSmilodonBuff") &&
+                      FormSupported("BeastShapeIVWyvernBuff") && FormSupported("PolymorphAnimalBuff") &&
+                      FormSupported("PolymorphGreaterSmilodonBuff") && FormSupported("PolymorphGreaterWyvernBuff") &&
+                      FormSupported("Artifact_TigerArmorSmilodonBuff"),
+                    "Slice 3 ShifterFormProjection.Supports admits exported BeastShapeI..IV, PolymorphAnimal/Greater, TigerArmor forms (MainHand/OffHand + AdditionalLimbs)");
+
+                var keepSlotsPoly = all.OfType<BlueprintBuff>().Select(b => b.GetComponent<Kingmaker.UnitLogic.Buffs.Polymorph>())
+                    .FirstOrDefault(f => f != null && f.KeepSlots);
+                Check(keepSlotsPoly != null && !(bool)formSupportsMethod.Invoke(null, new object[] { keepSlotsPoly }),
+                    "Slice 3 ShifterFormProjection.Supports rejects KeepSlots polymorph forms");
+
+                var monkeyBuff = buffsByName["AnimalAspectGreaterMonkeyBuff"].FirstOrDefault();
+                var stagBuff = buffsByName["AspectOfTheStagBuff"].FirstOrDefault();
+                var erBuff = buffsByName["ExpeditiousRetreatBuff"].FirstOrDefault();
+                var monkeyParts = monkeyBuff != null ? BuffPartsReader.Read(monkeyBuff).Parts : null;
+                var stagParts = stagBuff != null ? BuffPartsReader.Read(stagBuff).Parts : null;
+                var erParts = erBuff != null ? BuffPartsReader.Read(erBuff).Parts : null;
+                Check(monkeyParts != null && monkeyParts.Count(p => p.RequiresMasterShapeshifter) == 3 &&
+                      monkeyParts.Any(p => p.Kind == BuffPartKind.Attack && p.Weapon != null) &&
+                      stagParts != null && stagParts.Any(p => p.Kind == BuffPartKind.MovementSpeed && p.Fixed == 20) &&
+                      stagParts.Count(p => p.RequiresMasterShapeshifter) == 3 &&
+                      erParts != null && erParts.Any(p => p.Kind == BuffPartKind.MovementSpeed && p.Fixed == 30),
+                    "Slice 3 BuffPartsReader: AnimalAspectGreaterMonkey (3 MasterShapeshifter + Bomb WeaponCategoryAttackBonus), AspectOfTheStag (MovementSpeed +20 + MasterShapeshifter), ExpeditiousRetreat (+30)");
+
+                var appraiseBuffBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "AppraiseBuff");
+                Check(CallsMember(appraiseBuffBody, typeof(TacticalEngine), "AppraiseShifterForm") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "MovementSpeedValue"),
+                    "compiled route: AppraiseBuff routes all Polymorph buffs to AppraiseShifterForm; AppraiseParts calls MovementSpeedValue");
+
                 lines.Insert(0, $"ITEM-READING: corpus {usables.Count} usable + {equipUses.Count} equipment + {featureWeaponAbilities.Count} feature weapon; " +
                                 $"worklist {Worklist.Length - missingWorklist}/{Worklist.Length} ({totalRead} read, {totalGuess} flat guess, {totalZero} worth 0, {totalKept} kept unread), " +
                                 $"{untracked.Count} untracked, {checks} checks, {bad} failures");

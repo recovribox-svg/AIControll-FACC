@@ -22,8 +22,8 @@ namespace CompanionAI_Pathfinder.Tactics
     {
         private sealed class ShifterDecision
         {
-            internal readonly Dictionary<BlueprintBuff, FormQuote> Forms = new Dictionary<BlueprintBuff, FormQuote>();
-            internal List<EntityFact> Transfers;
+            internal readonly Dictionary<(UnitEntityData, BlueprintBuff), FormQuote> Forms = new Dictionary<(UnitEntityData, BlueprintBuff), FormQuote>();
+            internal Dictionary<UnitEntityData, List<EntityFact>> TransfersByUnit;
         }
         private sealed class FormQuote
         {
@@ -35,12 +35,20 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly StatType[] FormAttributes = { StatType.Strength, StatType.Dexterity, StatType.Constitution,
             StatType.Intelligence, StatType.Wisdom, StatType.Charisma };
 
-        private static List<EntityFact> ShifterTransfers(TacticalContext ctx, ShifterDecision decision)
+        private static List<EntityFact> ShifterTransfers(TacticalContext ctx, ShifterDecision decision) =>
+            ShifterTransfers(ctx.Unit, decision);
+
+        private static List<EntityFact> ShifterTransfers(UnitEntityData unit, ShifterDecision decision)
         {
-            if (decision.Transfers == null)
-                decision.Transfers = ctx.Unit.Facts.List.Where(f => f != null && f.Active &&
+            if (decision.TransfersByUnit == null)
+                decision.TransfersByUnit = new Dictionary<UnitEntityData, List<EntityFact>>();
+            if (!decision.TransfersByUnit.TryGetValue(unit, out var list))
+            {
+                list = unit.Facts.List.Where(f => f != null && f.Active &&
                     f.Blueprint?.GetComponent<Kingmaker.UnitLogic.Buffs.PolymorphDamageTransfer>() != null).ToList();
-            return decision.Transfers;
+                decision.TransfersByUnit[unit] = list;
+            }
+            return list;
         }
 
         private static BuffAppraisal AppraiseShifterForm(TacticalContext ctx, AbilityData ability, AbilityProfile profile,
@@ -49,9 +57,10 @@ namespace CompanionAI_Pathfinder.Tactics
             if (s_AppraiseWithout != null && PolymorphFacts.Form(s_AppraiseWithout.Blueprint as BlueprintBuff) != null)
                 return new BuffAppraisal { Detail = "removing an existing form retains the prior fallback appraisal" };
             var result = new BuffAppraisal { Modelled = true, Detail = "major form is not an automatic numerical buff" };
-            if (ally != ctx.Unit) return result;
+            if (ally == null) return result;
+            var allySettings = ally == ctx.Unit ? ctx.Settings : PureMagePolicy.SettingsFor(ally);
             if (PolymorphFacts.HasForm(ally)) { result.Detail = "existing/suppressed form retained"; return FinishFormAppraisal(ctx, ability, ally, result); }
-            if (PureMagePolicy.IsActive(ctx.Settings)) { result.Detail = "Pure Mage: physical form preparation withheld"; return FinishFormAppraisal(ctx, ability, ally, result); }
+            if (PureMagePolicy.IsActive(allySettings)) { result.Detail = "Pure Mage: physical form preparation withheld"; return FinishFormAppraisal(ctx, ability, ally, result); }
             if (FurySelectionPresent(ally.Get<ShiftersFuryPart>())) { result.Detail = "current/pending Fury selection retained"; return FinishFormAppraisal(ctx, ability, ally, result); }
             var forms = buffs.Where(b => PolymorphFacts.Form(b) != null &&
                 KnownFormBranch(profile.BuffAppliesTo(b, ability, ally))).Distinct().ToList();
@@ -65,17 +74,18 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!TryShifterReference(off, out var enemy, out var baseline))
             { result.Detail = "current native weapon quote unavailable; no paired form comparison"; return FinishFormAppraisal(ctx, ability, ally, result); }
             var decision = ShifterDecisions.GetValue(ctx, _ => new ShifterDecision());
-            if (!decision.Forms.TryGetValue(buff, out var quote))
+            var formKey = (ally, buff);
+            if (!decision.Forms.TryGetValue(formKey, out var quote))
             {
                 // No cross-target search. Repeated duration/ability variants share one shape/nearest-enemy quote.
                 if (decision.Forms.Count >= 8) { result.Detail = "major form quote budget reached"; return FinishFormAppraisal(ctx, ability, ally, result); }
                 quote = new FormQuote();
-                decision.Forms[buff] = quote;
+                decision.Forms[formKey] = quote;
                 try
                 {
                     quote.Projection = new ShifterFormProjection(ally, buff, form);
                     PriceLostFormLinks(ally, quote.Projection);
-                    quote.Damage = CombatMath.ShifterFormDamage(quote.Projection, enemy, ShifterTransfers(ctx, decision));
+                    quote.Damage = CombatMath.ShifterFormDamage(quote.Projection, enemy, ShifterTransfers(ally, decision));
                 }
                 catch (Exception ex) { Main.Verbose($"[Shifter] {buff.name}: {ex.Message}"); }
             }
@@ -87,10 +97,11 @@ namespace CompanionAI_Pathfinder.Tactics
             // round, so the form's attacks begin next round; its defence counts from now. The best main action it gives
             // up this turn is the competing candidate itself.
             var slot = SlotOf(ability);
-            bool takesTurnAttack = slot == ActionSlot.Standard || slot == ActionSlot.FullRound;
+            bool takesTurnAttack = ally == ctx.Unit && (slot == ActionSlot.Standard || slot == ActionSlot.FullRound);
             float attackRounds = ValueModel.FormAttackRounds(rounds, takesTurnAttack);
-            bool ranged = form.AdditionalLimbs.First().IsRanged;
-            float damageGain = quote.Damage.Value * PreferenceWeight(ctx, ranged) - baseline.ExpectedDamage * PreferenceWeight(ctx, baseline.IsRanged);
+            var firstWeapon = ShifterFormProjection.FirstNaturalWeapon(form);
+            bool ranged = firstWeapon?.IsRanged ?? false;
+            float damageGain = quote.Damage.Value * PreferenceWeight(allySettings, ranged) - baseline.ExpectedDamage * PreferenceWeight(allySettings, baseline.IsRanged);
             var def = DefenceOf(ctx, ally);
             if (quote.Projection.HpLoss >= def.Hp) { result.Detail = "form would remove its remaining hit points"; return FinishFormAppraisal(ctx, ability, ally, result); }
             int ac = quote.Projection.ArmorChange;
@@ -102,14 +113,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 RiskMath.RoundDropChance(def.Hp, risk)) * rounds) * def.Worth;
             // ★ v0.5.0 roadmap (Batch 7D): credit native AddMechanicsFeature(Pounce) granted by the form (Griffon 9/14,
             // Tiger via Polymorph.Facts) when the caster lacks Pounce and the melee form has multiple natural attacks.
-            int naturalAttacks = form.AdditionalLimbs.Count() + form.SecondaryAdditionalLimbs.Count();
+            int naturalAttacks = ShifterFormProjection.CountNaturalWeapons(form);
             bool grantsPounce = ShifterFormProjection.GrantsPounce(buff, form);
             bool hasPounce = ally.Descriptor?.State?.Features?.Pounce ?? false;
             float pounceGain = DrainAndPounceRules.ShifterPounceCredit(
                 quote.Damage.Value, naturalAttacks, grantsPounce, hasPounce, ranged,
                 ctx.Distance(enemy), baseline.Reach, ctx.Enemies.Count);
             result.Rounds = rounds;
-            result.Value = (damageGain * attackRounds + pounceGain + protection - hpCost) * RoleWeight(ctx, RoleCategory.SelfBuff);
+            result.Value = (damageGain * attackRounds + pounceGain + protection - hpCost) *
+                           RoleWeight(ctx, ally == ctx.Unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff);
             result.Detail = $"form attacks {baseline.ExpectedDamage:0.#}->{quote.Damage.Value:0.#} dmg/rd vs {enemy.CharacterName} for " +
                 $"{attackRounds:0.#} rd{(takesTurnAttack ? " from next round" : "")}, AC {ac:+0;-0;0} for {rounds:0.#} rd" +
                 (pounceGain > 0f ? $", +Pounce {pounceGain:0.#}" : "") +

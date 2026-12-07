@@ -1,0 +1,87 @@
+{
+  "slice": "Slice 3 — shape-changing Polymorph forms, Animal Aspects (Master Shapeshifter), and positive BuffMovementSpeed",
+  "date": "2026-12-07",
+  "author": "Antigravity",
+  "branch": "antigravity/item-reading-s3",
+  "stacked_on": "antigravity/v070-magic-fusion-only (9f60027, Draft PR #144)",
+  "checked_source": "95af5e1",
+  "checked_source_full": "95af5e127b8f7d752e3d337c5f09295bbb56b950",
+  "base_commit": "9f60027265dd16579d5fbe7a8ea28fee6915ee3b",
+  "plan": "docs/ITEM_READING_PLAN.md",
+  "worklist": "docs/competence/ITEM_READING_INVENTORY.json",
+  "changes": [
+    "Tactics/ItemReadingRules.cs (new, linked into tests/CompanionAI.Tests): pure allocation-free MovementSpeedValue scaling positive speed bonuses for melee combatants closing beyond reach",
+    "Tactics/ShifterFormProjection.cs: public Supports(Polymorph) generalized to AllowDamageTransfer == false and natural !IsUnarmed MainHand/OffHand + AdditionalLimbs/SecondaryAdditionalLimbs (!KeepSlots, 1..8 total natural weapons); added loop-based FirstNaturalWeapon and CountNaturalWeapons",
+    "Tactics/CombatMath.Shifter.cs: generalized ShifterFormDamage to price MainHand/OffHand primary natural weapons alongside AdditionalLimbs and SecondaryAdditionalLimbs",
+    "Tactics/TacticalEngine.cs: added PreferenceWeight(CharacterSettings, bool) with RangePreference.Mixed neutral fallback",
+    "Tactics/TacticalEngine.Shifter.cs: keyed ShifterDecision.Forms by (UnitEntityData, BlueprintBuff) and TransfersByUnit by UnitEntityData; extended AppraiseShifterForm to support non-Shifter Polymorph spells and ally targets without introducing .FirstOrDefault() calls or dropping the off.Caster refusal",
+    "Analysis/BuffParts.cs: added BuffPartKind.MovementSpeed and BuffPart.RequiresMasterShapeshifter; added PolymorphBonuses (+4 Str/Dex/Con gated by MasterShapeshifter), WeaponCategoryAttackBonus (BuffPartKind.Attack filtered by weapon Category), and positive BuffMovementSpeed readers (keeping negative slows unread and removing BuffMovementSpeed from IsBookkeeping)",
+    "Tactics/TacticalEngine.BuffContext.cs: CanSkipBuffContext returns false when any BuffPart has RequiresMasterShapeshifter",
+    "Tactics/TacticalEngine.Buffs.cs: AppraiseBuff routes all PolymorphFacts.Form(b) != null buffs through AppraiseShifterForm; AppraiseParts gates RequiresMasterShapeshifter and prices accumulated BuffPartKind.MovementSpeed via ItemReadingRules.MovementSpeedValue",
+    "tools/ProfileAudit/Audit.cs: aligned BuffVerdict with AppraiseBuff for Polymorph components via ShifterFormProjection.Supports",
+    "tests/CompanionAI.Tests/ItemReadingSlice3Tests.cs & tools/ProfileAudit/ItemReadingCheck.cs: added 2 pure/0-byte warm unit tests and 10 Slice 3 ITEM-READING checks (native Polymorph/PolymorphBonuses/WeaponCategoryAttackBonus/BuffMovementSpeed IL, S3-shape 23/23 read, later-movement-exploration 5 read / 0 flat guess, keep-unread 41/41, and compiled AppraiseShifterForm/MovementSpeedValue routes)"
+  ],
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1547 passed, 0 failed, 0 skipped (+2 test cases in ItemReadingSlice3Tests incl. 10,000 warm 0-byte MovementSpeedValue calls)",
+    "script_tests": "27/21/3 passed (BlueprintInventory 27, InvocationLedger 21, ProfileAudit 3)",
+    "profileaudit": "exit 0 (44820 loaded, 1 failed, 1 allowed AchaekekSacredWeaponFeature.jbp SecurityException; ITEM-READING 170/170: 78 read, 8 flat guess, 43 worth 0, 41 kept unread, 0 untracked, 56 checks, 0 failures; S3-shape 23/23 read; later-movement-exploration 5 read / 0 flat guess / 10 worth 0; keep-unread 41/41; SHIFTER 48/0; SHIFTER-FORMS 21/0; FORM-REFERENCE 14/0; BUFF-CONTEXT 39/0 10000 calls = 0 bytes; V070-MAGIC-FUSION 7/0; V070-ROLES 7/0; SUMMON-CONTROL 71/0; V0370-FEATURE-REVIEW 11/0; V0670-AFFLICTION 9/0; V0670-REVIEW1 5/0; AUDIT-V050 43/0; 0 FAILED lines)",
+    "profileaudit_vs_9f60027": {
+      "report_diff_lines": 1242,
+      "report_diff_explanation": [
+        "ITEM-READING & ITEMS summary: worklist 50->78 read (+28), 28->8 flat guess (-20), 51->43 worth 0 (-8), 41 kept unread unchanged, checks 46->56; Usable Wand 221->224 read, Usable Scroll 601->623 read, Equipment 189->192 read",
+        "Top summary & blueprint verdicts: valued 3237->3280 (+43), nothing 286->288 (+2), GUESSED 264->219 (-45), toggle valued 212->222 (+10), toggle GUESSED 34->24 (-10). Polymorph spells/forms (178 valued: polymorph form projection, 21 valued: polymorph form projection, removal; e.g., AnimalShapes, BeastShape I-IV, PolymorphAnimal/Greater, Shapechange, FormOfTheDragon I-III, ElementalBody I-IV, Artifact_TigerArmorSmilodon) moved from buff-part/analyzer guesses to whole-form projection; ShifterDragonForm abilities align BuffVerdict with AppraiseBuff (polymorph-first); AnimalAspect* and DrovierAnimalAspect* toggle/spell lines read PolymorphBonuses + WeaponCategoryAttackBonus + MovementSpeed; ExpeditiousRetreat, Longstrider, ScaledFistSuddenSpeed, SenseiAdviceSuddenSpeed*, SlayersAdvanceAbility, BloodlineSerpentineScaledSoulAbility, and Haste read MovementSpeed",
+        "SUMMON-KITS all-creatures summary: read 924->929 (+5), guessed 30->25 (-5) as creature ExpeditiousRetreat/Polymorph kits became read"
+      ],
+      "fusion_diff_lines": 0,
+      "summon_kits_diff_lines": 248,
+      "summon_kits_diff_explanation": "Summon-kit detail reflects MovementSpeed parts added to Haste and creature ExpeditiousRetreat (CR4_SchirStandard) / Polymorph kit entries (read 924->929, guessed 30->25)."
+    },
+    "native_harnesses": "98/14/10 (ToggleCosts.Native TOGGLE-COST 98 checks / 6 progression-shaped kits + PSIONICS-SCOPE, TomeBurn.Native TOME-BURN 14 checks, ToyBoxSpend.Native TOYBOX-SPEND 10 checks; all 0 failures)",
+    "sigdump": "2187 (9f60027: 2181; sigs.diff: 50 lines, +6 added fields in supplied Assembly-CSharp: CharacterStats::Speed, BuffMovementSpeed::ContextBonus, BuffMovementSpeed::Descriptor, WeaponCategoryAttackBonus::Descriptor, WeaponCategoryAttackBonus::Category, WeaponCategoryAttackBonus::AttackBonus; 0 removed)"
+  },
+  "package": "None for Slice 3 (Info.json stays 0.7.0; Slice 4b builds the combined Milestone 2 v0.7.50 UMM test package)",
+  "gameplay": "unplayed",
+  "raw_inputs_committed": false,
+  "provenance": {
+    "recorded_at_utc": "2026-12-07T11:23:00+00:00",
+    "checked_source_commit": "95af5e127b8f7d752e3d337c5f09295bbb56b950",
+    "worktree_dirty_at_build": false,
+    "info_json_sha256": "ef4ff1138752cf5837fb07c19940a626fe9f745efed6397ba1af4e5048cbbde1",
+    "umm_version": "0.7.0",
+    "toolchain": {
+      "dotnet_sdk": "10.0.115",
+      "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+      "components_sha256": {
+        "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+        "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+        "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6c441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+        "MSBuild.dll": "c512827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+      },
+      "global_json": null,
+      "compiler_override": false
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "built_dll": {
+      "mvid": "a120a403-cd26-4964-929b-8a9d10207c9a",
+      "sha256": "fc59417b131613aa882d3b867573a909d5dc2fb5aa889001a60fbb3bda3d7f69",
+      "size": 1638400
+    }
+  },
+  "limits": [
+    "Offline verification only (unplayed in game until Milestone 2 v0.7.50 test build completes in Slice 4b)",
+    "8 items in the worklist remain on flat guesses (all in S4-hit-crit-defence; scheduled for Slices 4a-4b)",
+    "raw inputs (logs, game DLLs, exports) are not committed"
+  ]
+}

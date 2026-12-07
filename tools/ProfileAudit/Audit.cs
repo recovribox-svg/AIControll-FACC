@@ -413,6 +413,15 @@ namespace ProfileAudit
         private static void BuffVerdict(BlueprintAbility bp, AbilityProfile p, List<BlueprintBuff> buffs, List<string> modelled,
                                         List<string> guessed, List<string> parts, bool isItem = false)
         {
+            var forms = buffs.Select(b => b?.GetComponent<Kingmaker.UnitLogic.Buffs.Polymorph>()).Where(f => f != null).ToList();
+            if (forms.Count > 0)
+            {
+                if (forms.Count == 1 && CompanionAI_Pathfinder.Tactics.ShifterFormProjection.Supports(forms[0]))
+                    modelled.Add("polymorph form projection");
+                else
+                    zeroBuff = "polymorph form outside supported natural-weapon projection";
+                return;
+            }
             var read = buffs.Select(BuffPartsReader.Read).ToList();
             var all = read.SelectMany(r => r.Parts).ToList();
             all.AddRange(EnchantmentPartObjects(p));
