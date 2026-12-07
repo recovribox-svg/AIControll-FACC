@@ -55,8 +55,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["SuggestFromBuild"] = new() { { Language.English, "Suggest from build" }, { Language.Korean, "빌드에서 추천" } },
             ["SuggestPartyFromBuild"] = new() { { Language.English, "Suggest roles for the whole party" }, { Language.Korean, "파티 전체 역할 추천" } },
             ["SuggestFromBuildDesc"] = new() {
-                { Language.English, "Sets role and range from the character's build as it is now: a bow or crossbow, a blasting kineticist or a caster without weapon feats keeps its distance (Ranged); a weapon-trained full caster stays Mixed; others fight in melee; a divine full caster supports, a melee fighter with a shield tanks. Characters seen for the first time get this automatically; saved choices are never changed unless you press a button." },
-                { Language.Korean, "캐릭터의 현재 빌드로 역할과 거리를 설정합니다: 활·석궁, 블래스트 키네티시스트, 무기 재주가 없는 시전자는 원거리, 무기 재주가 있는 9서클 시전자는 혼합, 그 외는 근접. 신성 9서클 시전자는 서포터, 방패를 든 근접 전사는 탱커. 처음 보는 캐릭터에는 자동으로 적용되며, 저장된 선택은 버튼을 누를 때만 바뀝니다." }
+                { Language.English, "Sets role and range from the character's build as it is now: a bow or crossbow, a blasting kineticist or a caster without weapon feats keeps its distance (Ranged); a weapon-trained full caster stays Mixed; others fight in melee; a melee fighter with a shield tanks, weapon-trained full casters and 6th-level hybrid casters stay Balanced, divine full casters Support, control/summon-focused arcane full casters take Controller, and pure strikers/blasters take DPS. Characters seen for the first time get this automatically; saved choices are never changed unless you press a button." },
+                { Language.Korean, "캐릭터의 현재 빌드로 역할과 거리를 설정합니다: 활·석궁, 블래스트 키네티시스트, 무기 재주가 없는 시전자는 원거리, 무기 재주가 있는 9서클 시전자는 혼합, 그 외는 근접. 방패를 든 근접 전사는 탱커, 무기 재주 9서클 시전자와 6서클 혼합 시전자는 밸런스, 신성 9서클 시전자는 서포터, 제어·소환 특화 비전 9서클 시전자는 컨트롤러, 순수 딜러는 딜러. 처음 보는 캐릭터에는 자동으로 적용되며, 저장된 선택은 버튼을 누를 때만 바뀝니다." }
             },
             // ★ v0.5.0 audit (LEG-01, Author Decision #5): removed the old real-time engine caveat now that both modes share TacticalEngine.
             ["ControlSummonsDesc"] = new() {
@@ -192,6 +192,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["Role_DPS"] = new() { { Language.English, "DPS" }, { Language.Korean, "딜러" } },
             ["Role_Tank"] = new() { { Language.English, "Tank" }, { Language.Korean, "탱커" } },
             ["Role_Support"] = new() { { Language.English, "Support" }, { Language.Korean, "서포터" } },
+            ["Role_Balanced"] = new() { { Language.English, "Balanced" }, { Language.Korean, "밸런스" } },
+            ["Role_Controller"] = new() { { Language.English, "Controller" }, { Language.Korean, "컨트롤러" } },
 
             // Role descriptions
             ["RoleDesc_DPS"] = new() {
@@ -205,6 +207,14 @@ namespace CompanionAI_Pathfinder.Settings
             ["RoleDesc_Support"] = new() {
                 { Language.English, "Focus on healing and buffing allies. Heals wounded party members." },
                 { Language.Korean, "아군 치료와 버프에 집중합니다. 부상당한 파티원을 치료합니다." }
+            },
+            ["RoleDesc_Balanced"] = new() {
+                { Language.English, "Adapts neutrally to the fight. Weighs damage, buffs, healing, control, and summons equally." },
+                { Language.Korean, "전투 상황에 유연하게 대응합니다. 공격, 버프, 치유, 제어, 소환을 균형 있게 판단합니다." }
+            },
+            ["RoleDesc_Controller"] = new() {
+                { Language.English, "Focus on crowd control and summoning. Prioritizes disabling enemies, battlefield hazards, and early summons." },
+                { Language.Korean, "군중 제어와 소환에 집중합니다. 적 무력화, 전장 제어, 초반 소환을 우선합니다." }
             },
 
             // Status
@@ -557,6 +567,7 @@ namespace CompanionAI_Pathfinder.Settings
                     }
                     if (string.IsNullOrEmpty(kv.Value.CharacterId)) kv.Value.CharacterId = kv.Key;
                     kv.Value.HealAtHPPercent = SettingsSanitizer.ClampHealAtHpPercent(kv.Value.HealAtHPPercent);
+                    kv.Value.Role = SettingsSanitizer.SanitizeRole(kv.Value.Role);
                 }
                 if (nullKeys != null)
                 {

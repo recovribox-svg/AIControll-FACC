@@ -16,7 +16,9 @@ namespace CompanionAI_Pathfinder.Settings
     public enum AIRole
     {
         DPS,        // 딜러 - 공격 우선
-        Tank,       // 탱커 - 방어, 도발
-        Support     // 서포터 - 힐, 버프
+        Tank,       // 탱커 - 전위 보호, 자기 버프 우선
+        Support,    // 서포터 - 힐, 버프
+        Balanced,   // 밸런스 - 중립 적응형
+        Controller  // 컨트롤러 - 군중 제어, 소환 우선
     }
 }

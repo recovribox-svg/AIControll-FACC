@@ -35,6 +35,9 @@ namespace CompanionAI_Pathfinder.Settings
             return value;
         }
 
+        public static AIRole SanitizeRole(AIRole role) =>
+            System.Enum.IsDefined(typeof(AIRole), role) ? role : AIRole.DPS;
+
         public static int ClampHealAtHpPercent(int value)
         {
             if (value < MinHealAtHpPercent) return MinHealAtHpPercent;

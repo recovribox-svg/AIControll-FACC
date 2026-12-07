@@ -58,31 +58,46 @@ namespace CompanionAI.Tests
         }
 
         [Fact]
-        public void SeelahPaladinWithShieldTanks() => Expect(new F { Shield = true }, AIRole.Tank, RangePreference.Melee);
+        public void SeelahPaladinWithShieldTanks()
+        {
+            // 4th-level Paladin caster (MaxSpellLevel < 6) with shield -> Tank, Melee.
+            Expect(new F { Shield = true }, AIRole.Tank, RangePreference.Melee);
+            // Shield-bearing 6th-level melee hybrid (Warpriest) also tanks.
+            Expect(new F { Shield = true, PartCaster = true }, AIRole.Tank, RangePreference.Melee);
+        }
 
         [Fact]
         public void ArchersKeepTheirDistance()
         {
-            Expect(new F { RangedWeapon = true }, AIRole.DPS, RangePreference.Ranged);   // Lann, Wenduag, Arueshalae
+            Expect(new F { RangedWeapon = true }, AIRole.DPS, RangePreference.Ranged);   // Lann, Wenduag, Arueshalae (Ranger MaxSpellLevel 4)
             // A Thundercaller with a heavy crossbow, or an archer with a buckler, still shoots from range.
             Expect(new F { RangedWeapon = true, Shield = true }, AIRole.DPS, RangePreference.Ranged);
+            // Ranged 6th-level part-caster (Eldritch Archer, Bard w/ bow) defaults to Balanced.
+            Expect(new F { RangedWeapon = true, PartCaster = true }, AIRole.Balanced, RangePreference.Ranged);
         }
 
         [Fact]
         public void CastersWithoutWeaponFeatsStayBack()
         {
-            Expect(new F { FullCaster = true }, AIRole.DPS, RangePreference.Ranged);                 // Ember, Nenio
-            Expect(new F { FullCaster = true, Divine = true }, AIRole.Support, RangePreference.Ranged); // Daeran, Sosiel
+            Expect(new F { FullCaster = true }, AIRole.DPS, RangePreference.Ranged);                              // Ember / blaster
+            Expect(new F { FullCaster = true, ControlOrSummonFocus = true }, AIRole.Controller, RangePreference.Ranged); // Nenio / conjurer
+            Expect(new F { FullCaster = true, Divine = true }, AIRole.Support, RangePreference.Ranged);           // Daeran, Sosiel
+            // Divine full casters prioritize Support even if taking conjuration focus feats.
+            Expect(new F { FullCaster = true, Divine = true, ControlOrSummonFocus = true }, AIRole.Support, RangePreference.Ranged);
         }
 
         [Fact]
-        public void WeaponTrainedDivineCasterSupportsFromMixedRange() =>
-            Expect(new F { FullCaster = true, Divine = true, WeaponFeats = true }, AIRole.Support, RangePreference.Mixed); // Camellia
+        public void WeaponTrainedHybridsAndPartCastersDefaultToBalanced()
+        {
+            Expect(new F { FullCaster = true, Divine = true, WeaponFeats = true }, AIRole.Balanced, RangePreference.Mixed); // Camellia
+            Expect(new F { PartCaster = true }, AIRole.Balanced, RangePreference.Melee);                                   // Woljif, Magus, Bard, Skald
+            Expect(new F { PartCaster = true, WeaponFeats = true }, AIRole.Balanced, RangePreference.Melee);
+        }
 
         [Fact]
-        public void MartialsAndPartialCastersFightInMelee()
+        public void PureMartialsStayDPSInMelee()
         {
-            Expect(new F(), AIRole.DPS, RangePreference.Melee);                       // Greybor, Regill, Woljif, Ulbrig
+            Expect(new F(), AIRole.DPS, RangePreference.Melee);                       // Greybor, Regill, Ulbrig
             Expect(new F { WeaponFeats = true }, AIRole.DPS, RangePreference.Melee);
         }
 

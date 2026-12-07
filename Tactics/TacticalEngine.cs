@@ -6312,7 +6312,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         bool daily = ability.SourceItem == null && (level > 0 && ability.Spellbook != null || profile.SpendsDailyResource) &&
                                      !ResourcesEndWithUnit(unit);
                         float easy = daily ? 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty) : 1f;
-                        float summonRole = RoleWeight(ctx, RoleCategory.Summon);
+                        float summonRole = RoleWeight(ctx, RoleCategory.Summon) *
+                                           RoleRules.OpeningSummonFactor(ctx.Settings.Role, ctx.Round, ownSummons);
                         if (value > 0f) value *= crowd * easy * summonRole;
                         reasons.Add("summon" + (ownSummons > 0 ? $" ({ownSummons} of its own fighting: x{crowd:0.##})" : "") +
                                     (easy < 0.995f ? $" (easy fight x{easy:0.##})" : ""));

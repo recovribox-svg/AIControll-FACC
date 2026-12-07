@@ -1,5 +1,14 @@
 # Test builds
 
+## v0.6.70 roles1: v0.7.0 AI Role Overhaul — fix existing roles + `Balanced` & `Controller` roles, build suggestions, `Balanced` summons, PreBuff & UI (7 December 2026, Antigravity)
+
+[UMM ZIP](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.sha256)
+ · [Design log §261](../docs/TACTICAL_AI.md#261-v070-roles-slice-2-balanced--controller-roles-build-suggestions-balanced-summons-prebuff--ui-7-december-2026-antigravity) · [Checks](../docs/competence/V070_ROLES_CHECKS.json).
+
+UMM **0.6.70**, checked source `b4bb987` on `antigravity/roles-balanced-controller` (stacked on Slice 1.1 `antigravity/roles-fix-existing`, Draft PR `#142` `a9bdcf2`), startup module `e66a0fa5-79dc-4a0f-9368-75477f341191`, DLL SHA-256 `083fd2da08cfe340cd557ac25dcf87ed560744307b89ba149a2bd5aea9906790`, **`unplayed`**. Retains `review1` (`55d7597`) and played `test1` (`b83c498`). Release `0W/0E`, `1,511` unit tests, `27/21/3` script tests, `ProfileAudit` exit `0` (`V070-ROLES 7/0`, `SUMMON-CONTROL 71/0`), native harnesses `98/14/10`, `fusion.diff = 0`, `summon_kits.diff = 0`, `SigDump 2,181` (`+2` verified fields). Both modes:
+- **Slice 1.1 (`RoleRules` & existing contracts):** typed `RoleCategory { Damage, SelfBuff, AllyBuff, Heal, Control, Summon }` separates self-mitigation from team buffing (`Tank SelfBuff 1.15 > AllyBuff 0.95`), wires positive-only `ScaleControlNet` (friendly-fire `allyControlCost` never shrunk) plus `Maneuver`/`Summon`, honors `RangePreference.Melee` and melee/shield-armed `Support` hybrids in `PrefersBackline`, and updates `RoleDesc_Tank` (EN + KO).
+- **Slice 1.2 (`Balanced = 3` & `Controller = 4`):** appends roles cleanly preserving saved `settings.json` ordinals (`SanitizeRole` guards invalid values); adds neutral `1.0x` `Balanced` and control/hazard/early-summon `Controller` (`1.30x Control`, `1.25x Summon`, bounded round 1–2 `1.12x` opening summon tie-breaker); suggests `Balanced` for weapon-trained full casters (`Camellia`) & 6th-level `PartCaster`s (`Woljif`/Magi/Bards/Skalds) and `Controller` for focus/summon full casters (`Nenio`) while keeping `Seelah`/`Arueshalae` unchanged; switches driven summons to `AIRole.Balanced`; wires `PreBuffAnalyzer` and updates the UI bar to all 5 roles with curated order and colors.
+
 ## v0.6.70 review1: Playtest v0.6.70 review & fixes (Magus toggles, crossing/detour clearance, cone/line context reuse, DefenceOf threat share, Cloudkill mobile stay cap) (6 December 2026, Antigravity)
 
 [UMM ZIP](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.sha256)

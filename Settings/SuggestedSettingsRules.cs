@@ -25,6 +25,10 @@ namespace CompanionAI_Pathfinder.Settings
             public bool WeaponFeats;
             /// <summary>A kineticist without a kinetic blade in hand: its attacks are blasts.</summary>
             public bool BlastKineticist;
+            /// <summary>A 6th-level spellbook (Magus, Bard, Skald, Alchemist, Inquisitor, Warpriest, Eldritch Scoundrel, Hunter).</summary>
+            public bool PartCaster;
+            /// <summary>Spell Focus / DC focus in Conjuration, Enchantment, Illusion, or Transmutation, or summon-buffing feats.</summary>
+            public bool ControlOrSummonFocus;
         }
 
         public struct Suggestion
@@ -46,8 +50,11 @@ namespace CompanionAI_Pathfinder.Settings
             }
             else { s.Range = RangePreference.Melee; s.Why = "melee weapon"; }
 
-            if (f.FullCaster && f.Divine) { s.Role = AIRole.Support; s.Why += ", divine full caster"; }
-            else if (f.Shield && s.Range == RangePreference.Melee) { s.Role = AIRole.Tank; s.Why += " and shield"; }
+            if (f.Shield && s.Range == RangePreference.Melee) { s.Role = AIRole.Tank; s.Why += " and shield"; }
+            else if (f.FullCaster && f.WeaponFeats) { s.Role = AIRole.Balanced; s.Why += ", hybrid caster"; }
+            else if (f.FullCaster && f.Divine) { s.Role = AIRole.Support; s.Why += ", divine full caster"; }
+            else if (f.FullCaster && f.ControlOrSummonFocus) { s.Role = AIRole.Controller; s.Why += ", control/summon focus"; }
+            else if (f.PartCaster) { s.Role = AIRole.Balanced; s.Why += ", 6th-level hybrid caster"; }
             return s;
         }
     }

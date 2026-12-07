@@ -44,6 +44,19 @@ namespace CompanionAI_Pathfinder.Tactics
                         case RoleCategory.Summon:   return 0.85f;
                         default:                    return 1f;
                     }
+                case AIRole.Controller:
+                    switch (category)
+                    {
+                        case RoleCategory.Damage:   return 0.85f;
+                        case RoleCategory.SelfBuff: return 1.05f;
+                        case RoleCategory.AllyBuff: return 1.05f;
+                        case RoleCategory.Heal:     return 0.95f;
+                        case RoleCategory.Control:  return 1.30f;
+                        case RoleCategory.Summon:   return 1.25f;
+                        default:                    return 1f;
+                    }
+                case AIRole.Balanced:
+                    return 1.00f;
                 default: // AIRole.DPS
                     switch (category)
                     {
@@ -57,6 +70,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
             }
         }
+
+        public static float OpeningSummonFactor(AIRole role, int round, int livingOwnSummons) =>
+            role == AIRole.Controller && round <= 2 && livingOwnSummons == 0 ? 1.12f : 1f;
 
         /// <summary>
         /// Scales only net positive control payoff; never reduces friendly-fire cost or flips a harmful cast positive.
