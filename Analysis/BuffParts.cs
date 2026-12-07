@@ -103,7 +103,8 @@ namespace CompanionAI_Pathfinder.Analysis
         GrappleImmunity,
         MovementDescriptorImmunity,
         EnergyDrainImmunity,
-        CompleteDamageImmunity
+        CompleteDamageImmunity,
+        MovementSpeed
     }
 
     public sealed class BuffPart
@@ -175,6 +176,8 @@ namespace CompanionAI_Pathfinder.Analysis
         /// <summary>★ v0.3.70 rage review: the recipient's fact that lifts the prohibition (ForbidSpellCasting.IgnoreFeature,
         /// checked by the game in OnTurnOn).</summary>
         public Kingmaker.Blueprints.Facts.BlueprintUnitFact ForbidIgnore;
+        /// <summary>True when the part comes from PolymorphBonuses and only applies if the recipient has MasterShapeshifter.</summary>
+        public bool RequiresMasterShapeshifter;
 
         /// <summary>★ v0.3.21: a copy for some weapons only.</summary>
         public BuffPart ForWeapons(Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool> weapon, BlueprintBuff owner)
@@ -732,6 +735,36 @@ namespace CompanionAI_Pathfinder.Analysis
                         // Guidance's triggers only remove the buff; others do something on the roll.
                         if (!CompanionAI_Pathfinder.Tactics.AbilityProfile.IsSpentByRoll(owner)) list.Unread.Add(c.GetType().Name);
                         break;
+                    case Kingmaker.UnitLogic.Buffs.PolymorphBonuses polyBonus:
+                    {
+                        int master = ReadMasterShapeshifterBonus(polyBonus);
+                        if (master > 0)
+                        {
+                            list.Parts.Add(new BuffPart { Kind = BuffPartKind.Strength, Owner = owner, Stat = StatType.Strength, Descriptor = ModifierDescriptor.MasterShapeshifter, Fixed = master, RequiresMasterShapeshifter = true });
+                            list.Parts.Add(new BuffPart { Kind = BuffPartKind.Dexterity, Owner = owner, Stat = StatType.Dexterity, Descriptor = ModifierDescriptor.MasterShapeshifter, Fixed = master, RequiresMasterShapeshifter = true });
+                            list.Parts.Add(new BuffPart { Kind = BuffPartKind.Constitution, Owner = owner, Stat = StatType.Constitution, Descriptor = ModifierDescriptor.MasterShapeshifter, Fixed = master, RequiresMasterShapeshifter = true });
+                        }
+                        break;
+                    }
+                    case WeaponCategoryAttackBonus wcat when wcat.AttackBonus != 0:
+                    {
+                        var category = wcat.Category;
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.Attack, Owner = owner, Descriptor = wcat.Descriptor,
+                            Fixed = wcat.AttackBonus, Weapon = w => w.Category == category
+                        });
+                        break;
+                    }
+                    case BuffMovementSpeed speed:
+                        if (speed.Value > 0 || (speed.ContextBonus != null &&
+                            (speed.ContextBonus.ValueType != ContextValueType.Simple || speed.ContextBonus.Value > 0)))
+                            list.Parts.Add(new BuffPart
+                            {
+                                Kind = BuffPartKind.MovementSpeed, Owner = owner, Descriptor = speed.Descriptor,
+                                Fixed = speed.Value, Value = speed.ContextBonus
+                            });
+                        break;
                     default:
                         if (!IsBookkeeping(c)) list.Unread.Add(c.GetType().Name);
                         break;
@@ -1066,6 +1099,19 @@ namespace CompanionAI_Pathfinder.Analysis
             return false;
         }
 
+        private static readonly System.Reflection.FieldInfo PolymorphBonusesField =
+            HarmonyLib.AccessTools.Field(typeof(Kingmaker.UnitLogic.Buffs.PolymorphBonuses), "masterShifterBonus");
+
+        private static int ReadMasterShapeshifterBonus(Kingmaker.UnitLogic.Buffs.PolymorphBonuses comp)
+        {
+            try
+            {
+                if (comp == null) return 0;
+                return PolymorphBonusesField != null ? Convert.ToInt32(PolymorphBonusesField.GetValue(comp)) : 4;
+            }
+            catch { return 4; }
+        }
+
         private static bool IsRangedType(WeaponRangeType type) => type == WeaponRangeType.Ranged || type == WeaponRangeType.RangedNormal;
 
         private static bool IsMeleeType(WeaponRangeType type) => type == WeaponRangeType.Melee || type == WeaponRangeType.MeleeNormal;
@@ -1103,7 +1149,6 @@ namespace CompanionAI_Pathfinder.Analysis
                 case "AddSpellSchool":
                 case "FormationACBonus":
                 case "BuffAllSkillsBonus":
-                case "BuffMovementSpeed":
                 case "ChangeImpatience":
                 case "ReplaceAsksList":
                 case "RecalculateOnStatChange":

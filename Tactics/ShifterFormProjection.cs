@@ -29,11 +29,21 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly System.Reflection.FieldInfo SuppressedBuffs =
             HarmonyLib.AccessTools.Field(typeof(SuppressBuffs), "m_Buffs");
 
-        internal static bool Supports(Polymorph form)
+        public static bool Supports(Polymorph form)
         {
-            if (form == null || !form.AllowDamageTransfer || form.KeepSlots || form.MainHand != null || form.OffHand != null)
+            if (form == null || form.KeepSlots)
                 return false;
             int primary = 0, secondary = 0;
+            if (form.MainHand != null)
+            {
+                if (!form.MainHand.IsNatural || form.MainHand.IsUnarmed) return false;
+                primary++;
+            }
+            if (form.OffHand != null)
+            {
+                if (!form.OffHand.IsNatural || form.OffHand.IsUnarmed) return false;
+                primary++;
+            }
             foreach (var weapon in form.AdditionalLimbs)
             {
                 if (weapon == null || !weapon.IsNatural || weapon.IsUnarmed) return false;
@@ -45,6 +55,27 @@ namespace CompanionAI_Pathfinder.Tactics
                 secondary++;
             }
             return primary > 0 && primary + secondary <= 8;
+        }
+
+        internal static Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon FirstNaturalWeapon(Polymorph form)
+        {
+            if (form == null) return null;
+            if (form.MainHand != null) return form.MainHand;
+            if (form.OffHand != null) return form.OffHand;
+            foreach (var weapon in form.AdditionalLimbs)
+                if (weapon != null) return weapon;
+            foreach (var weapon in form.SecondaryAdditionalLimbs)
+                if (weapon != null) return weapon;
+            return null;
+        }
+
+        internal static int CountNaturalWeapons(Polymorph form)
+        {
+            if (form == null) return 0;
+            int total = (form.MainHand != null ? 1 : 0) + (form.OffHand != null ? 1 : 0);
+            foreach (var _ in form.AdditionalLimbs) total++;
+            foreach (var _ in form.SecondaryAdditionalLimbs) total++;
+            return total;
         }
 
         /// <summary>

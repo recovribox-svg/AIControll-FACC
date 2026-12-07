@@ -236,7 +236,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var result = new BuffAppraisal();
             AppraisalFrame();
-            if (buffs.Any(b => PolymorphFacts.Form(b)?.AllowDamageTransfer == true))
+            if (buffs.Any(b => PolymorphFacts.Form(b) != null))
                 return AppraiseShifterForm(ctx, ability, profile, buffs, ally);
             var parts = new List<BuffPart>();
             var unread = new HashSet<string>();
@@ -302,7 +302,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
             // --- what each part adds, with this caster's numbers ---
             float attack = 0f, damage = 0f, extraAttacks = 0f, armor = 0f, concealment = 0f, miss = 0f, saves = 0f;
-            float tempHp = 0f, images = 0f, physicalDr = 0f, conHp = 0f, blastDamage = 0f;
+            float tempHp = 0f, images = 0f, physicalDr = 0f, conHp = 0f, blastDamage = 0f, speedBonus = 0f;
             float energyDamage = 0f, diceUp = 0f, critExtra = 0f, damagePercent = 0f, fastHealing = 0f, sight = 0f;
             var energyProtection = new Dictionary<DamageEnergyType, List<EnergyLayer>>();
             float spellDc = 0f, spellLevel = 0f, spellPenetration = 0f;
@@ -319,6 +319,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (p.Granted != null && ally.Descriptor.HasFact(p.Granted)) continue;
                 // ★ v0.3.21 (log review): nor one of the caster's own that this caster does not have.
                 if (p.CasterFact != null && !(caster?.Descriptor?.HasFact(p.CasterFact) ?? false)) continue;
+                if (p.RequiresMasterShapeshifter && !(ally?.Descriptor?.State?.Features?.MasterShapeshifter ?? false)) continue;
                 float amount = PartAmount(p, caster, abilityCtx, ally, casterLevel, out float? amountPool);
                 // ★ v0.3.20 (test5): a bonus against one kind of effect or creature counts for the share of the enemies it
                 // works against; any other condition (a weapon kind) at half. Remove Fear's +4 against fear counted as +2
@@ -475,6 +476,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     case BuffPartKind.SizeUp: sizeUp = CombatMath.GrownCorpulence(ally, buffs) > 0f; break;
                     case BuffPartKind.ForbidsSpells: forbidsSpells |= !ignoreForbid && BanReaches(p, abilityCtx, ally); break;
                     case BuffPartKind.CompleteDamageImmunity: completeDamageImmunity = true; break;
+                    case BuffPartKind.MovementSpeed: speedBonus += Increment(ally, StatType.Speed, p, amount); break;
                 }
             }
             if (sizeUp)
@@ -694,7 +696,23 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (onHitOnce > 0f) notes.Add($"hits may kill {off.Enemy.CharacterName}");
             }
 
-            float offenceValue = offencePerRound * rounds + invisibleOnce + onHitOnce - SpellEdgeMemory.Loss(spellEdge, rounds);
+            float speedGain = 0f;
+            if (speedBonus > 0f)
+            {
+                if (!off.Ranged && off.Enemy != null && off.DamagePerRound > 0f)
+                {
+                    float dist = Vector3.Distance(ally.Position, off.Enemy.Position);
+                    float meleeReach = Math.Max(1.8f, off.Weapon?.AttackRange.Meters ?? 1.8f);
+                    float moveRange = ally == ctx.Unit ? ctx.MoveRange : ((ally.Stats?.Speed?.ModifiedValue ?? 30) * 0.3048f);
+                    speedGain = ItemReadingRules.MovementSpeedValue(speedBonus, true, dist, meleeReach, moveRange,
+                        off.DamagePerRound * (off.Caster ? 0.5f : 1f), rounds);
+                    if (speedGain > 0f) notes.Add($"speed +{speedBonus:0} ft");
+                    else notes.Add("already in melee reach");
+                }
+                else notes.Add("no melee speed gain");
+            }
+
+            float offenceValue = offencePerRound * rounds + invisibleOnce + onHitOnce + speedGain - SpellEdgeMemory.Loss(spellEdge, rounds);
             float currentIncoming = def.Incoming + CombatMath.AttachedDamageOf(ctx, ally).NextRisk;
             if (completeDamageImmunity)
             {

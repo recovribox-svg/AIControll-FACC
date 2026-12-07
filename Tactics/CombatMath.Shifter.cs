@@ -119,31 +119,46 @@ namespace CompanionAI_Pathfinder.Tactics
             try
             {
                 float total = 0f;
-                int count = form.Form.AdditionalLimbs.Count() + form.Form.SecondaryAdditionalLimbs.Count();
+                int count = ShifterFormProjection.CountNaturalWeapons(form.Form);
                 bool sole = count == 1 && !form.Unit.Body.AdditionalLimbs.Any(l => l?.MaybeWeapon?.Blueprint?.KeepInPolymorph == true);
-                bool first = true;
-                foreach (var group in form.Form.AdditionalLimbs.GroupBy(b => b))
+                bool transfer = form.Form.AllowDamageTransfer;
+                bool usedIteratives = false;
+
+                void AddPrimaryGroup(BlueprintItemWeapon blueprint, int repeats)
                 {
-                    var blueprint = group.Key;
+                    if (blueprint == null || repeats <= 0) return;
                     var weapon = Made(blueprint);
-                    bool transfer = form.Form.AllowDamageTransfer;
-                    total += group.Count() * ShifterHit(form.Unit, target, weapon, 0, false, transfer, transfers, form, sole);
-                    if (first && form.Unit.State.Features.IterativeNaturalAttacks)
+                    total += repeats * ShifterHit(form.Unit, target, weapon, 0, false, transfer, transfers, form, sole);
+                    if (!usedIteratives && form.Unit.State.Features.IterativeNaturalAttacks)
                     {
+                        usedIteratives = true;
                         int extra = ShifterRules.Iteratives(form.Unit.Stats.BaseAttackBonus,
                             form.Unit.Get<Kingmaker.UnitLogic.Parts.UnitPartCompanion>() != null);
                         extra = Math.Min(8, extra); // only a lower-bound forecast for extreme modded BAB; execution is native
                         for (int n = 1; n <= extra; n++)
                             total += ShifterHit(form.Unit, target, weapon, form.Unit.State.Features.FlawlessAttacks ? 0 : -5 * n, false, transfer, transfers, form, sole);
                     }
-                    first = false;
                 }
+
+                if (form.Form.MainHand != null && form.Form.MainHand == form.Form.OffHand)
+                {
+                    AddPrimaryGroup(form.Form.MainHand, 2);
+                }
+                else
+                {
+                    AddPrimaryGroup(form.Form.MainHand, 1);
+                    AddPrimaryGroup(form.Form.OffHand, 1);
+                }
+
+                foreach (var group in form.Form.AdditionalLimbs.GroupBy(b => b))
+                    AddPrimaryGroup(group.Key, group.Count());
+
                 foreach (var group in form.Form.SecondaryAdditionalLimbs.GroupBy(b => b))
                 {
                     var blueprint = group.Key;
                     bool secondary = !blueprint.AlwaysPrimary;
-                    bool transfer = form.Unit.State.Features.MythicDemonNaturalAttacksNoSecondary;
-                    total += group.Count() * ShifterHit(form.Unit, target, Made(blueprint), 0, secondary, transfer, transfers, form, sole);
+                    bool secTransfer = transfer && form.Unit.State.Features.MythicDemonNaturalAttacksNoSecondary;
+                    total += group.Count() * ShifterHit(form.Unit, target, Made(blueprint), 0, secondary, secTransfer, transfers, form, sole);
                 }
                 // Haste, retained limbs, sneak, Pounce, Rend, form-only feats and other added facts are deliberately
                 // uncredited before transformation. The real native routine includes them on the next decision.
