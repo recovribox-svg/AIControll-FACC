@@ -439,7 +439,9 @@ namespace ProfileAudit
             var forms = buffs.Select(b => b?.GetComponent<Kingmaker.UnitLogic.Buffs.Polymorph>()).Where(f => f != null).ToList();
             if (forms.Count > 0)
             {
-                if (forms.Count == 1 && CompanionAI_Pathfinder.Tactics.ShifterFormProjection.Supports(forms[0]))
+                // ★ v0.7.0 review: the engine picks the form branch per recipient (AppraiseShifterForm, KnownFormBranch);
+                // a Shifter's level variants (8/15) are one ability with several form buffs, all of them projected.
+                if (forms.All(CompanionAI_Pathfinder.Tactics.ShifterFormProjection.Supports))
                     modelled.Add("polymorph form projection");
                 else
                     zeroBuff = "polymorph form outside supported natural-weapon projection";

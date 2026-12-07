@@ -189,6 +189,10 @@ namespace CompanionAI_Pathfinder.Analysis
         public Kingmaker.Blueprints.Facts.BlueprintUnitFact[] FactConditions;
         public AlignmentComponent FactAlignment;
         public bool FactInverted;
+        /// <summary>★ v0.7.0 review: the attacker or caster needs every fact in <see cref="FactConditions"/> (the game's
+        /// ACBonusAgainstFactOwnerMultiple / SavingThrowBonusAgainstFactMultiple: Veil of Heaven's outsider and evil subtype),
+        /// not any one of them.</summary>
+        public bool FactsAll;
         public StatType DerivativeBaseStat;
         public bool NimbusEvil;
         public Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility RetaliationSpell;
@@ -756,7 +760,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         list.Parts.Add(new BuffPart
                         {
                             Kind = BuffPartKind.ArmorClass, Owner = owner, Fixed = acm.Bonus, Descriptor = acm.Descriptor,
-                            FactConditions = facts.Length > 0 ? facts : null,
+                            FactConditions = facts.Length > 0 ? facts : null, FactsAll = true,
                             Conditional = facts.Length == 0 && acm.Alignment == AlignmentComponent.None,
                             FactAlignment = acm.Alignment
                         });
@@ -777,7 +781,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         list.Parts.Add(new BuffPart
                         {
                             Kind = BuffPartKind.Saves, Owner = owner, Fixed = svm.Value, Descriptor = svm.Descriptor,
-                            FactConditions = facts.Length > 0 ? facts : null,
+                            FactConditions = facts.Length > 0 ? facts : null, FactsAll = true,
                             Conditional = facts.Length == 0 && svm.Alignment == AlignmentComponent.None,
                             FactAlignment = svm.Alignment
                         });

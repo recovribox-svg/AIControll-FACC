@@ -22,6 +22,19 @@ namespace CompanionAI_Pathfinder.Settings
             school == SpellSchool.Illusion ||
             school == SpellSchool.Transmutation;
 
+        /// <summary>A feat or mythic ability the player picked (Augment Summoning, Ascendant Summons), not a racial or class
+        /// feature every character of that race or class gets.</summary>
+        private static bool IsChosenFeat(Kingmaker.Blueprints.Classes.BlueprintFeature bp)
+        {
+            var groups = bp?.Groups;
+            if (groups == null) return false;
+            foreach (var g in groups)
+                if (g == Kingmaker.Blueprints.Classes.FeatureGroup.Feat || g == Kingmaker.Blueprints.Classes.FeatureGroup.MythicFeat ||
+                    g == Kingmaker.Blueprints.Classes.FeatureGroup.MythicAbility || g == Kingmaker.Blueprints.Classes.FeatureGroup.WizardFeat)
+                    return true;
+            return false;
+        }
+
         internal static SuggestedSettingsRules.BuildFacts Read(UnitEntityData unit)
         {
             var f = new SuggestedSettingsRules.BuildFacts();
@@ -63,11 +76,16 @@ namespace CompanionAI_Pathfinder.Settings
                         }
                         if (!f.ControlOrSummonFocus)
                         {
+                            // ★ v0.7.0 review: a focus is a feat the player chose. Kitsune and Gnome Magic, a tiefling
+                            // heritage (IncreaseSpellSchoolDC, group Racial) and the Abyssal and Celestial bloodline
+                            // arcanas (OnSpawnBuff, class features every such sorcerer gets) made any kitsune or gnome
+                            // wizard and every Abyssal or Celestial sorcerer a Controller.
                             var paramSchool = feature.Param?.SpellSchool;
                             var schoolDc = bp.GetComponent<IncreaseSpellSchoolDC>();
+                            bool chosen = IsChosenFeat(bp);
                             if ((bp.GetComponent<SpellFocusParametrized>() != null && paramSchool.HasValue && IsControlSchool(paramSchool.Value)) ||
-                                (schoolDc != null && schoolDc.BonusDC > 0 && IsControlSchool(schoolDc.School)) ||
-                                bp.GetComponent<OnSpawnBuff>() != null)
+                                (chosen && schoolDc != null && schoolDc.BonusDC > 0 && IsControlSchool(schoolDc.School)) ||
+                                (chosen && bp.GetComponent<OnSpawnBuff>() != null))
                             {
                                 f.ControlOrSummonFocus = true;
                             }

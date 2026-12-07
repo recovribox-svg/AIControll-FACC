@@ -305,7 +305,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float tempHp = 0f, images = 0f, physicalDr = 0f, conHp = 0f, blastDamage = 0f, speedBonus = 0f;
             float energyDamage = 0f, diceUp = 0f, critExtra = 0f, damagePercent = 0f, fastHealing = 0f, sight = 0f;
             int flatCritEdge = 0, maxCritMult = 0;
-            float retalDamage = 0f, nimbusShare = 0f, nextAttackPenalty = 0f;
+            float retalDamage = 0f, retalMeleeDamage = 0f, nimbusShare = 0f, nextAttackPenalty = 0f;
             bool critImmunity = false, critImmunityOneAttack = false;
             var energyProtection = new Dictionary<DamageEnergyType, List<EnergyLayer>>();
             float spellDc = 0f, spellLevel = 0f, spellPenetration = 0f;
@@ -324,7 +324,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (p.CasterFact != null && !(caster?.Descriptor?.HasFact(p.CasterFact) ?? false)) continue;
                 if (p.RequiresMasterShapeshifter && !(ally?.Descriptor?.State?.Features?.MasterShapeshifter ?? false)) continue;
                 float factShare = (p.FactConditions != null || p.FactAlignment != AlignmentComponent.None)
-                    ? EnemyFactShare(ctx, p.FactConditions, p.FactAlignment, p.FactInverted) : 1f;
+                    ? EnemyFactShare(ctx, p) : 1f;
                 if (factShare <= 0f) continue;
                 float amount = PartAmount(p, caster, abilityCtx, ally, casterLevel, out float? amountPool);
                 // ★ v0.3.20 (test5): a bonus against one kind of effect or creature counts for the share of the enemies it
@@ -358,8 +358,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         break;
                     case BuffPartKind.Damage:
                         if (p.RangedOnly && !off.Ranged || p.MeleeOnly && off.Ranged) break;
-                        if (p.Energy) energyDamage += amount;
-                        else damage += Increment(ally, StatType.AdditionalDamage, p, amount);
+                        // ★ v0.7.0 review: on-hit damage gated on a fact of the target counts for the share of the enemies it
+                        // hits, as the fact-gated armour and saves below do.
+                        if (p.Energy) energyDamage += amount * factShare;
+                        else damage += Increment(ally, StatType.AdditionalDamage, p, amount) * factShare;
                         break;
                     case BuffPartKind.ArmorClass: armor += Increment(ally, StatType.AC, p, amount) * factShare; break;
                     case BuffPartKind.ConditionalAC: armor += amount; break;
@@ -499,7 +501,9 @@ namespace CompanionAI_Pathfinder.Tactics
                             maxCritMult = Math.Max(maxCritMult, Math.Max(0, Mathf.RoundToInt(amount)));
                         break;
                     case BuffPartKind.Retaliation:
-                        retalDamage += EstimateRetaliationDamage(ally, abilityCtx, casterLevel, p) * factShare;
+                        // ★ v0.7.0 review: a melee-only retaliation does nothing while the hits come from ranged attacks.
+                        if (p.RetaliationOnlyMelee) retalMeleeDamage += EstimateRetaliationDamage(ally, abilityCtx, casterLevel, p) * factShare;
+                        else retalDamage += EstimateRetaliationDamage(ally, abilityCtx, casterLevel, p) * factShare;
                         break;
                     case BuffPartKind.NimbusDivisor:
                         nimbusShare = Math.Max(nimbusShare, EnemyAlignmentShare(ctx, p.NimbusEvil ? AlignmentComponent.Evil : AlignmentComponent.Good));
@@ -732,9 +736,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (p.Kind == BuffPartKind.OnHitKill)
                     {
                         float fShare = p.FactConditions != null || p.FactAlignment != AlignmentComponent.None
-                            ? EnemyFactShare(ctx, p.FactConditions, p.FactAlignment, p.FactInverted) : 1f;
+                            ? EnemyFactShare(ctx, p) : 1f;
                         var killTarget = (p.FactConditions != null || p.FactAlignment != AlignmentComponent.None)
-                            ? BestFactEnemy(ctx, p.FactConditions, p.FactAlignment, p.FactInverted)
+                            ? BestFactEnemy(ctx, p)
                             : off.Enemy;
                         if (fShare <= 0f || killTarget == null) continue;
                         float fail = p.HitSave != SavingThrowType.Unknown
@@ -761,6 +765,7 @@ namespace CompanionAI_Pathfinder.Tactics
             }
 
             float retalGain = 0f;
+            if (retalMeleeDamage > 0f && !(def.AttackQuote?.IsRanged ?? false)) retalDamage += retalMeleeDamage;
             if (retalDamage > 0f && def.AttackIncoming > 0f)
             {
                 retalGain = ItemReadingRules.RetaliationValue(def.AttackIncoming, def.AttackPerHit, retalDamage, rounds);
@@ -836,29 +841,34 @@ namespace CompanionAI_Pathfinder.Tactics
             return result;
         }
 
-        private static bool EnemyMatchesFact(UnitEntityData enemy, Kingmaker.Blueprints.Facts.BlueprintUnitFact[] facts,
-                                             AlignmentComponent alignment, bool inverted)
+        /// <summary>★ v0.7.50 item reading 4a (v0.7.0 review: FactsAll): whether <paramref name="enemy"/> is one the part works against, by the game's
+        /// test: the fact(s) (any one; all of them for the Multiple components, <see cref="BuffPart.FactsAll"/>), the
+        /// alignment, or the absence of the fact (ACBonusAgainstFactOwner.NoFact).</summary>
+        private static bool EnemyMatchesFact(UnitEntityData enemy, BuffPart p)
         {
             if (enemy?.Descriptor == null || CombatMath.IsDisabled(enemy)) return false;
             try
             {
-                if (alignment != AlignmentComponent.None &&
-                    !Kingmaker.Enums.AlignmentExtension.HasComponent(enemy.Descriptor.Alignment.ValueRaw, alignment))
+                if (p.FactAlignment != AlignmentComponent.None &&
+                    !Kingmaker.Enums.AlignmentExtension.HasComponent(enemy.Descriptor.Alignment.ValueRaw, p.FactAlignment))
                     return false;
+                var facts = p.FactConditions;
                 if (facts == null || facts.Length == 0) return true;
-                bool hasAny = false;
+                bool any = false, all = true;
                 for (int i = 0; i < facts.Length; i++)
                 {
                     var f = facts[i];
-                    if (f != null && enemy.Descriptor.HasFact(f)) { hasAny = true; break; }
+                    if (f == null) continue;
+                    if (enemy.Descriptor.HasFact(f)) any = true;
+                    else all = false;
                 }
-                return inverted ? !hasAny : hasAny;
+                bool has = p.FactsAll ? any && all : any;
+                return p.FactInverted ? !has : has;
             }
             catch { return false; }
         }
 
-        private static float EnemyFactShare(TacticalContext ctx, Kingmaker.Blueprints.Facts.BlueprintUnitFact[] facts,
-                                            AlignmentComponent alignment, bool inverted)
+        private static float EnemyFactShare(TacticalContext ctx, BuffPart p)
         {
             if (ctx?.Enemies == null || ctx.Enemies.Count == 0) return 0f;
             int total = 0, matched = 0;
@@ -867,13 +877,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 var enemy = ctx.Enemies[i];
                 if (enemy == null || CombatMath.IsDisabled(enemy)) continue;
                 total++;
-                if (EnemyMatchesFact(enemy, facts, alignment, inverted)) matched++;
+                if (EnemyMatchesFact(enemy, p)) matched++;
             }
             return total == 0 ? 0f : matched / (float)total;
         }
 
-        private static UnitEntityData BestFactEnemy(TacticalContext ctx, Kingmaker.Blueprints.Facts.BlueprintUnitFact[] facts,
-                                                    AlignmentComponent alignment, bool inverted)
+        private static UnitEntityData BestFactEnemy(TacticalContext ctx, BuffPart p)
         {
             if (ctx?.Enemies == null) return null;
             UnitEntityData best = null;
@@ -881,7 +890,7 @@ namespace CompanionAI_Pathfinder.Tactics
             for (int i = 0; i < ctx.Enemies.Count; i++)
             {
                 var enemy = ctx.Enemies[i];
-                if (!EnemyMatchesFact(enemy, facts, alignment, inverted)) continue;
+                if (!EnemyMatchesFact(enemy, p)) continue;
                 float w = CombatMath.TargetWorth(enemy);
                 if (w > bestWorth) { bestWorth = w; best = enemy; }
             }
