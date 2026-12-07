@@ -1,12 +1,23 @@
 # Test builds
 
+## v0.7.0 review2: v0.7.0 review1 playtest fixes (0% UMD, Coup de Grace crit-immunity, Shadow buff disbelief & melee retaliation, clear-sight MoveFirst) (7 December 2026, Antigravity)
+
+[UMM ZIP](AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.sha256)
+ · [Review and replay](../docs/V070_PLAYTEST_REVIEW.md) · [Design log §266](../docs/TACTICAL_AI.md#266-v070-review2-playtest-v070-review-1-fixes-7-december-2026-antigravity) · [Checks](../docs/competence/V070_REVIEW2_CHECKS.json).
+
+UMM **0.7.0** (`Info.json` SHA-256 `ef4ff1138752cf5837fb07c19940a626fe9f745efed6397ba1af4e5048cbbde1`), checked source `6201de4` on `antigravity/v070-playtest-review1` (based on `d96007d`), startup module `baebbf1b-1cd9-47a1-8bc1-84898a68da12`, DLL SHA-256 `4c14443c4cfb7d62061894ac863ef64faaffe4bb41df648c6bf31f50cebb7677`, ZIP SHA-256 `3a8cb3d5bdf2ebb7ab06abd90d8206437c75670fff0b365d2756d8606b9c3d15`, **`unplayed`**. Retains played [`v0.7.0 review1`](AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip?raw=true) and [`v0.6.70 test1`](AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip?raw=true). Release `0W/0E`; `1,557` unit (`+5`) + `27/21/3` script tests; `ProfileAudit` exit `0` (`V070-PLAYTEST-REVIEW1 5/0`, `V070-REVIEW 4/0`, `ITEM-READING 61/0`, `AUDIT-V050 43/0`, `BUFF-CONTEXT 39/0` `0` B warm; packaged DLL gives identical `fusion.json`, `summon_kits.txt`, and `report.txt` modulo timing); harnesses `98/14/10` + `PSIONICS-SCOPE`; `SigDump 2,221` (`+1`: `UnitMechanicFeatures::FoolMagicFeature`); `fusion.diff = 0`, `summon_kits.diff = 0`. Both modes:
+- **0% UMD scroll gating (`UseMagicDeviceChance`, `SkillCheckChance`):** applies `RuleSkillCheck.AdjustDCByDifficulty`, `FoolMagicFeature`/`SkillPersuasion`, and removes the natural-20 `0.05f` floor so impossible scrolls (`Aeiluvetar` `+9` vs `DC 37`) score `0`.
+- **`Coup de Grace` crit-immunity & single-DR (`ValueModel.CoupDeGraceEstimate`, `EstimateCoupDeGrace`):** reads `ReadHitOnTarget` (`CritImmune`, `PhysicalFactor`, `Damage`) and `ImmuneToPrecision`, deducts unbypassed DR once, and stops overvaluing `Coup de Grace` on `Shadow Demon`s.
+- **Shadow buff disbelief & melee retaliation (`TacticalEngine`, `TacticalEngine.Buffs`, `RetaliationValue`):** applies `ShadowShare` to buff recipients and retaliation attackers, adds `AfterTargetReduction`, separates melee-only incoming DPR/attacker in `DefenceOf`, and removes the `0.5`-hit floor and `<= 0 -> 1` fallback.
+- **Clear-sight `MoveFirst` guard (`ClearSightStepRules`, `ResolveAbilityApproach`):** replaces `0.0 m` `[walks to its casting spot first]` loops with cached `FindSightSpot` detours at `0.1 m` tolerance (`SightDetour`) or cleanly skips with `NoApproach`.
+
 ## v0.7.0 review1: PRs #142-#146 merged (roles, Magic Fusion only, item reading 3 and 4a) with review corrections (7 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.sha256)
- · [Design log §265](../docs/TACTICAL_AI.md#265-v070-review-prs-142-146-merged-with-corrections-7-december-2026-claude) · [Checks](../docs/competence/V070_REVIEW_CHECKS.json).
+ · [Design log §265](../docs/TACTICAL_AI.md#265-v070-review-prs-142-146-merged-with-corrections-7-december-2026-claude) · [Playtest analysis](../docs/V070_PLAYTEST_REVIEW.md) · [Checks](../docs/competence/V070_REVIEW_CHECKS.json).
 
 UMM **0.7.0**, checked source `5b5b41f` on development, startup module `cc2a33af-e2b1-4227-9bc5-adbfba0e9939`, DLL SHA-256
-`faa6b2e049dc7ecff201c0ef7627a9ce2696783fb61faa31aaba875558218308`, **unplayed**. It contains v0.6.70 review1 (`55d7597`),
+`faa6b2e049dc7ecff201c0ef7627a9ce2696783fb61faa31aaba875558218308`, **played** ([playtest analysis](../docs/V070_PLAYTEST_REVIEW.md)). It contains v0.6.70 review1 (`55d7597`),
 roles1 (`b4bb987`) and fusion1 (`01bf4a7`), all unplayed, and replaces them (in git history at `5b5b41f`). Release 0 warnings;
 1,552 unit + 27/21/3 script tests; ProfileAudit exit 0 on 45,244 blueprints, new `V070-REVIEW` 4/4 (the packaged DLL gives
 the same report); harnesses 98/14/10; SigDump 2,220. Both modes:
