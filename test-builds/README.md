@@ -8,7 +8,9 @@
 UMM **0.6.70**, checked source `55d7597` on `antigravity/v0670-playtest-fixes` (based on development `e7ead00`), startup
 module `cf45d159-0b5c-445e-bf1e-98cc4269ff72`, DLL SHA-256
 `0594982a284aa174c17409b2b42dd5b7a8a55fa9f23fd1ec01c6c9265e724257`, **unplayed**. Retains played
-`AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`. Both modes unless noted:
+`AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`. Reviewed by Claude and merged into development (merge `01c15af`,
+7 December 2026). On the full stock data, ProfileAudit exits 0 (the packaged DLL gives the same report) and the harnesses
+pass 98/14/10. Both modes unless noted:
 - **Magus toggle-off guard (`MagusToggleRules`, `AddMagusCastPlansCore`, `ExecuteToggle`):** stops trying to switch off
   unstarted/buffless `Spell Combat` / `Spellstrike` toggles where `ActivatableAbility.OnDidTurnOff()` silently no-ops,
   verifies `magusFeature.Active` actually cleared, and invalidates Magus state on toggle transitions.

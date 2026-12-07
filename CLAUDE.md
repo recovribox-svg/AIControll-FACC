@@ -13,7 +13,30 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (6 December 2026, Antigravity): `Playtest v0.6.70` verification & `v0.6.70-dev-review1` fixes on Draft PR branch `antigravity/v0670-playtest-fixes` (code commit `55d7597`, based on `e7ead00` on `claude/dreamy-pasteur-b9h3rn`). Not played.** Read [docs/V0670_PLAYTEST_REVIEW.md](docs/V0670_PLAYTEST_REVIEW.md), `docs/TACTICAL_AI.md` §259, and the [receipt](docs/competence/V0670_REVIEW1_CHECKS.json). Both modes.
+**Current handover (7 December 2026, Claude): PR #141 (Antigravity's v0.6.70 review1) reviewed and merged into development
+(merge `01c15af`; its tree equals the PR head `cdf280c`). No code changed. Not played.** Read `docs/TACTICAL_AI.md` §259
+(Review), section 6 of [docs/V0670_PLAYTEST_REVIEW.md](docs/V0670_PLAYTEST_REVIEW.md) and the `claude_review` block of the
+[receipt](docs/competence/V0670_REVIEW1_CHECKS.json). Both modes.
+- **Commit range for review:** `55d7597` (code) and `cdf280c` (docs/package) from the PR, the merge `01c15af`, then Claude's
+  docs commit after it.
+- **Review:** the five fixes match the supplied game assembly.
+  - Magus guard: matches the stock toggles' lifecycle. `Unlock` sets the mode active; a toggle that never started cannot
+    clear it.
+  - Crossing: read for the candidate just refused.
+  - Cone and line queries: never read the aim.
+  - Cloudkill cap: enemies only; allies keep the uncapped estimate.
+  - The real-time Cloudkill tick weight 0.35 is a playtest calibration, not a game rule.
+- **Checks** on the PR head:
+  - Release 0 warnings; 1,458 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0 on 45,244 blueprints: `V0670-AFFLICTION` 9/9, `V0670-REVIEW1` 5/5. Every other line equals v0.6.70;
+    Fusion matrix and summon detail byte-identical.
+  - The packaged DLL gives the same report.
+  - Harnesses 98/14/10; SigDump 2,179, identical to v0.6.70.
+- **Package:** `test-builds/AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip`, MVID
+  `cf45d159-0b5c-445e-bf1e-98cc4269ff72`, UMM 0.6.70 (unchanged).
+- **Next:** the author plays review1 (replay in section 5 of the review page). No `main`, tag or release.
+
+**Earlier handover (6 December 2026, Antigravity): `Playtest v0.6.70` verification & `v0.6.70-dev-review1` fixes on Draft PR branch `antigravity/v0670-playtest-fixes` (code commit `55d7597`, based on `e7ead00` on `claude/dreamy-pasteur-b9h3rn`). Merged by Claude (above).** Read [docs/V0670_PLAYTEST_REVIEW.md](docs/V0670_PLAYTEST_REVIEW.md), `docs/TACTICAL_AI.md` §259, and the [receipt](docs/competence/V0670_REVIEW1_CHECKS.json). Both modes.
 - **Played session (`v0.6.70` `b83c498`, module `a86e42a9-2c26-4c05-8b01-2ba6edb3680b`):** `6` fights (`3` TB + `3` RT), `526` commands issued / `525` ended (`7` OOC), `0` AI Control errors (`30` slow decisions).
 - **Fixes in `55d7597`:**
   1. **Magus toggle-off guard (`Tactics/MagusToggleRules.cs`, `TacticalEngine.Magus.cs`, `TacticalEngine.Toggles.cs`):** stops trying to switch off unstarted/buffless Magus toggles where `OnDidTurnOff` no-ops, verifies `magusFeature.Active` cleared before `RecordToggle`, and calls `MagusStateChanged()` (`Drow Magus` `L981..L987` cascade).

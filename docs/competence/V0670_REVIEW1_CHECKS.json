@@ -69,7 +69,7 @@
     "profileaudit": "exit 1 solely due to pre-existing V0670-AFFLICTION RetrieverEyerRay_Petrify=wrong (Common/Petrified ea0361160ee769242b6de33b4e82c093 absent from offline 44819-blueprint dump; identical to clean e7ead00 baseline). All other 85 standard-summary sections (2050 checks) + ITEM-READING (46/46) passed with 0 failures: V0670-REVIEW1 5/5, V060-REVIEW6 6/6, V060-REVIEW5 7/7, AUDIT-V050 43/43, BUFF-DEFENCE 19/0, COVERAGE7-FOLLOWUPS 20/0, COVERAGE8-REVIEW 25/0, BUFF-CONTEXT 39/0 (0 bytes), FUSION-CONE 34/0 (0 bytes), LINE 22/0, CARRIERS 29/0, PERIODIC 13/0, MAGUS 32/0, ELDRITCH-ARCHER 29/0, SUMMON-KITS 8/0, ITEM-READING 46/0 (worklist 170/170: 50 read, 28 flat guess, 51 worth 0, 41 kept unread)",
     "profileaudit_vs_e7ead00": "report.diff = 27 lines (only +V0670-REVIEW1 5/5 block and BLOCKLIST timing variance); fusion.diff = 0 lines; summon_kits.diff = 0 lines",
     "native_harnesses": {
-      "status": "blocked_by_dump_gap",
+      "status": "passed in Claude review (full stock data)",
       "compiled_cleanly": true,
       "ToggleCosts_Native": "compiled cleanly; returned exit 1 from initial ProfileAudit run before ToggleCosts/Psionics assertions due to pre-existing V0670-AFFLICTION missing Common/Petrified in 44819-blueprint dump",
       "TomeBurn_Native": "compiled cleanly; returned exit 1 from initial ProfileAudit run before 14 assertions due to the same dump gap",
@@ -214,7 +214,29 @@
   },
   "limits": [
     "v0.6.70-dev-review1 (55d7597) is unplayed; verify Log.txt [Build] v0.6.70 module=cf45d159-0b5c-445e-bf1e-98cc4269ff72",
-    "Native harnesses compiled cleanly against 55d7597 but returned exit 1 offline before native assertions because V0670-AFFLICTION failed 1/9 on missing Common/Petrified in the 44819-blueprint dump",
-    "raw inputs (logs, game DLLs, exports) are not committed"
-  ]
+    "raw inputs (logs, game DLLs, exports) are not committed",
+    "The real-time Cloudkill tick weight (0.35) is a playtest calibration; replay step 6 checks it"
+  ],
+  "claude_review": {
+    "date": "2026-12-07",
+    "reviewer": "Claude",
+    "merge": "01c15af into claude/dreamy-pasteur-b9h3rn (tree equals PR head cdf280c)",
+    "code_changes": "none",
+    "checked_head": "cdf280cc68ab2b4466a55afdc3e2e2668d348293",
+    "native_contracts": [
+      "UnitPartMagus.Feature.Unlock sets m_Active; stock SpellCombatAbility/SpellStrikeAbility (ActivationType Immediately, DeactivateImmediately, command type Free) carry SetMagusFeatureActive on their buffs; OnDidTurnOff returns when !IsStarted; Stop removes the buff at once",
+      "SelectedApproachFilter.Apply calls rejected right after each canPrepare, so LastAreaCrossing belongs to the refused candidate; NoteAreaCrossing is real-time only; LastAreaCrossing is set only when unmounted",
+      "base AbilityDeliverProjectile.GetProjectileRange, CanTargetUnit, WouldTargetUnitCone/Line read no MainTarget or ClickedTarget; cones refuse subclassed delivery; LineAimAlong takes only CanAffect, Range and HalfWidth from the shared query",
+      "CloudkillBuff descriptor Poison only and no conditions: ControlStrength None; allies keep assumeUnknown (uncapped) estimates via PeriodicAllyDamage"
+    ],
+    "calibration_not_rule": "real-time tick weight 0.35 for mobile recipients of non-control area buffs (playtest: 14 Cloudkill casts, no enemy tick)",
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1458 passed",
+    "script_tests": "27/21/3 passed",
+    "profileaudit": "exit 0, loaded 45244 (stock fixtures supply Common/Petrified), 1 known Achaekek failure allowed; V0670-AFFLICTION 9/9, V0670-REVIEW1 5/5; every other line equals v0.6.70; Fusion matrix and summon detail byte-identical",
+    "packaged_dll_audit": "report, Fusion matrix and summon detail identical to the local build",
+    "native_harnesses": "ToggleCosts 98, TomeBurn 14, ToyBoxSpend 10 checks, 0 failures",
+    "sigdump": "2179, identical to v0.6.70 and to the packaged DLL",
+    "package": "unchanged: test-builds/AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip, MVID cf45d159-0b5c-445e-bf1e-98cc4269ff72, DLL SHA-256 0594982a284aa174c17409b2b42dd5b7a8a55fa9f23fd1ec01c6c9265e724257"
+  }
 }

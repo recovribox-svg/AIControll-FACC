@@ -8750,3 +8750,31 @@ and the [receipt](competence/V0670_REVIEW1_CHECKS.json). Fixes (`55d7597`, both 
   `cf45d159-0b5c-445e-bf1e-98cc4269ff72`, DLL SHA-256 `0594982a284aa174c17409b2b42dd5b7a8a55fa9f23fd1ec01c6c9265e724257`, UMM
   `0.6.70` (Info.json unchanged at `0.6.70`).
 
+**Review (7 December 2026, Claude): PR #141 merged into development (merge `01c15af`; its tree equals the PR head `cdf280c`).**
+The five fixes were checked against the supplied game assembly:
+
+1. Magus modes. `UnitPartMagus.Feature.Unlock()` sets `m_Active`. The stock `SpellCombatAbility` and `SpellStrikeAbility`
+   (`ActivationType` Immediately, `DeactivateImmediately`) carry `SetMagusFeatureActive` on their buffs. Turning a mode off
+   therefore clears it only when the toggle is on, started and holds its buff: `Stop()` removes the buff at once, because the
+   command type is Free. Otherwise `OnDidTurnOff` returns early. `CanChangeNow` encodes exactly that rule.
+2. Area crossings. `SelectedApproachFilter.Apply` calls its rejection callback right after each `CanPrepare`, so the crossing
+   it reads belongs to that candidate. `NoteAreaCrossing` is real-time only, and `LastAreaCrossing` is set only for unmounted
+   walkers. The `[through ...]` advance it enables keeps its existing native route check (`ThroughAreaPathFailure`).
+3. Cone and line reuse. Base `GetProjectileRange` reads the blueprint's range only. `CanTargetUnit` reads metamagic, the
+   caster and blueprint flags. `WouldTargetUnitCone`/`Line` take the launch point and direction as arguments. None of them
+   reads the aim. Cones refuse subclassed delivery; the line subclass whose range reads `MainTarget` is the grid-crusade one.
+   `LineAimAlong` takes only the shared query's target rule, travel and width; its directions come from the current target.
+4. `DefenceOf`. The share uses the same weapon-against-spell split as `AttackChance`. Total `Incoming`, damage reduction, energy
+   and saves are unchanged.
+5. Cloudkill. Its descriptor is Poison only, and `CloudkillBuff` has no condition. Its `ControlStrength` is therefore None and
+   the cap applies. In the stock data, Cloudkill (spell and scroll) and the DLC5 Cloudkill trap are the castable area buffs
+   with periodic damage. Allies keep the uncapped estimate (`PeriodicAllyDamage` passes `assumeUnknown`). The real-time
+   weight of 0.35 is a calibration from the playtest (14 casts, no enemy tick), not a game rule.
+
+Checks on the PR head:
+- Release 0 warnings; 1,458 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints (the stock fixtures supply `Common/Petrified`): `V0670-AFFLICTION` 9/9,
+  `V0670-REVIEW1` 5/5. Every other line equals v0.6.70; the Fusion matrix and summon detail are byte-identical.
+- The packaged DLL gives the same report, matrix and detail.
+- Harnesses 98/14/10. SigDump 2,179, identical to v0.6.70 and to the packaged DLL.
+

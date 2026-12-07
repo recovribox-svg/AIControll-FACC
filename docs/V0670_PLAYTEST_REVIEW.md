@@ -142,3 +142,24 @@ All checks below ran on the clean, committed worktree at `55d7597` (`55d7597df6e
   4. **Cone/line context reuse & latency:** repeat multi-enemy encounters with `Orvath` (`Dragon's Breath`, `Torrent`, `Fan of Flames`) and compare `[Perf] slow decision` allocations/contexts against `v0.6.70` (`79` contexts / `+1,568 KB` at `L2098`; `604.2 ms` at `L6701`).
   5. **`DefenceOf` vs casters:** in early rounds against caster/mixed packs (`Bandit Necromancer`, `Conjurer`, `Skeletal Spellcaster`), confirm `Mage Armor` / `Shield of Faith` scores remain sensible and no longer spike solely off spellcasters' threat.
   6. **Cloudkill mobile valuation:** test `Item:Cloudkill` (on `Seelah` / `Orvath`) against mobile `>6` HD enemies vs held/disabled/`<=6` HD targets in TB and RT; confirm mobile non-controlled enemies no longer inflate `Cloudkill` to `200..400+`, while allied `AvoidFriendlyFire` protection and `<=6` HD instant kill valuation remain intact.
+
+---
+
+## 6. Claude's review (7 December 2026)
+
+PR #141 was reviewed against the supplied game assembly and merged into development (merge `01c15af`; its tree equals the PR
+head `cdf280c`). No code was changed. The detailed findings are in [`docs/TACTICAL_AI.md`](TACTICAL_AI.md) §259 (Review).
+
+- **The five fixes match the game.** The Magus guard matches the native toggle lifecycle of the two stock Magus toggles. The
+  crossing is read for the candidate just refused. The cone and line queries never read the aim. The Cloudkill cap reaches
+  enemies only; allies keep the uncapped friendly-fire estimate.
+- **One calibration, not a rule:** the real-time Cloudkill tick weight of 0.35 comes from this playtest (14 casts, no enemy
+  tick). Replay step 6 checks it.
+- **The checks blocked offline now pass** on the full stock data (45,244 blueprints):
+  - ProfileAudit exit 0: `V0670-AFFLICTION` 9/9, `V0670-REVIEW1` 5/5. Every other line equals v0.6.70; the Fusion matrix and
+    summon detail are byte-identical.
+  - The packaged DLL gives the same report.
+  - Native harnesses 98/14/10.
+  - SigDump 2,179, identical to v0.6.70.
+- **The package is unchanged:** `test-builds/AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip`, MVID
+  `cf45d159-0b5c-445e-bf1e-98cc4269ff72`. The replay steps in section 5 stand.
