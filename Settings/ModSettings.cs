@@ -160,6 +160,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["UseScrollsAndWands"] = new() { { Language.English, "Scrolls and wands" }, { Language.Korean, "두루마리 및 완드" } },
             ["UseThrownItems"] = new() { { Language.English, "Alchemical and thrown items (bombs, alchemist's fire, ...)" }, { Language.Korean, "연금술/투척 아이템 (폭탄, 연금술사의 불 등)" } },
             ["PotionHealThreshold"] = new() { { Language.English, "Drink healing potions below HP %" }, { Language.Korean, "체력 % 이하일 때 치유 물약 사용" } },
+            ["UseResurrectionItems"] = new() { { Language.English, "Use resurrection items in combat (sparingly)" }, { Language.Korean, "전투 중 부활 아이템 사용 (매우 아껴서)" } },
+            ["UseResurrectionItemsDesc"] = new() { { Language.English, "Off by default. When enabled, raises key fallen companions only in hard fights when the caster is safe and follow-up healing is feasible." }, { Language.Korean, "기본 비활성. 활성화 시 시전자가 안전하고 후속 회복이 가능한 격전에서만 주요 동료를 부활시킵니다." } },
 
             // Party Members
             ["PartyMembers"] = new() { { Language.English, "Party Members" }, { Language.Korean, "파티원" } },
@@ -434,6 +436,7 @@ namespace CompanionAI_Pathfinder.Settings
         public bool UseScrollsAndWands { get; set; } = true;
         public bool UseThrownItems { get; set; } = true;
         public int PotionHealThresholdPercent { get; set; } = 50;
+        public bool UseResurrectionItems { get; set; } = false;
         /// <summary>★ v0.3.13: lift the game's "animal companions cannot use items in combat" rule (GameInterface/PetItemsPatch).</summary>
         public bool PetsUseItems { get; set; } = true;
 

@@ -408,6 +408,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.21 (verification audit): flagged helpful to allies and able to reach one. The Assassin's Death Attack
         /// is flagged helpful to allies and can only target an enemy: read as helpful only, it was never offered.</summary>
         public bool HelpfulToAllies => FriendlyTouchDelivery ||
+            (IsResurrection && !ResurrectionKillsAfter) ||
             !OnlyAroundEnemies && Blueprint.EffectOnAlly == AbilityEffectOnUnit.Helpful && !AimsAtEnemiesOnly(Blueprint);
 
         /// <summary>★ v0.3.21: the ability can only be aimed at an enemy and reaches nobody else.</summary>
@@ -453,10 +454,18 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.5.0 roadmap (Batch 7D): heals ability damage/drain or negative levels on its target.</summary>
         public bool RestoresStatsOrLevels => StatDamageHeals.Count > 0 || EnergyDrainHeals.Count > 0;
 
+        public ContextActionResurrect ResurrectAction { get; private set; }
+        /// <summary>True for pure resurrection abilities targeting dead companions (never BreakEnchantment/StoneToFlesh/TrueForm).</summary>
+        public bool IsResurrection { get; private set; }
+        public bool ResurrectionFullRestore => ResurrectAction?.FullRestore == true;
+        public float ResurrectionResultHealth => ResurrectAction?.ResultHealth ?? 0f;
+        public bool ResurrectionKillsAfter { get; private set; }
+        public bool ResurrectionPetOnly { get; private set; }
+
         public bool HasDetectableEffect =>
             Damage.Count > 0 || Heals.Count > 0 || CasterHeals.Count > 0 || TargetBuffs.Count > 0 || CasterBuffs.Count > 0 ||
             Summons || Dispels || RemovesBuffs || Enchants || Maneuvers.Count > 0 || IsWeaponAttack || Extensions.Count > 0 ||
-            ReleasesGrapple || RestoresStatsOrLevels || RandomizedOutcomes.Count > 0;
+            ReleasesGrapple || RestoresStatsOrLevels || RandomizedOutcomes.Count > 0 || IsResurrection;
 
         /// <summary>★ G2: the caster lets go of the grapple it holds, and nothing else (each grab form's Release Grapple: a free
         /// action whose only action is ContextActionReleaseGrapple, UnitHelper.ReleaseGrapple on the caster). Valued by the
@@ -614,6 +623,32 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 Heals.AddRange(CasterHeals);
                 CasterHeals.Clear();
+            }
+
+            var targetsDead = Blueprint.GetComponent<Kingmaker.UnitLogic.Abilities.Components.TargetCheckers.AbilityTargetIsDeadCompanion>() != null ||
+                              Blueprint.GetComponent<Kingmaker.UnitLogic.Abilities.Components.TargetCheckers.AbilityCanTargetDead>() != null;
+            if (ResurrectAction != null && targetsDead && !Dispels && !RemovesAnything && Heals.Count == 0)
+            {
+                // RaiseDead inflicts 2 permanent negative levels on Core+ via ContextActionDealDamage(EnergyDrain).
+                // Strip non-HP EnergyDrain so RaiseDead is not misclassified as an offensive damage spell.
+                Damage.RemoveAll(d => d is ContextActionDealDamage dd && !CombatMath.IsHitPointDamage(dd));
+                if (Damage.Count == 0)
+                {
+                    IsResurrection = true;
+                    ResurrectionKillsAfter = TargetBuffs.Any(BuffKillsOnDeactivate);
+                    if (m_Guards.TryGetValue(ResurrectAction, out var resGuards))
+                    {
+                        foreach (var g in resGuards)
+                        {
+                            var conds = g.Checker?.Conditions;
+                            if (conds != null && conds.Any(c => c is ContextConditionHasFact hf && !hf.Not && g.Branch))
+                            {
+                                ResurrectionPetOnly = true;
+                                break;
+                            }
+                        }
+                    }
+                }
             }
 
             IsCharge = Blueprint.GetComponent<AbilityCustomCharge>() != null;
@@ -1622,6 +1657,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     case ContextActionHealEnergyDrain drainHeal when subject == EffectSubject.Target:
                         m_Guards[drainHeal] = guards;
                         if (!EnergyDrainHeals.Contains(drainHeal)) EnergyDrainHeals.Add(drainHeal);
+                        break;
+                    case ContextActionResurrect resurrect when subject == EffectSubject.Target:
+                        if (ResurrectAction == null) ResurrectAction = resurrect;
+                        m_Guards[resurrect] = guards;
                         break;
                     // ★ v0.3.19 (class audit B2): lengthens a buff the target already has (Witch Cackle and Chant: one
                     // more round of each of the witch's active hexes). Read as nothing before: never cast.
@@ -3532,6 +3571,35 @@ namespace CompanionAI_Pathfinder.Tactics
                 default:
                     return ControlStrength.None;
             }
+        }
+
+        private static bool BuffKillsOnDeactivate(BlueprintBuff buff)
+        {
+            if (buff?.ComponentsArray == null) return false;
+            try
+            {
+                foreach (var c in buff.ComponentsArray)
+                {
+                    if (c is AddFactContextActions act && ContainsKillAction(act.Deactivated?.Actions, 0))
+                        return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool ContainsKillAction(GameAction[] actions, int depth)
+        {
+            if (actions == null || depth > 3) return false;
+            foreach (var action in actions)
+            {
+                if (action is ContextActionKill) return true;
+                if (action is Conditional cond &&
+                    (ContainsKillAction(cond.IfTrue?.Actions, depth + 1) ||
+                     ContainsKillAction(cond.IfFalse?.Actions, depth + 1)))
+                    return true;
+            }
+            return false;
         }
 
         #endregion

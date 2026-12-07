@@ -234,6 +234,20 @@ namespace ProfileAudit
 
             // --- EvaluateAbility: the sides it may be aimed at ---
             if (p.IsCharge) { row.Verdict = "valued: by the rules (charge)"; return; }
+            if (p.IsResurrection)
+            {
+                if (p.ResurrectionKillsAfter)
+                {
+                    row.Verdict = "nothing: temporary reanimation kills target when buff expires (worth 0)";
+                    row.Detail = "ResurrectionKillsAfter (Deactivated ContextActionKill)";
+                }
+                else
+                {
+                    row.Verdict = "valued: combat resurrection (setting-gated)";
+                    row.Detail = p.ResurrectionFullRestore ? "full restore" : $"partial restore (ResultHealth={p.ResurrectionResultHealth:0.##})";
+                }
+                return;
+            }
             bool selfOnly = bp.Range == AbilityRange.Personal;
             bool helpfulOnly = p.HelpfulToAllies && !p.HarmfulEffects && !p.DealsDamage && !p.Dispels;
             bool harmfulOnly = (p.HarmfulEffects || p.DealsDamage || p.IsWeaponAttack || p.Maneuvers.Count > 0) && !p.HelpfulToAllies && p.Heals.Count == 0;
