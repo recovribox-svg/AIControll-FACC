@@ -127,7 +127,7 @@ All checks below ran on the clean, committed worktree at `55d7597` (`55d7597df6e
   - **`report.diff` = `27` lines**: ONLY `+V0670-REVIEW1 5/5` (7 lines) and `BLOCKLIST` timing noise.
 - **Native harnesses (`ToggleCosts.Native`, `TomeBurn.Native`, `ToyBoxSpend.Native`):**
   - All three compiled with `0` errors against `55d7597`, ran their initial `ProfileAudit` call (`loaded 44819, failed 1, allowed 1`), and exited `1` before their `98 / 14 / 10` assertions because `V0670-AFFLICTION` returned `audit != 0` on the missing `Common/Petrified` blueprint. **Blocked offline (`blocked_by_dump_gap`); ask Claude to run `ProfileAudit` + `98/14/10` harnesses against the 45,244-blueprint dump.**
-- **Packaged UMM test build (`gameplay_status: "unplayed"`):** [`test-builds/AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip) (`663,004` B, ZIP SHA-256 `4c20385e3ed262c10ab3560a5f88516806771890f8213dd32364c31fd2efc94d`, UMM `0.6.70`). Played [`test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip) is retained.
+- **Packaged UMM test build (`gameplay_status: "unplayed"`):** `test-builds/AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip` (removed unplayed when [v0.7.0 review1](../test-builds/AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip), which contains it, replaced it; in git history at `5b5b41f`) (`663,004` B, ZIP SHA-256 `4c20385e3ed262c10ab3560a5f88516806771890f8213dd32364c31fd2efc94d`, UMM `0.6.70`). Played [`test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip) is retained.
 
 ---
 

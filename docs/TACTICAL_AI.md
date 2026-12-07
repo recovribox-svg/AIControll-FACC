@@ -8825,3 +8825,68 @@ Implemented on `antigravity/item-reading-s4a` (`fd07972`, stacked on `a872e94` /
 2. **Blueprint & Enchantment Readers ([Analysis/BuffParts.cs](../Analysis/BuffParts.cs)):** adds `BuffPartKind.{DerivativeSaves, CritEdgeFlat, CritMultiplier, Retaliation, NimbusDivisor, NextAttackPenalty, CritImmunity}` and `FactConditions`/`FactAlignment`/`FactInverted`/`HitDC`/`DerivativeBaseStat`/`NimbusEvil`/`Retaliation*`/`OneAttack`; extracts `ReadAdditionalDice` into both `ReadEnchantment` and `ReadInto` (`KnightsEmblemSunsetShortsword`) and wires `ReadOnHit` into `ReadEnchantment` with `WalkOnHit` `ContextConditionHasFact` + `CustomDC` extraction (`DisruptingWeapon`); reads `ACBonusAgainstFactOwner*`/`SavingThrowBonusAgainstFact*` (guarded `Bonus`/`Value > 0` so negative drug penalties stay unread, falling back to `Conditional = true` when offline blueprint references such as `UndeadType` `734a29...` are unloaded in exports), `DerivativeStatBonus` (`BestowGrace`), `WeaponCriticalEdgeIncreaseStackable` (`SharpRazor`), `AttackTypeCriticalMultiplierIncrease` (weapon `Melee`/`Ranged` only, `SwiftDeath`), `AddNimbusDamageDivisor` (`Sacred`/`Profane`), `AddTargetAttack*Trigger` retaliation + owner-aware `RemovesSelf` (`ShieldOfDawn`, `VampiricShadowShield`, `SacredNimbus`/`ProfaneNimbus`), `AddTargetBeforeAttackRollTrigger` negative `AdditionalAttackBonus`, and `AddImmunityToCriticalHits` (`StrandOfTheTangledKnot`).
 3. **Engine Valuation, Fast-Path Guard & Audit ([Tactics/TacticalEngine.BuffContext.cs](../Tactics/TacticalEngine.BuffContext.cs), [Tactics/TacticalEngine.Buffs.cs](../Tactics/TacticalEngine.Buffs.cs), [tools/ProfileAudit/Audit.cs](../tools/ProfileAudit/Audit.cs)):** guards `FactConditions` / `FactAlignment` out of `CanSkipBuffContext`; wires `EnemyFactShare` / `BestFactEnemy`, `EstimateRetaliationDamage` (via `RankUseMax` / `RankMax`), `ModifiableValueAttributeStat.Bonus` (`DerivativeSaves`), max-aggregated `CritMultiplier` (`CritUpgradeValue`), `OnHitKillValue`, `RetaliationValue`, `NimbusDamageValue`, `NextAttackDefenseValue`, and `CritImmunityValue` in `AppraiseParts`; aligns `Audit.cs` with runtime `CasterMarkOf` via cached `GetCasterSideMarkBuffs` (`ACBonusAgainstBuffOwner`, classifying `RingOfFoeFocusAbility` as `valued: caster-side defensive mark`).
 4. **Verification (`fd07972`):** Release `0W/0E`, `1,552` unit tests (`+5`, `0` bytes warm over `10,000` calls), `27/21/3` script tests, `ProfileAudit` exit `0` (`ITEM-READING` `95` read / `2` flat guess / `32` worth `0` / `41` kept unread / `0` untracked / `61/0`; `S4-hit-crit-defence 17/34 read`; `keep-unread 41/41`; `BUFF-CONTEXT 39/0`), harnesses `PSIONICS-SCOPE` / `TOGGLE-COST 98/0` / `TOME-BURN 14/0` / `TOYBOX-SPEND 10/0`, `fusion.diff = 0`, `summon_kits.diff = 0`, `SigDump 2,219` (`+32` fields/properties). `Info.json` stays `0.7.0`.
+
+## 265. v0.7.0 review: PRs #142-#146 merged, with corrections (7 December 2026, Claude)
+
+Antigravity's five stacked draft PRs (roles slices 1 and 2, Magic Fusion only, item reading slices 3 and 4a) were reviewed
+against the decompiled game and the stock blueprints and merged into development in stack order: `71029c1` (#142),
+`2b17a4c` (#143), `58554c4` (#144), `e369cfc` (#145), `98529c3` (#146). Each merge's tree equals its PR head; #146's is
+`0d505b6`. The corrections follow in one code commit. Not played.
+
+**Review (agreed with):**
+- Roles: one `RoleRules` table replaces the string weights; self and ally buffs are weighed apart; control scales only a
+  positive net payoff, so friendly fire keeps its full cost. `Balanced` and `Controller` are appended, so saved roles
+  keep their numbers.
+- Magic Fusion only: the held touch charge is exempt by the game's own field (`AbilityData.StickyTouch` is set only on the
+  charge `UnitPartTouch.Init` adds). Fused casts, items, weapon attacks and supportive uses pass; the issue-time gate
+  repeats the check.
+- Item reading 3: general polymorph forms follow the game's attack-count and damage-transfer rules
+  (`RuleCalculateAttacksCount`: one attack per natural hand weapon, iteratives only with `IterativeNaturalAttacks`;
+  `PolymorphDamageTransfer` only in forms with `AllowDamageTransfer`). A caster's own form stays worth 0 (casting lost).
+- Item reading 4a: the fact-gated AC and save bonuses, critical edge and multiplier, crit immunity, retaliation and
+  next-attack penalty read the game's components (`ACBonusAgainstFactOwner`, `SavingThrowBonusAgainstFact`,
+  `WeaponCriticalEdgeIncreaseStackable`, `AttackTypeCriticalMultiplierIncrease`, `AddImmunityToCriticalHits`).
+
+**Corrections:**
+1. Build suggestion (#143): a control or summon "focus" now has to be a feat the player chose (`FeatureGroup` Feat,
+   WizardFeat, MythicFeat or MythicAbility). Kitsune and Gnome Magic and a tiefling heritage (racial `IncreaseSpellSchoolDC`)
+   and the Abyssal and Celestial bloodline arcanas (class-feature `OnSpawnBuff`) had made every kitsune or gnome arcane full
+   caster and every Abyssal or Celestial sorcerer a Controller. Spell Focus (the parametrized feat) still counts.
+2. Veil of Heaven (#146): the game's `ACBonusAgainstFactOwnerMultiple` and `SavingThrowBonusAgainstFactMultiple` need every
+   listed fact on the attacker or caster (an evil outsider). The reader matched any one of them (any outsider, or any evil
+   subtype). `BuffPart.FactsAll` keeps the all-of test; single-fact bonuses keep any-of.
+3. Fact-gated on-hit damage (#146) now counts for the share of enemies it applies to, as the fact-gated AC and saves do.
+4. Melee-only retaliation (#146: Shield of Dawn, Vampiric Shadow Shield) is not counted while the strongest attacker on the
+   recipient shoots.
+5. Audit only: a Shifter form ability with level variants (several form buffs, one chosen per recipient by the engine's
+   `KnownFormBranch`) is audited as a projected form, not as "outside the projection".
+
+**Behaviour changes to watch in play (kept as designed):**
+- A Support with a melee weapon or shield and Mixed range now fights in melee (#142, `PrefersBackline`); it still steps out
+  of melee to cast a provoking spell. Set its range to Ranged to keep it back.
+- Driven summons use the Balanced role (#143), which weighs their buffs as much as their attacks.
+- Sacred and Profane Nimbus halve damage from Evil- and Good-descriptor spells; the engine uses the share of evil or good
+  enemies as the stand-in (#146).
+
+**Checks** on `5b5b41f` ([receipt](competence/V070_REVIEW_CHECKS.json)):
+- Release 0 warnings; 1,552 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints, new `V070-REVIEW` 4/4. Against the stack head every line is equal apart from
+  that section and the Shifter form abilities with level variants (correction 5). The Fusion matrix is byte-identical to
+  development before the merges; the summon detail equals the stack head's.
+- Harnesses 98/14/10. SigDump 2,220: 41 references added since `ad3f400` (one by the review, `BlueprintFeature.Groups`),
+  none removed, all in the supplied game assembly.
+
+**Package:** `test-builds/AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip`, MVID
+`cc2a33af-e2b1-4227-9bc5-adbfba0e9939`, UMM 0.7.0, built from the commit; the packaged DLL gives the same audit. It
+contains v0.6.70 review1 and replaces the unplayed review1, roles1 and fusion1 packages (in git history at `5b5b41f`).
+
+**Replay (both modes):**
+1. Settings: a character AI Control sees for the first time gets a role and range from its build (the log's `[Settings]`
+   line); saved characters keep theirs until "Suggest from build" is pressed. A kitsune or gnome wizard without Spell
+   Focus, Augment Summoning or another chosen control feat should not be suggested as Controller.
+2. A Support with a melee weapon: Mixed range fights in melee, Ranged stays back.
+3. A Magic Deceiver with "Magic Fusion only": offensive spells only as fusions; heals, buffs, items and weapon attacks
+   unchanged. The unused list names "Magic Fusion only".
+4. A non-Shifter polymorph (Beast Shape, Form of the Dragon, a polymorph potion) on the caster and on an ally: the
+   `[Shifter] ... form appraisal` row names the form's attacks.
+5. Veil of Heaven against a mix of evil outsiders and others; Shield of Dawn on a front-liner facing an archer.

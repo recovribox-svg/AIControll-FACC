@@ -13,7 +13,38 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (7 December 2026, Antigravity): v0.7.50 item-reading slice 4a (`S4-hit-crit-defence`: `DisruptingWeapon`, `VeilOfPositiveEnergy`, `VeilOfHeaven`, `KnightsEmblem`, `SharpRazor`, `SwiftDeath`, `ShieldOfDawn`, `VampiricShadowShield`, `Sacred/ProfaneNimbus`, `BestowGrace`, `StrandOfTheTangledKnot`, `RingOfFoeFocus`; reduces flat guesses `8 -> 2`) on Draft PR branch `antigravity/item-reading-s4a` (code `fd07972`, stacked on `antigravity/item-reading-s3` `a872e94` Draft PR `#145`). Not played.** Read `docs/TACTICAL_AI.md` §264 and the [receipt](docs/competence/ITEM_READING_S4A_CHECKS.json). Both modes.
+**Current handover (7 December 2026, Claude): PRs #142-#146 (Antigravity's roles slices 1-2, Magic Fusion only, item
+reading slices 3 and 4a) reviewed, merged into development and corrected. Not played.** Read `docs/TACTICAL_AI.md` §265
+and the [receipt](docs/competence/V070_REVIEW_CHECKS.json). Both modes.
+- **Commit range for review:** merges `71029c1` (#142), `2b17a4c` (#143), `58554c4` (#144), `e369cfc` (#145), `98529c3`
+  (#146), each tree equal to its PR head; then Claude's code `5b5b41f` and the docs commit after it.
+- **Corrections (`5b5b41f`):**
+  1. Build suggestion: a control or summon focus must be a chosen feat (`FeatureGroup` Feat, WizardFeat, MythicFeat,
+     MythicAbility). Racial school DC bonuses and the Abyssal/Celestial bloodline arcanas had made casters Controllers.
+  2. Veil of Heaven's `*Multiple` AC and save bonuses need every listed fact (an evil outsider), not any one
+     (`BuffPart.FactsAll`).
+  3. Fact-gated on-hit damage counts for the share of matching enemies.
+  4. Melee-only retaliation (Shield of Dawn) is not counted while the strongest attacker shoots.
+  5. Audit only: Shifter form abilities with level variants audit as projected forms.
+- **Behaviour to watch:**
+  - A Support with a melee weapon and Mixed range now fights in melee.
+  - Driven summons are Balanced.
+  - Nimbus uses the share of evil or good enemies as a stand-in.
+- **Checks** on `5b5b41f`:
+  - Release 0 warnings; 1,552 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0 on 45,244 blueprints, new `V070-REVIEW` 4/4. Every other line equals the stack head apart from the
+    Shifter form variants. Fusion matrix byte-identical to `ad3f400`.
+  - Harnesses 98/14/10. SigDump 2,220: +41, all in the supplied game assembly.
+- **Package:** `test-builds/AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip`, MVID
+  `cc2a33af-e2b1-4227-9bc5-adbfba0e9939`, UMM 0.7.0.
+  - It contains v0.6.70 review1.
+  - It replaces the unplayed review1, roles1 and fusion1 packages (in git history at `5b5b41f`).
+- **Next:**
+  - The author plays v0.7.0 review1 (replay in §265, then the v0.6.70 review page's section 5).
+  - Antigravity continues with item reading slice 4b from development.
+  - No `main`, tag or release.
+
+**Earlier handover (7 December 2026, Antigravity): v0.7.50 item-reading slice 4a (`S4-hit-crit-defence`: `DisruptingWeapon`, `VeilOfPositiveEnergy`, `VeilOfHeaven`, `KnightsEmblem`, `SharpRazor`, `SwiftDeath`, `ShieldOfDawn`, `VampiricShadowShield`, `Sacred/ProfaneNimbus`, `BestowGrace`, `StrandOfTheTangledKnot`, `RingOfFoeFocus`; reduces flat guesses `8 -> 2`) on Draft PR branch `antigravity/item-reading-s4a` (code `fd07972`, stacked on `antigravity/item-reading-s3` `a872e94` Draft PR `#145`). Not played.** Read `docs/TACTICAL_AI.md` §264 and the [receipt](docs/competence/ITEM_READING_S4A_CHECKS.json). Both modes.
 - **Changes (`fd07972`):**
   - `Tactics/ItemReadingRules.cs` / `tests/CompanionAI.Tests/ItemReadingSlice4aTests.cs`: pure zero-alloc `CritUpgradeValue`, `RetaliationValue`, `NextAttackDefenseValue`, `CritImmunityValue`, `NimbusDamageValue`, and `OnHitKillValue` (`+5` tests incl. `0`-byte warm check).
   - `Analysis/BuffParts.cs` / `Tactics/TacticalEngine.BuffContext.cs` / `Tactics/TacticalEngine.Buffs.cs`: shared `ReadAdditionalDice` + `ReadOnHit` in `ReadEnchantment` (`KnightsEmblem`, `DisruptingWeapon`); fact/alignment/custom-DC gating in `WalkOnHit` & `ACBonusAgainstFactOwner*`/`SavingThrowBonusAgainstFact*` (safe `Conditional` offline fallback when `UndeadType` `734a29...` is unloaded, positive-only guard preserving `ShadowbloodAddictionDebuff`); `DerivativeStatBonus` (`BestowGrace`), `WeaponCriticalEdgeIncreaseStackable`, `AttackTypeCriticalMultiplierIncrease` (max Melee/Ranged, never 4x `SwiftDeath` summed), `AddNimbusDamageDivisor`, `AddTargetAttack*Trigger` retaliation + owner-aware `RemovesSelf`, `AddTargetBeforeAttackRollTrigger` next-attack penalty, `AddImmunityToCriticalHits`; `CanSkipBuffContext` & `AppraiseParts` wired cleanly.

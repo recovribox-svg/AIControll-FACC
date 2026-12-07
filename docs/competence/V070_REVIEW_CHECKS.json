@@ -1,0 +1,80 @@
+{
+  "review": "v0.7.0 review: Antigravity's PRs #142-#146 (roles slices 1-2, Magic Fusion only, item reading slices 3 and 4a) reviewed, merged into development, corrected",
+  "date": "2026-12-07",
+  "reviewer": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "ad3f400 (development after PR #141)",
+  "merges": {
+    "#142": {"merge": "71029c1", "pr_head": "a9bdcf2", "tree_equals_pr_head": true},
+    "#143": {"merge": "2b17a4c", "pr_head": "8d9d49d", "tree_equals_pr_head": true},
+    "#144": {"merge": "58554c4", "pr_head": "9f60027", "tree_equals_pr_head": true},
+    "#145": {"merge": "e369cfc", "pr_head": "a872e94", "tree_equals_pr_head": true},
+    "#146": {"merge": "98529c3", "pr_head": "0d505b6", "tree_equals_pr_head": true}
+  },
+  "checked_source": "5b5b41f",
+  "checked_source_full": "5b5b41fbcd8d2bc76cdd396c7cda7bfb44accf55",
+  "agreed_with": [
+    "Roles: one RoleRules table replaces the string weights; self and ally buffs are weighed apart; control scales only a positive net payoff (friendly fire keeps its full cost). Balanced = 3 and Controller = 4 are appended, so saved roles keep their numbers; SanitizeRole guards unknown values.",
+    "Magic Fusion only: the held touch charge is exempt by the game's own field (AbilityData.StickyTouch is set only on the charge UnitPartTouch.Init adds). Fused casts, items, weapon attacks and supportive uses pass; the issue-time gate (AllowsIssue in Execute and the death-trigger fallback) repeats the check. Driven summons never inherit the setting.",
+    "Item reading 3: general polymorph forms follow RuleCalculateAttacksCount (one attack per natural weapon in a hand slot, iteratives only with IterativeNaturalAttacks) and PolymorphDamageTransfer.IsApplicableToWeapon (needs AllowDamageTransfer). PolymorphBonuses reads Master Shapeshifter from Context.MainTarget, as the game does. A caster's own form stays worth 0 (casting lost).",
+    "Item reading 4a: ACBonusAgainstFactOwner (CheckedFact or NoFact, plus Alignment), SavingThrowBonusAgainstFact (checks the effect's caster), WeaponCriticalEdgeIncreaseStackable, AttackTypeCriticalMultiplierIncrease (max of Melee and Ranged, never summed), AddImmunityToCriticalHits, AddTargetAttack*Trigger retaliation and AddTargetBeforeAttackRollTrigger read as the game applies them."
+  ],
+  "corrections": [
+    "Settings/SuggestedSettings.cs (#143): a control or summon focus must be a feat the player chose (BlueprintFeature.Groups contains Feat, WizardFeat, MythicFeat or MythicAbility). Racial IncreaseSpellSchoolDC (Kitsune Magic, Gnome Magic, tiefling heritages) and the class-feature OnSpawnBuff of the Abyssal and Celestial bloodline arcanas had made every kitsune or gnome arcane full caster and every Abyssal or Celestial sorcerer a Controller. The parametrized Spell Focus feat still counts.",
+    "Analysis/BuffParts.cs + Tactics/TacticalEngine.Buffs.cs (#146): ACBonusAgainstFactOwnerMultiple and SavingThrowBonusAgainstFactMultiple need every listed fact (Veil of Heaven: an evil outsider). The reader matched any one of them. BuffPart.FactsAll carries the all-of test; EnemyMatchesFact applies it; single-fact bonuses keep any-of.",
+    "Tactics/TacticalEngine.Buffs.cs (#146): fact-gated on-hit damage (DisruptingWeapon against undead, Knight's Emblem) counts for the share of enemies it applies to, as fact-gated AC and saves already did.",
+    "Tactics/TacticalEngine.Buffs.cs (#146): melee-only retaliation (Shield of Dawn, Vampiric Shadow Shield: AddTargetAttack*Trigger OnlyMelee) is not counted while the strongest attacker on the recipient uses a ranged weapon.",
+    "tools/ProfileAudit/Audit.cs (audit only): a Shifter form ability with level variants is audited as a projected form when every variant's form is supported."
+  ],
+  "behaviour_changes_to_watch": [
+    "A Support with a melee weapon or shield and Mixed range now fights in melee (#142 PrefersBackline); it still steps out to cast a provoking spell. Range Ranged keeps it back.",
+    "Driven summons use the Balanced role (#143).",
+    "Sacred and Profane Nimbus halve damage from Evil- and Good-descriptor spells; the engine uses the share of evil or good enemies as the stand-in (#146).",
+    "Retaliation melee detection uses the strongest attacker's weapon on the recipient.",
+    "Crit immunity is priced with a fixed 10 % share of incoming weapon damage."
+  ],
+  "checks": {
+    "release_build": "0 warnings, 0 errors (supplied game assemblies, UMM 0.33.2.0)",
+    "unit_tests": "1552 passed, 0 failed",
+    "script_tests": "inventory 27, scripts 21, ledger 3: OK",
+    "profile_audit": {
+      "exit": 0,
+      "loaded": 45244,
+      "failed_allowed": "1 (AchaekekSacredWeaponFeature: Unity ECall, the known failure)",
+      "failures": 0,
+      "new_section": "V070-REVIEW 4 checks, 0 failures",
+      "sections": {
+        "V070-ROLES": "7/0",
+        "V070-MAGIC-FUSION": "7/0",
+        "ITEM-READING": "61/0 (95 read, 2 flat guess, 32 worth 0, 41 kept unread, 0 untracked)",
+        "SHIFTER": "48/0",
+        "SHIFTER-FORMS": "21/0",
+        "FORM-REFERENCE": "14/0",
+        "BUFF-CONTEXT": "39/0",
+        "SUMMON-CONTROL": "71/0",
+        "AUDIT-V050": "43/0",
+        "V0670-AFFLICTION": "9/0",
+        "V0670-REVIEW1": "5/0"
+      },
+      "against_stack_head_0d505b6": "every line equal apart from the new V070-REVIEW section and the Shifter form abilities with level variants (77), now audited as 'polymorph form projection, removal' instead of 'removal' (valued 3341 -> 3342, nothing 285 -> 284: ShadowFormAbility). Timing values excluded.",
+      "fusion_matrix": "byte-identical to the stack head and to development before the merges (ad3f400)",
+      "summon_kit_detail": "byte-identical to the stack head"
+    },
+    "native_harnesses": "TOGGLE-COST 98/0, TOME-BURN 14/0, TOYBOX-SPEND 10/0",
+    "sigdump": "2220 references; against development before the merges (2179): 41 added, 0 removed, all compiled against the supplied game assembly (40 from #142-#146, 1 from the review: BlueprintFeature::Groups)",
+    "package": "built from the committed 5b5b41f; the packaged DLL gives the same ProfileAudit report (timing excluded), Fusion matrix and summon detail"
+  },
+  "package": {
+    "archive": "test-builds/AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip",
+    "zip_sha256": "eb5d8e878676204bf615a3bc2236e5ec75cc60d75037ca134300f614160c7386",
+    "dll_mvid": "cc2a33af-e2b1-4227-9bc5-adbfba0e9939",
+    "dll_sha256": "faa6b2e049dc7ecff201c0ef7627a9ce2696783fb61faa31aaba875558218308",
+    "umm_version": "0.7.0",
+    "gameplay_status": "unplayed",
+    "replaces": "unplayed v0.6.70-dev-review1 (55d7597), v0.6.70-dev-roles1 (b4bb987), v0.7.0-dev-fusion1 (01bf4a7); in git history at 5b5b41f"
+  },
+  "limits": [
+    "Not played. Roles, Magic Fusion only, the new polymorph and item readings and the corrections are untested in game.",
+    "Raw logs, saves, game assemblies, exports and decompiles were used locally and are not committed."
+  ]
+}

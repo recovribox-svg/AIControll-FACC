@@ -1,9 +1,28 @@
 # Test builds
 
+## v0.7.0 review1: PRs #142-#146 merged (roles, Magic Fusion only, item reading 3 and 4a) with review corrections (7 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.sha256)
+ · [Design log §265](../docs/TACTICAL_AI.md#265-v070-review-prs-142-146-merged-with-corrections-7-december-2026-claude) · [Checks](../docs/competence/V070_REVIEW_CHECKS.json).
+
+UMM **0.7.0**, checked source `5b5b41f` on development, startup module `cc2a33af-e2b1-4227-9bc5-adbfba0e9939`, DLL SHA-256
+`faa6b2e049dc7ecff201c0ef7627a9ce2696783fb61faa31aaba875558218308`, **unplayed**. It contains v0.6.70 review1 (`55d7597`),
+roles1 (`b4bb987`) and fusion1 (`01bf4a7`), all unplayed, and replaces them (in git history at `5b5b41f`). Release 0 warnings;
+1,552 unit + 27/21/3 script tests; ProfileAudit exit 0 on 45,244 blueprints, new `V070-REVIEW` 4/4 (the packaged DLL gives
+the same report); harnesses 98/14/10; SigDump 2,220. Both modes:
+- **Roles:** `Balanced` and `Controller` added; self and ally buffs weighed apart; roles and ranges suggested from each new
+  character's build. A Support with a melee weapon and Mixed range now fights in melee; driven summons use Balanced.
+- **Magic Fusion only** (per character, off by default): a Magic Deceiver casts offensive spells only as fusions.
+- **Item reading:** polymorph forms for non-Shifters and allies, movement speed, Master Shapeshifter bonuses; hit, critical,
+  retaliation, Nimbus and fact-gated defence buffs (Veil of Heaven, Shield of Dawn, Swift Death, Ring of Foe Focus).
+- **Review corrections:** racial and bloodline features no longer make a caster a Controller; Veil of Heaven needs an evil
+  outsider; fact-gated on-hit damage counts only against matching enemies; melee-only retaliation not counted against an
+  archer.
+
 ## v0.7.0 fusion1: v0.7.0 Magic Fusion only (offensive spells) toggle + Milestone 1 package (`0.7.0`) (7 December 2026, Antigravity)
 
-[UMM ZIP](AI-Control-FACC-v0.7.0-dev-fusion1-01bf4a7-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.7.0-dev-fusion1-01bf4a7-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.7.0-dev-fusion1-01bf4a7-UMM-test.sha256)
- · [Design log §262](../docs/TACTICAL_AI.md#262-v070-magic-fusion-only-offensive-spells-toggle--infojson-070-7-december-2026-antigravity) · [Checks](../docs/competence/V070_MAGIC_FUSION_ONLY_CHECKS.json).
+The package (`01bf4a7`, MVID `95bcf88e-f9cd-42b1-b12b-b7cec02abfab`) was removed unplayed when v0.7.0 review1 replaced it; it is
+in git history at `5b5b41f`. [Design log §262](../docs/TACTICAL_AI.md#262-v070-magic-fusion-only-offensive-spells-toggle--infojson-070-7-december-2026-antigravity) · [Checks](../docs/competence/V070_MAGIC_FUSION_ONLY_CHECKS.json).
 
 UMM **0.7.0** (`Info.json` SHA-256 `ef4ff1138752cf5837fb07c19940a626fe9f745efed6397ba1af4e5048cbbde1`), checked source `01bf4a7` on `antigravity/v070-magic-fusion-only` (stacked on `antigravity/roles-balanced-controller` `8d9d49d` Draft PR `#143`), startup module `95bcf88e-f9cd-42b1-b12b-b7cec02abfab`, DLL SHA-256 `e65f4f54ae5a403500079430a2fa724b97265ad25ac20eb1132954141988fbe0`, ZIP SHA-256 `74aebebecf440ef5a2959400ff77c7e43dee3e6b3e2c804777953dcc72e578e8`, **`unplayed`**. Retains prior `roles1` (`b4bb987`), `review1` (`55d7597`), and played `test1` (`b83c498`). Release `0W/0E`, `1,545` unit tests (`+34`), `27/21/3` script tests, `ProfileAudit` exit `0` (`V070-MAGIC-FUSION 7/0`, `V070-ROLES 7/0`, `SUMMON-CONTROL 71/0`), native harnesses `PSIONICS-SCOPE` / `TOGGLE-COST 98/0` / `TOME-BURN 14/0` / `TOYBOX-SPEND 10/0`, `fusion.diff = 0`, `summon_kits.diff = 0`, `SigDump 2,181` (`sigs.diff = 0`). Both modes:
 - **Per-character `Magic Fusion only (offensive spells)` toggle (`CharacterSettings.MagicFusionOnly`, default `false`):** visible under `UiScale` when enabled or `MagicHack` capability is present (`DrawSpellPolicySelection`), forced `false` on driven summons (`SummonSettingsRule.Refresh`), and localized in EN + KO.
@@ -11,8 +30,8 @@ UMM **0.7.0** (`Info.json` SHA-256 `ef4ff1138752cf5837fb07c19940a626fe9f745efed6
 
 ## v0.6.70 roles1: v0.7.0 AI Role Overhaul — fix existing roles + `Balanced` & `Controller` roles, build suggestions, `Balanced` summons, PreBuff & UI (7 December 2026, Antigravity)
 
-[UMM ZIP](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.sha256)
- · [Design log §261](../docs/TACTICAL_AI.md#261-v070-roles-slice-2-balanced--controller-roles-build-suggestions-balanced-summons-prebuff--ui-7-december-2026-antigravity) · [Checks](../docs/competence/V070_ROLES_CHECKS.json).
+The package (`b4bb987`, MVID `e66a0fa5-79dc-4a0f-9368-75477f341191`) was removed unplayed when v0.7.0 review1 replaced it; it is
+in git history at `5b5b41f`. [Design log §261](../docs/TACTICAL_AI.md#261-v070-roles-slice-2-balanced--controller-roles-build-suggestions-balanced-summons-prebuff--ui-7-december-2026-antigravity) · [Checks](../docs/competence/V070_ROLES_CHECKS.json).
 
 UMM **0.6.70**, checked source `b4bb987` on `antigravity/roles-balanced-controller` (stacked on Slice 1.1 `antigravity/roles-fix-existing`, Draft PR `#142` `a9bdcf2`), startup module `e66a0fa5-79dc-4a0f-9368-75477f341191`, DLL SHA-256 `083fd2da08cfe340cd557ac25dcf87ed560744307b89ba149a2bd5aea9906790`, **`unplayed`**. Retains `review1` (`55d7597`) and played `test1` (`b83c498`). Release `0W/0E`, `1,511` unit tests, `27/21/3` script tests, `ProfileAudit` exit `0` (`V070-ROLES 7/0`, `SUMMON-CONTROL 71/0`), native harnesses `98/14/10`, `fusion.diff = 0`, `summon_kits.diff = 0`, `SigDump 2,181` (`+2` verified fields). Both modes:
 - **Slice 1.1 (`RoleRules` & existing contracts):** typed `RoleCategory { Damage, SelfBuff, AllyBuff, Heal, Control, Summon }` separates self-mitigation from team buffing (`Tank SelfBuff 1.15 > AllyBuff 0.95`), wires positive-only `ScaleControlNet` (friendly-fire `allyControlCost` never shrunk) plus `Maneuver`/`Summon`, honors `RangePreference.Melee` and melee/shield-armed `Support` hybrids in `PrefersBackline`, and updates `RoleDesc_Tank` (EN + KO).
@@ -20,8 +39,8 @@ UMM **0.6.70**, checked source `b4bb987` on `antigravity/roles-balanced-controll
 
 ## v0.6.70 review1: Playtest v0.6.70 review & fixes (Magus toggles, crossing/detour clearance, cone/line context reuse, DefenceOf threat share, Cloudkill mobile stay cap) (6 December 2026, Antigravity)
 
-[UMM ZIP](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.70-dev-review1-55d7597-UMM-test.sha256)
- · [Review and replay](../docs/V0670_PLAYTEST_REVIEW.md) · [Design log §259](../docs/TACTICAL_AI.md#259-v0670-review1-playtest-v0670-review--fixes-6-december-2026-antigravity) · [Checks](../docs/competence/V0670_REVIEW1_CHECKS.json).
+The package (`55d7597`, MVID `cf45d159-0b5c-445e-bf1e-98cc4269ff72`) was removed unplayed when v0.7.0 review1 replaced it; it is
+in git history at `5b5b41f`. [Review and replay](../docs/V0670_PLAYTEST_REVIEW.md) · [Design log §259](../docs/TACTICAL_AI.md#259-v0670-review1-playtest-v0670-review--fixes-6-december-2026-antigravity) · [Checks](../docs/competence/V0670_REVIEW1_CHECKS.json).
 
 UMM **0.6.70**, checked source `55d7597` on `antigravity/v0670-playtest-fixes` (based on development `e7ead00`), startup
 module `cf45d159-0b5c-445e-bf1e-98cc4269ff72`, DLL SHA-256
