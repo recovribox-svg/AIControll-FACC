@@ -249,6 +249,7 @@ namespace CompanionAI_Pathfinder.Tactics
         public float DangerScale = 1f;
         public float Difficulty;
         public bool HasRangedWeapon;
+        public bool HasMeleeOrShield;
         /// <summary>★ v0.3.14: what the unit's statuses let the game start (Nauseated, Staggered, CantMove).</summary>
         public ActionPermissions Permissions = ActionPermissions.None;
         /// <summary>★ v0.3.14: the unit's notable conditions, for the decision log (UnitStatus.Describe).</summary>
@@ -1182,6 +1183,8 @@ namespace CompanionAI_Pathfinder.Tactics
 
             var weapon = unit.Body?.PrimaryHand?.MaybeWeapon;
             ctx.HasRangedWeapon = weapon?.Blueprint?.IsRanged ?? false;
+            ctx.HasMeleeOrShield = (unit.Body?.SecondaryHand?.MaybeShield != null) ||
+                                   (weapon?.Blueprint != null && !weapon.Blueprint.IsRanged && !weapon.Blueprint.IsUnarmed);
             ctx.PureMageWeapon = PureMagePolicy.AllowsWeapon(unit, ctx.Settings);
             return ctx;
         }
@@ -1308,7 +1311,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!CoupDeGraceDelivery.TryWeapon(ctx.Unit, ability, out var weapon, out _) ||
                 !CombatMath.EstimateCoupDeGrace(ctx.Unit, target, weapon, out float damage, out float kill)) return 0f;
             float raw = kill * (Math.Max(1, target.HPLeft) + CombatMath.TargetWorth(target)) + (1f - kill) * DamageValue(target, damage, 0f);
-            float value = raw * RoleWeight(ctx, "damage");
+            float value = raw * RoleWeight(ctx, RoleCategory.Damage);
             // ★ v0.5.0 roadmap (Batch 7B): Coup de Grace kills trigger DeathActions on the dying enemy.
             float deathPenalty = ComputeDeathTriggerPenalty(target, kill);
             if (deathPenalty > 0f) return DeathTriggerRules.ApplyTerminalHarm(value, deathPenalty);
@@ -1931,13 +1934,13 @@ namespace CompanionAI_Pathfinder.Tactics
         /// it pays 60 % of the damage and exposure it walks into. Being dropped outright is priced in full for every
         /// role - a tank that goes down protects no one.
         /// </summary>
-        private static float RiskTolerance(TacticalContext ctx) => ctx.Settings.Role == AIRole.Tank ? 0.6f : 1f;
+        private static float RiskTolerance(TacticalContext ctx) => RoleRules.RiskTolerance(ctx.Settings.Role);
 
         /// <summary>
         /// ★ v0.3.15: HP share below which the unit turns careful (prices exposure when moving, considers withdrawing):
         /// half its HP, a third for a tank, which holds the line longer.
         /// </summary>
-        private static float CautionBelow(TacticalContext ctx) => ctx.Settings.Role == AIRole.Tank ? 0.35f : 0.5f;
+        private static float CautionBelow(TacticalContext ctx) => RoleRules.CautionBelow(ctx.Settings.Role);
 
         /// <summary>
         /// ★ v0.3.70 features6 review (author-approved): below the caution share of its HP, or with half its levels or more
@@ -2851,18 +2854,12 @@ namespace CompanionAI_Pathfinder.Tactics
             return release;
         }
 
-        private static float RoleWeight(TacticalContext ctx, string category)
-        {
-            switch (ctx.Settings.Role)
-            {
-                case AIRole.Support:
-                    return category == "damage" ? 0.85f : category == "heal" ? 1.6f : category == "buff" ? 1.5f : 1f;
-                case AIRole.Tank:
-                    return category == "damage" ? 1.0f : category == "buff" ? 0.9f : 1f;
-                default: // DPS
-                    return category == "damage" ? 1.1f : category == "buff" ? 0.7f : category == "heal" ? 0.9f : 1f;
-            }
-        }
+        private static float RoleWeight(TacticalContext ctx, RoleCategory category) =>
+            RoleRules.Weight(ctx.Settings.Role, category);
+
+        private static bool PrefersBackline(TacticalContext ctx) =>
+            RoleRules.PrefersBackline(ctx.Settings.Role, ctx.Settings.RangePreference,
+                ctx.HasRangedWeapon, ctx.HasMeleeOrShield, PureMagePolicy.IsActive(ctx.Settings));
 
         internal static float HorizontalDistance(Vector3 a, Vector3 b)
         {
@@ -3079,10 +3076,10 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>The role and preference weight of a weapon attack on <paramref name="enemy"/> (a tank protecting an ally: x1.25).</summary>
         private static float AttackWeight(TacticalContext ctx, UnitEntityData enemy, bool ranged)
         {
-            float weight = RoleWeight(ctx, "damage") * PreferenceWeight(ctx, ranged);
-            if (ctx.Settings.Role == AIRole.Tank && enemy.CombatState.EngagedUnits.Any(u => u != ctx.Unit && !ctx.Unit.IsEnemy(u)))
-                weight *= 1.25f;
-            return weight;
+            float weight = RoleWeight(ctx, RoleCategory.Damage) * PreferenceWeight(ctx, ranged);
+            bool engagesAlly = ctx.Settings.Role == AIRole.Tank &&
+                               enemy.CombatState.EngagedUnits.Any(u => u != ctx.Unit && !ctx.Unit.IsEnemy(u));
+            return weight * RoleRules.TankPeelMultiplier(ctx.Settings.Role, engagesAlly);
         }
 
         private static void AddWeaponCandidates(TacticalContext ctx, List<Candidate> list)
@@ -4925,7 +4922,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // when the unit has Pounce and is not staggered).
                 var hit = pounce ? CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, full: true) ?? single : single;
                 // ★ v0.3.22 (fixes2 review, author-approved): a charge into a sleeping enemy wakes it like any hit.
-                float value = DamageValue(enemy, hit, 1.1f) * RoleWeight(ctx, "damage") *
+                float value = DamageValue(enemy, hit, 1.1f) * RoleWeight(ctx, RoleCategory.Damage) *
                               PreferenceWeight(ctx, false) * 0.95f * WakeFactor(enemy, hit.ExpectedDamage * 1.1f);
                 string label = $"Charge->{enemy.CharacterName}{(pounce && hit.Attacks > 1 ? $" (pounce, {hit.Attacks} attacks)" : "")}";
                 // ★ v0.3.13: a charge out of melee provokes like any other move.
@@ -5412,7 +5409,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 if (dmgValue > 0f)
                 {
-                    float damageRole = RoleWeight(ctx, "damage");
+                    float damageRole = RoleWeight(ctx, RoleCategory.Damage);
                     value += dmgValue * damageRole;
                     slotSensitive += dmgValue * damageRole;
                     if (ctx.DeathTriggerHarm > 0f) ctx.DeathTriggerHarm *= damageRole;
@@ -5541,7 +5538,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     healValue = ValueModel.SpentHealValue(restoring, healValue - restoring, ctx.Difficulty);
                 if (healValue > 0f)
                 {
-                    float healWorth = healValue * RoleWeight(ctx, "heal");
+                    float healWorth = healValue * RoleWeight(ctx, RoleCategory.Heal);
                     value += healWorth;
                     if (consumable) outsideItemRestraint += healWorth;
                     reasons.Add("heal");
@@ -5577,7 +5574,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         }
                         if (guard > 0f)
                         {
-                            value += guard * RoleWeight(ctx, "buff");
+                            value += guard * RoleWeight(ctx, RoleCategory.SelfBuff);
                             reasons.Add("guard");
                         }
                         affectedEnemies = new List<UnitEntityData>();   // not also a generic mark
@@ -5912,7 +5909,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     controlValue += enemyValue;
                     if (enemy == target && enemyValue > 0f) ctx.AimCounted = true;
                 }
-                controlValue -= allyControlCost;
+                controlValue = RoleRules.ScaleControlNet(controlValue, allyControlCost, ctx.Settings.Role);
                 if (consumable) outsideItemRestraint -= allyControlCost;
                 if (controlValue > 0f)
                 {
@@ -5967,6 +5964,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 if (maneuverValue > 0f)
                 {
+                    maneuverValue *= RoleWeight(ctx, RoleCategory.Control);
                     value += maneuverValue;
                     slotSensitive += maneuverValue;
                     reasons.Add("maneuver");
@@ -5987,7 +5985,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (appliesHelpfulBuff && !profile.DealsDamage && !profile.IsCleanse && !profile.HealsBurn)
             {
                 float buffValue = 0f;
-                float buffScale = (ctx.Round <= 2 ? 1f : 0.6f) * RoleWeight(ctx, "buff") * Math.Min(1.2f, 0.4f + ctx.Difficulty);
+                float buffScale = (ctx.Round <= 2 ? 1f : 0.6f) * Math.Min(1.2f, 0.4f + ctx.Difficulty);
                 var recipients = profile.TargetBuffs.Count > 0 && !targetIsEnemy ? affectedAllies : new List<UnitEntityData> { unit };
                 var allBuffs = profile.TargetBuffs.Count > 0 && !targetIsEnemy ? profile.TargetBuffs : profile.CasterBuffs;
                 foreach (var ally in recipients.Take(5))
@@ -6068,7 +6066,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         bool fighting = (ally.CombatState?.IsEngaged ?? false) || ally == unit;
                         float perRound = ValueModel.BuffPerRound(level);
                         float rounds = BuffRounds(profile, ctx.ExpectedRounds);
-                        worth = perRound * rounds * quality * (fighting ? 1f : 0.6f) * buffScale;
+                        worth = perRound * rounds * quality * (fighting ? 1f : 0.6f) * buffScale *
+                                RoleWeight(ctx, ally == unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff);
                         // ★ v0.3.19 (test11): an effect none of whose parts can be read is not understood: on a main
                         // action (the turn's Standard, Move or full round) it counts at 60 % - the player's preference for
                         // restraint when the case for a buff is weak. Free and swift ones keep their value.
@@ -6099,7 +6098,9 @@ namespace CompanionAI_Pathfinder.Tactics
                             float heldQuality = BuffQuality(ability, profile, buffs, holder, held: true);
                             bool holderFighting = (holder.CombatState?.IsEngaged ?? false) || holder == unit;
                             kept = ValueModel.BuffPerRound(level) * BuffRounds(profile, ctx.ExpectedRounds) * heldQuality *
-                                   (holderFighting ? 1f : 0.6f) * buffScale * (slot != ActionSlot.Free && slot != ActionSlot.Swift ? 0.6f : 1f);
+                                   (holderFighting ? 1f : 0.6f) * buffScale *
+                                   RoleWeight(ctx, holder == unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff) *
+                                   (slot != ActionSlot.Free && slot != ActionSlot.Swift ? 0.6f : 1f);
                         }
                         float gain = ValueModel.BuffSwitchGain(worth, kept);
                         if (gain <= 0f)
@@ -6184,7 +6185,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 if (cleanseValue > 0f)
                 {
-                    float cleanseWorth = cleanseValue * RoleWeight(ctx, "heal");
+                    float cleanseWorth = cleanseValue * RoleWeight(ctx, RoleCategory.Heal);
                     value += cleanseWorth;
                     if (consumable) outsideItemRestraint += cleanseWorth;
                     reasons.Add(partial < 1f ? $"cleanse ({partial:P0} after suppression)" : "cleanse");
@@ -6197,7 +6198,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 float restoration = RestorationRelief(ctx, ability, profile, affectedAllies);
                 if (restoration > 0f)
                 {
-                    float restorationWorth = restoration * RoleWeight(ctx, "heal");
+                    float restorationWorth = restoration * RoleWeight(ctx, RoleCategory.Heal);
                     value += restorationWorth;
                     if (consumable) outsideItemRestraint += restorationWorth;
                     reasons.Add("restore");
@@ -6238,7 +6239,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var ally in affectedAllies) relief += SuppressionRelief(ctx, ability, profile, ally, reliefHorizon, out _);
                 if (relief > 0f)
                 {
-                    float reliefWorth = relief * RoleWeight(ctx, "heal");
+                    float reliefWorth = relief * RoleWeight(ctx, RoleCategory.Heal);
                     value += reliefWorth;
                     if (consumable) outsideItemRestraint += reliefWorth;
                     reasons.Add("suppresses what hinders");
@@ -6311,7 +6312,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         bool daily = ability.SourceItem == null && (level > 0 && ability.Spellbook != null || profile.SpendsDailyResource) &&
                                      !ResourcesEndWithUnit(unit);
                         float easy = daily ? 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty) : 1f;
-                        value *= crowd * easy;
+                        float summonRole = RoleWeight(ctx, RoleCategory.Summon);
+                        if (value > 0f) value *= crowd * easy * summonRole;
                         reasons.Add("summon" + (ownSummons > 0 ? $" ({ownSummons} of its own fighting: x{crowd:0.##})" : "") +
                                     (easy < 0.995f ? $" (easy fight x{easy:0.##})" : ""));
                     }
@@ -6350,7 +6352,8 @@ namespace CompanionAI_Pathfinder.Tactics
                             value += enchant.Value;
                         }
                         else if (!consumable)
-                            value += ValueModel.BuffPerRound(level) * ctx.ExpectedRounds * 0.5f * RoleWeight(ctx, "buff");
+                            value += ValueModel.BuffPerRound(level) * ctx.ExpectedRounds * 0.5f *
+                                     RoleWeight(ctx, recipient == unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff);
                         reasons.Add("enchant");
                     }
                     else if (!profile.HasDetectableEffect)
@@ -6438,8 +6441,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.14: in real time "from here" counts while the action cooldown runs: a melee character next to an
             // enemy waits for its next swing instead of walking to another enemy (and provoking) every half second.
             bool anyAttackNow = list.Any(c => AttacksFromHere(c) && (CombatMemory.IsRealTime || Affordable(ctx, c)));
-            bool rangedStyle = ctx.HasRangedWeapon || ctx.Settings.RangePreference == RangePreference.Ranged ||
-                               ctx.Settings.Role == AIRole.Support;
+            bool rangedStyle = PrefersBackline(ctx);
 
             // ★ v0.3.6: anyone whose best main action is a spell that provokes in melee steps out first too (Camellia's
             // Cure Light Wounds failed while she was engaged) - unless that spell is aimed at an enemy next to her.
@@ -6537,7 +6539,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         var est = CombatMath.EstimateWeaponAttack(unit, e, full: ctx.CanFullAttack && !PureMagePolicy.IsActive(ctx.Settings));
                         if (est == null || !est.IsRanged) continue;
                         // ★ v0.3.22 (fixes2 review, author-approved): a shot that would only wake a sleeper is no reason to step.
-                        float shot = DamageValue(e, est) * RoleWeight(ctx, "damage") * WakeFactor(e, est.ExpectedDamage);
+                        float shot = DamageValue(e, est) * RoleWeight(ctx, RoleCategory.Damage) * WakeFactor(e, est.ExpectedDamage);
                         if (shot <= followUp) continue;
                         followUp = shot;
                         shots = est.Attacks;

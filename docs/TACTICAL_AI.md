@@ -8778,3 +8778,15 @@ Checks on the PR head:
 - The packaged DLL gives the same report, matrix and detail.
 - Harnesses 98/14/10. SigDump 2,179, identical to v0.6.70 and to the packaged DLL.
 
+## 260. v0.7.0 roles slice 1: RoleRules kernel & existing role contract fixes (7 December 2026, Antigravity)
+
+Fixes structural role-routing defects across existing `DPS` / `Tank` / `Support` roles (both modes) before introducing new roles in Slice 1.2 (`261bf34`, branch `antigravity/roles-fix-existing`, based on `ad3f400`):
+
+1. **Pure `RoleRules` kernel ([Tactics/RoleRules.cs](../Tactics/RoleRules.cs)):** replaces stringly `"damage"` / `"buff"` / `"heal"` checks with zero-allocation `RoleCategory { Damage, SelfBuff, AllyBuff, Heal, Control, Summon }`, separating self-mitigation from team buffing (`Tank`: `SelfBuff 1.15`, `AllyBuff 0.95`, `Control 1.05`, `Summon 0.85`; `DPS`: `Damage 1.15`, `SelfBuff 0.85`, `AllyBuff 0.70`, `Heal 0.85`, `Control 0.95`, `Summon 0.85`; `Support`: `Damage 0.85`, `SelfBuff 1.10`, `AllyBuff 1.45`, `Heal 1.55`, `Control 1.05`, `Summon 1.00`).
+2. **Positive-only control scaling (`ScaleControlNet`):** scales net positive enemy control/maneuver payoff without ever shrinking negative `allyControlCost` or flipping net friendly-fire casts positive (`outsideItemRestraint` also deducts full `allyControlCost`).
+3. **Positioning & handoff (`PrefersBackline` + `HasMeleeOrShield`):** `RangePreference.Melee` never forces backline withdrawal/reposition or blocks potion handoffs; `RangePreference.Mixed` + `AIRole.Support` only defaults to backline when lacking a non-unarmed melee weapon or shield (`AddMovementCandidates`, `IdleAdvanceCandidates`, `IsBacklineOrSquishyForHandoff`).
+4. **`RoleDesc_Tank` EN/KO parity ([Settings/ModSettings.cs](../Settings/ModSettings.cs)):** replaces inaccurate taunt wording with self-buffs and frontline peel (`1.25x` `AttackWeight` via `RoleRules.TankPeelMultiplier`).
+
+Checks on `261bf34`: Release `0W/0E`, `1,490` unit tests (`+32` in `RoleRulesTests`), `27/21/3` script tests, `ProfileAudit` exit `0` (`V070-ROLES 6/0` including `0`-byte warm allocation check, `V0670-AFFLICTION 9/0`, `V0670-REVIEW1 5/0`, `AUDIT-V050 43/0`, `ITEM-READING 46/0`), native harnesses `98/14/10`, `sigs.diff = 0`, `fusion.diff = 0`, `summon_kits.diff = 0`, `report.diff = 28` lines.
+
+

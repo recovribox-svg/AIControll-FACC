@@ -149,7 +149,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 bool endsRegeneration = CombatMath.AbilityEndsRegeneration(profile, next);
                 value += DamageValue(next, damage * land, land, endsRegeneration) * WakeFactor(next, damage * land);
             }
-            return value * RoleWeight(ctx, "damage");
+            return value * RoleWeight(ctx, RoleCategory.Damage);
         }
     }
 }

@@ -720,7 +720,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     completeDamageImmunity, currentIncoming, keptPerRound, rounds, duration, out endNote)
                 : 0f;
             if (!string.IsNullOrEmpty(endNote)) notes.Add(endNote);
-            result.Value = (offenceValue + defenceValue) * RoleWeight(ctx, "buff") * (IsSummon(ally) ? ValueModel.SummonFactor : 1f) - endDrawback;
+            result.Value = (offenceValue + defenceValue) * RoleWeight(ctx, ally == ctx.Unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff) * (IsSummon(ally) ? ValueModel.SummonFactor : 1f) - endDrawback;
             result.Detail = $"{string.Join(", ", notes)} over {rounds:0.#} rd" +
                             (duration > 0f && !oneAttack ? $" (lasts {duration:0.#})" : oneAttack ? " (one attack/roll)" : "") +
                             (unread.Count > 0 ? $"; not read: {string.Join(",", unread.Take(3))}" : "");

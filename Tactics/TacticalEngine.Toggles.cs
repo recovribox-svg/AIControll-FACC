@@ -725,12 +725,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 if (best <= 0f) continue;
                 bool fighting = (ally.CombatState?.IsEngaged ?? false) || ally == unit;
-                legacy += perRound * rounds * best * (fighting ? 1f : 0.6f) * (IsSummon(ally) ? ValueModel.SummonFactor : 1f);
+                legacy += perRound * rounds * best * (fighting ? 1f : 0.6f) * (IsSummon(ally) ? ValueModel.SummonFactor : 1f) *
+                          RoleWeight(ctx, ally == unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff);
                 helped++;
                 if (details.Count < 3) details.Add($"{ally.CharacterName}: effect not read (quality {best:0.##})");
             }
-            // The appraisal already carries the role weight (AppraiseParts); the old formula gets it here.
-            legacy *= RoleWeight(ctx, "buff") * (mainSlot ? 0.6f : 1f);
+            // The appraisal and recipient loop already carry SelfBuff/AllyBuff role weights; main actions keep 0.6x restraint.
+            legacy *= (mainSlot ? 0.6f : 1f);
             float value = modelled + legacy;
             // A harmful area on enemies (a dirge): like a debuff, a quarter of each enemy's worth per round.
             int hindered = 0;
@@ -742,7 +743,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     : p.Grants.Any(g => HarmfulGrant(g) && !enemy.Buffs.HasFact(g.Buff) && !CombatMath.BuffImmune(enemy, g.Buff, null) &&
                                         GrantReaches(g, toggleCtx, enemy) > 0f);
                 if (!reaches) continue;
-                value += 0.25f * CombatMath.ControlWorth(enemy) * rounds * RoleWeight(ctx, "buff");
+                value += 0.25f * CombatMath.ControlWorth(enemy) * rounds * RoleWeight(ctx, RoleCategory.Control);
                 hindered++;
             }
             if (value <= 0f) return 0f;

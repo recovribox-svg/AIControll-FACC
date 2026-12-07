@@ -119,11 +119,9 @@ namespace CompanionAI_Pathfinder.Tactics
             return type == UsableItemType.Scroll || type == UsableItemType.Wand;
         }
 
-        // ★ v0.5.80 review: backline/ranged/support/badly-hurt companions must not wade into melee to hand off a potion.
+        // ★ v0.7.0 roles: respect explicit Melee / melee-armed hybrids via PrefersBackline(ctx).
         private static bool IsBacklineOrSquishyForHandoff(TacticalContext ctx) =>
-            PureMagePolicy.IsActive(ctx.Settings) || ctx.HasRangedWeapon ||
-            ctx.Settings.RangePreference == RangePreference.Ranged ||
-            ctx.Settings.Role == AIRole.Support || BadlyHurt(ctx);
+            PrefersBackline(ctx) || BadlyHurt(ctx);
 
         // ★ v0.5.80 review: gate healing-potion handoff approaches (pre-candidate and after RepriceRealPaths).
         // ★ v0.5.80 review2 (author request): and healing scrolls and wands used on an ally (IsGuardedHealItemUse).
