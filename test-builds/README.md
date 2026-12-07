@@ -1,5 +1,14 @@
 # Test builds
 
+## v0.7.0 fusion1: v0.7.0 Magic Fusion only (offensive spells) toggle + Milestone 1 package (`0.7.0`) (7 December 2026, Antigravity)
+
+[UMM ZIP](AI-Control-FACC-v0.7.0-dev-fusion1-01bf4a7-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.7.0-dev-fusion1-01bf4a7-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.7.0-dev-fusion1-01bf4a7-UMM-test.sha256)
+ · [Design log §262](../docs/TACTICAL_AI.md#262-v070-magic-fusion-only-offensive-spells-toggle--infojson-070-7-december-2026-antigravity) · [Checks](../docs/competence/V070_MAGIC_FUSION_ONLY_CHECKS.json).
+
+UMM **0.7.0** (`Info.json` SHA-256 `ef4ff1138752cf5837fb07c19940a626fe9f745efed6397ba1af4e5048cbbde1`), checked source `01bf4a7` on `antigravity/v070-magic-fusion-only` (stacked on `antigravity/roles-balanced-controller` `8d9d49d` Draft PR `#143`), startup module `95bcf88e-f9cd-42b1-b12b-b7cec02abfab`, DLL SHA-256 `e65f4f54ae5a403500079430a2fa724b97265ad25ac20eb1132954141988fbe0`, ZIP SHA-256 `74aebebecf440ef5a2959400ff77c7e43dee3e6b3e2c804777953dcc72e578e8`, **`unplayed`**. Retains prior `roles1` (`b4bb987`), `review1` (`55d7597`), and played `test1` (`b83c498`). Release `0W/0E`, `1,545` unit tests (`+34`), `27/21/3` script tests, `ProfileAudit` exit `0` (`V070-MAGIC-FUSION 7/0`, `V070-ROLES 7/0`, `SUMMON-CONTROL 71/0`), native harnesses `PSIONICS-SCOPE` / `TOGGLE-COST 98/0` / `TOME-BURN 14/0` / `TOYBOX-SPEND 10/0`, `fusion.diff = 0`, `summon_kits.diff = 0`, `SigDump 2,181` (`sigs.diff = 0`). Both modes:
+- **Per-character `Magic Fusion only (offensive spells)` toggle (`CharacterSettings.MagicFusionOnly`, default `false`):** visible under `UiScale` when enabled or `MagicHack` capability is present (`DrawSpellPolicySelection`), forced `false` on driven summons (`SummonSettingsRule.Refresh`), and localized in EN + KO.
+- **Stage 1 + Stage 2 + book-copy + fallback + `Execute` gating (`MagicFusionRules` / `MagicFusionPolicy`):** withholds unfused offensive/control/debuff/enemy-dispel spellbook casts and cantrips (`AbilityData.Spellbook != null`, `SourceItem == null`, `MagicHackData == null`) including non-harmful enemy-only debuffs like `PeerThroughResistance`, while keeping Magic Fusion casts, buffs, heals, cleanses, summons, ally dispels, freeing dominated allies, items, weapon attacks, held touch charges, and non-spell abilities working normally across TB and RT. Includes Milestone 1 role overhaul (`Balanced`, `Controller`, fixed `Tank`/`Support`/CC/Summon routing).
+
 ## v0.6.70 roles1: v0.7.0 AI Role Overhaul — fix existing roles + `Balanced` & `Controller` roles, build suggestions, `Balanced` summons, PreBuff & UI (7 December 2026, Antigravity)
 
 [UMM ZIP](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.6.70-dev-roles1-b4bb987-UMM-test.sha256)
