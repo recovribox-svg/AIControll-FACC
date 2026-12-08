@@ -659,6 +659,11 @@ namespace ProfileAudit
             foreach (var line in v080DismissLines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, v080DismissLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v080DismissFailures;
+
+            var v080PerfLines = V080PerfMemoCheck.Run(loaded.Values, out int v080PerfFailures);
+            foreach (var line in v080PerfLines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, v080PerfLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += v080PerfFailures;
             if (failed > 0)
             {
                 string partial = $"PARTIAL: loaded {loaded.Count}, failed {failed}, allowed {options.AllowFailures}. Failed blueprints:";

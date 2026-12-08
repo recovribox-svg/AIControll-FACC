@@ -129,8 +129,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 float distance = s_Range(component, context, context.HasMetamagic(Metamagic.Reach));
                 if (!(distance > 0f) || float.IsInfinity(distance) || !Finite(launch))
                     throw new InvalidOperationException("Native cone range/origin is invalid");
+                bool sparesAllies = ProjectileArea.SparesAllies(component, context);
                 query = new Query(component, context, caster, plannedGroundOrigin, launch,
-                    new Vector2(direction.x, direction.z), distance, blueprint.AssetGuid.ToString());
+                    new Vector2(direction.x, direction.z), distance, blueprint.AssetGuid.ToString(), sparesAllies);
                 return true;
             }
             catch (Exception ex)
@@ -161,14 +162,16 @@ namespace CompanionAI_Pathfinder.Tactics
             private readonly Vector3 m_Launch;
             private readonly Vector2 m_Direction;
             private readonly string m_BlueprintKey;
+            private readonly bool m_SparesAllies;
 
             /// <summary>The planned ground casting position, before the native eye/body launch offset.</summary>
             public Vector3 Origin { get; }
             public float Range { get; }
+            public ProjectileFootprintKey FootprintKey { get; }
             public bool IsValid { get; private set; } = true;
 
             internal Query(AbilityDeliverProjectile projectile, AbilityExecutionContext context, UnitEntityData caster,
-                Vector3 origin, Vector3 launch, Vector2 direction, float range, string blueprintKey)
+                Vector3 origin, Vector3 launch, Vector2 direction, float range, string blueprintKey, bool sparesAllies)
             {
                 m_Projectile = projectile;
                 m_Context = context;
@@ -178,6 +181,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 m_Direction = direction;
                 Range = range;
                 m_BlueprintKey = blueprintKey;
+                m_SparesAllies = sparesAllies;
+                FootprintKey = new ProjectileFootprintKey(isLine: false, sparesAllies, launch.x, launch.y, launch.z,
+                    direction.x, direction.y, range, 0f);
             }
 
             public bool WithAim(Vector3 aimPoint, out IProjectileArea area)
@@ -201,7 +207,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     Vector3 launch = eye + direction * m_Caster.Corpulence;
                     if (!Finite(launch)) return false;
                     query = new Query(m_Projectile, m_Context, m_Caster, Origin, launch,
-                        new Vector2(direction.x, direction.z), Range, m_BlueprintKey);
+                        new Vector2(direction.x, direction.z), Range, m_BlueprintKey, m_SparesAllies);
                     return true;
                 }
                 catch (Exception ex)

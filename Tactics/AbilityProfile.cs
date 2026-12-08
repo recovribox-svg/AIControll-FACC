@@ -88,6 +88,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool Dispels { get; private set; }
         /// <summary>★ v0.8.0: ends the caster's own area effect at the aimed point (ContextActionDismissAreaEffect, e.g. DismissAreaEffect / DismissInfusionAbility).</summary>
         public bool IsAreaDismiss { get; private set; }
+        /// <summary>★ v0.8.0 Slice 3.2: root blueprint carries custom TargetRestrictions that evaluate per ability.</summary>
+        public bool HasTargetRestrictions { get; private set; }
         /// <summary>★ v0.3.24: the dispel actions themselves, for the game's own eligibility rule (TacticalEngine.DispelCanTake).</summary>
         public readonly List<ContextActionDispelMagic> DispelActions = new List<ContextActionDispelMagic>();
         /// <summary>★ v0.5.0 roadmap (Batch 7D): native stat-damage and negative-level restoration actions (Restoration, Lesser/Greater Restoration).</summary>
@@ -664,6 +666,8 @@ namespace CompanionAI_Pathfinder.Tactics
             RangedShot = ReadRangedShot(Blueprint);
             GriffonAttack = ReadGriffonAttack(Blueprint);
             CasterProvokes = FindCasterProvoke(Blueprint);
+            try { HasTargetRestrictions = Blueprint.TargetRestrictions != null && Blueprint.TargetRestrictions.Length > 0; }
+            catch { HasTargetRestrictions = true; }
 
             var around = Blueprint.GetComponent<AbilityTargetsAround>();
             SelectsTargets = around != null || IsProjectileArea;

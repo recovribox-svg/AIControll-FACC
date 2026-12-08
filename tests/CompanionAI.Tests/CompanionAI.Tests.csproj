@@ -109,6 +109,7 @@
     <Compile Include="..\..\Tactics\ItemReadingRules.cs" Link="ItemReadingRules.cs" />
     <Compile Include="..\..\Tactics\ResurrectionRules.cs" Link="ResurrectionRules.cs" />
     <Compile Include="..\..\Tactics\AreaDismissRules.cs" Link="AreaDismissRules.cs" />
+    <Compile Include="..\..\Tactics\DecisionMemoRules.cs" Link="DecisionMemoRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>
