@@ -1,0 +1,26 @@
+{
+  "build_label": "v0.8.0-dev-m3",
+  "kind": "development-test",
+  "version": "0.8.0",
+  "source_branch": "antigravity/decision-perf-memo",
+  "source_commit": "a9d9251",
+  "source_commit_full": "a9d92518e0d6fe02115a8c0e7b07c36a98b55bb8",
+  "base_commit": "e6a5b8c0b1e3b4085df6dea739edcd8994d7d94b",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "b2969eba-9830-4083-8818-703023f35468",
+    "sha256": "7484d184ca2052c25736739bb8e53ec929d4361559aea06e03465b3ae1a6e083",
+    "size": 1675264
+  },
+  "archive": "AI-Control-FACC-v0.8.0-dev-m3-a9d9251-UMM-test.zip",
+  "zip_sha256": "e38ecdc1b73aabcffa1235072e07360b7ea8463a0c6c47f6a6b1974a82fd0de5",
+  "zip_size": 684229,
+  "manifest_sha256": "a680a9ed7065428a40efe0c1770b35f48ca9dcb092f70cc94117c81eb2638374",
+  "checks_receipt": "docs/competence/V080_PERF_MEMO_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false
+}
