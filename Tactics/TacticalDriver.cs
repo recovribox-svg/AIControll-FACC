@@ -762,7 +762,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         var crossing = GameInterface.CommandDispatcher.LastAreaCrossing;
                         if (crossing != null && crossing.Unit == unit && candidate.Kind == CandidateKind.Move && candidate.Target != null &&
                             candidate.CheckPath)
+                        {
                             CombatMemory.NoteAreaCrossing(unit, candidate.Target, crossing.From, crossing.To);
+                            if (crossing.Area != null) CombatMemory.NoteAreaLaneBlock(crossing.Unit, crossing.Area);
+                        }
                     }
                     GameInterface.CommandDispatcher.LastAreaCrossing = null;
                 }

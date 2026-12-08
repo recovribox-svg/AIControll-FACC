@@ -49,6 +49,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             // Only quiver preparation uses this independent driver; it does not start a general pre-buff session.
             if (Time.time < _nextQuiverCheck) return;
             _nextQuiverCheck = Time.time + 0.5f;
+            RealTimeController.Instance.DismissPartyHazardsOutOfCombat();
             RealTimeController.Instance.PrepareQuiversOutOfCombat();
         }
     }

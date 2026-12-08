@@ -248,6 +248,7 @@ namespace ProfileAudit
                 }
                 return;
             }
+            if (p.IsAreaDismiss) { row.Verdict = "valued: by the rules (area dismiss)"; return; }
             bool selfOnly = bp.Range == AbilityRange.Personal;
             bool helpfulOnly = p.HelpfulToAllies && !p.HarmfulEffects && !p.DealsDamage && !p.Dispels;
             bool harmfulOnly = (p.HarmfulEffects || p.DealsDamage || p.IsWeaponAttack || p.Maneuvers.Count > 0) && !p.HelpfulToAllies && p.Heals.Count == 0;

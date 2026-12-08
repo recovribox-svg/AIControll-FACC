@@ -347,6 +347,36 @@ namespace CompanionAI_Pathfinder.Tactics
             return GameSeconds <= note.Until && Vector3.Distance(unit.Position, note.Origin) <= 1f;
         }
 
+        /// <summary>★ v0.8.0: unit|areaId → active blocked-lane record in both TB and RT combat.</summary>
+        private static readonly Dictionary<string, AreaLaneBlockNote> AreaLaneBlocks = new Dictionary<string, AreaLaneBlockNote>();
+
+        private struct AreaLaneBlockNote
+        {
+            public Vector3 Origin;
+            public int Round;
+            public double Until;
+        }
+
+        public static void NoteAreaLaneBlock(UnitEntityData unit, Kingmaker.EntitySystem.Entities.AreaEffectEntityData aoe)
+        {
+            if (unit == null || aoe == null || string.IsNullOrEmpty(aoe.UniqueId)) return;
+            if (AreaLaneBlocks.Count > 128) AreaLaneBlocks.Clear();
+            AreaLaneBlocks[$"{unit.UniqueId}|{aoe.UniqueId}"] = new AreaLaneBlockNote
+            {
+                Origin = unit.Position,
+                Round = Round,
+                Until = GameSeconds + 12d
+            };
+        }
+
+        public static bool IsBlockedByArea(UnitEntityData unit, Kingmaker.EntitySystem.Entities.AreaEffectEntityData aoe)
+        {
+            if (AreaLaneBlocks.Count == 0 || unit == null || aoe == null || string.IsNullOrEmpty(aoe.UniqueId)) return false;
+            if (!AreaLaneBlocks.TryGetValue($"{unit.UniqueId}|{aoe.UniqueId}", out var note)) return false;
+            return AreaDismissRules.IsLaneBlockActive(
+                IsRealTime, GameSeconds, note.Until, Round, note.Round, Vector3.Distance(unit.Position, note.Origin));
+        }
+
         public static bool WalkRefused(UnitEntityData unit, string optionKey)
         {
             if (!IsRealTime || RefusedWalks.Count == 0 || unit == null || optionKey == null) return false;
@@ -550,6 +580,7 @@ namespace CompanionAI_Pathfinder.Tactics
             PendingHeals.Clear();
             RefusedWalks.Clear();
             AreaCrossings.Clear();
+            AreaLaneBlocks.Clear();
             GameInterface.CommandDispatcher.LastAreaCrossing = null;
             StuckSpots.Clear();   // ★ v0.3.29 test 6
             OutOfWalkingReachTargets.Clear();

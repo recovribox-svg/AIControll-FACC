@@ -32,6 +32,7 @@ using Kingmaker.Utility;
 using UnityEngine;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Commands;
 using CompanionAI_Pathfinder.Analysis;
 
 namespace CompanionAI_Pathfinder.Tactics
@@ -483,6 +484,280 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             catch { return float.NaN; }
             return worth;
+        }
+
+        /// <summary>
+        /// ★ v0.8.0: exact walk of AbilityTargetIsAreaEffectFromCaster.GetExecutionContext so dismiss candidate resolution
+        /// matches native caster ownership even through nested child MechanicsContexts.
+        /// </summary>
+        internal static AbilityExecutionContext AreaExecutionContext(AreaEffectEntityData aoe)
+        {
+            MechanicsContext current = aoe?.Context;
+            while (current != null)
+            {
+                if (current.ParentContext is AbilityExecutionContext exec)
+                    return exec;
+                current = current.ParentContext;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// ★ v0.8.0: mirrors AbilityTargetIsAreaEffectFromCaster.GetSuitableAreaEffect(caster, point, out linked),
+        /// returning the exact primary and same-source linked areas that ContextActionDismissAreaEffect will end.
+        /// Guards against AllArea / missing-Shape native NREs where AreaEffectView.Contains throws before later areas.
+        /// </summary>
+        internal static bool TryResolveDismissedAreas(UnitEntityData caster, Vector3 point, List<AreaEffectEntityData> result)
+        {
+            if (result == null) return false;
+            result.Clear();
+            if (caster == null) return false;
+            var areas = Kingmaker.Game.Instance?.State?.AreaEffects;
+            if (areas == null) return false;
+            BlueprintAbility primarySource = null;
+            int scanned = 0;
+            try
+            {
+                foreach (var aoe in areas)
+                {
+                    if (++scanned > AreaQuoteRules.MaxAreas)
+                    {
+                        result.Clear();
+                        return false;
+                    }
+                    if (aoe == null) continue;
+                    var exec = AreaExecutionContext(aoe);
+                    if (exec == null || exec.MaybeCaster != caster) continue;
+                    if (AoeDangerAnalyzer.PointQueryThrows(aoe) || aoe.View?.Shape == null)
+                    {
+                        result.Clear();
+                        return false;
+                    }
+                    if (!AoeDangerAnalyzer.DispelCoversPoint(aoe, point)) continue;
+                    if (result.Count == 0)
+                    {
+                        result.Add(aoe);
+                        primarySource = exec.SourceAbility;
+                    }
+                    else if (exec.SourceAbility == primarySource)
+                    {
+                        result.Add(aoe);
+                    }
+                }
+            }
+            catch
+            {
+                result.Clear();
+                return false;
+            }
+            return result.Count > 0;
+        }
+
+        /// <summary>
+        /// ★ v0.8.0: collects distinct valid target points for live, non-AllArea caster-owned areas, probing cardinal
+        /// edge offsets when an area's center falls inside an earlier different-source caster area.
+        /// </summary>
+        internal static List<Vector3> CollectDismissPoints(UnitEntityData caster, AbilityData ability)
+        {
+            var points = new List<Vector3>();
+            if (caster == null || ability == null) return points;
+            var areas = Kingmaker.Game.Instance?.State?.AreaEffects;
+            if (areas == null) return points;
+            var probe = new List<AreaEffectEntityData>(4);
+            var coveredPrimary = new HashSet<AreaEffectEntityData>();
+            int scanned = 0;
+            foreach (var aoe in areas)
+            {
+                if (++scanned > AreaQuoteRules.MaxAreas) break;
+                if (aoe == null || aoe.Blueprint == null || aoe.Blueprint.Shape == AreaEffectShape.AllArea ||
+                    AoeDangerAnalyzer.PointQueryThrows(aoe) || aoe.View?.Shape == null)
+                    continue;
+                var exec = AreaExecutionContext(aoe);
+                if (exec == null || exec.MaybeCaster != caster) continue;
+
+                Vector3 center;
+                try { center = aoe.Position; } catch { continue; }
+                Vector3 chosen = center;
+                bool resolved = TryResolveDismissedAreas(caster, chosen, probe) &&
+                                probe.Count > 0 && ReferenceEquals(probe[0], aoe);
+                if (!resolved)
+                {
+                    float offset = Math.Max(0.5f, (aoe.Blueprint.Size.Meters) * 0.6f);
+                    for (int dir = 0; dir < 4 && !resolved; dir++)
+                    {
+                        Vector3 candidate = dir switch
+                        {
+                            0 => new Vector3(center.x + offset, center.y, center.z),
+                            1 => new Vector3(center.x - offset, center.y, center.z),
+                            2 => new Vector3(center.x, center.y, center.z + offset),
+                            _ => new Vector3(center.x, center.y, center.z - offset)
+                        };
+                        if (AoeDangerAnalyzer.DispelCoversPoint(aoe, candidate) &&
+                            TryResolveDismissedAreas(caster, candidate, probe) &&
+                            probe.Count > 0 && ReferenceEquals(probe[0], aoe))
+                        {
+                            chosen = candidate;
+                            resolved = true;
+                        }
+                    }
+                }
+                if (!resolved || !coveredPrimary.Add(probe[0])) continue;
+                bool canTarget = false;
+                try { canTarget = ability.CanTarget(new TargetWrapper(chosen)); } catch { canTarget = false; }
+                if (canTarget) points.Add(chosen);
+            }
+            return points;
+        }
+
+        private static float AreaDismissValue(TacticalContext ctx, AbilityData ability, TargetWrapper aim, out string note)
+        {
+            note = null;
+            Vector3 point;
+            try
+            {
+                if (aim == null || ctx?.Unit == null) return 0f;
+                point = aim.Point;
+            }
+            catch { return 0f; }
+
+            var dismissed = new List<AreaEffectEntityData>(4);
+            if (!TryResolveDismissedAreas(ctx.Unit, point, dismissed))
+            {
+                note = "dismiss: no caster area there";
+                return 0f;
+            }
+
+            float horizon = ReliefHorizon(ctx);
+            float netAreaWorth = 0f;
+            int enemiesInside = 0;
+            HashSet<UnitEntityData> blockedAllies = null;
+            float blockedAllyWeight = 0f;
+
+            foreach (var aoe in dismissed)
+            {
+                float w = AreaRemovalWorth(ctx, aoe, horizon);
+                if (float.IsNaN(w) || float.IsInfinity(w))
+                {
+                    note = "dismiss: area worth unread";
+                    return 0f;
+                }
+                netAreaWorth += w;
+
+                try
+                {
+                    var inside = aoe.InGameUnitsInside;
+                    if (inside != null)
+                    {
+                        int scanned = 0;
+                        foreach (var insideUnit in inside)
+                        {
+                            if (++scanned > AreaQuoteRules.MaxRecipients) break;
+                            if (insideUnit?.Descriptor?.State?.IsConscious != true || ctx.TurnedAllies.Contains(insideUnit)) continue;
+                            if (!ctx.Unit.IsEnemy(insideUnit)) continue;
+                            if (AoeDangerAnalyzer.AreaDangerOn(insideUnit, aoe) > 0f) enemiesInside++;
+                        }
+                    }
+                }
+                catch { }
+
+                foreach (var ally in ctx.Allies)
+                {
+                    if (ally == null || ally == ctx.Unit || ctx.TurnedAllies.Contains(ally)) continue;
+                    if (ally.Descriptor?.State?.IsConscious != true || CombatMath.IsDisabled(ally)) continue;
+                    bool isRanged = ally.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false;
+                    if (isRanged) continue;
+                    if (!CombatMemory.IsBlockedByArea(ally, aoe)) continue;
+                    if (!(AoeDangerAnalyzer.AreaDangerOn(ally, aoe) > 0f)) continue;
+                    blockedAllies ??= new HashSet<UnitEntityData>();
+                    if (blockedAllies.Add(ally)) blockedAllyWeight += AllyPerRound(ally);
+                }
+            }
+
+            int blockedCount = blockedAllies?.Count ?? 0;
+            float total = AreaDismissRules.CombatDismissWorth(
+                netAreaWorth, enemiesInside, blockedCount, blockedAllyWeight, MinMainValue, ValueModel.BuffMargin);
+            if (!(total > 0f))
+            {
+                note = enemiesInside > 0 ? $"dismiss: enemies inside ({enemiesInside})" : "dismiss: no allies harmed or blocked";
+                return 0f;
+            }
+
+            note = blockedCount > 0 && enemiesInside == 0
+                ? $"dismisses area {total:+0.#;-0.#} ({dismissed.Count}, unblocks {blockedCount})"
+                : $"dismisses area {total:+0.#;-0.#} ({dismissed.Count})";
+            return total;
+        }
+
+        /// <summary>★ v0.8.0: emits candidate(s) for proactive in-combat Dismiss Area Effect / Dismiss Infusion casts.</summary>
+        private static IEnumerable<Candidate> EvaluateAreaDismiss(
+            TacticalContext ctx,
+            AbilityData ability,
+            AbilityProfile profile,
+            ActionSlot slot,
+            int witness,
+            UnusedWitness.Group unused,
+            bool ignorePolicy)
+        {
+            var none = Array.Empty<Candidate>();
+            var points = CollectDismissPoints(ctx.Unit, ability);
+            if (points.Count == 0)
+            {
+                unused?.Record(witness, UnusedReason.NoTarget);
+                return none;
+            }
+            float range = 0f;
+            try { range = ability.GetApproachDistance(); } catch { }
+            bool needLos = true;
+            try { needLos = new UnitUseAbility(ability, new TargetWrapper(points[0])).NeedLoS; } catch { }
+            float? arcaneChance = null;
+            Candidate best = null;
+            bool anyInRange = false;
+            foreach (var point in points)
+            {
+                if (!InRangeNow(ctx.Unit, point, range, needLos)) continue;
+                anyInRange = true;
+                var wrapper = new TargetWrapper(point);
+                float scored = AreaDismissValue(ctx, ability, wrapper, out string why);
+                if (!ignorePolicy && MagicFusionPolicy.WithholdScoredTarget(ctx.Settings, ctx.Unit, ability, profile, null, false, why))
+                {
+                    unused?.Record(witness, UnusedReason.MagicFusionOnly);
+                    continue;
+                }
+                if (!(scored > 0f))
+                {
+                    unused?.Record(witness, UnusedReason.NoGain, scored);
+                    continue;
+                }
+                if (!arcaneChance.HasValue) arcaneChance = ArcaneDeliveryChance(ctx, ability, false);
+                float value = ValueModel.DeliveredBenefit(scored, false, arcaneChance.Value);
+                float provokeLoss = ProvokeLoss(ctx, ability, profile, slot, null, ctx.Unit.Position, value, out _, out _);
+                value -= provokeLoss;
+                float concentrationChance = CombatMath.CastingConcentrationChance(ctx.Unit, ability);
+                value *= concentrationChance;
+                unused?.Score(witness, value);
+                if (!(value > 0f)) continue;
+                var candidate = new Candidate
+                {
+                    Kind = CandidateKind.Ability,
+                    Slot = slot,
+                    Ability = ability,
+                    Target = null,
+                    Point = point,
+                    NeedsMove = false,
+                    NeedLoS = needLos,
+                    Value = value,
+                    CastRiskCost = provokeLoss,
+                    Offensive = false,
+                    PureBuff = false,
+                    Witness = witness,
+                    Label = $"{ability.Name} ({why})",
+                    Key = $"abl:{CombatMemory.AbilityKey(ability)}:{point.x:F0},{point.z:F0}"
+                };
+                if (Better(candidate, best)) best = candidate;
+            }
+            if (!anyInRange)
+                unused?.Record(witness, UnusedReason.NoApproach);
+            return best != null ? new[] { best } : none;
         }
 
         /// <summary>ContextActionDispelMagic.CheckSchoolsAndDescriptor on an effect's context (a buff's or an area's).</summary>

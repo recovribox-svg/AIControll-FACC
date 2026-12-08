@@ -1421,6 +1421,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public float Cost;
             /// <summary>★ v0.3.14: the harmful area the move enters, if any.</summary>
             public string Area;
+            /// <summary>★ v0.8.0: the entered harmful area entity itself, for mid-combat blocked-lane tracking.</summary>
+            public Kingmaker.EntitySystem.Entities.AreaEffectEntityData AreaEffect;
             /// <summary>★ test5: the destination is more dangerous for a badly hurt unit.</summary>
             public bool Exposed;
             /// <summary>★ v0.3.23: of <see cref="Attacks"/>, the real-time enemies expected to step into the walk.</summary>
@@ -1459,7 +1461,8 @@ namespace CompanionAI_Pathfinder.Tactics
             var unit = ctx.Unit;
             float danger = AoeDangerAnalyzer.EnteringDanger(unit, unit.Position, destination, out string area,
                                                             out float roundsLeft, out bool endsInside, out float areaStop,
-                                                            out bool movementOnly, out float affect, out float linger);
+                                                            out bool movementOnly, out float affect, out float linger,
+                                                            out Kingmaker.EntitySystem.Entities.AreaEffectEntityData worstArea);
             if (danger > 0f)
             {
                 // ★ v0.3.17: an area that impedes movement can stop the walk on the way in (a failed save: fallen or
@@ -1476,6 +1479,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // too (34 moves "into Grease" in one log): the cost was half a fight's worth × one round's chance.
                 risk = risk ?? new Disengage();
                 risk.Area = area ?? "area";
+                risk.AreaEffect = worstArea;
                 risk.Cost += AreaStayCost(ctx, unit, danger, roundsLeft, endsInside, movementOnly, affect, linger,
                                           () => ProvokeRisk(ctx, destination, 1f, spoiledByHit: 0f)?.Cost ?? 0f);
             }
@@ -2500,7 +2504,12 @@ namespace CompanionAI_Pathfinder.Tactics
             var takenBy = claims ? TakenAt(ctx, direct, target) : null;
             string takenNote = takenBy.HasValue ? TakerNote(takenBy.Value)
                              : claims && !realTime && !CellFreeAt(direct) ? "an ally holds the cell it would stand on" : null;
-            if ((plan.Risk?.Area == null && !provokes && directSwarm == null && takenNote == null && !exposedDirect) || ctx.NoMovementLeft) return plan;
+            if ((plan.Risk?.Area == null && !provokes && directSwarm == null && takenNote == null && !exposedDirect) || ctx.NoMovementLeft)
+            {
+                if (plan.Risk?.AreaEffect != null && target != null && unit.IsEnemy(target))
+                    CombatMemory.NoteAreaLaneBlock(unit, plan.Risk.AreaEffect);
+                return plan;
+            }
             string directArea = plan.Risk?.Area;
             int directAttacks = plan.Risk?.Attacks ?? 0;
             // Only the spot is in question: the nearest free sides are priced, a few at most (SpotRules.PricedSpots).
@@ -2608,6 +2617,8 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             s_SpotSearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - searchStart;
             ctx.Approaches[key] = plan;
+            if (plan.Risk?.AreaEffect != null && target != null && unit.IsEnemy(target))
+                CombatMemory.NoteAreaLaneBlock(unit, plan.Risk.AreaEffect);
             return plan;
         }
 
@@ -2884,7 +2895,7 @@ namespace CompanionAI_Pathfinder.Tactics
             return Vector3.Distance(a, b);
         }
 
-        private static bool InRangeNow(UnitEntityData unit, Vector3 point, float radius, bool needLos)
+        internal static bool InRangeNow(UnitEntityData unit, Vector3 point, float radius, bool needLos)
         {
             return UnitCommand.IsUnitCloseEnough(point, unit.Position, unit.EyePosition, radius, needLos, 0f);
         }
@@ -4146,6 +4157,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 targets.AddRange(ctx.DeadAllies);
             }
+            if (profile.IsAreaDismiss)
+                return onlyTarget != null ? none : EvaluateAreaDismiss(ctx, ability, profile, slot, witness, unused, ignorePolicy);
 
             bool progressive = ctx.Settings.SpellPolicy == SpellResourcePolicy.Progressive && ability.Spellbook != null &&
                                ability.SourceItem == null;
@@ -6379,6 +6392,16 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     value += dispelWorth;
                     reasons.Add(dispelNote);
+                }
+            }
+            if (profile.IsAreaDismiss && actualAim != null)
+            {
+                dispelPriced = true;
+                float dismissWorth = AreaDismissValue(ctx, ability, actualAim, out string dismissNote);
+                if (dismissWorth > 0f)
+                {
+                    value += dismissWorth;
+                    reasons.Add(dismissNote);
                 }
             }
 

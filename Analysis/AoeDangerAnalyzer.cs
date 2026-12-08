@@ -105,6 +105,11 @@ namespace CompanionAI_Pathfinder.Analysis
         public static float EnteringDanger(UnitEntityData unit, Vector3 from, Vector3 to, out string name) =>
             EnteringDanger(unit, from, to, out name, out _, out _);
 
+        /// <summary>★ v0.8.0: also returns the worst entered area entity so blocked-lane dismissal can target that exact hazard.</summary>
+        public static float EnteringDanger(UnitEntityData unit, Vector3 from, Vector3 to, out string name,
+                                           out AreaEffectEntityData worstArea) =>
+            EnteringDangerCore(unit, from, to, 0f, out name, out _, out _, out _, out _, out _, out _, out worstArea);
+
         /// <summary>
         /// ★ v0.3.15: also whether <paramref name="to"/> itself lies in the worst area (the unit would stay in it, saving
         /// every round) and the rounds that area has left.
@@ -136,15 +141,24 @@ namespace CompanionAI_Pathfinder.Analysis
                                            out float roundsLeft, out bool endsInside, out float stopChance,
                                            out bool movementOnly, out float affectChance, out float lingerRounds) =>
             EnteringDangerCore(unit, from, to, 0f, out name, out roundsLeft, out endsInside, out stopChance, out movementOnly,
-                out affectChance, out lingerRounds);
+                out affectChance, out lingerRounds, out _);
+
+        /// <summary>★ v0.8.0: also returns the worst entered area entity alongside full entry danger parameters.</summary>
+        public static float EnteringDanger(UnitEntityData unit, Vector3 from, Vector3 to, out string name,
+                                           out float roundsLeft, out bool endsInside, out float stopChance,
+                                           out bool movementOnly, out float affectChance, out float lingerRounds,
+                                           out AreaEffectEntityData worstArea) =>
+            EnteringDangerCore(unit, from, to, 0f, out name, out roundsLeft, out endsInside, out stopChance, out movementOnly,
+                out affectChance, out lingerRounds, out worstArea);
 
         /// <summary>★ v0.6.70 review1: danger of a walk when checked with <paramref name="margin"/> metres of extra body clearance.</summary>
         public static float EnteringDanger(UnitEntityData unit, Vector3 from, Vector3 to, float margin, out string name) =>
-            EnteringDangerCore(unit, from, to, margin, out name, out _, out _, out _, out _, out _, out _);
+            EnteringDangerCore(unit, from, to, margin, out name, out _, out _, out _, out _, out _, out _, out _);
 
         private static float EnteringDangerCore(UnitEntityData unit, Vector3 from, Vector3 to, float margin, out string name,
                                                 out float roundsLeft, out bool endsInside, out float stopChance,
-                                                out bool movementOnly, out float affectChance, out float lingerRounds)
+                                                out bool movementOnly, out float affectChance, out float lingerRounds,
+                                                out AreaEffectEntityData worstArea)
         {
             lingerRounds = 0f;
             movementOnly = false;
@@ -154,6 +168,7 @@ namespace CompanionAI_Pathfinder.Analysis
             roundsLeft = 0f;
             endsInside = false;
             stopChance = 0f;
+            worstArea = null;
             float worst = 0f;
             if (unit == null) return 0f;
             float extra = Math.Max(0f, margin);
@@ -180,6 +195,7 @@ namespace CompanionAI_Pathfinder.Analysis
                     if (danger != null && danger.DangerLevel > 0f && !IsMovementOnly(danger, aoe)) otherKind = true;
                     if (danger == null || danger.DangerLevel <= worst) continue;
                     worst = danger.DangerLevel;
+                    worstArea = aoe;
                     name = aoe.Context?.SourceAbilityContext?.Ability?.Name ?? danger.Name;
                     endsInside = Covers(aoe, to, body);
                     roundsLeft = RoundsLeft(aoe);
@@ -199,6 +215,7 @@ namespace CompanionAI_Pathfinder.Analysis
             {
                 // The save is not known yet: half the danger and half a stop chance, as for an even save.
                 worst = pending.Danger * 0.5f;
+                worstArea = null;
                 name = pending.Name + (pending.Burst ? " (about to land)" : " (being cast)");
                 endsInside = extra > 0f ? PendingCovers(pending, unit, to, extra) : PendingCovers(pending, unit, to);
                 roundsLeft = pending.Burst || pending.Shape != null ? 1f : 10f;   // ★ burst aim: a burst strikes once (a cone too)
@@ -656,6 +673,28 @@ namespace CompanionAI_Pathfinder.Analysis
                 return aoe.View == null || aoe.View.Shape == null;
             }
             catch { return true; }
+        }
+
+        /// <summary>
+        /// ★ v0.8.0: true when a live caster-owned area is harmful or a movement-impairing pit that should be
+        /// dismissed when the opt-in post-combat cleanup toggle is enabled. Spares helpful party buffs, Selective-safe
+        /// non-pit areas, AllArea ambient zones, and unit-attached auras.
+        /// </summary>
+        public static bool IsPartyHazardForPostCombatDismiss(AreaEffectEntityData aoe, UnitEntityData caster)
+        {
+            if (caster == null || !IsLive(aoe)) return false;
+            try
+            {
+                if (aoe.Blueprint == null || aoe.Blueprint.Shape == AreaEffectShape.AllArea) return false;
+                if (aoe.View?.Shape == null || aoe.View.OnUnit) return false;
+                if (IsEffectHarmfulToUnit(caster, aoe)) return true;
+                return aoe.Blueprint.AffectEnemies &&
+                       Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AreaEffectPit>(aoe.Blueprint) != null;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         /// <summary>coverage7 follow-ups: the unit stands in some live area now (the game's own list of units inside).</summary>

@@ -28,6 +28,19 @@ Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coo
 
 **Earlier handover (7 December 2026, Claude): PRs #142-#146 (Antigravity's roles slices 1-2, Magic Fusion only, item
 reading slices 3 and 4a) reviewed, merged into development and corrected. Played (`v0.7.0 review1`, see [`docs/V070_PLAYTEST_REVIEW.md`](docs/V070_PLAYTEST_REVIEW.md)).** Read `docs/TACTICAL_AI.md` §265
+
+**Current handover (8 December 2026, Antigravity): v0.8.0 Slice 3.1 (proactive combat `DismissAreaEffect`/`DismissInfusionAbility` & opt-in `AutoDismissPartyHazardsAfterCombat` cleanup) on Draft PR branch `antigravity/dismiss-area-awareness` (code `53b6f1a`, based on `d96007d` on `claude/dreamy-pasteur-b9h3rn`). Not played.** Read `docs/TACTICAL_AI.md` §266 and the [receipt](docs/competence/V080_DISMISS_AREA_CHECKS.json). Both modes.
+- **Changes (`53b6f1a`):**
+  - `Tactics/AreaDismissRules.cs` (pure, linked into tests): allocation-free `CombatDismissWorth`, `ShouldAutoDismissOutOfCombat`, `ShouldThrottleOocAttempt`, `IsLaneBlockActive`.
+  - `Tactics/AbilityProfile.cs` / `Tactics/TacticalEngine.Relief.cs` / `Tactics/TacticalEngine.cs`: `IsAreaDismiss` (`ContextActionDismissAreaEffect` + `Blueprint.CanTargetPoint`), `View?.Shape == null` `AllArea` guard, cardinal edge probing in `CollectDismissPoints`, `TryResolveDismissedAreas`, `AreaDismissValue` (`dispelPriced`), and `EvaluateAreaDismiss`.
+  - `Analysis/AoeDangerAnalyzer.cs` / `Tactics/CombatMemory.cs` / `GameInterface/CommandDispatcher.cs` / `Tactics/TacticalDriver.cs` / `Tactics/TacticalEngine.ApproachValidation.cs`: blocking `AreaEffectEntityData` propagation (`AreaCrossing` / `LastAreaCrossing` / `Disengage.AreaEffect` / `NoteAreaLaneBlock`) + TB/RT `IsBlockedByArea`, and `IsPartyHazardForPostCombatDismiss`.
+  - `Settings/ModSettings.cs` / `UI/MainUI.cs` / `GameInterface/RealTimeController.cs` / `GameInterface/CustomBrainPatch.cs` / `GameInterface/PreBuffController.cs`: opt-in `AutoDismissPartyHazardsAfterCombat` (default `false`, EN+KO, `UiScale`), `ResetPostCombatDismissAttempts` + `DismissPartyHazardsOutOfCombat` (`OutOfCombatModeBlock()`, `!IsInTurnBasedCombat`, `!TacticalCombatHelper.IsActive`, `UserAbilityPolicy.Blocks`).
+  - `tests/CompanionAI.Tests/AreaDismissRulesTests.cs` (`+21` test cases) & `tools/ProfileAudit/{Audit.cs,Program.cs,V080DismissAreaCheck.cs}` (`V080-DISMISS-AREA 5/0`).
+- **Checks on `53b6f1a`:** Release `0W/0E`; `1,573` unit + `27/21/3` script tests; `ProfileAudit` exit `0` (`V080-DISMISS-AREA 5/0`, `AUDIT-V050 43/0`, `ITEM-READING 61/0`, `V070-ROLES 7/0`, `V070-MAGIC-FUSION 7/0`, `V070-REVIEW 4/0`, `SUMMON-CONTROL 71/0`, `BUFF-CONTEXT 39/0` `0` bytes warm); harnesses `PSIONICS-SCOPE` / `TOGGLE-COST 98/0` / `TOME-BURN 14/0` / `TOYBOX-SPEND 10/0`; `fusion.diff = 0`; `SigDump 2,221` (`+1` `AreaEffectView::get_OnUnit`).
+- **Package:** None for Slice 3.1 (`Info.json` stays `0.7.0`; Slice 3.2 builds the combined Milestone 3 `v0.8.0` UMM archive).
+
+**Earlier handover (7 December 2026, Claude): PRs #142-#146 (Antigravity's roles slices 1-2, Magic Fusion only, item
+reading slices 3 and 4a) reviewed, merged into development and corrected. Not played.** Read `docs/TACTICAL_AI.md` §265
 and the [receipt](docs/competence/V070_REVIEW_CHECKS.json). Both modes.
 - **Commit range for review:** merges `71029c1` (#142), `2b17a4c` (#143), `58554c4` (#144), `e369cfc` (#145), `98529c3`
   (#146), each tree equal to its PR head; then Claude's code `5b5b41f` and the docs commit after it.

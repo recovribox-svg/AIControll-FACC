@@ -979,6 +979,141 @@ namespace CompanionAI_Pathfinder.GameInterface
             catch { return false; }
         }
 
+        // ★ v0.8.0: bounded post-combat dismissal retry and caster cooldown tracking (cleared at combat end)
+        private readonly Dictionary<string, int> _oocDismissAttempts = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, float> _oocDismissCooldown = new Dictionary<string, float>(StringComparer.Ordinal);
+
+        internal void ResetPostCombatDismissAttempts()
+        {
+            _oocDismissAttempts.Clear();
+            _oocDismissCooldown.Clear();
+        }
+
+        internal void DismissPartyHazardsOutOfCombat()
+        {
+            if (!Main.Enabled || !(ModSettings.Instance?.AutoDismissPartyHazardsAfterCombat ?? false)) return;
+            try
+            {
+                var game = Kingmaker.Game.Instance;
+                var player = game?.Player;
+                var party = player?.PartyAndPets;
+                var areas = game?.State?.AreaEffects;
+                if (party == null || areas == null) return;
+                if (OutOfCombatModeBlock() != null) return;
+                if (TurnBased.Controllers.CombatController.IsInTurnBasedCombat()) return;
+                if (Kingmaker.Armies.TacticalCombat.TacticalCombatHelper.IsActive) return;
+
+                UnitEntityData fighting = party.FirstOrDefault(u => u != null && u.IsInCombat);
+                if (fighting != null) return;
+
+                var partyCasters = new HashSet<UnitEntityData>();
+                int scanned = 0;
+                foreach (var aoe in areas)
+                {
+                    if (++scanned > Tactics.AreaQuoteRules.MaxAreas) break;
+                    if (aoe == null) continue;
+                    var owner = Tactics.TacticalEngine.AreaExecutionContext(aoe)?.MaybeCaster;
+                    if (owner == null || !party.Contains(owner)) continue;
+                    if (AoeDangerAnalyzer.IsPartyHazardForPostCombatDismiss(aoe, owner))
+                        partyCasters.Add(owner);
+                }
+                if (partyCasters.Count == 0) return;
+
+                var resolved = new List<AreaEffectEntityData>(4);
+                foreach (var unit in partyCasters)
+                {
+                    if (QuiverUnitBlock(unit) != null) continue;
+                    float lastAttempt = _oocDismissCooldown.TryGetValue(unit.UniqueId, out float recorded)
+                        ? recorded : float.NegativeInfinity;
+                    if (Tactics.AreaDismissRules.ShouldThrottleOocAttempt(UnityEngine.Time.time, lastAttempt))
+                        continue;
+
+                    AbilityData dismissAbility = null;
+                    foreach (var ability in Tactics.AbilityDiscovery.Gather(unit, includePotionHandoffs: false))
+                    {
+                        if (ability == null || !ability.IsAvailableForCast) continue;
+                        if (Tactics.UserAbilityPolicy.Blocks(unit, ability)) continue;
+                        var profile = Tactics.AbilityProfile.Get(ability);
+                        if (profile != null && profile.IsAreaDismiss)
+                        {
+                            dismissAbility = ability;
+                            break;
+                        }
+                    }
+                    if (dismissAbility == null) continue;
+
+                    var points = Tactics.TacticalEngine.CollectDismissPoints(unit, dismissAbility);
+                    if (points.Count == 0) continue;
+
+                    float range = 0f;
+                    try { range = dismissAbility.GetApproachDistance(); } catch { }
+                    foreach (var pt in points)
+                    {
+                        if (!Tactics.TacticalEngine.TryResolveDismissedAreas(unit, pt, resolved) || resolved.Count == 0)
+                            continue;
+                        bool allHarmful = true;
+                        foreach (var candidateArea in resolved)
+                        {
+                            if (!AoeDangerAnalyzer.IsPartyHazardForPostCombatDismiss(candidateArea, unit))
+                            {
+                                allHarmful = false;
+                                break;
+                            }
+                        }
+                        if (!allHarmful) continue;
+
+                        var primary = resolved[0];
+                        int attempts = !string.IsNullOrEmpty(primary.UniqueId) && _oocDismissAttempts.TryGetValue(primary.UniqueId, out int prior)
+                            ? prior : 0;
+                        if (!Tactics.AreaDismissRules.ShouldAutoDismissOutOfCombat(
+                                toggleEnabled: ModSettings.Instance?.AutoDismissPartyHazardsAfterCombat ?? false,
+                                modEnabled: Main.Enabled,
+                                anyUnitInCombat: false,
+                                casterCanAct: true,
+                                areaIsLive: true,
+                                areaOwnedByCaster: true,
+                                areaHarmfulOrDifficult: true,
+                                abilityAvailable: dismissAbility.IsAvailableForCast,
+                                abilityBlockedByUser: Tactics.UserAbilityPolicy.Blocks(unit, dismissAbility),
+                                failedAttemptsForArea: attempts))
+                            continue;
+
+                        var wrapper = new TargetWrapper(pt);
+                        if (!Tactics.TacticalEngine.InRangeNow(unit, pt, range, needLos: true))
+                        {
+                            if (Vector3.Distance(unit.Position, pt) > range + 12f ||
+                                AoeDangerAnalyzer.EnteringDanger(unit, unit.Position, pt, out _) > 0f)
+                                continue;
+                        }
+
+                        var cmd = new UnitUseAbility(dismissAbility, wrapper);
+                        if (!string.IsNullOrEmpty(primary.UniqueId))
+                        {
+                            if (_oocDismissAttempts.Count >= 128) _oocDismissAttempts.Clear();
+                            _oocDismissAttempts[primary.UniqueId] = attempts + 1;
+                        }
+                        if (_oocDismissCooldown.Count >= 32) _oocDismissCooldown.Clear();
+                        _oocDismissCooldown[unit.UniqueId] = UnityEngine.Time.time;
+
+                        if (CommandDispatcher.Run(unit, cmd, "RT DismissPartyHazardsOutOfCombat", out string failure, avoidAreas: true))
+                        {
+                            SetNextCommandTime(unit, cmd);
+                            Main.Log($"[RT] ★ {unit.CharacterName}: Post-combat dismiss ({dismissAbility.Name} -> {primary.Blueprint?.name ?? "area"})");
+                            break;
+                        }
+                        else
+                        {
+                            Main.Verbose($"[RT] {unit.CharacterName}: post-combat dismiss {dismissAbility.Name} not issued - {failure}");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[RT] post-combat hazard dismissal unavailable: {ex.Message}");
+            }
+        }
+
         internal void PrepareQuiversOutOfCombat()
         {
             try
