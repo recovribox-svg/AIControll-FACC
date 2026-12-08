@@ -432,9 +432,10 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>
         /// ★ v0.7.0 playtest review: expected damage and kill chance of a Coup de Grace from native weapon-hit readings
-        /// (ReadHitOnTarget + RuleCalculateWeaponStats + DR). Crit-immune targets (incorporeal, swarms, elementals, oozes,
-        /// fortification, undead, constructs) take the single unmultiplied hit without sneak attack; living targets still
-        /// roll Fortitude DC (10 + actual damage) when they survive (CoupDeGraceTTT / Pathfinder rules).
+        /// (ReadHitOnTarget + RuleCalculateWeaponStats + DR). A crit-immune target takes the hit unmultiplied; living targets
+        /// still roll Fortitude DC (10 + actual damage) when they survive (CoupDeGraceTTT / Pathfinder rules).
+        /// ★ v0.8.0 review: sneak attack is precision damage, kept apart from the critical: it counts on a crit-immune target
+        /// unless <paramref name="precisionImmune"/> (the game's AddImmunityToCriticalHits only drops the critical multiplier).
         /// </summary>
         public static void CoupDeGraceEstimate(
             float hitDamage, float physicalPerHit, float physicalFactor, bool hitRead,
@@ -451,14 +452,14 @@ namespace CompanionAI_Pathfinder.Tactics
             if (hitRead)
             {
                 float baseHit = float.IsNaN(hitDamage) || hitDamage < 0f ? 0f : hitDamage;
-                if (critImmune)
+                float phys = float.IsNaN(physicalPerHit) || physicalPerHit < 0f ? 0f : physicalPerHit;
+                float extra = ((critImmune ? 0f : phys * (mult - 1)) + sneak) * pf;
+                if (!(extra > 0f))
                 {
                     damage = baseHit;
                 }
                 else
                 {
-                    float phys = float.IsNaN(physicalPerHit) || physicalPerHit < 0f ? 0f : physicalPerHit;
-                    float extra = (phys * (mult - 1) + sneak) * pf;
                     // Subtract unbypassed DR only once across the critical hit + sneak total: ReadHitOnTarget already
                     // absorbed up to min(dr, phys * pf) on the first hit; deduct any remainder once from the extra damage.
                     float drUsedOnFirst = Math.Min(dr, phys * pf);
@@ -469,7 +470,7 @@ namespace CompanionAI_Pathfinder.Tactics
             else
             {
                 float raw = float.IsNaN(rawPerHit) || rawPerHit < 0f ? 0f : rawPerHit;
-                float total = critImmune ? raw : raw * mult + sneak;
+                float total = (critImmune ? raw : raw * mult) + sneak;
                 damage = Math.Max(0f, total * pf - dr);
             }
 

@@ -59,7 +59,7 @@ namespace CompanionAI.Tests
                 out float highDrDmg, out _);
             Assert.Equal(21f, highDrDmg, 5);
 
-            // Undead/construct: immune to Coup de Grace Fortitude kill when surviving damage.
+            // A crit- and precision-immune target that also escapes the Fortitude kill (v0.8.0 review: not undead as such).
             ValueModel.CoupDeGraceEstimate(
                 hitDamage: 12f, physicalPerHit: 12f, physicalFactor: 1f, hitRead: true,
                 rawPerHit: 12f, critMultiplier: 3, sneakDice: 2, drValue: 0f,

@@ -166,8 +166,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["UseScrollsAndWands"] = new() { { Language.English, "Scrolls and wands" }, { Language.Korean, "두루마리 및 완드" } },
             ["UseThrownItems"] = new() { { Language.English, "Alchemical and thrown items (bombs, alchemist's fire, ...)" }, { Language.Korean, "연금술/투척 아이템 (폭탄, 연금술사의 불 등)" } },
             ["PotionHealThreshold"] = new() { { Language.English, "Drink healing potions below HP %" }, { Language.Korean, "체력 % 이하일 때 치유 물약 사용" } },
-            ["UseResurrectionItems"] = new() { { Language.English, "Use resurrection items in combat (sparingly)" }, { Language.Korean, "전투 중 부활 아이템 사용 (매우 아껴서)" } },
-            ["UseResurrectionItemsDesc"] = new() { { Language.English, "Off by default. When enabled, raises key fallen companions only in hard fights when the caster is safe and follow-up healing is feasible." }, { Language.Korean, "기본 비활성. 활성화 시 시전자가 안전하고 후속 회복이 가능한 격전에서만 주요 동료를 부활시킵니다." } },
+            ["UseResurrectionItems"] = new() { { Language.English, "Raise fallen companions in combat (spells and items, sparingly)" }, { Language.Korean, "전투 중 쓰러진 동료 부활 (주문 및 아이템, 매우 아껴서)" } },
+            ["UseResurrectionItemsDesc"] = new() { { Language.English, "Off by default. Covers resurrection spells (Raise Dead, Resurrection) and items. When on, a key fallen companion is raised only in a hard fight, while the caster is safe and healing can follow. Items also follow the consumable switches above." }, { Language.Korean, "기본 비활성. 부활 주문(레이즈 데드, 부활)과 아이템 모두에 적용됩니다. 켜면 격전에서, 시전자가 안전하고 이후 회복이 가능할 때만 주요 동료를 부활시킵니다. 아이템은 위의 소모품 설정도 따릅니다." } },
 
             // Party Members
             ["PartyMembers"] = new() { { Language.English, "Party Members" }, { Language.Korean, "파티원" } },

@@ -40,12 +40,12 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (ability?.Blueprint != null)
             {
+                // ★ v0.7.50 item reading 4b: combat resurrection is opt-in (UseResurrectionItems). ★ v0.8.0 review: the switch
+                // covers resurrection spells too; a spell needs nothing else, an item also follows the item switches below.
                 var profile = AbilityProfile.Get(ability);
-                if (profile != null && profile.IsResurrection)
-                {
-                    var g = ModSettings.Instance;
-                    return !profile.ResurrectionKillsAfter && g != null && g.UseConsumables && g.UseResurrectionItems;
-                }
+                if (profile != null && profile.IsResurrection &&
+                    (profile.ResurrectionKillsAfter || !(ModSettings.Instance?.UseResurrectionItems ?? false)))
+                    return false;
             }
             UsableItemType type;
             if (ability?.SourceItem is ItemEntityUsable item) type = item.Blueprint.Type;

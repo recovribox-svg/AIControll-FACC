@@ -395,9 +395,10 @@ namespace CompanionAI_Pathfinder.UI
                     settings.PotionHealThresholdPercent = threshold;
                     _sliderDirty = true;
                 }
-                v = DrawCheckbox(settings.UseResurrectionItems, L("UseResurrectionItems")); changed |= v != settings.UseResurrectionItems; settings.UseResurrectionItems = v;
-                GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("UseResurrectionItemsDesc")}</size></color>", _descriptionStyle);
             }
+            // ★ v0.8.0 review: outside the consumables switch, as it also covers resurrection spells.
+            v = DrawCheckbox(settings.UseResurrectionItems, L("UseResurrectionItems")); changed |= v != settings.UseResurrectionItems; settings.UseResurrectionItems = v;
+            GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("UseResurrectionItemsDesc")}</size></color>", _descriptionStyle);
             // ★ v0.3.13
             v = DrawCheckbox(settings.PetsUseItems, L("PetsUseItems")); changed |= v != settings.PetsUseItems; settings.PetsUseItems = v;
             GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("PetsUseItemsDesc")}</size></color>", _descriptionStyle);

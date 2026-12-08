@@ -498,7 +498,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         EndsRegeneration = Regenerates(target) &&
                                            EndsRegenerationOf(target, stats.DamageDescription.Select(x => x.TypeDescription),
                                                               stats.EnhancementTotal > 0 || weapon.EnchantmentValue > 0, WeaponAlignments(weapon)),
-                        Sneak = sneakDice > 0 && (flanked || acRule.IsTargetFlatFooted) && !ImmuneToPrecision(target)
+                        Sneak = sneakDice > 0 && (flanked || acRule.IsTargetFlatFooted) && !ImmuneToPrecision(target, weapon)
                             ? 3.5f * sneakDice * (hit.Read ? hit.PhysicalFactor : 1f) : 0f,
                         Keep = keep
                     });
@@ -553,12 +553,16 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 using (ContextData<Kingmaker.UI.Models.Log.GameLogDisabled>.Request())
                 {
-                    int? least = FakeWeaponDamage(unit, target, weapon, stats, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Minimized, out _);
-                    int? most = FakeWeaponDamage(unit, target, weapon, stats, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Maximized, out var rule);
+                    var reality = WeaponRealityOf(weapon);
+                    int? least = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Minimized, out _);
+                    int? most = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Maximized, out var rule);
                     if (least.HasValue && most.HasValue && rule != null)
                     {
                         hit.Damage = (least.Value + most.Value) / 2f;
-                        hit.CritImmune = rule.CritImmunity && !rule.IgnoreCritImmunity;
+                        // ★ v0.8.0 review: an incorporeal target (GhostCriticalAndPrecisionImmunity) takes no critical from a
+                        // weapon that is not ghost touch: the component clears each damage's CriticalModifier and never sets
+                        // the rule's CritImmunity flag, so the flag alone gave Shadow Demons full critical value.
+                        hit.CritImmune = (rule.CritImmunity && !rule.IgnoreCritImmunity) || GhostStripsCriticals(target, reality);
                         var physical = rule.CalculatedDamage.Select(v => v.Source)
                             .FirstOrDefault(d => d is Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage);
                         if (physical != null)
@@ -577,6 +581,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>★ v0.3.20: the weapon's damage bundle (as UnitHelper.ApplyDamage builds it) through a fake damage rule.</summary>
         private static int? FakeWeaponDamage(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon, RuleCalculateWeaponStats stats,
+                                             Kingmaker.Enums.Damage.DamageRealityType reality,
                                              Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType calculation,
                                              out Kingmaker.RuleSystem.Rules.Damage.RuleCalculateDamage rule)
         {
@@ -590,6 +595,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 else bundle.Add(damage);
             }
             if (bundle == null) return null;
+            // ★ v0.8.0 review: the weapon's own reality (a ghost touch enchantment's WeaponReality), which the game adds to
+            // the weapon damage in RulePrepareDamage, a rule this fake damage skips. Without it an incorporeal target halved
+            // a ghost touch weapon too.
+            if (reality != 0 && bundle.WeaponDamage != null) bundle.WeaponDamage.Reality |= reality;
             var deal = new Kingmaker.RuleSystem.Rules.Damage.RuleDealDamage(unit, target, bundle) { IsFake = true, DisableBattleLogSelf = true };
             rule = Rulebook.Trigger(new Kingmaker.RuleSystem.Rules.Damage.RuleCalculateDamage(deal));
             return rule.CalculatedDamage.Sum(v => v.FinalValue);
@@ -666,12 +675,16 @@ namespace CompanionAI_Pathfinder.Tactics
                         physicalPerHit += hitPart;
                 }
                 var hit = ReadHitOnTarget(unit, target, weapon, stats);
+                // ★ v0.8.0 review: in this game undead and constructs take criticals and precision damage (UndeadImmunities and
+                // ConstructImmunities grant neither immunity); they only escape the Fortitude kill. Crit immunity comes from the
+                // read hit (AddImmunityToCriticalHits, an incorporeal target against a weapon that is not ghost touch); sneak
+                // attack is precision damage and counts on a crit-immune target unless it is immune to precision too.
                 bool fortImmune = AbilityClassifier.IsUndeadOrConstruct(target);
-                bool critImmune = fortImmune || (hit.Read && hit.CritImmune);
-                bool precisionImmune = fortImmune || critImmune || ImmuneToPrecision(target);
+                bool critImmune = hit.Read ? hit.CritImmune : CritImmuneByFacts(target, weapon);
+                bool precisionImmune = ImmuneToPrecision(target, weapon);
                 int sneakDice = SafeStat(unit.Stats.SneakAttack);       // a helpless target is denied its Dex bonus
                 float drVal = 0f;
-                if (!hit.Read || !critImmune)
+                if (!hit.Read || !critImmune || (sneakDice > 0 && !precisionImmune))
                 {
                     float probeDamage = rawPerHit * Math.Max(2, stats.CriticalMultiplier) + 3.5f * sneakDice;
                     var dr = HitChanceCalculator.CalculateDamageReduction(unit, target, weapon, probeDamage, WeaponDamageProbe(stats, weapon));
@@ -2087,6 +2100,70 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>★ v0.3.18 (test10): the target declines precision damage (AddImmunityToPrecisionDamage in its facts).</summary>
+        /// <summary>
+        /// ★ v0.8.0 review: the realities the weapon's own enchantments add to its damage (WeaponReality, applied by the game
+        /// in RulePrepareDamage to the weapon damage of a bundle carrying this weapon): Ghost for ghost touch. Facts of the
+        /// wielder that add a reality (AddOutgoingPhysicalDamageProperty) are not read.
+        /// </summary>
+        internal static Kingmaker.Enums.Damage.DamageRealityType WeaponRealityOf(ItemEntityWeapon weapon)
+        {
+            Kingmaker.Enums.Damage.DamageRealityType reality = 0;
+            try
+            {
+                var enchantments = weapon?.Enchantments;
+                if (enchantments == null) return 0;
+                foreach (var enchantment in enchantments)
+                {
+                    var components = enchantment?.Blueprint?.ComponentsArray;
+                    if (components == null) continue;
+                    foreach (var c in components)
+                        if (c is Kingmaker.Designers.Mechanics.Facts.WeaponReality wr) reality |= wr.Reality;
+                }
+            }
+            catch { }
+            return reality;
+        }
+
+        /// <summary>
+        /// ★ v0.8.0 review: GhostCriticalAndPrecisionImmunity (the incorporeal subtype) clears the critical of every weapon
+        /// damage unless the weapon damage is ghost (ghost touch): the rule's CritImmunity flag is not set by it.
+        /// </summary>
+        internal static bool GhostStripsCriticals(UnitEntityData target, Kingmaker.Enums.Damage.DamageRealityType weaponReality)
+        {
+            if (target == null || (weaponReality & Kingmaker.Enums.Damage.DamageRealityType.Ghost) != 0) return false;
+            return HasFactComponent<Kingmaker.UnitLogic.FactLogic.GhostCriticalAndPrecisionImmunity>(target);
+        }
+
+        /// <summary>★ v0.8.0 review: critical-hit immunity read from the target's facts, when the hit itself could not be read.</summary>
+        internal static bool CritImmuneByFacts(UnitEntityData target, ItemEntityWeapon weapon) =>
+            HasFactComponent<Kingmaker.UnitLogic.FactLogic.AddImmunityToCriticalHits>(target) ||
+            GhostStripsCriticals(target, WeaponRealityOf(weapon));
+
+        private static bool HasFactComponent<T>(UnitEntityData unit) where T : class
+        {
+            if (unit == null) return false;
+            try
+            {
+                foreach (var fact in unit.Facts.List)
+                {
+                    var components = fact?.Blueprint?.ComponentsArray;
+                    if (components == null) continue;
+                    foreach (var c in components)
+                        if (c is T) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>★ v0.8.0 review: precision damage of <paramref name="weapon"/> on <paramref name="target"/>: a ghost touch
+        /// weapon keeps it against an incorporeal target (GhostCriticalAndPrecisionImmunity returns early for ghost damage).</summary>
+        public static bool ImmuneToPrecision(UnitEntityData target, ItemEntityWeapon weapon)
+        {
+            if ((WeaponRealityOf(weapon) & Kingmaker.Enums.Damage.DamageRealityType.Ghost) == 0) return ImmuneToPrecision(target);
+            return HasFactComponent<Kingmaker.UnitLogic.FactLogic.AddImmunityToPrecisionDamage>(target);
+        }
+
         public static bool ImmuneToPrecision(UnitEntityData target)
         {
             if (target == null) return false;
