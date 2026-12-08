@@ -100,7 +100,7 @@ All checks ran cleanly on committed `6201de4` (`6201de4ba35b9eed8494114d83d6c4dc
 - **`ProfileAudit` (`44,822` loaded, `1` allowed failure `AchaekekSacredWeaponFeature`):** **exit `0`**, `0` failures across all `41` summary blocks, including [`V070-PLAYTEST-REVIEW1`](../tools/ProfileAudit/V070PlaytestReviewCheck.cs) `5/0`, `V070-REVIEW 4/0`, `V070-ROLES 7/0`, `V070-MAGIC-FUSION 7/0`, `ITEM-READING 61/0`, `AUDIT-V050 43/0`, `BUFF-CONTEXT 39/0` (`0` bytes warm), `V0670-AFFLICTION 9/0`, `V0670-REVIEW1 5/0`, `SHIFTER 48/0`, `SUMMON-CONTROL 71/0`.
 - **Baseline diffs vs `d96007d`:** `sigs.diff` = `+1` (`UnitMechanicFeatures::FoolMagicFeature`, `2,220 -> 2,221`, `0` removed), `fusion.diff` = `0` lines, `summon_kits.diff` = `0` lines, `report.diff` = `27` lines (`+V070-PLAYTEST-REVIEW1 5/0` + `BLOCKLIST` timing noise).
 - **Native harnesses:** `PSIONICS-SCOPE` passed, `TOGGLE-COST 98/0`, `TOME-BURN 14/0`, `TOYBOX-SPEND 10/0`.
-- **Packaged UMM test archive (`gameplay_status: "unplayed"`):** [`test-builds/AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.zip) (`673,211` B, ZIP SHA-256 `3a8cb3d5bdf2ebb7ab06abd90d8206437c75670fff0b365d2756d8606b9c3d15`, UMM `0.7.0`; unzipped DLL/manifest confirmed byte-identical and audited with `ProfileAudit` exit `0`). Retains played `v0.7.0-dev-review1-5b5b41f` and `v0.6.70-dev-test1-b83c498`.
+- **Packaged UMM test archive (`gameplay_status: "unplayed"`):** `test-builds/AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.zip` (removed unplayed when v0.8.0 review1 replaced it; in git history at `25eaefe`) (`673,211` B, ZIP SHA-256 `3a8cb3d5bdf2ebb7ab06abd90d8206437c75670fff0b365d2756d8606b9c3d15`, UMM `0.7.0`; unzipped DLL/manifest confirmed byte-identical and audited with `ProfileAudit` exit `0`). Retains played `v0.7.0-dev-review1-5b5b41f` and `v0.6.70-dev-test1-b83c498`.
 
 ---
 
@@ -113,3 +113,16 @@ All checks ran cleanly on committed `6201de4` (`6201de4ba35b9eed8494114d83d6c4dc
   3. **`Coup de Grace` on crit-immune / incorporeal targets:** test against `Shadow Demon` (and undead/swarms/elementals) with non-magic vs magic weapons; confirm `[Tactics]` no longer inflates crit/sneak kill value on `Shadow Demon`, avoiding provoking low-HP suicidal `Coup de Grace` walks (`Seelah` R3).
   4. **Shadow buff & melee-only retaliation (`Item:Fire Shield` / `Shield of Dawn`):** watch `Cambion Bard` (Shadow Evocation) and ranged backliners; verify `[Buff]` log notes reflect ally `shadow` scaling, target resistance/immunity (`AfterTargetReduction` + attacker `ShadowShare`), and drop inflated retaliation scores when not under melee attack pressure.
   5. **Clear-sight `MoveFirst` (`Dragon's Breath` behind pillars/obstacles):** replay Fight 5-style cornered `Dragon's Breath` casts in RT; confirm `[Cmd]` logs never emit `ENDED UnitMoveTo ... moved=0.0m after 0.0s` `Approach:` loops and instead step to a valid clear-sight spot (`for a clear line of sight`) or skip with `NoApproach`.
+
+---
+
+## 6. Claude's review (8 December 2026)
+
+Merged into development with PRs #147, #149 and #150 and corrected; play
+[v0.8.0 review1](../test-builds/README.md) instead of review2 ([design log §270](TACTICAL_AI.md#270-v080-review-prs-147-150-merged-with-corrections-8-december-2026-claude),
+[receipt](competence/V080_REVIEW_CHECKS.json)). Findings 1, 3 and 4 are kept as written. Finding 2 is corrected:
+- The Shadow Demon is incorporeal. Incorporeal creatures lose criticals and precision damage through
+  `GhostCriticalAndPrecisionImmunity`, which never sets the crit-immunity flag `ReadHitOnTarget` read, so review2 still
+  counted the critical. The reading now counts it as crit-immune unless the weapon is ghost touch.
+- Undead and constructs are not crit- or precision-immune in this game (only the Fortitude kill does not apply to them).
+- Sneak attack now counts on a crit-immune target that is not precision-immune.

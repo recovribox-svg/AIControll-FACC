@@ -1,0 +1,86 @@
+{
+  "review": "v0.8.0 review: Antigravity's PRs #147-#150 (item reading slice 4b with combat resurrection, v0.7.0 review1 playtest fixes, combat and post-combat area dismissal, per-decision memoization) reviewed, merged into development, corrected",
+  "date": "2026-12-08",
+  "reviewer": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "d96007d (development after the v0.7.0 review1 playtest analysis)",
+  "merges": {
+    "#148": {"merge": "036c479", "pr_head": "a340c85", "code": "6201de4", "tree_equals_pr_head": true},
+    "#147": {"merge": "35e9d4f", "pr_head": "40ce384", "code": "65506c9", "conflicts": "documentation only (handover, design log, item reading plan, test-builds README); both sides kept, #147's design-log section renumbered 265 -> 267"},
+    "#149": {"merge": "8e7a3c1", "pr_head": "e6a5b8c", "code": "53b6f1a", "conflicts": "AbilityProfile.HasDetectableEffect, TacticalEngine (resurrection and area-dismiss branches), csproj, ProfileAudit Audit.cs and Program.cs: both sides kept; design-log section 266 -> 268"},
+    "#150": {"merge": "9d8e848", "pr_head": "cf6bf6c", "code": "a9d9251", "conflicts": "Info.json takes 0.8.0; design-log section 267 -> 269"}
+  },
+  "checked_source": "25eaefe",
+  "checked_source_full": "25eaefe9d822ac06fa2dbb192350f45325c03945",
+  "agreed_with": [
+    "#148 Use Magic Device: the DC follows RuleSkillCheck.AdjustDCByDifficulty and Fool Magic's Persuasion, and the chance has no natural-20 floor (a skill check has none). Aeiluvetar's four DC 37 Summon Monster VIII scroll casts at +9 score 0.",
+    "#148 shadow buffs: RuleCanApplyBuff calls SkipBecauseOfShadow, so an ally's Will save against a shadow buff makes it fail with the reality factor's chance; ScoreAbility's buff loop and the retaliation estimate apply CombatMath.ShadowShare. TryApplyShadowDamageFactor scales shadow damage the same way.",
+    "#148 casting-spot walks: a walk-first cast whose spot is where the caster stands, without line of sight, takes a clear-sight detour or is withheld (UnusedReason.NoApproach); cached approaches are never changed.",
+    "#147 item readers: ModifyD20 dispel replacement, RangedWeaponSizeChange, the enemy trap facts, miss-escalation, AoO immunity, cumulative hit damage, weapon group bonus, armour speed immunity, Breath of Life on death, OnSpawnBuff, consumable AutoMetamagic and AddAbilityUseTrigger read the components the game applies. The prices are estimates of their combat worth, not game rules.",
+    "#147 resurrection triage: pure ContextActionResurrect abilities gated by a dead target; Sarenrae's Life Source scale mail stays worth 0 (its buff kills on deactivation); the seven gates keep raising to hard fights, key allies, a safe caster and a follow-up heal when the raised ally comes back weak.",
+    "#149 area dismissal: AbilityTargetIsAreaEffectFromCaster.GetSuitableAreaEffect picks the first caster-owned area containing the point, and ContextActionDismissAreaEffect also ends the areas from the same SourceAbility; the engine mirrors both and skips shapeless (AllArea) views, where the native Contains throws. An area still harming conscious enemies is not dismissed unless the allies inside lose more.",
+    "#149 post-combat cleanup: off by default; only party-owned hazards, only units AI Control drives and that are idle, never in turn-based combat or under the user ability blocklist, never walking into danger, throttled per area.",
+    "#150 memoization: the cone/line footprint key covers every native recipient input (shape, origin, aim, range, width, Selective and the CanTargetUnit flags via ProjectileArea.SparesAllies); per-ability skips and the mutable ally list are rebuilt per ability; the memos are cleared before the spells-back context and in Decide's finally. The summon tier pre-rank scores siblings with ScoreAbility's own summon branch and evaluates the top two in full; the Fusion matrix and summon detail are byte-identical before and after it."
+  ],
+  "corrections": [
+    "Tactics/CombatMath.cs ReadHitOnTarget (#148): the incorporeal subtype (Shadow Demons) strips criticals and precision damage through GhostCriticalAndPrecisionImmunity, a RuleCalculateDamage target handler that never sets CritImmunity. The hit reading saw the halved damage but not the lost critical, so a Coup de Grace on a Shadow Demon kept its critical multiplier: #148's fix did not reach the playtest's case. The reading now treats an incorporeal target as crit-immune unless the weapon is a ghost touch weapon (WeaponReality Ghost, read from the weapon's enchantments; the handler returns early for Ghost reality), and the fake weapon damage carries the weapon's reality so the damage reading matches too.",
+    "Tactics/CombatMath.cs EstimateCoupDeGrace (#148): undead and constructs were treated as crit- and precision-immune. In this game their stock immunity features (UndeadImmunities, ConstructImmunities) grant neither; only the Fortitude kill does not apply to them. Crit immunity now comes from the hit reading (or the target's facts when the hit is unread), precision immunity from AddImmunityToPrecisionDamage or the incorporeal handler, by weapon.",
+    "Tactics/ValueModel.cs CoupDeGraceEstimate (#148): sneak attack was dropped together with the critical. It is now kept apart, so it counts on a crit-immune target that is not precision-immune; damage reduction is still subtracted once across the hit and the extra damage.",
+    "Tactics/ConsumablePolicy.cs, Settings/ModSettings.cs, UI/MainUI.cs (#147): the combat resurrection switch also gated Raise Dead and Resurrection spells, but its label said items, and it was hidden while 'use consumables' was off. It is now labelled for spells and items (EN and KO), shown on its own, and read before the item switches, so resurrection items still follow the potion and scroll switches.",
+    "tools/ProfileAudit V080-REVIEW (4 checks) and tests/CompanionAI.Tests V080ReviewTests: the stock Incorporeal and GhostTouch components, the undead and construct immunity features, the Coup de Grace numbers and the policy route."
+  ],
+  "behaviour_changes_to_watch": [
+    "Coup de Grace on an incorporeal enemy (Shadow Demon) counts only the halved base hit without a ghost touch weapon; with one it keeps the critical and sneak attack.",
+    "Coup de Grace on undead and constructs counts the critical multiplier and sneak attack again; it still never counts the Fortitude kill.",
+    "With 'Raise fallen companions in combat' on, spellcasters may cast Raise Dead or Resurrection on a dead companion in a hard fight; resurrection items also need their item switches.",
+    "Friendly areas (Grease, Web, kineticist walls) may be dismissed in combat when they hurt the party or block its melee lane more than they hurt enemies.",
+    "Post-combat hazard dismissal is off by default (Combat Mode settings)."
+  ],
+  "checks": {
+    "release_build": "0 warnings, 0 errors (supplied game assemblies, UMM 0.33.2.0)",
+    "unit_tests": "1591 passed, 0 failed",
+    "script_tests": "inventory 27, scripts 21, ledger 3: OK",
+    "profile_audit": {
+      "exit": 0,
+      "loaded": 45244,
+      "failed_allowed": "1 (AchaekekSacredWeaponFeature: Unity ECall, the known failure)",
+      "failures": 0,
+      "new_section": "V080-REVIEW 4 checks, 0 failures",
+      "sections": {
+        "V080-PERF-MEMO": "4/0 (0 bytes over 10,000 warm calls)",
+        "V080-DISMISS-AREA": "5/0 (0 bytes over 10,000 warm calls)",
+        "V070-PLAYTEST-REVIEW1": "5/0",
+        "V070-REVIEW": "4/0",
+        "V070-ROLES": "7/0",
+        "V070-MAGIC-FUSION": "7/0",
+        "ITEM-READING": "61/0 (170/170: 116 read, 0 flat guess, 13 worth 0, 41 kept unread, 0 untracked)",
+        "AUDIT-V050": "43/0",
+        "BUFF-CONTEXT": "39/0",
+        "SUMMON-CONTROL": "71/0",
+        "SUMMON-KITS": "8/0"
+      },
+      "against_merged_head_9d8e848": "every line equal apart from the new V080-REVIEW section (timing values excluded); Fusion matrix and summon detail byte-identical",
+      "against_v070_review1_5b5b41f": "188 report lines changed, all from the merged readings (item reading 4b, resurrection, area dismissal); Fusion matrix byte-identical; summon detail 68 lines (shared item readers on creature kits)"
+    },
+    "native_harnesses": "TOGGLE-COST 98/0, TOME-BURN 14/0, TOYBOX-SPEND 10/0. The TomeBurn harness runs the audit first: on its first run the V080-PERF-MEMO allocation check measured 272 bytes over 10,000 warm calls and stopped it; a second run of the same DLL passed with 0 bytes (the known offline-host allocation noise, as BUFF-CONTEXT in earlier rounds).",
+    "sigdump": "2246 references; against v0.7.0 review1 (2220): 26 added, 0 removed, all compiled against the supplied game and Unity assemblies (22 from #147-#150, 4 from the review: WeaponReality::Reality, BaseDamage::get_Reality and set_Reality, DamageBundle::get_WeaponDamage)",
+    "package": "built from the committed 25eaefe; unzipped DLL and Info.json byte-identical to the build; the packaged DLL gives the same ProfileAudit report (timing excluded), Fusion matrix and summon detail"
+  },
+  "package": {
+    "archive": "test-builds/AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.zip",
+    "zip_sha256": "4a3df249904dcce14834e020233a4a62a3605a0956e2af5c9349413d7d2c1f70",
+    "dll_mvid": "3e149817-b149-4597-8b24-f5f985be19e9",
+    "dll_sha256": "6ea8996a76897d8fb7048c14b8134097537d0124959a75a8d56c4993a9506695",
+    "manifest_sha256": "a680a9ed7065428a40efe0c1770b35f48ca9dcb092f70cc94117c81eb2638374",
+    "umm_version": "0.8.0",
+    "gameplay_status": "unplayed",
+    "replaces": "unplayed v0.7.0-dev-review2 (6201de4), v0.7.50-dev-items3 (65506c9) and v0.8.0-dev-m3 (a9d9251); in git history at 25eaefe"
+  },
+  "limits": [
+    "Not played. The merged PRs and the corrections are untested in game.",
+    "Raise Dead's negative levels on the raised ally are not priced in the resurrection value.",
+    "The melee-lane note behind in-combat dismissal is also recorded when a crossing was priced rather than refused; it only raises a dismissal's value and is bounded (+6).",
+    "Item reading 4b's prices (dispel replacement d20, trap grants, Breath of Life, consumable metamagic) are estimates of combat worth, not game rules.",
+    "Raw logs, saves, game assemblies, exports and decompiles were used locally and are not committed."
+  ]
+}

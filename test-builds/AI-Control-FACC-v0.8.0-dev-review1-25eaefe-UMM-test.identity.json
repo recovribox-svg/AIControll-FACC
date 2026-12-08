@@ -1,0 +1,28 @@
+{
+  "build_label": "v0.8.0-dev-review1",
+  "kind": "development-test",
+  "version": "0.8.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "25eaefe",
+  "source_commit_full": "25eaefe9d822ac06fa2dbb192350f45325c03945",
+  "base_commit": "d96007d",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "3e149817-b149-4597-8b24-f5f985be19e9",
+    "sha256": "6ea8996a76897d8fb7048c14b8134097537d0124959a75a8d56c4993a9506695",
+    "size": 1699328
+  },
+  "archive": "AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.zip",
+  "zip_sha256": "4a3df249904dcce14834e020233a4a62a3605a0956e2af5c9349413d7d2c1f70",
+  "zip_size": 694723,
+  "manifest_sha256": "a680a9ed7065428a40efe0c1770b35f48ca9dcb092f70cc94117c81eb2638374",
+  "checks_receipt": "docs/competence/V080_REVIEW_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "contains": "development after PRs #147-#150 (merges 036c479, 35e9d4f, 8e7a3c1, 9d8e848) plus the review corrections 25eaefe; includes v0.7.0 review1 (5b5b41f)",
+  "replaces": "unplayed v0.7.0-dev-review2 (6201de4), v0.7.50-dev-items3 (65506c9), v0.8.0-dev-m3 (a9d9251); in git history at 25eaefe"
+}

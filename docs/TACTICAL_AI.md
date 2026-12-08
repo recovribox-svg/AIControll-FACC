@@ -8944,10 +8944,10 @@ Completes Milestone 2 (`v0.7.50`) on `antigravity/item-reading-s4b` (`65506c9`, 
 
 ## 268. v0.8.0 Slice 3.1: Proactive `DismissAreaEffect` in combat & opt-in post-combat cleanup (8 December 2026, Antigravity)
 
-*(Section number `§266` follows `§265` on development `d96007d` and may shift upon integration if open Draft PRs `#147`/`#148` merge ahead of this slice.)*
+*(Written as §266 on its branch; renumbered when merged after #147 and #148, §270.)*
 
 1. **Native dismissal contract ([Tactics/AbilityProfile.cs](../Tactics/AbilityProfile.cs), [Tactics/TacticalEngine.Relief.cs](../Tactics/TacticalEngine.Relief.cs)):**
-   - Verified stock [DismissAreaEffect](Spells/Level0/DismissAreaEffect.jbp) (`97a23111df7547fd8f6417f9ba9b9775`) and Kineticist [DismissInfusionAbility](Classes/Kineticist/Infusions/DismissInfusionAbility.jbp) (`feba4322f7614276a69efece6d5093c3`) execute `ContextActionDismissAreaEffect` guarded by `AbilityTargetIsAreaEffectFromCaster.GetSuitableAreaEffect`: the game matches `AreaExecutionContext(aoe.Context)?.MaybeCaster == caster`, checks `areaEffect.View.Contains(target)` (throwing `NullReferenceException` when `View?.Shape == null`, e.g., `AreaEffectShape.AllArea` since `PointQueryThrows` returns `false` there), and dismisses the **first** matching area plus any subsequent areas sharing its `SourceAbility`.
+   - Verified stock `DismissAreaEffect` (`Spells/Level0`) (`97a23111df7547fd8f6417f9ba9b9775`) and Kineticist `DismissInfusionAbility` (`Classes/Kineticist/Infusions`) (`feba4322f7614276a69efece6d5093c3`) execute `ContextActionDismissAreaEffect` guarded by `AbilityTargetIsAreaEffectFromCaster.GetSuitableAreaEffect`: the game matches `AreaExecutionContext(aoe.Context)?.MaybeCaster == caster`, checks `areaEffect.View.Contains(target)` (throwing `NullReferenceException` when `View?.Shape == null`, e.g., `AreaEffectShape.AllArea` since `PointQueryThrows` returns `false` there), and dismisses the **first** matching area plus any subsequent areas sharing its `SourceAbility`.
    - `AbilityProfile` detects `ContextActionDismissAreaEffect` on `Blueprint.CanTargetPoint` abilities as `IsAreaDismiss` (and marks `HasDetectableEffect = true`). `CollectDismissPoints` skips `AllArea` / `View?.Shape == null` areas and probes cardinal edge offsets when a caster area's center sits inside an earlier different-source caster area; `TryResolveDismissedAreas` mirrors native first-match + same-`SourceAbility` grouping.
 2. **In-combat tactical dismissal & blocked melee lane awareness ([Tactics/AreaDismissRules.cs](../Tactics/AreaDismissRules.cs), [Analysis/AoeDangerAnalyzer.cs](../Analysis/AoeDangerAnalyzer.cs), [Tactics/CombatMemory.cs](../Tactics/CombatMemory.cs), [GameInterface/CommandDispatcher.cs](../GameInterface/CommandDispatcher.cs), [Tactics/TacticalDriver.cs](../Tactics/TacticalDriver.cs), [Tactics/TacticalEngine.ApproachValidation.cs](../Tactics/TacticalEngine.ApproachValidation.cs), [Tactics/TacticalEngine.cs](../Tactics/TacticalEngine.cs)):**
    - Propagates the blocking `AreaEffectEntityData` (`AoeDangerAnalyzer.EnteringDanger*`, `CommandDispatcher.AreaCrossing` / `LastAreaCrossing`, `Disengage.AreaEffect`) into `CombatMemory.NoteAreaLaneBlock` whenever `PlanApproachMiss`, `PreflightMainCandidates`, or `RealTimeWalkRefused` blocks an approach through an area effect, queried identically across TB and RT via `AreaDismissRules.IsLaneBlockActive` (`1.5m` caster/unit movement cap, TB current/next round, RT expiry window; cleared in `CombatMemory.ResetCombat`).
@@ -8959,7 +8959,7 @@ Completes Milestone 2 (`v0.7.50`) on `antigravity/item-reading-s4b` (`65506c9`, 
 
 ## 269. v0.8.0 Slice 3.2: Per-decision Cone/Line, SummonPoint, summon-stats memoization, lossless pure summon tier pre-ranking & Milestone 3 package (8 December 2026, Antigravity)
 
-*(Section number `§267` follows `§266` on Draft PR `#149` and may shift upon integration if open Draft PRs `#147`/`#148` merge ahead of Milestone 3.)*
+*(Written as §267 on its branch; renumbered when merged after #147 and #148, §270.)*
 
 1. **Pure, allocation-free memo & tier rules ([Tactics/DecisionMemoRules.cs](../Tactics/DecisionMemoRules.cs), [tests/CompanionAI.Tests/DecisionMemoRulesTests.cs](../tests/CompanionAI.Tests/DecisionMemoRulesTests.cs)):**
    - Implemented `net48` + `net8.0` clean `DecisionMemoRules`, `ProjectileFootprintKey` (`IEquatable<ProjectileFootprintKey>`, normalizing `HalfWidthBits` to `0` when `!isLine`), `SummonTierKey` (`IEquatable<SummonTierKey>`, 6 `Flag*` bits), `SummonSiblingInput`, `CanonicalFloatBits` (explicit `FloatIntUnion` folding `-0f` and NaNs), `SummonRawValue`, `ApplyAffinePostScore` (matching `ValueModel.DeliveredBenefit` `[0,1]` clamp + provoke + concentration), and single-pass `SelectTierWinners` (`+6` unit tests incl. `10,000`-call `0`-byte warm allocation verification).
@@ -8975,8 +8975,90 @@ Completes Milestone 2 (`v0.7.50`) on `antigravity/item-reading-s4b` (`65506c9`, 
    - Added `TacticalContext.ClearDecisionMemos()` invoked both before `ctx = fresh` on `spellsBack` and in `Decide`'s `finally` block.
 5. **Verification & combined Milestone 3 package (`a9d9251`, `Info.json` `0.8.0`):**
    - Release `0W/0E`; `1,579` unit tests (`+6` in [tests/CompanionAI.Tests/DecisionMemoRulesTests.cs](../tests/CompanionAI.Tests/DecisionMemoRulesTests.cs)); `27/21/3` script tests; `ProfileAudit` exit `0` (`44,822` loaded, `1` allowed failure, `V080-PERF-MEMO 4/0` incl. `0` bytes warm in [tools/ProfileAudit/V080PerfMemoCheck.cs](../tools/ProfileAudit/V080PerfMemoCheck.cs), `V080-DISMISS-AREA 5/0`, zero failures across all suites); lossless diff vs `e6a5b8c` (`fusion.diff = 0`, `summon_kits.diff = 0`, `report.diff = 25` lines adding only `V080-PERF-MEMO` + `BLOCKLIST` timing noise, zero ability verdict changes); harnesses `PSIONICS-SCOPE` / `TOGGLE-COST 98/0` / `TOME-BURN 14/0` / `TOYBOX-SPEND 10/0`; `SigDump 2,226` (`+5` verified native members).
-   - **Package:** [AI-Control-FACC-v0.8.0-dev-m3-a9d9251-UMM-test.zip](../test-builds/AI-Control-FACC-v0.8.0-dev-m3-a9d9251-UMM-test.zip) (`unplayed`, UMM `0.8.0`, MVID `b2969eba-9830-4083-8818-703023f35468`, DLL SHA-256 `7484d184ca2052c25736739bb8e53ec929d4361559aea06e03465b3ae1a6e083`, ZIP SHA-256 `e38ecdc1b73aabcffa1235072e07360b7ea8463a0c6c47f6a6b1974a82fd0de5`); extracted `CompanionAI_Pathfinder.dll` and `Info.json` verified byte-identical (`cmp` + `sha256sum -c`) and packaged-DLL `ProfileAudit` exited `0` (`fusion.json`/`summon_kits.txt` byte-identical).
+   - **Package:** `AI-Control-FACC-v0.8.0-dev-m3-a9d9251-UMM-test.zip` (removed unplayed when v0.8.0 review1 replaced it, §270; in git history at `25eaefe`; `unplayed`, UMM `0.8.0`, MVID `b2969eba-9830-4083-8818-703023f35468`, DLL SHA-256 `7484d184ca2052c25736739bb8e53ec929d4361559aea06e03465b3ae1a6e083`, ZIP SHA-256 `e38ecdc1b73aabcffa1235072e07360b7ea8463a0c6c47f6a6b1974a82fd0de5`); extracted `CompanionAI_Pathfinder.dll` and `Info.json` verified byte-identical (`cmp` + `sha256sum -c`) and packaged-DLL `ProfileAudit` exited `0` (`fusion.json`/`summon_kits.txt` byte-identical).
    - **Focused in-game replay (TB & RT):**
      1. *Slice 3.1 combat dismissal & blocked melee lane:* Cast a friendly ground hazard (`Grease` / `Web` / `Sirocco` / Kineticist `Wall`/`Deadly Earth`) with no enemies inside (or trapping/blocking an ally melee lane), confirm AI proactively casts `DismissAreaEffect` / `DismissInfusionAbility` (log `[Tactics]` area dismiss) while withholding dismissal when conscious enemies are still suffering net harm inside.
      2. *Slice 3.1 opt-in post-combat cleanup:* Keep `AutoDismissPartyHazardsAfterCombat` OFF by default → hazards stay; toggle ON in UMM Combat Mode settings → party hazard dismisses cleanly out of combat in both TB-ended and RT fights without walking into danger.
      3. *Slice 3.2 lossless latency & parity:* Fight with a high-summon caster (e.g., Conjuration / Monster Tactician / Herald Caller / Sylvan Sorcerer with multiple `Summon Monster` / `Summon Nature's Ally` / `Animate Dead` tiers) and multi-cone casters (`Burning Hands` / `Color Spray` / `Cone of Cold` / `Fan of Flames` / fused cones/lines), confirm identical creature picks & ally-sparing cone turns alongside noticeably smoother turn-based decision latency (`[Timings]` logs) in both TB and RT.
+
+## 270. v0.8.0 review: PRs #147-#150 merged, with corrections (8 December 2026, Claude)
+
+Antigravity's four draft PRs were reviewed against the decompiled game and the stock blueprints and merged into development:
+`036c479` (#148, v0.7.0 review1 playtest fixes, §266), `35e9d4f` (#147, item reading slice 4b and combat resurrection,
+§267), `8e7a3c1` (#149, area dismissal, §268) and `9d8e848` (#150, decision memoization, §269). #148's merge tree equals
+its PR head; the others had documentation conflicts, and #149 code conflicts where it and #147 both add a branch (both
+kept). The design-log sections were renumbered in merge order. The corrections follow in one code commit, `25eaefe`. Not
+played.
+
+**Review (agreed with):**
+- #148: the Use Magic Device chance follows the game's DC adjustment and Fool Magic, with no natural-20 floor (a skill
+  check has none). Shadow buffs on allies and shadow retaliation are scaled by the share the game lets through
+  (`RuleCanApplyBuff` calls `SkipBecauseOfShadow`). A cast whose walk-first spot is where the caster stands, without
+  sight, takes a clear-sight detour or is withheld.
+- #147: the slice 4b readers read the components the game applies; their prices are estimates, not game rules. The
+  resurrection triage only raises in a hard fight, for a key ally, with a safe caster and a follow-up heal when the
+  raised ally comes back weak; Sarenrae's Life Source scale mail stays worth 0.
+- #149: dismissal mirrors `AbilityTargetIsAreaEffectFromCaster.GetSuitableAreaEffect` (the first caster-owned area at the
+  point, plus the areas from the same source ability) and skips shapeless views, where the native query throws. An area
+  still hurting conscious enemies is not dismissed unless the allies inside lose more. Post-combat cleanup is off by
+  default and only touches party hazards, idle driven units and safe walks.
+- #150: the cone and line footprint key covers every native recipient input (`ProjectileArea.SparesAllies` repeats
+  `AbilityDeliverProjectile.CanTargetUnit`); per-ability skips and the ally list are rebuilt per ability; the memos are
+  cleared in `Decide`. The summon tier pre-rank uses `ScoreAbility`'s own summon value and evaluates the top two in
+  full. The Fusion matrix and summon detail are byte-identical before and after it.
+
+**Corrections (both modes):**
+1. Coup de Grace on incorporeal enemies (#148). Incorporeal creatures (the playtest's Shadow Demons) lose criticals and
+   precision damage through `GhostCriticalAndPrecisionImmunity`, a damage handler that never sets the crit-immunity flag
+   #148 read. The hit reading saw the halved damage but kept the critical multiplier, so the fix did not reach the
+   playtest's case. `ReadHitOnTarget` now counts an incorporeal target as crit-immune unless the weapon is ghost touch
+   (`WeaponReality` Ghost, read from its enchantments; the handler skips Ghost reality), and the fake weapon damage carries
+   the weapon's reality.
+2. Undead and constructs (#148) were treated as crit- and precision-immune. Their stock immunity features grant neither in
+   this game; only the Fortitude kill does not apply to them. Crit immunity now comes from the hit reading (or the
+   target's facts when the hit is unread), precision immunity from `AddImmunityToPrecisionDamage` or the incorporeal
+   handler.
+3. Sneak attack (#148) was dropped together with the critical; it now counts on a crit-immune target that is not
+   precision-immune (`ValueModel.CoupDeGraceEstimate`). Damage reduction is still subtracted once.
+4. The combat resurrection switch (#147) also gated Raise Dead and Resurrection spells, but its label said items and it was
+   hidden while "use consumables" was off. It now reads "Raise fallen companions in combat (spells and items,
+   sparingly)", is shown on its own, and is read before the item switches, so items still follow those.
+
+**Behaviour changes to watch:**
+- A Coup de Grace on a Shadow Demon is worth only the halved hit without a ghost touch weapon; on undead and constructs it
+  counts the critical and sneak attack again, never the Fortitude kill.
+- With the resurrection switch on, a cleric or oracle may cast Raise Dead or Resurrection on a fallen companion in a hard
+  fight.
+- Friendly areas (Grease, Web, kineticist walls) may be dismissed in combat when they hurt the party or block its melee
+  lane; post-combat hazard dismissal is a separate switch, off by default.
+
+**Checks** on `25eaefe` ([receipt](competence/V080_REVIEW_CHECKS.json)):
+- Release 0 warnings; 1,591 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints, new `V080-REVIEW` 4/4; `V080-PERF-MEMO` 4/4, `V080-DISMISS-AREA` 5/5,
+  `V070-PLAYTEST-REVIEW1` 5/5, `ITEM-READING` 61/61 (0 flat guesses). Against the merged head every line is equal apart
+  from `V080-REVIEW`; the Fusion matrix and summon detail are byte-identical. Against v0.7.0 review1 the Fusion matrix is
+  byte-identical.
+- Harnesses 98/14/10. The TomeBurn harness's first run stopped on the memo check's allocation line (272 bytes, offline-host
+  noise); the second run passed with 0.
+- SigDump 2,246: 26 references added since v0.7.0 review1 (4 by the review: `WeaponReality.Reality`, `BaseDamage.Reality`
+  get and set, `DamageBundle.WeaponDamage`), none removed, all in the supplied assemblies.
+
+**Package:** `test-builds/AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.zip`, MVID
+`3e149817-b149-4597-8b24-f5f985be19e9`, UMM 0.8.0, built from the commit; the packaged DLL gives the same audit. It replaces
+the unplayed review2 (`6201de4`), items3 (`65506c9`) and m3 (`a9d9251`) packages, which are in git history at `25eaefe`.
+
+**Limits:** Raise Dead's negative levels on the raised ally are not priced. The melee-lane note behind a dismissal is also
+recorded when a crossing was priced rather than refused; it only raises a dismissal's value (at most +6).
+
+**Replay (both modes):**
+1. The v0.7.0 review1 cases (see [the playtest analysis](V070_PLAYTEST_REVIEW.md)): no Use Magic Device scroll at 0 %; no
+   0.0 m "walks to its casting spot first" loops; shadow buffs priced lower on allies who disbelieve.
+2. A helpless Shadow Demon: no Coup de Grace walk for its critical (only with ghost touch). A helpless undead: Coup de Grace
+   still offered.
+3. The resurrection switch (Settings, under the consumables): off, nobody is raised in combat; on, a cleric with Raise Dead
+   raises a fallen key companion in a hard fight, not an easy one (a refusal is noted only as "resurrection gate
+   withheld").
+4. A friendly Grease or Web with no enemy inside, or across an ally's melee lane: dismissed (`DismissAreaEffect`). With
+   enemies stuck inside: kept. With "post-combat hazard dismissal" on, party hazards end after the fight.
+5. A summoner with several Summon Monster tiers and a cone caster: the same picks as before, with shorter decisions in the
+   slow-decision lines.

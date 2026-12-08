@@ -1,9 +1,30 @@
 # Test builds
 
+## v0.8.0 review1: PRs #147-#150 merged (item reading 4b, combat resurrection, v0.7.0 review1 playtest fixes, area dismissal, decision memoization) with review corrections (8 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.sha256)
+ · [Design log §270](../docs/TACTICAL_AI.md#270-v080-review-prs-147-150-merged-with-corrections-8-december-2026-claude) · [Checks](../docs/competence/V080_REVIEW_CHECKS.json).
+
+UMM **0.8.0**, checked source `25eaefe` on development, startup module `3e149817-b149-4597-8b24-f5f985be19e9`, DLL SHA-256
+`6ea8996a76897d8fb7048c14b8134097537d0124959a75a8d56c4993a9506695`, **unplayed**. It contains the unplayed review2
+(`6201de4`), items3 (`65506c9`) and m3 (`a9d9251`) packages and replaces them (in git history at `25eaefe`). Release 0
+warnings; 1,591 unit + 27/21/3 script tests; ProfileAudit exit 0 on 45,244 blueprints, new `V080-REVIEW` 4/4 (the packaged
+DLL gives the same report); harnesses 98/14/10; SigDump 2,246. Both modes:
+- **v0.7.0 review1 playtest fixes:** no Use Magic Device scroll at 0 %; shadow buffs and retaliation priced by the share the
+  game lets through; no 0.0 m casting-spot walk loops.
+- **Item reading 4b:** the last 28 flat-guess items are read (0 left).
+- **Combat resurrection** (off by default): Raise Dead, Resurrection and resurrection items, in hard fights only.
+- **Area dismissal:** friendly areas that hurt the party or block its melee lane are dismissed in combat; post-combat hazard
+  dismissal is a separate switch, off by default.
+- **Decision memoization:** cone and line recipients and summon tiers computed once per decision.
+- **Review corrections:** Coup de Grace on incorporeal enemies (Shadow Demons) no longer counts a critical without ghost
+  touch; undead and constructs are not crit-immune; sneak attack counts on a crit-immune target that is not
+  precision-immune; the resurrection switch is labelled for spells and items and shown on its own.
+
 ## v0.7.0 review2: v0.7.0 review1 playtest fixes (0% UMD, Coup de Grace crit-immunity, Shadow buff disbelief & melee retaliation, clear-sight MoveFirst) (7 December 2026, Antigravity)
 
-[UMM ZIP](AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.sha256)
- · [Review and replay](../docs/V070_PLAYTEST_REVIEW.md) · [Design log §266](../docs/TACTICAL_AI.md#266-v070-review2-playtest-v070-review-1-fixes-7-december-2026-antigravity) · [Checks](../docs/competence/V070_REVIEW2_CHECKS.json).
+The package (`6201de4`, MVID `baebbf1b-1cd9-47a1-8bc1-84898a68da12`) was removed unplayed when v0.8.0 review1 replaced it; it
+is in git history at `25eaefe`. [Review and replay](../docs/V070_PLAYTEST_REVIEW.md) · [Design log §266](../docs/TACTICAL_AI.md#266-v070-review2-playtest-v070-review-1-fixes-7-december-2026-antigravity) · [Checks](../docs/competence/V070_REVIEW2_CHECKS.json).
 
 UMM **0.7.0** (`Info.json` SHA-256 `ef4ff1138752cf5837fb07c19940a626fe9f745efed6397ba1af4e5048cbbde1`), checked source `6201de4` on `antigravity/v070-playtest-review1` (based on `d96007d`), startup module `baebbf1b-1cd9-47a1-8bc1-84898a68da12`, DLL SHA-256 `4c14443c4cfb7d62061894ac863ef64faaffe4bb41df648c6bf31f50cebb7677`, ZIP SHA-256 `3a8cb3d5bdf2ebb7ab06abd90d8206437c75670fff0b365d2756d8606b9c3d15`, **`unplayed`**. Retains played [`v0.7.0 review1`](AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip?raw=true) and [`v0.6.70 test1`](AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip?raw=true). Release `0W/0E`; `1,557` unit (`+5`) + `27/21/3` script tests; `ProfileAudit` exit `0` (`V070-PLAYTEST-REVIEW1 5/0`, `V070-REVIEW 4/0`, `ITEM-READING 61/0`, `AUDIT-V050 43/0`, `BUFF-CONTEXT 39/0` `0` B warm; packaged DLL gives identical `fusion.json`, `summon_kits.txt`, and `report.txt` modulo timing); harnesses `98/14/10` + `PSIONICS-SCOPE`; `SigDump 2,221` (`+1`: `UnitMechanicFeatures::FoolMagicFeature`); `fusion.diff = 0`, `summon_kits.diff = 0`. Both modes:
 - **0% UMD scroll gating (`UseMagicDeviceChance`, `SkillCheckChance`):** applies `RuleSkillCheck.AdjustDCByDifficulty`, `FoolMagicFeature`/`SkillPersuasion`, and removes the natural-20 `0.05f` floor so impossible scrolls (`Aeiluvetar` `+9` vs `DC 37`) score `0`.
@@ -13,9 +34,9 @@ UMM **0.7.0** (`Info.json` SHA-256 `ef4ff1138752cf5837fb07c19940a626fe9f745efed6
 
 ## v0.8.0 m3: Milestone 3 — Proactive DismissAreaEffect, opt-in post-combat hazard cleanup & lossless decision memoization (8 December 2026, Antigravity)
 
-[UMM ZIP](AI-Control-FACC-v0.8.0-dev-m3-a9d9251-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.8.0-dev-m3-a9d9251-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.8.0-dev-m3-a9d9251-UMM-test.sha256)
- · [Design log §266](../docs/TACTICAL_AI.md#266-v080-slice-31-proactive-dismissareaeffect-in-combat--opt-in-post-combat-cleanup-8-december-2026-antigravity) · [Checks 3.1](../docs/competence/V080_DISMISS_AREA_CHECKS.json)
- · [Design log §267](../docs/TACTICAL_AI.md#267-v080-slice-32-per-decision-coneline-summonpoint-summon-stats-memoization-lossless-pure-summon-tier-pre-ranking--milestone-3-package-8-december-2026-antigravity) · [Checks 3.2](../docs/competence/V080_PERF_MEMO_CHECKS.json).
+The package (`a9d9251`, MVID `b2969eba-9830-4083-8818-703023f35468`) was removed unplayed when v0.8.0 review1 replaced it; it
+is in git history at `25eaefe`. [Design log §268](../docs/TACTICAL_AI.md#268-v080-slice-31-proactive-dismissareaeffect-in-combat--opt-in-post-combat-cleanup-8-december-2026-antigravity) · [Checks 3.1](../docs/competence/V080_DISMISS_AREA_CHECKS.json)
+ · [Design log §269](../docs/TACTICAL_AI.md#269-v080-slice-32-per-decision-coneline-summonpoint-summon-stats-memoization-lossless-pure-summon-tier-pre-ranking--milestone-3-package-8-december-2026-antigravity) · [Checks 3.2](../docs/competence/V080_PERF_MEMO_CHECKS.json).
 
 UMM **0.8.0** (`Info.json` SHA-256 `a680a9ed7065428a40efe0c1770b35f48ca9dcb092f70cc94117c81eb2638374`), checked source `a9d9251` on `antigravity/decision-perf-memo` (stacked on Slice 3.1 `antigravity/dismiss-area-awareness` `e6a5b8c` Draft PR `#149`), startup module `b2969eba-9830-4083-8818-703023f35468`, DLL SHA-256 `7484d184ca2052c25736739bb8e53ec929d4361559aea06e03465b3ae1a6e083` (`1,675,264` bytes), ZIP SHA-256 `e38ecdc1b73aabcffa1235072e07360b7ea8463a0c6c47f6a6b1974a82fd0de5` (`684,229` bytes), **`unplayed`**. Retains all prior archives in `test-builds/` (`v0.7.0 review1` and earlier). Release `0W/0E`, `1,579` unit tests, `27/21/3` script tests, `ProfileAudit` exit `0` (`44,822` blueprints, `V080-PERF-MEMO 4/0`, `V080-DISMISS-AREA 5/0`; packaged DLL gives the identical `fusion.json`, `summon_kits.txt`, and `report.txt` modulo benchmark timing; lossless diff vs `e6a5b8c` with `0` ability verdict changes, `fusion.diff = 0`, `summon_kits.diff = 0`), native harnesses `PSIONICS-SCOPE` / `TOGGLE-COST 98/0` / `TOME-BURN 14/0` / `TOYBOX-SPEND 10/0`, `SigDump 2,226`. Both modes:
 - **Slice 3.1 — Proactive `DismissAreaEffect` / `DismissInfusionAbility` & lane awareness (`AreaDismissRules`, `AbilityProfile.IsAreaDismiss`):** proactively ends friendly areas in combat when net ally/lane cost outweighs remaining enemy harm (never while conscious enemies inside take net harm), tracks melee lane blocks across TB/RT (`AreaCrossing` / `CombatMemory.NoteAreaLaneBlock`), guards shapeless `AllArea` views, and adds opt-in `ModSettings.AutoDismissPartyHazardsAfterCombat` (`false` default, EN/KO, immediate save).
@@ -42,8 +63,8 @@ the same report); harnesses 98/14/10; SigDump 2,220. Both modes:
 
 ## v0.7.50 items3: Milestone 2 complete — Item Reading Slices 3–4b (`28` → `0` flat guesses) & opt-in combat resurrection triage (`0.7.50`) (7 December 2026, Antigravity)
 
-[UMM ZIP](AI-Control-FACC-v0.7.50-dev-items3-65506c9-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.7.50-dev-items3-65506c9-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.7.50-dev-items3-65506c9-UMM-test.sha256)
- · [Design log §267](../docs/TACTICAL_AI.md#267-v0750-item-reading-slice-4b-0-flat-guesses-opt-in-combat-resurrection-triage-and-milestone-2-package-7-december-2026-antigravity) · [Checks](../docs/competence/ITEM_READING_S4B_CHECKS.json).
+The package (`65506c9`, MVID `ee9b8ef7-f46e-4c27-bf5d-959ca0e2bbe1`) was removed unplayed when v0.8.0 review1 replaced it; it
+is in git history at `25eaefe`. [Design log §267](../docs/TACTICAL_AI.md#267-v0750-item-reading-slice-4b-0-flat-guesses-opt-in-combat-resurrection-triage-and-milestone-2-package-7-december-2026-antigravity) · [Checks](../docs/competence/ITEM_READING_S4B_CHECKS.json).
 
 UMM **0.7.50** (`Info.json` SHA-256 `69d1a0e785800464712014ad3a55d538789d3718197f2b38848a380db58baa30`), checked source `65506c9` on `antigravity/item-reading-s4b` (stacked on `antigravity/item-reading-s4a` `0d505b6` Draft PR `#146` and `antigravity/item-reading-s3` `a872e94` Draft PR `#145`), startup module `ee9b8ef7-f46e-4c27-bf5d-959ca0e2bbe1`, DLL SHA-256 `51fbb374f78eed2f5c1de9af2a6ec502dd5c397f663ef04d564630128bc47954`, ZIP SHA-256 `2eec4594c2891db82a071314058dfdb1390cb5306db13931cb433e9403443c06`, **`unplayed`**. Retains prior `fusion1` (`01bf4a7`), `roles1` (`b4bb987`), `review1` (`55d7597`), and played `test1` (`b83c498`). Release `0W/0E`, `1,558` unit tests (`+6`), `27/21/3` script tests, `ProfileAudit` exit `0` (`ITEM-READING 170/170`: `116 read, 0 flat guess, 13 worth 0, 41 kept unread, 0 untracked, 61/0`; `BUFF-CONTEXT 39/0`; `SHIFTER 48/0`; `SHIFTER-FORMS 21/0`; `FORM-REFERENCE 14/0`; `V070-ROLES 7/0`; `V070-MAGIC-FUSION 7/0`), native harnesses `PSIONICS-SCOPE` / `TOGGLE-COST 98/0` / `TOME-BURN 14/0` / `TOYBOX-SPEND 10/0`, `fusion.diff = 0`, `summon_kits.diff = 80` (shared Slice 4b readers on 5 creature/summon kits; party-reachable summary unchanged), `SigDump 2,234` (`+15` verified fields/properties). Combined Milestone 2 package covering both TB & RT modes:
 - **Item Reading Slices 3–4b (`28` → `0` flat guesses across all `1,407` items):** Slice 3 `Polymorph` whole-form projection (`23/23` `S3-shape`) + positive `BuffMovementSpeed` (`5` movement items); Slice 4a fact-gated defences (`VeilOfPositiveEnergy`, `VeilOfHeaven`), `DisruptingWeapon`, `KnightsEmblem`, `SharpRazor`/`SwiftDeath`, melee retaliation (`ShieldOfDawn`, `VampiricShadowShield`), `Sacred`/`ProfaneNimbus`, `BestowGrace`, `StrandOfTheTangledKnot`, `RingOfFoeFocus`; Slice 4b `GogglesOfPureSight`, `NaturalRythm`, `HurricaneBow`, `BombersEye`, `TargetedBombAdmixture`, `CaveFangsStalactites`/`Stalagmites`, `SecretIngredient`, `DLC5_MinorNightglass`, `LifeKiss`, `ThirdEye`, `Grace`, `EffortlessArmor`, and `SenseVitals` (`ScrollOfResourcefulRageItem` kept intentionally worth `0`).
