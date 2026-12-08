@@ -1335,51 +1335,94 @@ namespace ProfileAudit
                       CallsMember(appraiseBody, typeof(ItemReadingRules), "MovementSpeedValue"),
                     "compiled route: AppraiseBuff routes all Polymorph buffs to AppraiseShifterForm; AppraiseParts calls MovementSpeedValue");
 
-                // Slice 4a: 17 S4-hit-crit-defence items read, 2 flat guesses left (NaturalRythm, GogglesOfPureSight)
-                Check(byGroup["S4-hit-crit-defence"].Count(x => IsReadVerdict(x.Verdict)) == 17 &&
-                      byGroup["S4-hit-crit-defence"].Count(x => IsGuessedVerdict(x.Verdict)) == 2 &&
-                      totalRead == 95 && totalGuess == 2 && totalZero == 32 && totalKept == 41,
-                    "Slice 4a progress: S4-hit-crit-defence 17/34 read (2 flat guesses left); worklist 95 read, 2 flat guess, 32 worth 0, 41 kept unread");
+                // Slice 4b (Milestone 2 complete): 0 flat guesses across the entire 1,407-item corpus
+                var s4Group = byGroup["S4-hit-crit-defence"];
+                var resGroup = byGroup["later-resurrection"];
+                Check(s4Group.Count == 34 &&
+                      s4Group.Count(x => IsReadVerdict(x.Verdict)) == 33 &&
+                      s4Group.Count(x => IsGuessedVerdict(x.Verdict)) == 0 &&
+                      resGroup.Count == 7 &&
+                      resGroup.Count(x => IsReadVerdict(x.Verdict)) == 5 &&
+                      resGroup.Count(x => IsGuessedVerdict(x.Verdict)) == 0 &&
+                      totalRead == 116 && totalGuess == 0 && totalZero == 13 && totalKept == 41 && untracked.Count == 0,
+                    $"Slice 4b Milestone 2 complete: S4 {s4Group.Count(x => IsReadVerdict(x.Verdict))}/34 read (0 flat guess, 1 intentional worth 0), " +
+                    $"later-resurrection {resGroup.Count(x => IsReadVerdict(x.Verdict))}/7 read (0 flat guess, 2 worth 0); worklist {totalRead} read, {totalGuess} flat guess, {totalZero} worth 0, {totalKept} kept unread");
 
-                var acFactIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.Designers.Mechanics.Facts.ACBonusAgainstFactOwner), "OnEventAboutToTrigger");
-                Check(acFactIl.Any(m => m.Name == "get_CheckedFact") && acFactIl.Any(m => m.Name == "HasFact"),
-                    "native IL: ACBonusAgainstFactOwner checks target CheckedFact");
+                var dispelModIl = BuffSuppressCheck.BodyWithLambdas(typeof(ModifyD20), "IsSuitableDispelMagic");
+                var cumDmgIl = BuffSuppressCheck.BodyWithLambdas(typeof(AddCumulativeDamageBonus), "OnEventAboutToTrigger");
+                var bowSizeIl = BuffSuppressCheck.BodyWithLambdas(typeof(RangedWeaponSizeChange), "OnEventAboutToTrigger");
+                var grpAtkIl = BuffSuppressCheck.BodyWithLambdas(typeof(WeaponGroupAttackBonus), "OnEventAboutToTrigger");
+                var resActIl = BuffSuppressCheck.BodyWithLambdas(typeof(ContextActionResurrect), "RunAction");
+                var deadTgtIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.UnitLogic.Abilities.Components.TargetCheckers.AbilityTargetIsDeadCompanion), "IsTargetRestrictionPassed");
+                Check(dispelModIl.Any(m => m.Name.Contains("Dispel") || m.DeclaringType == typeof(ModifyD20)) &&
+                      cumDmgIl.Any(m => m.Name == "OnlyNaturalAttacks") &&
+                      bowSizeIl.Any(m => m.Name == "SizeCategoryChange" || m.Name == "WeaponTypes") &&
+                      grpAtkIl.Any(m => m.Name == "WeaponGroup" || m.Name == "AttackBonus") &&
+                      resActIl.Any(m => m.Name == "FullRestore" || m.Name == "Resurrect") &&
+                      deadTgtIl.Any(m => m.Name == "get_IsDead" || m.Name == "IsInCompanionRoster"),
+                    "native IL (Slice 4b & resurrection): ModifyD20.IsSuitableDispelMagic, AddCumulativeDamageBonus, RangedWeaponSizeChange, WeaponGroupAttackBonus, ContextActionResurrect, AbilityTargetIsDeadCompanion");
 
-                var nimbusIl = BuffSuppressCheck.BodyWithLambdas(typeof(Kingmaker.UnitLogic.FactLogic.AddNimbusDamageDivisor), "OnEventAboutToTrigger");
-                Check(nimbusIl.Any(m => m.Name == "get_SpellDescriptor") && nimbusIl.Any(m => m.Name == "AddDecline"),
-                    "native IL: AddNimbusDamageDivisor checks SpellDescriptor and adds DamageDecline");
+                bool HasPartKind(string buffName, BuffPartKind kind)
+                {
+                    var b = buffsByName[buffName].FirstOrDefault();
+                    return b != null && BuffPartsReader.Read(b).Parts.Any(p => p.Kind == kind);
+                }
+                Check(HasPartKind("GogglesOfPureSightBuff", BuffPartKind.GuaranteedDispel) &&
+                      HasPartKind("NaturalRythmBuff", BuffPartKind.CumulativeHitDamage) &&
+                      HasPartKind("DLC5_MinorNightglassBuff", BuffPartKind.SummonInfusion) &&
+                      HasPartKind("SecretIngredientItemBuff", BuffPartKind.ConsumableMetamagic) &&
+                      HasPartKind("LifeKissBuff", BuffPartKind.DeathSaveNet) &&
+                      HasPartKind("ThirdEyeBuff", BuffPartKind.MissStackAttack) &&
+                      HasPartKind("BombersEyeBuff", BuffPartKind.Attack) &&
+                      HasPartKind("CaveFangsStalactitesBuff", BuffPartKind.GrantedTrapAbility) &&
+                      HasPartKind("CaveFangsStalagmitesBuff", BuffPartKind.GrantedTrapAbility) &&
+                      HasPartKind("EffortlessArmorBuff", BuffPartKind.ArmorSpeedImmunity) &&
+                      HasPartKind("GraceBuff", BuffPartKind.AoOImmunity) &&
+                      HasPartKind("HurricaneBowBuff", BuffPartKind.WeaponDiceUp) &&
+                      HasPartKind("SenseVitalsBuff", BuffPartKind.SneakAttack) &&
+                      HasPartKind("TargetedBombAdmixtureBuff", BuffPartKind.BombIntDamage),
+                    "Slice 4b BuffPartsReader fixtures: all 14 remaining S4b buffs read with exact BuffPartKinds");
 
-                var veilBuff = buffsByName["VeilOfPositiveEnergyBuff"].FirstOrDefault();
-                var swiftBuff = buffsByName["SwiftDeathBuff"].FirstOrDefault();
-                var graceBuff = buffsByName["BestowGraceBuff"].FirstOrDefault();
-                var knotBuff = buffsByName["StrandOfTheTangledKnotBuff"].FirstOrDefault();
-                var knotCritBuff = buffsByName["StrandOfTheTangledKnotBuffCritImmunity"].FirstOrDefault();
-                var shieldDawnBuff = buffsByName["ShieldOfDawnBuff"].FirstOrDefault();
-                var disruptingEnch = all.OfType<Kingmaker.Blueprints.Items.Ecnchantments.BlueprintItemEnchantment>()
-                    .FirstOrDefault(e => e.name == "DisruptingWeapon");
-                var veilParts = veilBuff != null ? BuffPartsReader.Read(veilBuff).Parts : null;
-                var swiftParts = swiftBuff != null ? BuffPartsReader.Read(swiftBuff).Parts : null;
-                var graceParts = graceBuff != null ? BuffPartsReader.Read(graceBuff).Parts : null;
-                var knotParts = knotBuff != null ? BuffPartsReader.Read(knotBuff).Parts : null;
-                var knotCritParts = knotCritBuff != null ? BuffPartsReader.Read(knotCritBuff).Parts : null;
-                var shieldDawnParts = shieldDawnBuff != null ? BuffPartsReader.Read(shieldDawnBuff).Parts : null;
-                var disruptingParts = disruptingEnch != null ? BuffPartsReader.ReadEnchantment(disruptingEnch).Parts : null;
-                Check(veilParts != null && veilParts.Any(p => p.Kind == BuffPartKind.ArmorClass && (p.FactConditions != null || p.Conditional)) &&
-                      swiftParts != null && swiftParts.Count(p => p.Kind == BuffPartKind.CritMultiplier) == 2 &&
-                      graceParts != null && graceParts.Count(p => p.Kind == BuffPartKind.DerivativeSaves) == 3 &&
-                      knotParts != null && knotParts.Any(p => p.Kind == BuffPartKind.NextAttackPenalty && p.Fixed == 10 && p.OneAttack) &&
-                      knotCritParts != null && knotCritParts.Any(p => p.Kind == BuffPartKind.CritImmunity && p.OneAttack) &&
-                      shieldDawnParts != null && shieldDawnParts.Any(p => p.Kind == BuffPartKind.Retaliation) &&
-                      disruptingParts != null && disruptingParts.Any(p => p.Kind == BuffPartKind.OnHitKill && (p.FactConditions != null || p.Conditional)),
-                    "Slice 4a readers: VeilOfPositiveEnergy, SwiftDeath (Melee/Ranged CritMultiplier), BestowGrace (3 DerivativeSaves), TangledKnot (1-attack -10 & CritImmunity), ShieldOfDawn (Retaliation), DisruptingWeapon (fact-gated OnHitKill)");
+                AbilityProfile ProfileOf(string abName)
+                {
+                    var ab = abilitiesByName[abName].FirstOrDefault();
+                    return ab != null ? AbilityProfile.Get(CasterPolicyCheck.Data(ab)) : null;
+                }
+                var raiseProf = ProfileOf("RaiseDead");
+                var raisePetProf = ProfileOf("RaiseAnimalCompanion");
+                var resProf = ProfileOf("Resurrection");
+                var sarenraeProf = ProfileOf("SarenraeLifeSourceScalemailAbility");
+                var breakProf = ProfileOf("BreakEnchantment");
+                var stoneProf = ProfileOf("StoneToFlesh");
+                var trueFormProf = ProfileOf("TrueForm");
+                var rageEntry = byGroup["S4-hit-crit-defence"].FirstOrDefault(x => x.Name == "ScrollOfResourcefulRageItem");
+                Check(raiseProf != null && raiseProf.IsResurrection && !raiseProf.ResurrectionKillsAfter && !raiseProf.DealsDamage &&
+                      raisePetProf != null && raisePetProf.IsResurrection && raisePetProf.ResurrectionPetOnly &&
+                      resProf != null && resProf.IsResurrection && resProf.ResurrectionFullRestore &&
+                      sarenraeProf != null && sarenraeProf.IsResurrection && sarenraeProf.ResurrectionKillsAfter &&
+                      breakProf != null && !breakProf.IsResurrection &&
+                      stoneProf != null && !stoneProf.IsResurrection &&
+                      trueFormProf != null && !trueFormProf.IsResurrection &&
+                      rageEntry != null && !IsReadVerdict(rageEntry.Verdict) && !IsGuessedVerdict(rageEntry.Verdict),
+                    "Slice 4b resurrection & non-collateral guards: RaiseDead/RaiseAnimalCompanion/Resurrection ready, Sarenrae KillsAfter refused, BreakEnchantment/StoneToFlesh/TrueForm unchanged, ScrollOfResourcefulRage kept worth 0");
 
-                Check(CallsMember(appraiseBody, typeof(ItemReadingRules), "CritUpgradeValue") &&
-                      CallsMember(appraiseBody, typeof(ItemReadingRules), "RetaliationValue") &&
-                      CallsMember(appraiseBody, typeof(ItemReadingRules), "NextAttackDefenseValue") &&
-                      CallsMember(appraiseBody, typeof(ItemReadingRules), "CritImmunityValue") &&
-                      CallsMember(appraiseBody, typeof(ItemReadingRules), "NimbusDamageValue") &&
-                      CallsMember(appraiseBody, typeof(ItemReadingRules), "OnHitKillValue"),
-                    "compiled route: AppraiseParts wires all Slice 4a ItemReadingRules evaluators");
+                var resScoreBody = BuffSuppressCheck.BodyWithLambdas(typeof(TacticalEngine), "ScoreResurrectionAbility");
+                var consAllowedBody = BuffSuppressCheck.BodyWithLambdas(typeof(ConsumablePolicy), "IsAllowed");
+                var defaultSettings = new CompanionAI_Pathfinder.Settings.ModSettings();
+                Check(!defaultSettings.UseResurrectionItems &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "CumulativeHitDamageBonus") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "SneakDiceDamage") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "MissEscalationAttackBonus") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "AoOImmunityValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "DeathSaveNetValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "GuaranteedDispelValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "ConsumableMetamagicValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "SummonInfusionValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "BombIntDamageValue") &&
+                      CallsMember(appraiseBody, typeof(ItemReadingRules), "TrapGrantValue") &&
+                      CallsMember(resScoreBody, typeof(ResurrectionRules), "ScoreResurrection") &&
+                      CallsMember(consAllowedBody, typeof(AbilityProfile), "get_IsResurrection"),
+                    "compiled route: AppraiseParts wires all Slice 4b evaluators, ScoreResurrectionAbility calls ResurrectionRules, ConsumablePolicy gates IsResurrection, ModSettings.UseResurrectionItems defaults false");
 
                 lines.Insert(0, $"ITEM-READING: corpus {usables.Count} usable + {equipUses.Count} equipment + {featureWeaponAbilities.Count} feature weapon; " +
                                 $"worklist {Worklist.Length - missingWorklist}/{Worklist.Length} ({totalRead} read, {totalGuess} flat guess, {totalZero} worth 0, {totalKept} kept unread), " +

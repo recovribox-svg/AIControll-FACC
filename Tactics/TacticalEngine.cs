@@ -234,6 +234,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public Dictionary<string, float> TooFar = new Dictionary<string, float>();
         /// <summary>★ v0.3.9: party members down (unconscious, not dead): only heals are aimed at them.</summary>
         public List<UnitEntityData> DownedAllies = new List<UnitEntityData>();
+        /// <summary>Dead companions/pets within combat resurrection item range.</summary>
+        public List<UnitEntityData> DeadAllies = new List<UnitEntityData>();
         /// <summary>★ coverage3 review: enemies now, allies by their own side (Dominate): stopped, not killed (TurnedAllies.cs).</summary>
         public HashSet<UnitEntityData> TurnedAllies = new HashSet<UnitEntityData>();
         internal List<UnitEntityData> SwarmRecipients;
@@ -1110,7 +1112,16 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var other in Game.Instance.State.Units)
             {
                 if (other == null || other.Descriptor?.State == null) continue;
-                if (other.Descriptor.State.IsDead) continue;
+                if (other.Descriptor.State.IsDead)
+                {
+                    if (other != unit && !unit.IsEnemy(other) && IsRevivable(other) &&
+                        !other.Descriptor.State.HasCondition(UnitCondition.Petrified) &&
+                        Vector3.Distance(unit.Position, other.Position) < 30f)
+                    {
+                        ctx.DeadAllies.Add(other);
+                    }
+                    continue;
+                }
                 // ★ v0.3.14: by life state: a unit that stays conscious at 0 HP or less (Diehard, ferocity) still fights
                 // and is still a target; it was dropped from every list, the acting unit included.
                 if (!other.Descriptor.State.IsConscious)
@@ -4092,7 +4103,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var sourceItem = ability.SourceItem as ItemEntityUsable;
             var material = ability.SourceItem == null ? ConsumablePolicy.SpentMaterial(ability) : null;
             var pricedItem = sourceItem?.Blueprint ?? material;
-            if (pricedItem != null && !ConsumablePolicy.IsAllowed(pricedItem.Type))
+            if (pricedItem != null && !ConsumablePolicy.IsAllowed(ability))
             { unused?.Record(witness, UnusedReason.ConsumablePolicy); return none; }
             bool deferBookCopy = false;
             if (!ignorePolicy && HasAvailableBookCopy(ctx, ability, profile, out deferBookCopy))
@@ -4126,6 +4137,15 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             if (profile.GriffonAttack != null) return EvaluateGriffonAttack(ctx, ability, profile, onlyTarget);
             if (profile.TeleportDelivery != null) return none;
+            if (profile.IsResurrection)
+            {
+                if (profile.ResurrectionKillsAfter || !(ctx.Global?.UseResurrectionItems ?? false) || ctx.DeadAllies.Count == 0)
+                {
+                    unused?.Record(witness, profile.ResurrectionKillsAfter ? UnusedReason.NoGain : UnusedReason.ConsumablePolicy);
+                    return none;
+                }
+                targets.AddRange(ctx.DeadAllies);
+            }
 
             bool progressive = ctx.Settings.SpellPolicy == SpellResourcePolicy.Progressive && ability.Spellbook != null &&
                                ability.SourceItem == null;
@@ -4141,40 +4161,43 @@ namespace CompanionAI_Pathfinder.Tactics
             bool helpfulOnly = profile.HelpfulToAllies && !profile.HarmfulEffects && !profile.DealsDamage && !profile.Dispels;
             bool harmfulOnly = (profile.HarmfulEffects || profile.DealsDamage || profile.IsWeaponAttack || profile.Maneuvers.Count > 0) && !profile.HelpfulToAllies && profile.Heals.Count == 0;
 
-            if (selfOnly)
+            if (!profile.IsResurrection)
             {
-                if (!harmfulOnly || profile.IsAoE) targets.Add(ctx.Unit);
-            }
-            else
-            {
-                // ★ v0.3.21 (verification audit): an area dispel aimed at the ground (Dispel Magic's area version) is aimed
-                // where an enemy stands, as harmful areas are; it was never offered.
-                if (!helpfulOnly && (targetingBlueprint.CanTargetEnemies ||
-                                     (ability.CanTargetPoint && (profile.HarmfulEffects || profile.DealsDamage || profile.Dispels))))
-                    targets.AddRange(ctx.Enemies);
-                // ★ coverage7 follow-ups: a point-only dispel ends area effects at its point (PointDispelValue): also aimed
-                // where an ally stands inside an area (AbilityProfile.TargetOn falls back to that point).
-                if (profile.Dispels && ability.CanTargetPoint && !DispelTargetsUnits(profile))
-                    targets.AddRange(ctx.Allies.Where(AoeDangerAnalyzer.InAnyLiveArea));
-                // ★ coverage5: a helpful spell that may be aimed at another side and suppresses what holds an ally there
-                // (Unbreakable Heart: Compulsion) can free an ally under an enemy's control.
-                if (helpfulOnly && targetingBlueprint.CanTargetEnemies && ctx.TurnedAllies.Count > 0 && SuppressesOnRecipient(profile))
-                    targets.AddRange(ctx.TurnedAllies);
-                if (!harmfulOnly && (targetingBlueprint.CanTargetFriends || targetingBlueprint.CanTargetSelf))
-                    targets.AddRange(ctx.Allies.Where(a => a == ctx.Unit ? targetingBlueprint.CanTargetSelf : targetingBlueprint.CanTargetFriends));
-                // ★ v0.3.21 (verification audit): a helpful area that can only be aimed at the ground (Rainbow Dome, Circle of
-                // Clarity) is aimed where an ally stands (AbilityProfile.TargetOn falls back to that point); it had no side
-                // to be aimed at and was never offered.
-                else if (!harmfulOnly && ability.CanTargetPoint && !targetingBlueprint.CanTargetEnemies && profile.IsAoE &&
-                         (profile.TargetBuffs.Count > 0 || profile.Heals.Count > 0 || profile.RemovesAnything || profile.RestoresStatsOrLevels))
-                    targets.AddRange(ctx.Allies);
-                if (profile.Heals.Count > 0 && targetingBlueprint.CanTargetFriends)
-                    targets.AddRange(ctx.DownedAllies);
-                // ★ v0.3.21 (verification audit): a harmful area that can only be centred on the caster without being
-                // "personal" (Rolling Thunder, Explosive Fervor, Crushing Presence, Rousing Retort): aimed at the caster like
-                // a personal area; it reaches the enemies around. It was never offered.
-                if (harmfulOnly && profile.IsAoE && targetingBlueprint.CanTargetSelf && !targetingBlueprint.CanTargetEnemies && !ability.CanTargetPoint)
-                    targets.Add(ctx.Unit);
+                if (selfOnly)
+                {
+                    if (!harmfulOnly || profile.IsAoE) targets.Add(ctx.Unit);
+                }
+                else
+                {
+                    // ★ v0.3.21 (verification audit): an area dispel aimed at the ground (Dispel Magic's area version) is aimed
+                    // where an enemy stands, as harmful areas are; it was never offered.
+                    if (!helpfulOnly && (targetingBlueprint.CanTargetEnemies ||
+                                         (ability.CanTargetPoint && (profile.HarmfulEffects || profile.DealsDamage || profile.Dispels))))
+                        targets.AddRange(ctx.Enemies);
+                    // ★ coverage7 follow-ups: a point-only dispel ends area effects at its point (PointDispelValue): also aimed
+                    // where an ally stands inside an area (AbilityProfile.TargetOn falls back to that point).
+                    if (profile.Dispels && ability.CanTargetPoint && !DispelTargetsUnits(profile))
+                        targets.AddRange(ctx.Allies.Where(AoeDangerAnalyzer.InAnyLiveArea));
+                    // ★ coverage5: a helpful spell that may be aimed at another side and suppresses what holds an ally there
+                    // (Unbreakable Heart: Compulsion) can free an ally under an enemy's control.
+                    if (helpfulOnly && targetingBlueprint.CanTargetEnemies && ctx.TurnedAllies.Count > 0 && SuppressesOnRecipient(profile))
+                        targets.AddRange(ctx.TurnedAllies);
+                    if (!harmfulOnly && (targetingBlueprint.CanTargetFriends || targetingBlueprint.CanTargetSelf))
+                        targets.AddRange(ctx.Allies.Where(a => a == ctx.Unit ? targetingBlueprint.CanTargetSelf : targetingBlueprint.CanTargetFriends));
+                    // ★ v0.3.21 (verification audit): a helpful area that can only be aimed at the ground (Rainbow Dome, Circle of
+                    // Clarity) is aimed where an ally stands (AbilityProfile.TargetOn falls back to that point); it had no side
+                    // to be aimed at and was never offered.
+                    else if (!harmfulOnly && ability.CanTargetPoint && !targetingBlueprint.CanTargetEnemies && profile.IsAoE &&
+                             (profile.TargetBuffs.Count > 0 || profile.Heals.Count > 0 || profile.RemovesAnything || profile.RestoresStatsOrLevels))
+                        targets.AddRange(ctx.Allies);
+                    if (profile.Heals.Count > 0 && targetingBlueprint.CanTargetFriends)
+                        targets.AddRange(ctx.DownedAllies);
+                    // ★ v0.3.21 (verification audit): a harmful area that can only be centred on the caster without being
+                    // "personal" (Rolling Thunder, Explosive Fervor, Crushing Presence, Rousing Retort): aimed at the caster like
+                    // a personal area; it reaches the enemies around. It was never offered.
+                    if (harmfulOnly && profile.IsAoE && targetingBlueprint.CanTargetSelf && !targetingBlueprint.CanTargetEnemies && !ability.CanTargetPoint)
+                        targets.Add(ctx.Unit);
+                }
             }
 
             // ★ v0.3.18 (AA-1): a summon that can only be aimed at a point (Summon Monster, Summon Nature's Ally) had no
@@ -5113,6 +5136,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 float weaponValue = WeaponAbilityValue(ctx, ability, profile, target, out why);
                 return consumable ? ValueModel.ConsumableWorth(weaponValue, 0f, ctx.Difficulty) : weaponValue;
             }
+            if (profile.IsResurrection)
+                return ScoreResurrectionAbility(ctx, ability, profile, target, out why);
 
             List<UnitEntityData> affectedEnemies = targetIsEnemy ? new List<UnitEntityData> { target } : new List<UnitEntityData>();
             List<UnitEntityData> affectedAllies = targetIsEnemy ? new List<UnitEntityData>() : new List<UnitEntityData> { target };
@@ -7610,6 +7635,119 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             if (issued) TimelineObserver.NoteIssued(unit, c, command);   // ★ evidence (docs/R_ITEMS_PLAN.md): read only
             return issued;
+        }
+
+        private static float ScoreResurrectionAbility(TacticalContext ctx, AbilityData ability, AbilityProfile profile,
+                                                    UnitEntityData target, out string why)
+        {
+            why = null;
+            if (ctx == null || ability == null || profile == null || target == null ||
+                !ctx.DeadAllies.Contains(target) ||
+                profile.ResurrectAction == null ||
+                profile.AppliesTo(profile.ResurrectAction, ability, target) == EffectApplies.No)
+            {
+                why = "ineligible resurrection target";
+                return 0f;
+            }
+
+            float deadAllyWorth = AllyWorth(ctx, target);
+            float avgAllyWorth = deadAllyWorth;
+            if (ctx.Allies.Count > 0)
+            {
+                float sumWorth = 0f;
+                int count = 0;
+                for (int i = 0; i < ctx.Allies.Count; i++)
+                {
+                    var a = ctx.Allies[i];
+                    if (a == null || IsSummon(a)) continue;
+                    sumWorth += AllyWorth(ctx, a);
+                    count++;
+                }
+                if (count > 0) avgAllyWorth = sumWorth / count;
+            }
+            float keyThreshold = avgAllyWorth * 0.85f;
+            AIRole targetRole = AIRole.Balanced;
+            if (!string.IsNullOrEmpty(target.UniqueId) &&
+                ModSettings.Instance?.CharacterSettings?.TryGetValue(target.UniqueId, out var charCfg) == true &&
+                charCfg != null)
+                targetRole = charCfg.Role;
+            bool isTankOrHealer = targetRole == AIRole.Tank || targetRole == AIRole.Support;
+
+            float casterDropRisk = !float.IsNaN(ctx.OwnDropHere)
+                ? ctx.OwnDropHere
+                : RiskMath.RoundDropChance(Math.Max(1f, ctx.Unit.HPLeft), IncomingDamage(ctx, ctx.Unit));
+            if (ctx.Engagers.Count > 0 && ability.ProvokeAttackOfOpportunity)
+                casterDropRisk += 0.15f;
+
+            bool urgentLivingAllyNeed = ctx.DownedAllies.Count > 0 ||
+                ctx.Allies.Any(a => a != null && !IsSummon(a) && CombatMath.HpPercent(a) < 0.30f);
+
+            bool fullRestore = profile.ResurrectionFullRestore;
+            float postHpRatio = fullRestore ? 1f
+                : profile.ResurrectionResultHealth > 0f ? Mathf.Clamp01(profile.ResurrectionResultHealth)
+                : Mathf.Clamp01((float)Math.Max(1, target.Descriptor?.Progression?.CharacterLevel ?? 1) / Math.Max(1, target.MaxHP));
+
+            bool isTrivial = ctx.Difficulty < 0.45f || ctx.Enemies.All(CombatMath.IsDisabled);
+            bool followUpHealAvailable = PartyHasFollowUpHeal(ctx, ctx.Unit, target);
+
+            float score = ResurrectionRules.ScoreResurrection(
+                useResurrectionItems: ctx.Global?.UseResurrectionItems ?? false,
+                killsAfter: profile.ResurrectionKillsAfter,
+                expectedRounds: ctx.ExpectedRounds,
+                remainingThreatRatio: ctx.Difficulty,
+                isTrivial: isTrivial,
+                deadAllyWorth: deadAllyWorth,
+                keyThreshold: keyThreshold,
+                isTankOrHealer: isTankOrHealer,
+                casterDropRisk: casterDropRisk,
+                urgentLivingAllyNeed: urgentLivingAllyNeed,
+                fullRestore: fullRestore,
+                postHpRatio: postHpRatio,
+                followUpHealAvailable: followUpHealAvailable,
+                petOnly: profile.ResurrectionPetOnly,
+                targetIsPet: target.IsPet);
+
+            why = score > 0f ? "resurrect" : "resurrection gate withheld";
+            return score;
+        }
+
+        private static bool PartyHasFollowUpHeal(TacticalContext ctx, UnitEntityData caster, UnitEntityData raisedAlly)
+        {
+            if (ctx?.Allies == null || raisedAlly == null) return false;
+            try
+            {
+                for (int i = 0; i < ctx.Allies.Count; i++)
+                {
+                    var ally = ctx.Allies[i];
+                    if (ally == null || ally == caster || IsSummon(ally) || CombatMath.IsDisabled(ally)) continue;
+                    if (ally.Abilities?.Enumerable != null)
+                    {
+                        foreach (var ab in ally.Abilities.Enumerable)
+                        {
+                            var data = ab?.Data;
+                            if (data?.Blueprint == null || !data.IsAvailable) continue;
+                            var p = AbilityProfile.Get(data);
+                            if (p != null && p.Heals.Count > 0 && HealsRecipient(data, p, raisedAlly))
+                                return true;
+                        }
+                    }
+                    var slots = ally.Body?.QuickSlots;
+                    if (slots != null)
+                    {
+                        foreach (var slot in slots)
+                        {
+                            if (!(slot?.MaybeItem is ItemEntityUsable item) || item.Count <= 0) continue;
+                            var data = item.Ability?.Data;
+                            if (data == null || !ConsumablePolicy.IsAllowed(data)) continue;
+                            var p = AbilityProfile.Get(data);
+                            if (p != null && p.Heals.Count > 0 && HealsRecipient(data, p, raisedAlly))
+                                return true;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
         }
 
         #endregion

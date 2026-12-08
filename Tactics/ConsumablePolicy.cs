@@ -38,6 +38,15 @@ namespace CompanionAI_Pathfinder.Tactics
         /// Class bombs spend their own daily resource, not an item, and are not affected.</remarks>
         public static bool IsAllowed(AbilityData ability)
         {
+            if (ability?.Blueprint != null)
+            {
+                var profile = AbilityProfile.Get(ability);
+                if (profile != null && profile.IsResurrection)
+                {
+                    var g = ModSettings.Instance;
+                    return !profile.ResurrectionKillsAfter && g != null && g.UseConsumables && g.UseResurrectionItems;
+                }
+            }
             UsableItemType type;
             if (ability?.SourceItem is ItemEntityUsable item) type = item.Blueprint.Type;
             else

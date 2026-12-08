@@ -310,6 +310,9 @@ namespace CompanionAI_Pathfinder.Tactics
             int flatCritEdge = 0, maxCritMult = 0;
             float retalDamage = 0f, retalMeleeDamage = 0f, nimbusShare = 0f, nextAttackPenalty = 0f;
             bool critImmunity = false, critImmunityOneAttack = false;
+            bool cumulativeHit = false, guaranteedDispel = false, armorSpeedImmunity = false, aooImmunity = false, summonInfusion = false;
+            bool metaEmpower = false, metaMaximize = false;
+            float sneakDice = 0f, deathSaveHeal = 0f, missStackBonus = 0f, bombIntBonus = 0f, trapGranted = 0f;
             var energyProtection = new Dictionary<DamageEnergyType, List<EnergyLayer>>();
             float spellDc = 0f, spellLevel = 0f, spellPenetration = 0f;
             var onHit = new List<BuffPart>();
@@ -522,6 +525,40 @@ namespace CompanionAI_Pathfinder.Tactics
                     case BuffPartKind.CritImmunity:
                         critImmunity = true;
                         critImmunityOneAttack |= p.OneAttack;
+                        break;
+                    case BuffPartKind.CumulativeHitDamage:
+                        cumulativeHit = true;
+                        break;
+                    case BuffPartKind.SneakAttack:
+                        sneakDice += Math.Max(0f, amount);
+                        break;
+                    case BuffPartKind.MissStackAttack:
+                        missStackBonus = Math.Max(missStackBonus, Math.Max(1f, amount));
+                        break;
+                    case BuffPartKind.AoOImmunity:
+                        aooImmunity = true;
+                        break;
+                    case BuffPartKind.ArmorSpeedImmunity:
+                        armorSpeedImmunity = true;
+                        break;
+                    case BuffPartKind.DeathSaveNet:
+                        deathSaveHeal = Math.Max(deathSaveHeal, Math.Max(0f, amount));
+                        break;
+                    case BuffPartKind.GuaranteedDispel:
+                        guaranteedDispel = true;
+                        break;
+                    case BuffPartKind.ConsumableMetamagic:
+                        metaEmpower |= p.MetamagicEmpower;
+                        metaMaximize |= p.MetamagicMaximize;
+                        break;
+                    case BuffPartKind.SummonInfusion:
+                        summonInfusion = true;
+                        break;
+                    case BuffPartKind.BombIntDamage:
+                        bombIntBonus = Math.Max(bombIntBonus, amount > 0f ? amount : 1f);
+                        break;
+                    case BuffPartKind.GrantedTrapAbility:
+                        trapGranted = Math.Max(trapGranted, 1f);
                         break;
                 }
             }
@@ -820,11 +857,100 @@ namespace CompanionAI_Pathfinder.Tactics
             float defenceValue = s_AppraiseWithout == null
                 ? ValueModel.PreventionValue(keptPerRound, rounds, def.Hp, currentIncoming, def.Worth)
                 : ValueModel.HeldPreventionLoss(keptPerRound, rounds, def.Hp, currentIncoming, def.Worth);
+            if (cumulativeHit && off.DamagePerRound > 0f)
+            {
+                float cumGain = ItemReadingRules.CumulativeHitDamageBonus(off.HitsPerRound, off.HitChance, rounds) *
+                                (off.Caster ? 0.5f : 1f);
+                if (cumGain > 0f) { offenceValue += cumGain; notes.Add("cumulative hit dmg"); }
+            }
+            if (sneakDice > 0f && off.DamagePerRound > 0f && off.CanCrit)
+            {
+                float flankShare = off.Enemy?.CombatState?.IsFlanked == true ? 0.7f
+                    : ctx.Allies.Any(a => a != ally && !UsesRangedWeapon(a)) ? 0.4f : 0.2f;
+                float sneakGain = ItemReadingRules.SneakDiceDamage(sneakDice, off.HitChance, off.HitsPerRound, flankShare, rounds) *
+                                  (off.Caster ? 0.5f : 1f);
+                if (sneakGain > 0f) { offenceValue += sneakGain; notes.Add($"+{sneakDice:0}d6 sneak"); }
+            }
+            if (missStackBonus > 0f && off.DamagePerRound > 0f)
+            {
+                float missGain = ItemReadingRules.MissEscalationAttackBonus(
+                    missStackBonus, off.HitChance, off.DamagePerRound * (off.Caster ? 0.5f : 1f), rounds);
+                if (missGain > 0f) { offenceValue += missGain; notes.Add("miss escalation"); }
+            }
+            if (armorSpeedImmunity && off.Enemy != null && !off.Ranged && off.DamagePerRound > 0f &&
+                !(ally.Descriptor?.State?.Features?.ImmuneToArmorSpeedPenalty ?? true))
+            {
+                var armorGroup = ally.Body?.Armor?.MaybeArmor?.Blueprint?.ProficiencyGroup
+                    ?? Kingmaker.Blueprints.Items.Armors.ArmorProficiencyGroup.None;
+                if (armorGroup == Kingmaker.Blueprints.Items.Armors.ArmorProficiencyGroup.Medium ||
+                    armorGroup == Kingmaker.Blueprints.Items.Armors.ArmorProficiencyGroup.Heavy)
+                {
+                    float dist = Vector3.Distance(ally.Position, off.Enemy.Position);
+                    float meleeReach = Math.Max(1.8f, off.Weapon?.AttackRange.Meters ?? 1.8f);
+                    float moveRange = ally == ctx.Unit ? ctx.MoveRange : ((ally.Stats?.Speed?.ModifiedValue ?? 30) * 0.3048f);
+                    float armorSpeedGain = ItemReadingRules.MovementSpeedValue(10f, true, dist, meleeReach, moveRange,
+                        off.DamagePerRound * (off.Caster ? 0.5f : 1f), rounds);
+                    if (armorSpeedGain > 0f) { offenceValue += armorSpeedGain; notes.Add("armor speed penalty removed"); }
+                }
+            }
+            if (guaranteedDispel && HasCombatDispelAbility(ally))
+            {
+                float enemyBuffWorth = EstimateEnemyBuffsForDispel(ctx);
+                float dispelGain = ItemReadingRules.GuaranteedDispelValue(enemyBuffWorth, 0.5f);
+                if (dispelGain > 0f) { offenceValue += dispelGain; notes.Add("guaranteed 20 on dispel"); }
+            }
+            if ((metaEmpower || metaMaximize) && HasEmpowerableConsumable(ally))
+            {
+                float metaGain = ItemReadingRules.ConsumableMetamagicValue(
+                    metaEmpower, metaMaximize, ValueModel.PerRound(Math.Max(1, casterLevel)) * 1.5f);
+                if (metaGain > 0f) { offenceValue += metaGain; notes.Add("consumable metamagic"); }
+            }
+            if (summonInfusion && HasSummonAbility(ally))
+            {
+                float infGain = ItemReadingRules.SummonInfusionValue(
+                    0.75f, ValueModel.PerRound(Math.Max(1, casterLevel)) * 0.6f, Math.Max(1, Mathf.RoundToInt(rounds)));
+                if (infGain > 0f) { offenceValue += infGain; notes.Add("summon infusion"); }
+            }
+            if (bombIntBonus > 0f && HasBombAbility(ally))
+            {
+                float intMod = Math.Max(0, ally.Stats?.Intelligence?.Bonus ?? 0);
+                float bombGain = ItemReadingRules.BombIntDamageValue(
+                    intMod > 0f ? intMod : bombIntBonus, Math.Min(3f, rounds), off.HitChance > 0f ? off.HitChance : 0.7f);
+                if (bombGain > 0f) { offenceValue += bombGain; notes.Add($"+{intMod:0} bomb INT dmg"); }
+            }
+            if (trapGranted > 0f)
+            {
+                int nearEnemies = 0;
+                for (int i = 0; i < ctx.Enemies.Count; i++)
+                {
+                    var en = ctx.Enemies[i];
+                    if (en != null && !CombatMath.IsDisabled(en) && Vector3.Distance(ally.Position, en.Position) <= 15f)
+                        nearEnemies++;
+                }
+                float trapGain = ItemReadingRules.TrapGrantValue(nearEnemies, 10.5f, 1f);
+                if (trapGain > 0f) { offenceValue += trapGain; notes.Add("grants area traps"); }
+            }
+
             if (nimbusShare > 0f)
             {
                 float spellIncoming = Math.Max(0f, def.Incoming - def.AttackIncoming);
                 float nimbusGain = ItemReadingRules.NimbusDamageValue(spellIncoming, nimbusShare, rounds);
                 if (nimbusGain > 0f) { defenceValue += nimbusGain; notes.Add($"nimbus -{nimbusShare:P0} spell dmg"); }
+            }
+            if (aooImmunity && def.AttackPerHit > 0f)
+            {
+                int engagers = ally.CombatState?.EngagedBy?.Count ?? 0;
+                if (engagers > 0)
+                {
+                    float aooGain = ItemReadingRules.AoOImmunityValue(Math.Min(3f, engagers), def.AttackPerHit);
+                    if (aooGain > 0f) { defenceValue += aooGain; notes.Add("immune to AoO"); }
+                }
+            }
+            if (deathSaveHeal > 0f)
+            {
+                float deathRisk = RiskMath.RoundDropChance(def.Hp, def.Incoming);
+                float deathGain = ItemReadingRules.DeathSaveNetValue(deathRisk, deathSaveHeal, def.Worth);
+                if (deathGain > 0f) { defenceValue += deathGain; notes.Add($"death-save heal {deathSaveHeal:0}"); }
             }
             if (nextAttackPenalty > 0f)
             {
@@ -2104,6 +2230,132 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             if (total > 0f) note = $"caster drawback -{total:0.#}";
             return total;
+        }
+
+        private static bool HasCombatDispelAbility(UnitEntityData unit)
+        {
+            try
+            {
+                if (unit?.Abilities?.Enumerable != null)
+                {
+                    foreach (var ab in unit.Abilities.Enumerable)
+                        if (ab?.Data?.Blueprint != null && ab.Data.IsAvailable && AbilityProfile.Get(ab.Data)?.Dispels == true)
+                            return true;
+                }
+                var slots = unit?.Body?.QuickSlots;
+                if (slots != null)
+                {
+                    foreach (var slot in slots)
+                        if (slot?.MaybeItem is ItemEntityUsable item && item.Count > 0 && item.Ability?.Data != null &&
+                            ConsumablePolicy.IsAllowed(item.Ability.Data) && AbilityProfile.Get(item.Ability.Data)?.Dispels == true)
+                            return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static float EstimateEnemyBuffsForDispel(TacticalContext ctx)
+        {
+            if (ctx?.Enemies == null) return 0f;
+            float total = 0f;
+            int counted = 0;
+            try
+            {
+                for (int i = 0; i < ctx.Enemies.Count && counted < 3; i++)
+                {
+                    var enemy = ctx.Enemies[i];
+                    if (enemy == null || CombatMath.IsDisabled(enemy) || enemy.Buffs?.Enumerable == null) continue;
+                    bool hasDispellable = false;
+                    foreach (var buff in enemy.Buffs.Enumerable)
+                    {
+                        if (buff?.Blueprint == null || buff.Context?.MaybeCaster == null) continue;
+                        if (!buff.IsNotDispelable && !buff.HiddenInInspector)
+                        { hasDispellable = true; break; }
+                    }
+                    if (hasDispellable)
+                    {
+                        total += ValueModel.PerRound(Level(enemy)) * 1.5f;
+                        counted++;
+                    }
+                }
+            }
+            catch { }
+            return total;
+        }
+
+        private static bool HasEmpowerableConsumable(UnitEntityData ally)
+        {
+            try
+            {
+                var party = Kingmaker.Game.Instance?.Player?.Party;
+                if (party != null)
+                {
+                    foreach (var member in party)
+                        if (UnitHasEmpowerableQuickItem(member)) return true;
+                    return false;
+                }
+                return UnitHasEmpowerableQuickItem(ally);
+            }
+            catch { return false; }
+        }
+
+        private static bool UnitHasEmpowerableQuickItem(UnitEntityData unit)
+        {
+            var slots = unit?.Body?.QuickSlots;
+            if (slots == null) return false;
+            foreach (var slot in slots)
+            {
+                if (!(slot?.MaybeItem is ItemEntityUsable item) || item.Count <= 0) continue;
+                var type = item.Blueprint?.Type;
+                if (type != Kingmaker.Blueprints.Items.Equipment.UsableItemType.Potion &&
+                    type != Kingmaker.Blueprints.Items.Equipment.UsableItemType.Scroll) continue;
+                var data = item.Ability?.Data;
+                if (data == null || !ConsumablePolicy.IsAllowed(data)) continue;
+                var prof = AbilityProfile.Get(data);
+                if (prof != null && (prof.DealsDamage || prof.Heals.Count > 0)) return true;
+            }
+            return false;
+        }
+
+        private static bool HasSummonAbility(UnitEntityData unit)
+        {
+            try
+            {
+                if (unit?.Abilities?.Enumerable != null)
+                {
+                    foreach (var ab in unit.Abilities.Enumerable)
+                        if (ab?.Data?.Blueprint != null && ab.Data.IsAvailable && AbilityProfile.Get(ab.Data)?.Summons == true)
+                            return true;
+                }
+                var slots = unit?.Body?.QuickSlots;
+                if (slots != null)
+                {
+                    foreach (var slot in slots)
+                        if (slot?.MaybeItem is ItemEntityUsable item && item.Count > 0 && item.Ability?.Data != null &&
+                            ConsumablePolicy.IsAllowed(item.Ability.Data) && AbilityProfile.Get(item.Ability.Data)?.Summons == true)
+                            return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool HasBombAbility(UnitEntityData unit)
+        {
+            try
+            {
+                if (unit?.Abilities?.Enumerable == null) return false;
+                foreach (var ab in unit.Abilities.Enumerable)
+                {
+                    if (ab?.Data?.Blueprint == null || !ab.Data.IsAvailable) continue;
+                    if (Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AbilityIsBomb>(ab.Blueprint) != null ||
+                        AbilityProfile.Get(ab.Data)?.ThrowsDailyBomb == true)
+                        return true;
+                }
+            }
+            catch { }
+            return false;
         }
     }
 }

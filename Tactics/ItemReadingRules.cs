@@ -155,5 +155,161 @@ namespace CompanionAI_Pathfinder.Tactics
 
             return Math.Min(1f, procChance) * Math.Min(1f, targetShare) * Math.Min(1f, failChance) * targetWorth;
         }
+
+        /// <summary>
+        /// Expected bonus damage from AddCumulativeDamageBonus (stacks +1 per hit within a horizon).
+        /// </summary>
+        public static float CumulativeHitDamageBonus(float avgHitsPerRound, float hitChance, float rounds)
+        {
+            if (!(avgHitsPerRound > 0f) || !(hitChance > 0f) || !(rounds > 0f))
+                return 0f;
+            if (float.IsNaN(avgHitsPerRound) || float.IsNaN(hitChance) || float.IsNaN(rounds))
+                return 0f;
+
+            float hits = Math.Min(6f, avgHitsPerRound);
+            float hc = Math.Min(1f, Math.Max(0f, hitChance));
+            float horizon = Math.Min(4f, Math.Max(1f, rounds));
+            float landedHits = hits * hc * horizon;
+            float avgStackPerHit = Math.Min(5f, 0.5f * landedHits);
+            return landedHits * avgStackPerHit * 0.35f;
+        }
+
+        /// <summary>
+        /// Expected sneak-attack bonus damage from temporary SneakAttack dice when flanking/flat-footed applies.
+        /// </summary>
+        public static float SneakDiceDamage(float sneakDice, float hitChance, float avgHitsPerRound, float flankShare, float rounds)
+        {
+            if (!(sneakDice > 0f) || !(hitChance > 0f) || !(avgHitsPerRound > 0f) || !(flankShare > 0f) || !(rounds > 0f))
+                return 0f;
+            if (float.IsNaN(sneakDice) || float.IsNaN(hitChance) || float.IsNaN(avgHitsPerRound) || float.IsNaN(flankShare) || float.IsNaN(rounds))
+                return 0f;
+
+            float diceDamage = Math.Min(10f, sneakDice) * 3.5f;
+            float hc = Math.Min(1f, Math.Max(0f, hitChance));
+            float hits = Math.Min(6f, avgHitsPerRound);
+            float share = Math.Min(1f, Math.Max(0f, flankShare));
+            float horizon = Math.Min(4f, Math.Max(1f, rounds));
+            return diceDamage * hc * hits * share * horizon * 0.35f;
+        }
+
+        /// <summary>
+        /// Expected attack-recovery DPR value from miss-triggered stacking attack bonuses (e.g. Third Eye).
+        /// </summary>
+        public static float MissEscalationAttackBonus(float bonusPerMiss, float hitChance, float baseDpr, float rounds)
+        {
+            if (!(bonusPerMiss > 0f) || !(baseDpr > 0f) || !(rounds > 0f) || hitChance >= 0.99f)
+                return 0f;
+            if (float.IsNaN(bonusPerMiss) || float.IsNaN(hitChance) || float.IsNaN(baseDpr) || float.IsNaN(rounds))
+                return 0f;
+
+            float hc = Math.Min(0.99f, Math.Max(0.05f, hitChance));
+            float missRate = 1f - hc;
+            float avgGain = Math.Min(6f, bonusPerMiss) * missRate;
+            float horizon = Math.Min(3f, Math.Max(1f, rounds));
+            return avgGain * 0.05f * baseDpr * horizon;
+        }
+
+        /// <summary>
+        /// Defensive HP-reserve value of immunity to attacks of opportunity while repositioning or casting.
+        /// </summary>
+        public static float AoOImmunityValue(float expectedMovementAttacksAvoided, float threatIncomingPerHit)
+        {
+            if (!(expectedMovementAttacksAvoided > 0f) || !(threatIncomingPerHit > 0f))
+                return 0f;
+            if (float.IsNaN(expectedMovementAttacksAvoided) || float.IsNaN(threatIncomingPerHit))
+                return 0f;
+
+            float avoided = Math.Min(4f, expectedMovementAttacksAvoided);
+            return avoided * threatIncomingPerHit * 0.35f;
+        }
+
+        /// <summary>
+        /// Expected value of a death-triggered save/heal safety buff (e.g. Breath of Life on death).
+        /// </summary>
+        public static float DeathSaveNetValue(float deathRisk, float healAmount, float unitWorth)
+        {
+            if (!(deathRisk > 0.05f) || !(unitWorth > 0f))
+                return 0f;
+            if (float.IsNaN(deathRisk) || float.IsNaN(healAmount) || float.IsNaN(unitWorth))
+                return 0f;
+
+            float risk = Math.Min(1f, Math.Max(0f, deathRisk));
+            float heal = Math.Max(0f, healAmount);
+            return risk * (0.45f * unitWorth + 0.25f * heal);
+        }
+
+        /// <summary>
+        /// Uplift value of guaranteeing a natural-20 roll on DispelMagic checks.
+        /// </summary>
+        public static float GuaranteedDispelValue(float expectedEnemyBuffWorth, float currentDispelSuccessChance)
+        {
+            if (!(expectedEnemyBuffWorth > 0f) || currentDispelSuccessChance >= 1f)
+                return 0f;
+            if (float.IsNaN(expectedEnemyBuffWorth) || float.IsNaN(currentDispelSuccessChance))
+                return 0f;
+
+            float current = Math.Min(1f, Math.Max(0f, currentDispelSuccessChance));
+            float uplift = 1f - current;
+            return expectedEnemyBuffWorth * uplift * 0.5f;
+        }
+
+        /// <summary>
+        /// Value uplift from applying Empower and/or Maximize metamagic to potion/scroll casts.
+        /// </summary>
+        public static float ConsumableMetamagicValue(bool empower, bool maximize, float expectedConsumableWorth)
+        {
+            if ((!empower && !maximize) || !(expectedConsumableWorth > 0f))
+                return 0f;
+            if (float.IsNaN(expectedConsumableWorth))
+                return 0f;
+
+            float mult = (empower ? 0.35f : 0f) + (maximize ? 0.45f : 0f);
+            return Math.Min(0.8f, mult) * expectedConsumableWorth;
+        }
+
+        /// <summary>
+        /// Value of a combat-spawn infusion buff granted when allied summons/undead enter play.
+        /// </summary>
+        public static float SummonInfusionValue(float alliedSummonShare, float avgSummonAttackBenefit, int rounds)
+        {
+            if (!(alliedSummonShare > 0f) || !(avgSummonAttackBenefit > 0f) || rounds <= 0)
+                return 0f;
+            if (float.IsNaN(alliedSummonShare) || float.IsNaN(avgSummonAttackBenefit))
+                return 0f;
+
+            float share = Math.Min(1f, Math.Max(0f, alliedSummonShare));
+            int horizon = Math.Min(4, Math.Max(1, rounds));
+            return share * avgSummonAttackBenefit * horizon * 0.4f;
+        }
+
+        /// <summary>
+        /// Expected bonus damage from adding caster Intelligence modifier to single-target alchemist bombs.
+        /// </summary>
+        public static float BombIntDamageValue(float intBonus, float expectedBombHits, float hitChance)
+        {
+            if (!(intBonus > 0f) || !(expectedBombHits > 0f) || !(hitChance > 0f))
+                return 0f;
+            if (float.IsNaN(intBonus) || float.IsNaN(expectedBombHits) || float.IsNaN(hitChance))
+                return 0f;
+
+            float cappedBonus = Math.Min(15f, intBonus);
+            float hits = Math.Min(4f, expectedBombHits);
+            float hc = Math.Min(1f, Math.Max(0.2f, hitChance));
+            return cappedBonus * hits * hc * 0.5f;
+        }
+
+        /// <summary>
+        /// Expected tactical value of granting swift-action area trap placement (e.g. Cave Fangs).
+        /// </summary>
+        public static float TrapGrantValue(float avgEnemyCountInRange, float expectedDamagePerTrigger, float enemyWeight)
+        {
+            if (!(avgEnemyCountInRange > 0f) || !(expectedDamagePerTrigger > 0f) || !(enemyWeight > 0f))
+                return 0f;
+            if (float.IsNaN(avgEnemyCountInRange) || float.IsNaN(expectedDamagePerTrigger) || float.IsNaN(enemyWeight))
+                return 0f;
+
+            float targets = Math.Min(4f, avgEnemyCountInRange);
+            return targets * expectedDamagePerTrigger * 0.4f * Math.Max(0.5f, enemyWeight);
+        }
     }
 }

@@ -111,7 +111,18 @@ namespace CompanionAI_Pathfinder.Analysis
         Retaliation,
         NimbusDivisor,
         NextAttackPenalty,
-        CritImmunity
+        CritImmunity,
+        CumulativeHitDamage,
+        GuaranteedDispel,
+        BombIntDamage,
+        GrantedTrapAbility,
+        SneakAttack,
+        ArmorSpeedImmunity,
+        AoOImmunity,
+        DeathSaveNet,
+        MissStackAttack,
+        SummonInfusion,
+        ConsumableMetamagic
     }
 
     public sealed class BuffPart
@@ -199,6 +210,8 @@ namespace CompanionAI_Pathfinder.Analysis
         public Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage RetaliationDamage;
         public bool RetaliationOnlyMelee;
         public bool OneAttack;
+        public bool MetamagicEmpower, MetamagicMaximize;
+        public BlueprintBuff InfusedBuff;
 
         /// <summary>★ v0.3.21: a copy for some weapons only.</summary>
         public BuffPart ForWeapons(Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool> weapon, BlueprintBuff owner)
@@ -248,6 +261,11 @@ namespace CompanionAI_Pathfinder.Analysis
         private static readonly Dictionary<string, BuffPartList> Cache = new Dictionary<string, BuffPartList>();
 
         private static readonly Dictionary<string, BuffPartList> EnchantmentCache = new Dictionary<string, BuffPartList>();
+
+        private static readonly System.Reflection.FieldInfo OnSpawnBuffField =
+            HarmonyLib.AccessTools.Field(typeof(OnSpawnBuff), "m_buff");
+        private static readonly System.Reflection.FieldInfo AutoMetamagicAllowedField =
+            HarmonyLib.AccessTools.Field(typeof(AutoMetamagic), "m_AllowedAbilities");
 
         public static void ClearCache()
         {
@@ -485,6 +503,22 @@ namespace CompanionAI_Pathfinder.Analysis
                             list.Parts.Add(new BuffPart { Kind = BuffPartKind.Saves, Owner = owner, Fixed = 3, Conditional = partial, Descriptor = ModifierDescriptor.UntypedStackable });
                         break;
                     }
+                    case ModifyD20 d20 when (d20.Rule & RuleType.DispelMagic) != 0 && d20.Replace:
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.GuaranteedDispel, Owner = owner, Value = d20.RollResult, Fixed = 0 });
+                        break;
+                    case RangedWeaponSizeChange bow when bow.SizeCategoryChange > 0:
+                    {
+                        var types = bow.WeaponTypes;
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.WeaponDiceUp, Owner = owner, Fixed = bow.SizeCategoryChange, RangedOnly = true,
+                            Weapon = types != null && types.Count > 0
+                                ? (Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool>)(w =>
+                                    w != null && types.Any(r => r?.Get() == w.Type))
+                                : (w => w != null && w.IsRanged)
+                        });
+                        break;
+                    }
                     case SavingThrowBonusAgainstDescriptor svd:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.ConditionalSaves, Owner = owner, Descriptor = svd.ModifierDescriptor, Fixed = svd.Value, Value = svd.Bonus, Conditional = true, Against = svd.SpellDescriptor.Value });
                         break;
@@ -543,7 +577,14 @@ namespace CompanionAI_Pathfinder.Analysis
                     }
                     case AddFacts facts:
                         foreach (var fact in facts.Facts)
-                            if (fact != null && !IsAbility(fact)) ReadInto(owner, fact.ComponentsArray, list, depth + 1);
+                        {
+                            if (fact == null) continue;
+                            if (fact is Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility grantedAb &&
+                                TryReadGrantedTrapAbility(owner, grantedAb, out var trapPart))
+                                list.Parts.Add(trapPart);
+                            else if (!IsAbility(fact))
+                                ReadInto(owner, fact.ComponentsArray, list, depth + 1);
+                        }
                         break;
                     // ★ v0.3.21: a Tactician shares a teamwork feat for a few rounds (Vanguard / Forester: AddFactsFromCaster;
                     // Cavalier: AddFeatureIfHasFact, "if it does not have it yet") - read as the feat's own parts.
@@ -639,6 +680,8 @@ namespace CompanionAI_Pathfinder.Analysis
                                                       Descriptor = against.Descriptor, Conditional = true });
                         break;
                     // ★ v0.3.21 (gaps): what the bearer's hits do (a debuff, extra damage, a kill on a failed save).
+                    case AddInitiatorAttackWithWeaponTrigger miss when miss.OnMiss && !miss.OnlyHit && TryReadMissStackAttack(owner, miss, list):
+                        break;
                     case AddInitiatorAttackWithWeaponTrigger hit when ReadOnHit(owner, hit, list):
                         break;
                     // ★ v0.3.21 (gaps): spellcasting boosts - valued for a recipient that casts (TacticalEngine.Buffs).
@@ -670,6 +713,9 @@ namespace CompanionAI_Pathfinder.Analysis
                             Kind = BuffPartKind.Sight, Owner = owner,
                             Fixed = sees.Condition == Kingmaker.UnitLogic.UnitCondition.TrueSeeing ? 2 : 1
                         });
+                        break;
+                    case Kingmaker.UnitLogic.FactLogic.AddCondition aoo when aoo.Condition == Kingmaker.UnitLogic.UnitCondition.ImmuneToAttackOfOpportunity:
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.AoOImmunity, Owner = owner, Fixed = 1 });
                         break;
                     case AddSpellResistance sr when sr.Value != null && !sr.AddBonusToResistance &&
                          !sr.AddCR && !sr.AllSpellResistancePenaltyDoNotUse:
@@ -882,6 +928,43 @@ namespace CompanionAI_Pathfinder.Analysis
                                 Kind = BuffPartKind.MovementSpeed, Owner = owner, Descriptor = speed.Descriptor,
                                 Fixed = speed.Value, Value = speed.ContextBonus
                             });
+                        break;
+                    case AddCumulativeDamageBonus cum:
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.CumulativeHitDamage, Owner = owner, Fixed = 1,
+                            Weapon = cum.OnlyNaturalAttacks
+                                ? (Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool>)(w => w != null && w.IsNatural)
+                                : null
+                        });
+                        break;
+                    case WeaponGroupAttackBonus wgrp when wgrp.AttackBonus != 0:
+                    {
+                        var grp = wgrp.WeaponGroup;
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.Attack, Owner = owner, Descriptor = wgrp.Descriptor, Fixed = wgrp.AttackBonus,
+                            Weapon = w => w != null && Kingmaker.Blueprints.Items.Weapons.WeaponFighterGroupHelper.Contains(w.FighterGroup, grp)
+                        });
+                        break;
+                    }
+                    case AddMechanicsFeature feat when feat.Feature == AddMechanicsFeature.MechanicsFeatureType.ImmunityToArmorSpeedPenalty:
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.ArmorSpeedImmunity, Owner = owner, Fixed = 10 });
+                        break;
+                    case DeathActions death when TryReadBreathOfLife(death, owner, out var lifePart):
+                        list.Parts.Add(lifePart);
+                        break;
+                    case OnSpawnBuff spawn when TryReadOnSpawnBuff(owner, spawn, out var spawnPart):
+                        list.Parts.Add(spawnPart);
+                        break;
+                    case AutoMetamagic auto when TryReadConsumableMetamagic(owner, auto, out var metaPart):
+                        list.Parts.Add(metaPart);
+                        break;
+                    case AddAbilityUseTrigger use:
+                        if (!use.AfterCast && TryReadBombIntDamage(owner, use, out var bombPart))
+                            list.Parts.Add(bombPart);
+                        else if (!CompanionAI_Pathfinder.Tactics.AbilityProfile.IsSpentByCast(owner))
+                            list.Unread.Add(c.GetType().Name);
                         break;
                     default:
                         if (!IsBookkeeping(c)) list.Unread.Add(c.GetType().Name);
@@ -1169,6 +1252,7 @@ namespace CompanionAI_Pathfinder.Analysis
                 case StatType.Wisdom:
                 case StatType.Charisma: kind = BuffPartKind.MentalStat; break;
                 case StatType.TemporaryHitPoints: kind = BuffPartKind.TempHp; break;
+                case StatType.SneakAttack: kind = BuffPartKind.SneakAttack; break;
                 default:
                     // Skills, speed, initiative, CMB / CMD: no combat value here (known, not unread).
                     return;
@@ -1435,6 +1519,164 @@ namespace CompanionAI_Pathfinder.Analysis
                 return PolymorphBonusesField != null ? Convert.ToInt32(PolymorphBonusesField.GetValue(comp)) : 4;
             }
             catch { return 4; }
+        }
+
+        private static bool TryReadMissStackAttack(BlueprintBuff owner, AddInitiatorAttackWithWeaponTrigger miss, BuffPartList list)
+        {
+            try
+            {
+                var actions = miss.Action?.Actions;
+                if (actions == null) return false;
+                bool added = false;
+                foreach (var action in actions)
+                {
+                    if (!(action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff apply) || apply.Buff?.ComponentsArray == null)
+                        continue;
+                    foreach (var comp in apply.Buff.ComponentsArray)
+                    {
+                        if (comp is AddContextStatBonus cs && cs.Stat == StatType.AdditionalAttackBonus)
+                        {
+                            list.Parts.Add(new BuffPart { Kind = BuffPartKind.MissStackAttack, Owner = owner, Fixed = 1 });
+                            added = true;
+                            break;
+                        }
+                        if (comp is AddStatBonus sb && sb.Stat == StatType.AdditionalAttackBonus && sb.Value > 0)
+                        {
+                            list.Parts.Add(new BuffPart { Kind = BuffPartKind.MissStackAttack, Owner = owner, Fixed = sb.Value });
+                            added = true;
+                            break;
+                        }
+                    }
+                }
+                return added;
+            }
+            catch { return false; }
+        }
+
+        private static bool TryReadBreathOfLife(DeathActions death, BlueprintBuff owner, out BuffPart part)
+        {
+            part = null;
+            try
+            {
+                var actions = death?.Actions?.Actions;
+                if (actions == null) return false;
+                foreach (var action in actions)
+                {
+                    if (action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionBreathOfLife bol)
+                    {
+                        part = new BuffPart { Kind = BuffPartKind.DeathSaveNet, Owner = owner, Dice = bol.Value, Fixed = 50 };
+                        return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool TryReadOnSpawnBuff(BlueprintBuff owner, OnSpawnBuff spawn, out BuffPart part)
+        {
+            part = null;
+            try
+            {
+                if (spawn == null || OnSpawnBuffField == null) return false;
+                var infused = (OnSpawnBuffField.GetValue(spawn) as BlueprintBuffReference)?.Get();
+                if (infused == null) return false;
+                part = new BuffPart { Kind = BuffPartKind.SummonInfusion, Owner = owner, Fixed = 1, InfusedBuff = infused };
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private static bool TryReadConsumableMetamagic(BlueprintBuff owner, AutoMetamagic auto, out BuffPart part)
+        {
+            part = null;
+            try
+            {
+                if (auto == null || AutoMetamagicAllowedField == null) return false;
+                string allowed = AutoMetamagicAllowedField.GetValue(auto)?.ToString();
+                if (allowed != "FromPotion" && allowed != "FromScroll") return false;
+                bool empower = (auto.Metamagic & Kingmaker.UnitLogic.Abilities.Metamagic.Empower) != 0;
+                bool maximize = (auto.Metamagic & Kingmaker.UnitLogic.Abilities.Metamagic.Maximize) != 0;
+                if (!empower && !maximize) return false;
+                part = new BuffPart
+                {
+                    Kind = BuffPartKind.ConsumableMetamagic, Owner = owner, Fixed = 1,
+                    MetamagicEmpower = empower, MetamagicMaximize = maximize
+                };
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private static bool TryReadBombIntDamage(BlueprintBuff owner, AddAbilityUseTrigger use, out BuffPart part)
+        {
+            part = null;
+            try
+            {
+                var actions = use?.Action?.Actions;
+                if (actions == null) return false;
+                foreach (var action in actions)
+                {
+                    if (!(action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff apply) || apply.Buff?.ComponentsArray == null)
+                        continue;
+                    foreach (var comp in apply.Buff.ComponentsArray)
+                    {
+                        if (comp is Kingmaker.Designers.Mechanics.Buffs.DamageBonusConditional dmg &&
+                            dmg.Bonus != null && !dmg.OnlyWeaponDamage)
+                        {
+                            part = new BuffPart { Kind = BuffPartKind.BombIntDamage, Owner = owner, Value = dmg.Bonus, Fixed = 1 };
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool TryReadGrantedTrapAbility(BlueprintBuff owner, Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility grantedAb, out BuffPart part)
+        {
+            part = null;
+            try
+            {
+                if (grantedAb == null) return false;
+                var aoe = Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AbilityAoERadius>(grantedAb);
+                if (aoe == null || aoe.Targets != Kingmaker.UnitLogic.Abilities.Components.TargetType.Enemy) return false;
+                var run = Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AbilityEffectRunAction>(grantedAb);
+                var actions = run?.Actions?.Actions;
+                if (actions == null) return false;
+                foreach (var action in actions)
+                {
+                    if (action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSpawnAreaEffect spawn && spawn.AreaEffect != null)
+                    {
+                        foreach (var areaRun in Kingmaker.Blueprints.BlueprintExtenstions.GetComponents<Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectRunAction>(spawn.AreaEffect))
+                        {
+                            if (ActionsContainDamage(areaRun.UnitEnter?.Actions, 0) || ActionsContainDamage(areaRun.Round?.Actions, 0))
+                            {
+                                part = new BuffPart { Kind = BuffPartKind.GrantedTrapAbility, Owner = owner, Fixed = 1, RetaliationSpell = grantedAb };
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool ActionsContainDamage(Kingmaker.ElementsSystem.GameAction[] actions, int depth)
+        {
+            if (actions == null || depth > 4) return false;
+            foreach (var a in actions)
+            {
+                if (a is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage d && d.Value != null) return true;
+                if (a is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSavingThrow st && ActionsContainDamage(st.Actions?.Actions, depth + 1)) return true;
+                if (a is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionConditionalSaved sv &&
+                    (ActionsContainDamage(sv.Failed?.Actions, depth + 1) || ActionsContainDamage(sv.Succeed?.Actions, depth + 1))) return true;
+                if (a is Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional c &&
+                    (ActionsContainDamage(c.IfTrue?.Actions, depth + 1) || ActionsContainDamage(c.IfFalse?.Actions, depth + 1))) return true;
+            }
+            return false;
         }
 
         private static bool IsRangedType(WeaponRangeType type) => type == WeaponRangeType.Ranged || type == WeaponRangeType.RangedNormal;
