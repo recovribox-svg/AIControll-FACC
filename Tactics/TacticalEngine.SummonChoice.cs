@@ -47,6 +47,73 @@ namespace CompanionAI_Pathfinder.Tactics
             catch { }
         }
 
+        /// <summary>★ v0.8.0 Slice 3.2: single allocation-free decision pass over ctx.Enemies and ctx.Allies for summon valuation and point selection.</summary>
+        internal static void EnsureSummonStats(TacticalContext ctx)
+        {
+            if (ctx == null || ctx.SummonStatsCached) return;
+            int awake = 0;
+            double levelSum = 0d;
+            float bestDist = float.PositiveInfinity;
+            UnitEntityData nearest = null;
+            var enemies = ctx.Enemies;
+            if (enemies != null)
+            {
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    var e = enemies[i];
+                    if (e == null) continue;
+                    float dist = ctx.Distance(e);
+                    if (nearest == null || dist < bestDist)
+                    {
+                        bestDist = dist;
+                        nearest = e;
+                    }
+                    if (!CombatMath.IsDisabled(e))
+                    {
+                        awake++;
+                        levelSum += Level(e);
+                    }
+                }
+            }
+            ctx.AwakeEnemyCount = awake;
+            ctx.AwakeEnemyAvgLevel = awake > 0 ? (float)(levelSum / awake) : 1f;
+            ctx.NearestEnemy = nearest;
+
+            int fighting = 0;
+            int ownLiving = 0;
+            bool ownHasLiving = false;
+            var unit = ctx.Unit;
+            var allies = ctx.Allies;
+            if (allies != null)
+            {
+                for (int i = 0; i < allies.Count; i++)
+                {
+                    var a = allies[i];
+                    if (a == null) continue;
+                    if (IsSummon(a) && (a.Descriptor?.State?.IsConscious ?? false))
+                        fighting++;
+                    if (a != unit)
+                    {
+                        try
+                        {
+                            var part = a.Get<Kingmaker.UnitLogic.Parts.UnitPartSummonedMonster>();
+                            if (part != null && part.Summoner == unit)
+                            {
+                                ownHasLiving = true;
+                                if (!(a.Descriptor?.State?.IsDead ?? false))
+                                    ownLiving++;
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            }
+            ctx.FightingPartySummons = fighting;
+            ctx.OwnLivingSummons = ownLiving;
+            ctx.OwnHasLivingSummon = ownHasLiving;
+            ctx.SummonStatsCached = true;
+        }
+
         /// <summary>
         /// What <paramref name="ability"/>'s creatures are worth in this fight, before the crowd and easy-fight restraints;
         /// null when it has no readable spawn action (the spell-level fallback then applies).
@@ -59,9 +126,10 @@ namespace CompanionAI_Pathfinder.Tactics
             try { context = CombatMath.CreateContext(ability, new TargetWrapper(ctx.Unit.Position)); }
             catch { return null; }
             if (context == null) return null;
-            var awake = ctx.Enemies.Where(e => !CombatMath.IsDisabled(e)).ToList();
-            float enemyLevel = awake.Count > 0 ? (float)awake.Average(e => Level(e)) : 1f;
-            int fighting = ctx.Allies.Count(a => a != null && IsSummon(a) && a.Descriptor.State.IsConscious);
+            EnsureSummonStats(ctx);
+            int awakeCount = ctx.AwakeEnemyCount;
+            float enemyLevel = ctx.AwakeEnemyAvgLevel;
+            int fighting = ctx.FightingPartySummons;
             float horizon = ValueModel.Horizon(ctx.ExpectedRounds, 4f);
             float total = 0f, bodies = 0f;
             bool read = false;
@@ -93,7 +161,7 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             if (!read) return null;
             if (bodies <= 0f) { note = string.Join(", ", parts); return 0f; }
-            float share = ValueModel.SummonBodyShare(bodies, fighting, awake.Count);
+            float share = ValueModel.SummonBodyShare(bodies, fighting, awakeCount);
             note = string.Join(", ", parts) + (share < 0.995f ? $"; {share:P0} of them have an enemy to fight" : "");
             return total * share;
         }

@@ -46,7 +46,6 @@ namespace CompanionAI_Pathfinder.Tactics
                 axis /= along;
                 var allySet = new HashSet<UnitEntityData>(allies);
                 var enemySet = new HashSet<UnitEntityData>(ctx.Enemies);
-                var pool = ctx.Enemies.Concat(allies).Distinct().ToList();
                 var reusable = baseCone != null && baseCone.IsValid && baseCone.Origin == origin ? baseCone : null;
                 TargetWrapper best = null;
                 int bestAllies = caughtNow.Count, bestEnemies = -1;
@@ -68,8 +67,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (!ProjectileCone.TryCreate(ability, point, origin, out cone)) continue;
                         reusable = cone;
                     }
-                    if (!cone.TryRecipients(pool, out var reached)) continue;
-                    var reachedSet = new HashSet<UnitEntityData>(reached);
+                    if (!TryGetProjectileFootprint(ctx, cone, needWalkingIn: false, out var fp)) continue;
+                    var reachedSet = fp.Recipients;
                     if (!reachedSet.Contains(target)) continue;
                     int caught = 0, enemies = 0;
                     foreach (var r in reachedSet)

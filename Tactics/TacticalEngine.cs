@@ -304,6 +304,38 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.18 (review): what the turn holds from here - the best quick option worth taking plus the best
         /// main one (ShouldStandUp compares lying down with that, not only with the option chosen first).</summary>
         public float TurnValue;
+
+        /// <summary>★ v0.8.0 Slice 3.2: lazy decision-local footprint/summon memos cleared in Decide's finally block.</summary>
+        internal Dictionary<ProjectileFootprintKey, TacticalEngine.ProjectileFootprintEntry> ProjectileFootprints;
+        internal List<UnitEntityData> ProjectilePool;
+        internal Dictionary<int, Vector3?> SummonPoints;
+        internal Dictionary<int, TacticalEngine.SummonRangeProbe> SummonRangeProbes;
+        internal bool SummonStatsCached;
+        internal int AwakeEnemyCount;
+        internal float AwakeEnemyAvgLevel;
+        internal int FightingPartySummons;
+        internal int OwnLivingSummons;
+        internal bool OwnHasLivingSummon;
+        internal UnitEntityData NearestEnemy;
+
+        internal void ClearDecisionMemos()
+        {
+            ProjectileFootprints?.Clear();
+            ProjectileFootprints = null;
+            ProjectilePool?.Clear();
+            ProjectilePool = null;
+            SummonPoints?.Clear();
+            SummonPoints = null;
+            SummonRangeProbes?.Clear();
+            SummonRangeProbes = null;
+            SummonStatsCached = false;
+            AwakeEnemyCount = 0;
+            AwakeEnemyAvgLevel = 0f;
+            FightingPartySummons = 0;
+            OwnLivingSummons = 0;
+            OwnHasLivingSummon = false;
+            NearestEnemy = null;
+        }
     }
 
     public static partial class TacticalEngine
@@ -410,6 +442,8 @@ namespace CompanionAI_Pathfinder.Tactics
             var ctx = BuildContext(unit);
             if (ctx != null) ctx.Timings = timings;
             built = ctx;
+            try
+            {
             if (ctx != null && preview)
             {
                 ctx.HasMove = false;
@@ -484,6 +518,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         fresh.Unreachable = memory.Unreachable;
                         fresh.TooFar = memory.TooFar;
                         fresh.Unused = ctx.Unused;
+                        ctx.ClearDecisionMemos();
                         ctx = fresh;
                         built = ctx;
                     }
@@ -507,7 +542,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 catch (Exception ex) { Main.Verbose($"[Tactics] {unit.CharacterName}: weapon set: {ex.Message}"); }
             }
             timings?.Mark(DecisionStage.Weapons);
-            try { AddAbilityCandidates(ctx, candidates, captureControlAims: !preview); } catch (Exception ex) { Main.Error($"[Tactics] ability candidates: {ex}"); }
+            try { AddAbilityCandidates(ctx, candidates, captureControlAims: !preview, memory: memory); } catch (Exception ex) { Main.Error($"[Tactics] ability candidates: {ex}"); }
             try { AddMagusCastPlans(ctx, candidates, preview); } catch (Exception ex) { Main.Error($"[Magus] cast plans: {ex}"); }
             // ★ v0.3.28 test 6: Deadly Aim and other attack modes on a kinetic archer's blasts (one bow attack each).
             try { ChooseBlastAttackModes(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] blast attack modes: {ex.Message}"); }
@@ -724,6 +759,11 @@ namespace CompanionAI_Pathfinder.Tactics
                          $"{ctx.NoAttackAgainst} of {ctx.Enemies.Count} enemies, no ability or move was usable" +
                          (ctx.Permissions.Notes.Length > 0 ? $" ({ctx.Permissions.Notes})" : ""));
             return chosen;
+            }
+            finally
+            {
+                ctx?.ClearDecisionMemos();
+            }
         }
 
         /// <summary>
@@ -2651,6 +2691,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.18 (review): a creature <paramref name="summoner"/> summoned is still in the fight.</summary>
         private static bool HasLivingSummon(TacticalContext ctx, UnitEntityData summoner)
         {
+            if (ctx != null && ReferenceEquals(summoner, ctx.Unit))
+            {
+                EnsureSummonStats(ctx);
+                return ctx.OwnHasLivingSummon;
+            }
             try
             {
                 return ctx.Allies.Any(a => a != summoner &&
@@ -2662,6 +2707,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.23 (build5 review): the creatures <paramref name="summoner"/> summoned that still fight.</summary>
         private static int LivingSummons(TacticalContext ctx, UnitEntityData summoner)
         {
+            if (ctx != null && ReferenceEquals(summoner, ctx.Unit))
+            {
+                EnsureSummonStats(ctx);
+                return ctx.OwnLivingSummons;
+            }
             try
             {
                 return ctx.Allies.Count(a => a != summoner && !a.Descriptor.State.IsDead &&
@@ -3368,7 +3418,7 @@ namespace CompanionAI_Pathfinder.Tactics
             return c.Kind == CandidateKind.Ability && c.Ability != null && BurnOf(c.Ability) == 0;
         }
 
-        private static void AddAbilityCandidates(TacticalContext ctx, List<Candidate> list, bool captureControlAims = false)
+        private static void AddAbilityCandidates(TacticalContext ctx, List<Candidate> list, bool captureControlAims = false, TurnMemory memory = null)
         {
             bool futureSpellsNeeded = (ctx.Global?.AiManagesToggles ?? true) &&
                 (ctx.Unit.ActivatableAbilities?.Enumerable?.Any(t =>
@@ -3391,6 +3441,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // answered. Orvath spent 250-800 ms a decision scoring every spell while his standard action was on cooldown, then
             // waited (v0.3.25-test1 real-time log). Held charges and spell-forbidding toggles still score theirs.
             bool attackFromHere = list.Any(c => ResolvesAttackFromHere(ctx, c));
+            List<PureSummonEntry> pureSummons = null;
             foreach (var ability in ctx.AllowedAbilities)   // ★ v0.3.14: shared with real time
             {
                 int witness = ctx.Unused?.Observe(ability) ?? -1;
@@ -3450,6 +3501,13 @@ namespace CompanionAI_Pathfinder.Tactics
                         continue;
                     }
 
+                    if (IsPureSummonForTiering(ctx, ability, profile, out bool isPointSummon))
+                    {
+                        (pureSummons ?? (pureSummons = new List<PureSummonEntry>())).Add(
+                            new PureSummonEntry(ability, profile, slot, witness, isPointSummon));
+                        continue;
+                    }
+
                     if (checksStarted != 0) { ctx.Timings.NotePreScoreChecks(checksStarted); checksStarted = 0; }
                     long started = System.Diagnostics.Stopwatch.GetTimestamp();
                     long heap = ctx.Timings != null ? GC.GetTotalMemory(false) : 0;
@@ -3478,6 +3536,304 @@ namespace CompanionAI_Pathfinder.Tactics
                                $"not evaluated - {ex.GetType().Name}: {ex.Message}{ThrownAt(ex)}");
                 }
                 finally { if (checksStarted != 0) ctx.Timings.NotePreScoreChecks(checksStarted); }
+            }
+            if (pureSummons != null)
+                EvaluatePureSummonTiers(ctx, list, pureSummons, captureControlAims, memory, ref attackFromHere);
+        }
+
+        private sealed class ReferenceIdentityComparer : IEqualityComparer<object>
+        {
+            public static readonly ReferenceIdentityComparer Instance = new ReferenceIdentityComparer();
+            bool IEqualityComparer<object>.Equals(object x, object y) => ReferenceEquals(x, y);
+            int IEqualityComparer<object>.GetHashCode(object obj) => obj == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+        }
+
+        private readonly struct PureSummonEntry
+        {
+            public readonly AbilityData Ability;
+            public readonly AbilityProfile Profile;
+            public readonly ActionSlot Slot;
+            public readonly int Witness;
+            public readonly bool IsPointSummon;
+
+            public PureSummonEntry(AbilityData ability, AbilityProfile profile, ActionSlot slot, int witness, bool isPointSummon)
+            {
+                Ability = ability;
+                Profile = profile;
+                Slot = slot;
+                Witness = witness;
+                IsPointSummon = isPointSummon;
+            }
+        }
+
+        private static int GetRefId(ref Dictionary<object, int> map, object key)
+        {
+            if (key == null) return 0;
+            if (map == null) map = new Dictionary<object, int>(8, ReferenceIdentityComparer.Instance);
+            if (!map.TryGetValue(key, out int id))
+            {
+                id = map.Count + 1;
+                map[key] = id;
+            }
+            return id;
+        }
+
+        private static bool IsPureSummonForTiering(TacticalContext ctx, AbilityData ability, AbilityProfile profile, out bool isPointSummon)
+        {
+            isPointSummon = false;
+            if (ctx?.Unit == null || ability?.Blueprint == null || profile == null) return false;
+            if (!profile.Summons || profile.SpawnActions.Count == 0) return false;
+            if (ability.SourceItem != null || ConsumablePolicy.SpentMaterial(ability) != null || ability.StickyTouch != null) return false;
+            if (profile.Fusion != null || profile.SelectedBuffFloors.Count > 0 || profile.DelayedControlBurst != null || profile.HasTargetRestrictions) return false;
+            if (profile.IsCharge || profile.GriffonAttack != null || profile.TeleportDelivery != null || profile.IsAreaDismiss || IsCoupDeGrace(ability)) return false;
+            if (profile.DealsDamage || profile.HarmfulEffects || profile.HelpfulToAllies || profile.Dispels || profile.RemovesBuffs ||
+                profile.RemovesAnything || profile.RestoresStatsOrLevels || profile.Enchants || profile.HealsBurn ||
+                profile.ReleasesGrapple || profile.IsWeaponAttack || profile.IsAoE || profile.IsProjectileArea ||
+                profile.Chain != null || profile.Pit != null || profile.Intimidation != null || profile.ControlStrength != ControlStrength.None ||
+                profile.Maneuvers.Count > 0 || profile.Heals.Count > 0 || profile.CasterHeals.Count > 0 ||
+                profile.TargetBuffs.Count > 0 || profile.CasterBuffs.Count > 0 || profile.RemovedBuffs.Count > 0 ||
+                profile.CasterRemovedBuffs.Count > 0 || profile.Extensions.Count > 0 || profile.Auras.Count > 0 ||
+                profile.SpawnedAreas.Any() || profile.ConsumesChoices.Count > 0 || profile.HasPermanentAfflictions)
+                return false;
+            if (CombatMath.CanKillPermanently(ability) || !PureMagePolicy.AllowsAbility(ctx.Settings, ability, profile)) return false;
+            if (CombatMath.GatherPowerCount(ctx.Unit, ability) != 0) return false;
+            var kineticPart = ctx.Unit.Get<Kingmaker.UnitLogic.Class.Kineticist.UnitPartKineticist>();
+            if (kineticPart != null && ability.Blueprint.GetComponent<Kingmaker.UnitLogic.Class.Kineticist.AbilityKineticist>() != null) return false;
+            bool mountDelegated;
+            try { mountDelegated = ctx.Unit.GetSaddledUnit() != null && ability.ShouldDelegateToMount; }
+            catch { mountDelegated = true; }
+            if (mountDelegated) return false;
+
+            int spendingResources = 0;
+            foreach (var logic in ability.Blueprint.GetComponents<Kingmaker.UnitLogic.Abilities.Components.AbilityResourceLogic>())
+            {
+                if (logic != null && (logic.CostIsCustom || logic.IsSpendResource && logic.RequiredResource != null))
+                {
+                    if (logic.CostIsCustom || ++spendingResources > 1) return false;
+                }
+            }
+
+            var targetingBlueprint = ability.GetDeliverBlueprint() ?? ability.Blueprint;
+            if (targetingBlueprint.CanTargetEnemies || targetingBlueprint.CanTargetFriends) return false;
+            bool selfOnly = ability.TargetAnchor == Kingmaker.UnitLogic.Abilities.Blueprints.AbilityTargetAnchor.Owner ||
+                            ability.Range == AbilityRange.Personal;
+            if (selfOnly || targetingBlueprint.CanTargetSelf)
+            {
+                isPointSummon = false;
+                return true;
+            }
+            if (ability.CanTargetPoint)
+            {
+                isPointSummon = true;
+                return true;
+            }
+            return false;
+        }
+
+        private static void EvaluatePureSummonTiers(
+            TacticalContext ctx,
+            List<Candidate> list,
+            List<PureSummonEntry> pureSummons,
+            bool captureControlAims,
+            TurnMemory memory,
+            ref bool attackFromHere)
+        {
+            void EvaluateSingle(PureSummonEntry entry, ref bool foundAttack)
+            {
+                long started = System.Diagnostics.Stopwatch.GetTimestamp();
+                long heap = ctx.Timings != null ? GC.GetTotalMemory(false) : 0;
+                int before = list.Count;
+                int contexts = CombatMath.ContextsMade, estimates = CombatMath.DamageEstimates;
+                long estimateBytes = CombatMath.EstimateBytes, chanceBytes = CombatMath.ChanceBytes;
+                CombatMath.MeasureHeap = ctx.Timings != null;
+                try { list.AddRange(EvaluateAbility(ctx, entry.Ability, captureControlAims: captureControlAims, witness: entry.Witness)); }
+                catch (Exception ex)
+                {
+                    ReportOnce($"eval|{entry.Ability?.Blueprint?.AssetGuid}", () => $"[Tactics] {entry.Ability?.Name} ({entry.Ability?.Blueprint?.AssetGuid}): " +
+                               $"not evaluated - {ex.GetType().Name}: {ex.Message}{ThrownAt(ex)}");
+                }
+                finally { CombatMath.MeasureHeap = false; }
+                if (ctx.Timings != null)
+                {
+                    long grown = GC.GetTotalMemory(false) - heap;
+                    ctx.Timings.NoteAbility(entry.Ability.Name, started, list.Count - before, grown >= 0 ? grown : -1,
+                                            CombatMath.ContextsMade - contexts, CombatMath.DamageEstimates - estimates,
+                                            CombatMath.EstimateBytes - estimateBytes, CombatMath.ChanceBytes - chanceBytes);
+                }
+                if (!foundAttack)
+                    for (int idx = before; idx < list.Count && !foundAttack; idx++) foundAttack = ResolvesAttackFromHere(ctx, list[idx]);
+            }
+
+            if (pureSummons.Count == 1)
+            {
+                EvaluateSingle(pureSummons[0], ref attackFromHere);
+                return;
+            }
+
+            Dictionary<object, int> refIds = null;
+            var tiers = new List<List<PureSummonEntry>>(4);
+            var tierMap = new Dictionary<SummonTierKey, int>(4);
+            bool unitResourcesEnd = ResourcesEndWithUnit(ctx.Unit);
+
+            for (int i = 0; i < pureSummons.Count; i++)
+            {
+                var entry = pureSummons[i];
+                var a = entry.Ability;
+                var p = entry.Profile;
+                try
+                {
+                    int sbId = GetRefId(ref refIds, a.Spellbook);
+                    BlueprintScriptableObject res = a.OverrideRequiredResource;
+                    if (res == null)
+                    {
+                        foreach (var logic in a.Blueprint.GetComponents<Kingmaker.UnitLogic.Abilities.Components.AbilityResourceLogic>())
+                        {
+                            if (logic != null && logic.IsSpendResource && logic.RequiredResource != null)
+                            {
+                                res = logic.RequiredResource;
+                                break;
+                            }
+                        }
+                    }
+                    int resId = GetRefId(ref refIds, res);
+                    var ap = CombatMath.ParamsOf(a);
+                    int effLevel = ap?.SpellLevel ?? a.SpellLevel;
+                    int conc = ap?.Concentration ?? 0;
+                    int rangeBits = entry.IsPointSummon ? DecisionMemoRules.CanonicalFloatBits(a.GetApproachDistance()) : 0;
+                    int metamagicMask = (int)(a.MetamagicData?.MetamagicMask ?? 0);
+                    bool stdProvoke = a.RuntimeActionType == UnitCommand.CommandType.Standard &&
+                                      a.ProvokeAttackOfOpportunity &&
+                                      a.SourceItemUsableBlueprint?.Type != UsableItemType.Potion;
+                    int rawSpellLevel = Math.Max(0, a.SpellLevel);
+                    bool daily = (rawSpellLevel > 0 && a.Spellbook != null || p.SpendsDailyResource) && !unitResourcesEnd;
+                    byte flags = 0;
+                    if (entry.IsPointSummon) flags |= DecisionMemoRules.FlagPointSummon;
+                    if (stdProvoke) flags |= DecisionMemoRules.FlagStandardProvoke;
+                    if (a.CanBeInterruptedWithDamage) flags |= DecisionMemoRules.FlagCanBeInterrupted;
+                    if (p.CasterProvokes) flags |= DecisionMemoRules.FlagCasterProvokes;
+                    if (a.IsAffectedByArcaneSpellFailure) flags |= DecisionMemoRules.FlagArcaneFailure;
+                    if (daily) flags |= DecisionMemoRules.FlagDaily;
+
+                    var tierKey = new SummonTierKey(
+                        sbId, resId, effLevel, conc, rangeBits, metamagicMask,
+                        (byte)a.Blueprint.Type, (byte)a.SpellSchool, (byte)entry.Slot, flags);
+                    if (!tierMap.TryGetValue(tierKey, out int tierIndex))
+                    {
+                        tierIndex = tiers.Count;
+                        tierMap[tierKey] = tierIndex;
+                        tiers.Add(new List<PureSummonEntry>());
+                    }
+                    tiers[tierIndex].Add(entry);
+                }
+                catch
+                {
+                    EvaluateSingle(entry, ref attackFromHere);
+                }
+            }
+
+            if (tiers.Count == 0) return;
+            EnsureSummonStats(ctx);
+            int ownSummons = ctx.OwnLivingSummons;
+            float crowd = ValueModel.SummonCrowdShare(ownSummons);
+            float summonRole = RoleWeight(ctx, RoleCategory.Summon) *
+                               RoleRules.OpeningSummonFactor(ctx.Settings.Role, ctx.Round, ownSummons);
+            float limitedDiscount = 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty);
+            float fallbackHorizon = Math.Min(ctx.ExpectedRounds, 4f);
+            float fallbackEnemyFactor = ctx.Enemies.Count >= 2 ? 1f : 0.6f;
+
+            for (int t = 0; t < tiers.Count; t++)
+            {
+                var tier = tiers[t];
+                if (tier.Count == 1)
+                {
+                    EvaluateSingle(tier[0], ref attackFromHere);
+                    continue;
+                }
+
+                var first = tier[0];
+                bool dailyTier = (Math.Max(0, first.Ability.SpellLevel) > 0 && first.Ability.Spellbook != null ||
+                                  first.Profile.SpendsDailyResource) && !unitResourcesEnd;
+                float easy = dailyTier ? limitedDiscount : 1f;
+
+                TargetWrapper tierUnitAim = null;
+                bool tierHasAim;
+                if (first.IsPointSummon)
+                {
+                    tierHasAim = SummonPoint(ctx, first.Ability, first.Profile).HasValue;
+                }
+                else
+                {
+                    tierUnitAim = AbilityProfile.TargetOn(first.Ability, ctx.Unit);
+                    tierHasAim = tierUnitAim != null;
+                }
+                var aimedUnit = first.IsPointSummon ? null : tierUnitAim?.Unit;
+
+                var inputs = new SummonSiblingInput[tier.Count];
+                for (int k = 0; k < tier.Count; k++)
+                {
+                    var entry = tier[k];
+                    if (!tierHasAim)
+                    {
+                        inputs[k] = new SummonSiblingInput(k, 0f, hasLegalAim: false, blocked: true);
+                        continue;
+                    }
+                    bool alreadyUsedAndAlive = CombatMemory.TimesUsed(ctx.Unit, entry.Ability) > 0 && ctx.OwnHasLivingSummon;
+                    float raw = 0f;
+                    if (!alreadyUsedAndAlive)
+                    {
+                        float? creatures = null;
+                        try { creatures = SummonWorth(ctx, entry.Ability, entry.Profile, out _); }
+                        catch (Exception ex) { Main.Verbose($"[Summon] {entry.Ability.Name}: {ex.Message}"); }
+                        int lvl = Math.Max(0, entry.Ability.SpellLevel);
+                        float baseWorth = creatures ?? (3f + 3f * lvl) * fallbackHorizon * 0.5f * fallbackEnemyFactor;
+                        raw = DecisionMemoRules.SummonRawValue(baseWorth, CombatMath.ShadowShare(entry.Ability, null),
+                            entry.Profile.SummonCatchesAllies, crowd, easy, summonRole);
+                    }
+                    string candidateKey = $"abl:{CombatMemory.AbilityKey(entry.Ability)}{MetamagicTag(entry.Ability)}:{ctx.Unit.UniqueId}";
+                    bool blocked = (memory != null && memory.Failed.Contains(candidateKey)) ||
+                                   CombatMemory.WalkRefused(ctx.Unit, candidateKey) ||
+                                   CastOutcome.IsBlocked(ctx.Unit, entry.Ability, aimedUnit) ||
+                                   CastOutcome.WouldReplaceHeldCharge(ctx.Unit, entry.Ability, aimedUnit);
+                    inputs[k] = new SummonSiblingInput(k, raw, hasLegalAim: true, blocked: blocked);
+                }
+
+                DecisionMemoRules.SelectTierWinners(inputs, tier.Count, out int primary, out int fallback);
+                if (primary >= 0) EvaluateSingle(tier[primary], ref attackFromHere);
+                if (fallback >= 0) EvaluateSingle(tier[fallback], ref attackFromHere);
+
+                bool hasPostConstants = false;
+                float deliveryChance = 1f, provStop = 0f, provCost = 0f, concChance = 1f;
+                for (int k = 0; k < tier.Count; k++)
+                {
+                    if (k == primary || k == fallback) continue;
+                    var entry = tier[k];
+                    if (!inputs[k].HasLegalAim)
+                    {
+                        ctx.Unused?.Record(entry.Witness, UnusedReason.NoTarget);
+                    }
+                    else if (!(inputs[k].RawScore > 0f))
+                    {
+                        ctx.Unused?.Record(entry.Witness, UnusedReason.NoGain, inputs[k].RawScore);
+                    }
+                    else
+                    {
+                        if (!hasPostConstants)
+                        {
+                            deliveryChance = ArcaneDeliveryChance(ctx, first.Ability, false);
+                            bool stdProvoke = first.Ability.RuntimeActionType == UnitCommand.CommandType.Standard &&
+                                              first.Ability.ProvokeAttackOfOpportunity &&
+                                              first.Ability.SourceItemUsableBlueprint?.Type != UsableItemType.Potion;
+                            ProvokeLoss(ctx, first.Ability, first.Profile, first.Slot, aimedUnit, ctx.Unit.Position, 1f, out var prov, out _);
+                            provStop = stdProvoke && prov != null ? prov.StopChance : 0f;
+                            provCost = prov != null ? prov.Cost : 0f;
+                            concChance = CombatMath.CastingConcentrationChance(ctx.Unit, first.Ability);
+                            hasPostConstants = true;
+                        }
+                        float exactFinal = DecisionMemoRules.ApplyAffinePostScore(
+                            inputs[k].RawScore, deliveryChance, provStop, provCost, concChance);
+                        ctx.Unused?.Score(entry.Witness, exactFinal);
+                    }
+                }
             }
         }
 
@@ -4144,7 +4500,7 @@ namespace CompanionAI_Pathfinder.Tactics
             Vector3? summonPoint = null;
             if (!selfOnly && targets.Count == 0 && profile.Summons && ability.CanTargetPoint)
             {
-                summonPoint = SummonPoint(ctx, ability);
+                summonPoint = SummonPoint(ctx, ability, profile);
                 if (summonPoint.HasValue) targets.Add(ctx.Unit);
             }
 
@@ -4801,15 +5157,75 @@ namespace CompanionAI_Pathfinder.Tactics
             return new[] { best, bestViable, bestBoss }.Where(c => c != null).Distinct();
         }
 
+        internal sealed class ProjectileFootprintEntry
+        {
+            public HashSet<UnitEntityData> Recipients;
+            public List<UnitEntityData> BaseAllies;
+            public List<UnitEntityData> WalkingIn;
+            public bool HasWalkingIn;
+        }
+
+        private static bool TryGetProjectileFootprint(TacticalContext ctx, IProjectileArea area, bool needWalkingIn, out ProjectileFootprintEntry entry)
+        {
+            entry = null;
+            if (ctx == null || area == null || !area.IsValid) return false;
+            var pool = ctx.ProjectilePool;
+            if (pool == null)
+            {
+                int est = ctx.Enemies.Count + ctx.Allies.Count + ctx.DownedAllies.Count + ctx.TurnedAllies.Count;
+                pool = new List<UnitEntityData>(est);
+                var unique = new HashSet<UnitEntityData>();
+                for (int i = 0; i < ctx.Enemies.Count; i++) { var u = ctx.Enemies[i]; if (u != null && unique.Add(u)) pool.Add(u); }
+                for (int i = 0; i < ctx.Allies.Count; i++) { var u = ctx.Allies[i]; if (u != null && unique.Add(u)) pool.Add(u); }
+                for (int i = 0; i < ctx.DownedAllies.Count; i++) { var u = ctx.DownedAllies[i]; if (u != null && unique.Add(u)) pool.Add(u); }
+                foreach (var u in ctx.TurnedAllies) { if (u != null && unique.Add(u)) pool.Add(u); }
+                ctx.ProjectilePool = pool;
+            }
+            var cache = ctx.ProjectileFootprints ?? (ctx.ProjectileFootprints = new Dictionary<ProjectileFootprintKey, ProjectileFootprintEntry>(8));
+            var key = area.FootprintKey;
+            if (!cache.TryGetValue(key, out entry))
+            {
+                if (!area.TryRecipients(pool, out var recipients)) return false;
+                var set = new HashSet<UnitEntityData>(recipients);
+                var baseAllies = new List<UnitEntityData>();
+                var seenAllies = new HashSet<UnitEntityData>();
+                for (int i = 0; i < ctx.Allies.Count; i++)
+                {
+                    var u = ctx.Allies[i];
+                    if (set.Contains(u) && seenAllies.Add(u)) baseAllies.Add(u);
+                }
+                for (int i = 0; i < ctx.DownedAllies.Count; i++)
+                {
+                    var u = ctx.DownedAllies[i];
+                    if (set.Contains(u) && seenAllies.Add(u)) baseAllies.Add(u);
+                }
+                entry = new ProjectileFootprintEntry { Recipients = set, BaseAllies = baseAllies };
+                cache[key] = entry;
+            }
+            if (needWalkingIn && !entry.HasWalkingIn)
+            {
+                entry.WalkingIn = AlliesWalkingInto(ctx, entry.BaseAllies, (ally, at) => area.ReachesAt(ally, at));
+                entry.HasWalkingIn = true;
+            }
+            return true;
+        }
+
+        internal sealed class SummonRangeProbe
+        {
+            public readonly Vector3[] Points = new Vector3[5];
+            public readonly sbyte[] GeomState = new sbyte[5];
+        }
+
         /// <summary>
         /// ★ v0.3.18 (AA-1): where a summon aimed at a point goes: towards the nearest enemy, a few metres short of it so
         /// the creature arrives beside the fight rather than on it, within the ability's range and the caster's line of
         /// sight, on walkable ground outside harmful areas. Null when no such spot exists (then it is not offered).
         /// </summary>
-        private static Vector3? SummonPoint(TacticalContext ctx, AbilityData ability)
+        private static Vector3? SummonPoint(TacticalContext ctx, AbilityData ability, AbilityProfile profile = null)
         {
             var unit = ctx.Unit;
-            var enemy = ctx.Enemies.OrderBy(e => ctx.Distance(e)).FirstOrDefault();
+            EnsureSummonStats(ctx);
+            var enemy = ctx.NearestEnemy;
             if (enemy == null) return null;
             try
             {
@@ -4818,17 +5234,49 @@ namespace CompanionAI_Pathfinder.Tactics
                 dir.y = 0f;
                 float dist = dir.magnitude;
                 if (dist < 0.5f) return null;
-                dir /= dist;
-                foreach (float wanted in new[] { dist - 2.5f, dist - 4f, range * 0.9f, range * 0.5f, 2f })
+                int rangeBits = DecisionMemoRules.CanonicalFloatBits(range);
+                bool hasRestrictions = profile != null ? profile.HasTargetRestrictions : ((ability.Blueprint?.TargetRestrictions?.Length ?? 0) > 0);
+                bool mountDelegated = unit.GetSaddledUnit() != null && ability.ShouldDelegateToMount;
+                bool unrestricted = ability.TargetAnchor == Kingmaker.UnitLogic.Abilities.Blueprints.AbilityTargetAnchor.Point &&
+                                    !hasRestrictions && !mountDelegated;
+                if (unrestricted && ctx.SummonPoints != null && ctx.SummonPoints.TryGetValue(rangeBits, out var cachedPoint))
+                    return cachedPoint;
+
+                var probes = ctx.SummonRangeProbes ?? (ctx.SummonRangeProbes = new Dictionary<int, SummonRangeProbe>(4));
+                if (!probes.TryGetValue(rangeBits, out var probe))
                 {
-                    float along = Mathf.Clamp(wanted, 1.5f, Math.Min(range * 0.9f, dist - 1f));
-                    var point = unit.Position + dir * along;
-                    if (!ability.CanTarget(new TargetWrapper(point))) continue;
-                    if (!InRangeNow(unit, point, range, needLos: true)) continue;
-                    if (!AoeDangerAnalyzer.IsPositionValid(unit.Position, point)) continue;
-                    if (AoeDangerAnalyzer.EnteringDanger(unit, point, point, out _) > 0f) continue;
-                    return point;
+                    dir /= dist;
+                    float maxAlong = Math.Min(range * 0.9f, dist - 1f);
+                    probe = new SummonRangeProbe();
+                    for (int k = 0; k < 5; k++)
+                    {
+                        float wanted = k == 0 ? dist - 2.5f : k == 1 ? dist - 4f : k == 2 ? range * 0.9f : k == 3 ? range * 0.5f : 2f;
+                        probe.Points[k] = unit.Position + dir * Mathf.Clamp(wanted, 1.5f, maxAlong);
+                    }
+                    probes[rangeBits] = probe;
                 }
+
+                for (int k = 0; k < 5; k++)
+                {
+                    if (probe.GeomState[k] < 0) continue;
+                    var point = probe.Points[k];
+                    if (!ability.CanTarget(new TargetWrapper(point))) continue;
+                    if (probe.GeomState[k] == 0)
+                    {
+                        bool geomOk = InRangeNow(unit, point, range, needLos: true) &&
+                                      AoeDangerAnalyzer.IsPositionValid(unit.Position, point) &&
+                                      !(AoeDangerAnalyzer.EnteringDanger(unit, point, point, out _) > 0f);
+                        probe.GeomState[k] = geomOk ? (sbyte)1 : (sbyte)-1;
+                    }
+                    if (probe.GeomState[k] > 0)
+                    {
+                        if (unrestricted)
+                            (ctx.SummonPoints ?? (ctx.SummonPoints = new Dictionary<int, Vector3?>(4)))[rangeBits] = point;
+                        return point;
+                    }
+                }
+                if (unrestricted)
+                    (ctx.SummonPoints ?? (ctx.SummonPoints = new Dictionary<int, Vector3?>(4)))[rangeBits] = null;
             }
             catch (Exception ex)
             {
@@ -5080,19 +5528,25 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     if (reusableArea == null) reusableArea = cone;
                 }
-                if (!cone.TryRecipients(ctx.Enemies.Concat(ctx.Allies).Concat(ctx.DownedAllies).Concat(ctx.TurnedAllies), out var recipients))
+                if (!TryGetProjectileFootprint(ctx, cone, needWalkingIn: true, out var footprint))
                 {
                     why = profile.IsProjectileLine ? "native line geometry unavailable" : "native cone geometry unavailable";
                     return 0f;
                 }
-                var set = new HashSet<UnitEntityData>(recipients);
+                var set = footprint.Recipients;
                 geometryRecipients = set;
                 geometryChance = 0f;
-                affectedEnemies = ctx.Enemies.Where(u => set.Contains(u) && !CastOutcome.AreaSkips(unit, ability, u)).ToList();
-                affectedAllies = ctx.Allies.Concat(ctx.DownedAllies).Where(set.Contains).Distinct().ToList();
+                affectedEnemies = new List<UnitEntityData>();
+                for (int i = 0; i < ctx.Enemies.Count; i++)
+                {
+                    var u = ctx.Enemies[i];
+                    if (set.Contains(u) && !CastOutcome.AreaSkips(unit, ability, u)) affectedEnemies.Add(u);
+                }
+                affectedAllies = new List<UnitEntityData>(footprint.BaseAllies.Count + (footprint.WalkingIn?.Count ?? 0));
+                affectedAllies.AddRange(footprint.BaseAllies);
                 // ★ v0.3.29 test 5: real time, and the allies walking into the cone by the time it lands (the game's own
                 // target rule and point test at the points of their walk).
-                walkingIn = AlliesWalkingInto(ctx, affectedAllies, (ally, at) => cone.ReachesAt(ally, at));
+                walkingIn = footprint.WalkingIn;
                 if (walkingIn != null) affectedAllies.AddRange(walkingIn);
             }
             else if (profile.IsAoE)
@@ -6346,15 +6800,13 @@ namespace CompanionAI_Pathfinder.Tactics
                         string creatureNote = null;
                         try { creatures = SummonWorth(ctx, ability, profile, out creatureNote); }
                         catch (Exception ex) { Main.Verbose($"[Summon] {ability.Name}: {ex.Message}"); }
-                        value += (creatures ?? (3f + 3f * level) * Math.Min(ctx.ExpectedRounds, 4f) * 0.5f * (ctx.Enemies.Count >= 2 ? 1f : 0.6f)) *
-                                 CombatMath.ShadowShare(ability, null);   // ★ v0.3.21: a shadow summon is partly real
+                        float baseWorth = creatures ?? (3f + 3f * level) * Math.Min(ctx.ExpectedRounds, 4f) * 0.5f * (ctx.Enemies.Count >= 2 ? 1f : 0.6f);
                         if (creatureNote != null) reasons.Add(creatureNote);
                         // ★ v0.3.18 (test11): a creature that brings an area the game's AI will also drop on our melee
                         // fighters (a Dretch's Stinking Cloud) is worth less than one that does not, while the party has
                         // any: Orvath opened every fight with Summon Dretch, at the same value as Cambion and Quasit.
                         // ★ v0.3.19 (test2): whoever is left - the caster and the archers too: with both melee fighters down
                         // the Dretch was summoned at full value and its cloud caught Orvath, Lann and Aeiluvetar.
-                        if (profile.SummonCatchesAllies) value *= 0.7f;
                         // ★ v0.3.23 (build5 review): what one more creature adds while the caster's earlier summons still
                         // fight (ValueModel.SummonCrowdShare), and the easy-fight restraint the day's spell slots and bombs
                         // already have (LimitedUseDiscount) for a summon that spends a slot or a daily resource. Each
@@ -6368,7 +6820,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         float easy = daily ? 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty) : 1f;
                         float summonRole = RoleWeight(ctx, RoleCategory.Summon) *
                                            RoleRules.OpeningSummonFactor(ctx.Settings.Role, ctx.Round, ownSummons);
-                        if (value > 0f) value *= crowd * easy * summonRole;
+                        value += DecisionMemoRules.SummonRawValue(baseWorth, CombatMath.ShadowShare(ability, null),
+                            profile.SummonCatchesAllies, crowd, easy, summonRole);
                         reasons.Add("summon" + (ownSummons > 0 ? $" ({ownSummons} of its own fighting: x{crowd:0.##})" : "") +
                                     (easy < 0.995f ? $" (easy fight x{easy:0.##})" : ""));
                     }

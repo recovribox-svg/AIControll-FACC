@@ -27,6 +27,8 @@ namespace CompanionAI_Pathfinder.Tactics
         Vector3 Origin { get; }
         /// <summary>The native reach from the launch point (cone length, line distance).</summary>
         float Range { get; }
+        /// <summary>Lossless decision-local footprint key shared across identically shaped projectile casts.</summary>
+        ProjectileFootprintKey FootprintKey { get; }
         /// <summary>Would be caught standing at <paramref name="at"/> (a walk not finished yet); never invalidates the aim.</summary>
         bool ReachesAt(UnitEntityData recipient, Vector3 at);
         /// <summary>All-or-none selection; a failed query cannot silently drop a recipient.</summary>
@@ -37,6 +39,17 @@ namespace CompanionAI_Pathfinder.Tactics
 
     internal static class ProjectileArea
     {
+        /// <summary>Exact native AbilityDeliverProjectile.CanTargetUnit selective-ally-sparing predicate.</summary>
+        internal static bool SparesAllies(AbilityDeliverProjectile component, AbilityExecutionContext context)
+        {
+            if (component == null || context == null || !context.HasMetamagic(Metamagic.Selective)) return false;
+            var ability = context.Ability;
+            if (ability?.Blueprint == null) return false;
+            bool canTargetAlly = ((!ability.Blueprint.CanTargetFriends || !ability.Blueprint.CanTargetEnemies) && !ability.CanTargetPoint) ||
+                                 component.HasIsAllyConditions;
+            return !canTargetAlly;
+        }
+
         /// <summary>The native recipient query of <paramref name="profile"/>'s projectile shape, for this aim from <paramref name="origin"/>.</summary>
         public static bool TryCreate(AbilityProfile profile, AbilityData ability, TargetWrapper aim, Vector3 origin, out IProjectileArea area)
         {
@@ -193,8 +206,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 float distance = Travel(component.Length.Meters, maxRange);
                 if (!(distance > 0f) || float.IsInfinity(distance) || !Finite(launch))
                     throw new InvalidOperationException("Native line length/origin is invalid");
+                bool sparesAllies = ProjectileArea.SparesAllies(component, context);
                 query = new Query(component, context, caster, plannedGroundOrigin, launch,
-                    new Vector2(direction.x, direction.z), distance, component.LineWidth.Meters * 0.5f, blueprint.AssetGuid.ToString());
+                    new Vector2(direction.x, direction.z), distance, component.LineWidth.Meters * 0.5f, blueprint.AssetGuid.ToString(), sparesAllies);
                 return true;
             }
             catch (Exception ex)
@@ -238,6 +252,7 @@ namespace CompanionAI_Pathfinder.Tactics
             private readonly AbilityExecutionContext m_Context;
             private readonly UnitEntityData m_Caster;
             private readonly string m_BlueprintKey;
+            private readonly bool m_SparesAllies;
 
             /// <summary>The planned ground casting position, before the native eye/body launch offset.</summary>
             public Vector3 Origin { get; }
@@ -245,10 +260,11 @@ namespace CompanionAI_Pathfinder.Tactics
             public Vector2 Direction { get; }
             public float Range { get; }
             public float HalfWidth { get; }
+            public ProjectileFootprintKey FootprintKey { get; }
             public bool IsValid { get; private set; } = true;
 
             internal Query(AbilityDeliverProjectile projectile, AbilityExecutionContext context, UnitEntityData caster, Vector3 origin,
-                Vector3 launch, Vector2 direction, float range, float halfWidth, string blueprintKey)
+                Vector3 launch, Vector2 direction, float range, float halfWidth, string blueprintKey, bool sparesAllies)
             {
                 m_Projectile = projectile;
                 m_Context = context;
@@ -259,6 +275,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 Range = range;
                 HalfWidth = halfWidth;
                 m_BlueprintKey = blueprintKey;
+                m_SparesAllies = sparesAllies;
+                FootprintKey = new ProjectileFootprintKey(isLine: true, sparesAllies, launch.x, launch.y, launch.z,
+                    direction.x, direction.y, range, halfWidth);
             }
 
             public bool WithAim(Vector3 aimPoint, out IProjectileArea area)
@@ -282,7 +301,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     Vector3 launch = eye + direction * m_Caster.Corpulence;
                     if (!Finite(launch)) return false;
                     query = new Query(m_Projectile, m_Context, m_Caster, Origin, launch,
-                        new Vector2(direction.x, direction.z), Range, HalfWidth, m_BlueprintKey);
+                        new Vector2(direction.x, direction.z), Range, HalfWidth, m_BlueprintKey, m_SparesAllies);
                     return true;
                 }
                 catch (Exception ex)
