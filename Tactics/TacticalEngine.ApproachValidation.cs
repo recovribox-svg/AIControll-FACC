@@ -101,7 +101,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     // IdleAdvanceCandidates / AddAdvanceCandidate can price [through X] advances immediately (unmounted only).
                     if (failure.StartsWith(CommandDispatcher.WalksIntoAreaFailure) && crossing != null &&
                         crossing.Unit == ctx.Unit && c.Target != null && ctx.Unit.IsEnemy(c.Target) && (c.CheckPath || c.MoveFirst))
+                    {
                         CombatMemory.NoteAreaCrossing(ctx.Unit, c.Target, crossing.From, crossing.To);
+                        if (crossing.Area != null) CombatMemory.NoteAreaLaneBlock(crossing.Unit, crossing.Area);
+                    }
                     // ★ v0.3.29 test 1: farther than this turn's walk-then-act allows - the next decision offers an advance on
                     // it at the refused option's worth, as when the dispatcher refuses the walk (TacticalDriver).
                     if (memory != null && c.Target != null && failure.Contains(CommandDispatcher.LongerThanOneMoveFailure))

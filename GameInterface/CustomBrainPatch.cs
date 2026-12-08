@@ -593,6 +593,17 @@ namespace CompanionAI_Pathfinder.GameInterface
             Tactics.CastOutcome.Clear();
             Tactics.SaveObserver.Clear();
 
+            // ★ v0.8.0: opt-in post-combat party hazard dismissal
+            try
+            {
+                RealTimeController.Instance.ResetPostCombatDismissAttempts();
+                RealTimeController.Instance.DismissPartyHazardsOutOfCombat();
+            }
+            catch (Exception ex)
+            {
+                Main.Error($"[CombatEnd] Post-combat hazard dismissal failed: {ex.Message}");
+            }
+
             // v0.2.2: 전투 종료 후 영구 버프 자동 적용
             try
             {

@@ -650,15 +650,15 @@ namespace CompanionAI_Pathfinder.GameInterface
                     areaCheck, attackCheck, pricedAttacks);
                 if (pathConstraint != null && (failure = PathConstraintFailure(pathConstraint, walk)) != null) return true;
                 if (walk == null) return false;   // Other moves retain their existing no-answer policy.
-                if (riderAreaCheck && PathEntersArea(unit, mover, walk, command, effectiveRadius, out string area, out Vector3 enterFrom, out Vector3 enterTo))
+                if (riderAreaCheck && PathEntersArea(unit, mover, walk, command, effectiveRadius, out string area, out Vector3 enterFrom, out Vector3 enterTo, out Kingmaker.EntitySystem.Entities.AreaEffectEntityData blockingArea))
                 {
                     failure = $"{WalksIntoAreaFailure} {area}";
                     // ★ coverage7 follow-ups: where the game's own path enters it, for a priced crossing next
                     // (TacticalEngine: "[through X]" advances - unmounted only per Coverage8ReviewCheck).
-                    if (!mounted) LastAreaCrossing = new AreaCrossing { Unit = unit, From = enterFrom, To = enterTo };
+                    if (!mounted) LastAreaCrossing = new AreaCrossing { Unit = unit, From = enterFrom, To = enterTo, Area = blockingArea };
                     return true;
                 }
-                if (mountAreaCheck && PathEntersArea(mover, mover, walk, command, effectiveRadius, out string mountArea, out _, out _))
+                if (mountAreaCheck && PathEntersArea(mover, mover, walk, command, effectiveRadius, out string mountArea, out _, out _, out _))
                 {
                     failure = $"{WalksIntoAreaFailure} {mountArea} (mount)";
                     return true;
@@ -825,7 +825,7 @@ namespace CompanionAI_Pathfinder.GameInterface
         }
 
         private static bool PathEntersArea(UnitEntityData unit, List<Vector3> points, UnitCommand command, out string area) =>
-            PathEntersArea(unit, unit, points, command, command.ApproachRadius, out area, out _, out _);
+            PathEntersArea(unit, unit, points, command, command.ApproachRadius, out area, out _, out _, out _);
 
         /// <summary>coverage7 follow-ups: a real-time walk the dispatcher refused because the game's own path enters a
         /// harmful area: the unit and the path segment that enters it. Read and cleared by the real-time driver.</summary>
@@ -833,27 +833,31 @@ namespace CompanionAI_Pathfinder.GameInterface
         {
             public UnitEntityData Unit;
             public Vector3 From, To;
+            public Kingmaker.EntitySystem.Entities.AreaEffectEntityData Area;
         }
 
         public static AreaCrossing LastAreaCrossing;
 
         private static bool PathEntersArea(UnitEntityData subject, UnitEntityData mover, List<Vector3> points,
                                            UnitCommand command, float approachRadius, out string area,
-                                           out Vector3 enterFrom, out Vector3 enterTo)
+                                           out Vector3 enterFrom, out Vector3 enterTo,
+                                           out Kingmaker.EntitySystem.Entities.AreaEffectEntityData blockingArea)
         {
             area = null;
             enterFrom = enterTo = Vector3.zero;
+            blockingArea = null;
             try
             {
                 if (points == null || points.Count == 0) return false;
                 var walk = WalkToArrival(mover, points, command, approachRadius);
                 for (int i = 1; i < walk.Count; i++)
                 {
-                    if (Analysis.AoeDangerAnalyzer.EnteringDanger(subject, walk[i - 1], walk[i], out string name) > 0f)
+                    if (Analysis.AoeDangerAnalyzer.EnteringDanger(subject, walk[i - 1], walk[i], out string name, out var worstArea) > 0f)
                     {
                         area = name ?? "a harmful area";
                         enterFrom = walk[i - 1];
                         enterTo = walk[i];
+                        blockingArea = worstArea;
                         return true;
                     }
                 }

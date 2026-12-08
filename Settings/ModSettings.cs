@@ -128,6 +128,12 @@ namespace CompanionAI_Pathfinder.Settings
                 { Language.English, "Self buffs lasting hours or permanently that have run out (no items, no toggles), cast when out of combat. Switch off if you buff by hand or with a buff mod, so those spell slots stay yours." },
                 { Language.Korean, "몇 시간 이상 또는 영구 지속되는 자기 버프가 사라졌을 때 전투 밖에서 다시 시전합니다(아이템, 토글 제외). 직접 또는 버프 모드로 버프한다면 꺼서 주문 슬롯을 남겨 두세요." }
             },
+            // ★ v0.8.0: opt-in post-combat dismissal of lingering party-owned hazards
+            ["AutoDismissPartyHazardsAfterCombat"] = new() { { Language.English, "After fights, AI companions dismiss their lingering harmful areas" }, { Language.Korean, "전투 후 AI 동료가 남아 있는 위험 지역 효과를 자동 해제" } },
+            ["AutoDismissPartyHazardsAfterCombatDesc"] = new() {
+                { Language.English, "Off by default. When on, once combat ends each AI-controlled party member with Dismiss Area Effect or Dismiss Infusion ends its own lingering harmful or difficult areas (Grease, Web, Cloudkill, Acid Fog, Pit, etc.) so the party does not walk through them after the fight. Mid-combat tactical dismissal stays active either way." },
+                { Language.Korean, "기본값은 꺼짐입니다. 켜면 전투가 끝난 뒤 '지역 효과 해제(주문 해제)' 또는 '주입 해제'를 가진 AI 제어 동료가 자신이 남긴 위험·이동 방해 지역(그리스, 거미줄, 킬링 클라우드, 산성 안개, 구덩이 등)을 자동으로 해제해 전투 후 파티 피해를 막습니다. 전투 중 전술적 해제는 이 설정과 무관하게 작동합니다." }
+            },
             // ★ v0.3.20 (audit INT-001)
             ["SteerPlayerWalksAroundTraps"] = new() { { Language.English, "Steer my own walk orders around spotted traps" }, { Language.Korean, "내 이동 명령을 발견된 함정을 피해 우회" } },
             ["SteerPlayerWalksAroundTrapsDesc"] = new() {
@@ -464,6 +470,10 @@ namespace CompanionAI_Pathfinder.Settings
         /// done by hand or by a buff mod (Buff It 2 The Limit), which may have planned those spell slots.
         /// </summary>
         public bool AiRecastsSelfBuffs { get; set; } = true;
+
+        /// <summary>★ v0.8.0: after combat ends, AI-controlled party members with Dismiss Area Effect / Dismiss Infusion
+        /// automatically end their own lingering harmful or difficult areas. Off by default.</summary>
+        public bool AutoDismissPartyHazardsAfterCombat { get; set; } = false;
 
         /// <summary>★ v0.3.19: a toggle the player clicks during a fight is left as they set it until the fight ends.</summary>
         public bool RespectPlayerToggles { get; set; } = true;

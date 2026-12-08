@@ -107,6 +107,7 @@
     <Compile Include="..\..\Tactics\RoleRules.cs" Link="RoleRules.cs" />
     <Compile Include="..\..\Tactics\MagicFusionRules.cs" Link="MagicFusionRules.cs" />
     <Compile Include="..\..\Tactics\ItemReadingRules.cs" Link="ItemReadingRules.cs" />
+    <Compile Include="..\..\Tactics\AreaDismissRules.cs" Link="AreaDismissRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

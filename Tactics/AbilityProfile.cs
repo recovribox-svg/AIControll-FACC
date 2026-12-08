@@ -86,6 +86,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.5.50 review: summon-cap actions of a known shape (TacticalEngine.SummonCapLoss), blueprint data.</summary>
         internal readonly List<GameAction> SummonCaps = new List<GameAction>(0);
         public bool Dispels { get; private set; }
+        /// <summary>★ v0.8.0: ends the caster's own area effect at the aimed point (ContextActionDismissAreaEffect, e.g. DismissAreaEffect / DismissInfusionAbility).</summary>
+        public bool IsAreaDismiss { get; private set; }
         /// <summary>★ v0.3.24: the dispel actions themselves, for the game's own eligibility rule (TacticalEngine.DispelCanTake).</summary>
         public readonly List<ContextActionDispelMagic> DispelActions = new List<ContextActionDispelMagic>();
         /// <summary>★ v0.5.0 roadmap (Batch 7D): native stat-damage and negative-level restoration actions (Restoration, Lesser/Greater Restoration).</summary>
@@ -455,7 +457,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public bool HasDetectableEffect =>
             Damage.Count > 0 || Heals.Count > 0 || CasterHeals.Count > 0 || TargetBuffs.Count > 0 || CasterBuffs.Count > 0 ||
-            Summons || Dispels || RemovesBuffs || Enchants || Maneuvers.Count > 0 || IsWeaponAttack || Extensions.Count > 0 ||
+            Summons || Dispels || IsAreaDismiss || RemovesBuffs || Enchants || Maneuvers.Count > 0 || IsWeaponAttack || Extensions.Count > 0 ||
             ReleasesGrapple || RestoresStatsOrLevels || RandomizedOutcomes.Count > 0;
 
         /// <summary>★ G2: the caster lets go of the grapple it holds, and nothing else (each grab form's Release Grapple: a free
@@ -1599,6 +1601,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         break;
                     case ContextActionSpawnAreaEffect spawnArea:
                         WalkAreaEffect(spawnArea.AreaEffect, visited, abilityDepth, subject, depth, guards, ExpectedRounds(spawnArea.DurationValue));
+                        break;
+                    case ContextActionDismissAreaEffect _:
+                        if (Blueprint.CanTargetPoint) IsAreaDismiss = true;
                         break;
                     case ContextActionDispelMagic dispel:
                         Dispels = true;

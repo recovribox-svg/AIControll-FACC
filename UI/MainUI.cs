@@ -318,6 +318,13 @@ namespace CompanionAI_Pathfinder.UI
                 GUILayout.Label($"<color=#FFD700>{UiScale.Size(12)}{L("BuffItDetected")}</size></color>", _descriptionStyle);
             UiScale.Space(3);
 
+            // ★ v0.8.0: opt-in post-combat dismissal of lingering party-owned hazards
+            bool prevAutoDismiss = ModSettings.Instance.AutoDismissPartyHazardsAfterCombat;
+            ModSettings.Instance.AutoDismissPartyHazardsAfterCombat = DrawCheckbox(
+                ModSettings.Instance.AutoDismissPartyHazardsAfterCombat, L("AutoDismissPartyHazardsAfterCombat"));
+            GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("AutoDismissPartyHazardsAfterCombatDesc")}</size></color>", _descriptionStyle);
+            UiScale.Space(3);
+
             // ★ v0.3.20 (audit INT-001)
             bool prevTrapSteer = ModSettings.Instance.SteerPlayerWalksAroundTraps;
             ModSettings.Instance.SteerPlayerWalksAroundTraps = DrawCheckbox(ModSettings.Instance.SteerPlayerWalksAroundTraps, L("SteerPlayerWalksAroundTraps"));
@@ -339,6 +346,7 @@ namespace CompanionAI_Pathfinder.UI
                 prevToggles != ModSettings.Instance.AiManagesToggles ||
                 prevRespect != ModSettings.Instance.RespectPlayerToggles ||
                 prevSelfBuffs != ModSettings.Instance.AiRecastsSelfBuffs ||
+                prevAutoDismiss != ModSettings.Instance.AutoDismissPartyHazardsAfterCombat ||
                 prevTrapSteer != ModSettings.Instance.SteerPlayerWalksAroundTraps ||
                 prevWrathFirst != ModSettings.Instance.WrathTacticsFirst ||
                 prevTurnBased != ModSettings.Instance.EnableInTurnBased ||
