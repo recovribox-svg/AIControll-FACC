@@ -8890,3 +8890,42 @@ contains v0.6.70 review1 and replaces the unplayed review1, roles1 and fusion1 p
 4. A non-Shifter polymorph (Beast Shape, Form of the Dragon, a polymorph potion) on the caster and on an ally: the
    `[Shifter] ... form appraisal` row names the form's attacks.
 5. Veil of Heaven against a mix of evil outsiders and others; Shield of Dawn on a front-liner facing an archer.
+
+## 266. v0.7.0 review2: playtest v0.7.0 review 1 fixes (7 December 2026, Antigravity)
+
+Playtest analysis and fixes on branch `antigravity/v070-playtest-review1` (based on development `d96007d`), addressing the
+author's playtest of `v0.7.0 review1` (`5b5b41f`, `Log.txt` `9,347` lines, `combatLog.txt` `35,380` `\n`-lines). Read with
+[the playtest review](V070_PLAYTEST_REVIEW.md) and [the receipt](competence/V070_REVIEW2_CHECKS.json). Both combat modes.
+
+**Author questions answered (`v0.7.0 review1` vs open/planned slices):**
+- `'Combat resurrection'` (`UseResurrectionItems`) is in open Draft PR `#147` (`antigravity/item-reading-s4b`), not yet
+  merged into development (`claude/dreamy-pasteur-b9h3rn`).
+- `'Post-Combat Hazard Dismissal'` (`AutoDismissPartyHazardsAfterCombat`) is planned for Milestone 3 (`v0.8.0`, Slice 3.1).
+
+**Fixes (`6201de4`):**
+1. **Zero-chance UMD scroll pricing (`Tactics/CombatMath.cs`, `Tactics/ValueModel.Grapple.cs`):** `UseMagicDeviceChance` now
+   applies `RuleSkillCheck.AdjustDCByDifficulty(dc.Value, out _)`, reads `SkillPersuasion` when `FoolMagicFeature` is active,
+   and uses `ValueModel.SkillCheckChance` (no natural-20 auto-success floor), stopping impossible DC-37 scroll attempts
+   (`Aeiluvetar` wasted 4 `Item:Summon Monster VIII` actions).
+2. **`Coup de Grace` on crit-immune / incorporeal targets & single-DR deduction (`Tactics/ValueModel.cs`,
+   `Tactics/CombatMath.cs`):** added `ValueModel.CoupDeGraceEstimate` and routed `CombatMath.EstimateCoupDeGrace` through
+   `ReadHitOnTarget` (`hit.CritImmune`, `hit.PhysicalFactor`, `hit.Damage`) and `ImmuneToPrecision`, deducting unbypassed DR
+   once across critical + sneak damage and eliminating phantom crit/sneak multipliers against `Shadow Demon`s (`48` attempts,
+   including `Seelah`'s fatal AoO walk at `L1666`).
+3. **Shadow buff disbelief & melee-only retaliation (`Tactics/TacticalEngine.cs`, `Tactics/TacticalEngine.Buffs.cs`,
+   `Tactics/ItemReadingRules.cs`):** applies `CombatMath.ShadowShare(ability, ally)` inside `ScoreAbility`'s buff loop
+   (matching `Cambion Bard`'s self-Will disbelief rolls on Shadow Evocation `Fire Shield`), separates melee-only incoming
+   DPR and top melee attacker in `DefenceOf`, applies `AfterTargetReduction` + `ShadowShare(ability, attacker)` in
+   `EstimateRetaliationDamage` (preserving `AttackQuote` / `RetaliationOnlyMelee` for `V070ReviewCheck`), and removes the
+   `0.5f` hit floor and `<= 0f -> 1f` fallback in `ItemReadingRules.RetaliationValue`.
+4. **Zero-distance `MoveFirst` casting-spot loops (`Tactics/ClearSightStepRules.cs`, `Tactics/TacticalEngine.cs`):**
+   `IsEffectiveMoveFirst` and `NeedsAbilitySightSpot` plus per-decision `SightSpots` caching and `ResolveAbilityApproach`
+   replace blocked `0.0 m` `[walks to its casting spot first]` walks with clear-sight `FindSightSpot` detours at tight
+   `TightMoveFirstArrival = 0.1f` tolerance (`SightDetour`) or cleanly reject with `UnusedReason.NoApproach` (keeping
+   `PlanApproach` directly in `EvaluateAbility` for `AUDIT-V050 PERF-01` and never mutating cached `ctx.Approaches`).
+
+**Checks & package (`6201de4`):** Release `0W/0E`, `1,557` unit + `27/21/3` script tests, `ProfileAudit` exit `0`
+(`V070-PLAYTEST-REVIEW1 5/0`, `V070-REVIEW 4/0`, `ITEM-READING 61/0`, `AUDIT-V050 43/0`, `BUFF-CONTEXT 39/0` `0` B warm),
+harnesses `98/14/10` + `PSIONICS-SCOPE`, `SigDump 2,221` (`+1`: `UnitMechanicFeatures::FoolMagicFeature`), `fusion.diff = 0`,
+`summon_kits.diff = 0`. Package `test-builds/AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.zip`, MVID
+`baebbf1b-1cd9-47a1-8bc1-84898a68da12`, `unplayed`.

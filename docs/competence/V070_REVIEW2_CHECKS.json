@@ -1,0 +1,187 @@
+{
+  "review": "Playtest v0.7.0 review 1 analysis (5b5b41f, played) and v0.7.0-dev-review2 fixes (0% UMD scroll gating, Coup de Grace crit-immunity & single DR, Shadow buff disbelief & melee-only retaliation, clear-sight MoveFirst guard)",
+  "date": "2026-12-07",
+  "reviewer": "Antigravity",
+  "branch": "antigravity/v070-playtest-review1",
+  "base": "d96007d (origin/claude/dreamy-pasteur-b9h3rn)",
+  "previous_review_baseline": "5b5b41f / d96007d (v0.7.0 review1)",
+  "checked_source": "6201de4",
+  "checked_source_full": "6201de4ba35b9eed8494114d83d6c4dc58f85e0a",
+  "author_questions": {
+    "missing_combat_resurrection_toggle": "UseResurrectionItems ('Use resurrection items in combat (sparingly)', nested under UseConsumables) is implemented in open Draft PR #147 (antigravity/item-reading-s4b), which has not yet been reviewed and merged into claude/dreamy-pasteur-b9h3rn.",
+    "missing_post_combat_hazard_dismissal_toggle": "AutoDismissPartyHazardsAfterCombat is scheduled for Milestone 3 (v0.8.0, Slice 3.1 antigravity/dismiss-area-awareness) following Milestone 2 (v0.7.50) and has not been implemented yet."
+  },
+  "inputs": {
+    "drive_folder": "Playtest v0.7.0 review 1",
+    "loaded_build_observed": "v0.7.0 review1 (5b5b41f)",
+    "loaded_module_observed": "cc2a33af-e2b1-4227-9bc5-adbfba0e9939",
+    "Log.txt": {
+      "size": 2057809,
+      "lines": 9347,
+      "sha256": "25b8f303501199c722bbe5b74ac5ed45961e77bf341ca92fee808d6a898e0626"
+    },
+    "combatLog.txt": {
+      "size": 1457703,
+      "lines": 35380,
+      "splitlines_count": 40306,
+      "sha256": "b85d482335b9145da4bd7d58fda8e89837ada51be128dfa4c17da7e0021790ad"
+    },
+    "fights": 5,
+    "tb_fights": 3,
+    "rt_fights": 2,
+    "commands_issued": 793,
+    "commands_ended": 792,
+    "tb_acting_commands": 106,
+    "tb_preparing_commands": 177,
+    "rt_commands": 510,
+    "commands_failed": 10,
+    "unclosed_command": "Derakni Enervation (L7991) left combat (L8039)",
+    "perf_slow_decisions": 29,
+    "ai_control_exceptions": 0,
+    "unrelated_mod_errors": "1 WrathPatches OwnerBlueprint error on ChannelPositiveHarm (L1369)",
+    "raw_inputs_committed": false
+  },
+  "changes": [
+    "Tactics/CombatMath.cs & Tactics/ValueModel.Grapple.cs: UseMagicDeviceChance adjusts DC via RuleSkillCheck.AdjustDCByDifficulty(dc.Value, out _), reads SkillPersuasion when unit.State.Features.FoolMagicFeature is active (ActualSkillUseMagicDevice otherwise), and delegates to shared ValueModel.SkillCheckChance (removing the natural-20 0.05f floor).",
+    "Tactics/ValueModel.cs & Tactics/CombatMath.cs: added zero-alloc ValueModel.CoupDeGraceEstimate and updated CombatMath.EstimateCoupDeGrace to consume ReadHitOnTarget (hit.Read, hit.CritImmune, hit.PhysicalFactor, hit.Damage) and ImmuneToPrecision, applying DR once across critical and sneak damage while honoring incorporeal/crit-immune/undead/construct immunity.",
+    "Tactics/TacticalEngine.cs & Tactics/TacticalEngine.Buffs.cs & Tactics/ItemReadingRules.cs: applied CombatMath.ShadowShare(ability, ally) inside ScoreAbility's buff loop (preserving AppraiseHeldBuff); split Defence.MeleeAttackIncoming, MeleeAttackPerHit, TopAttacker, and MeleeAttacker in DefenceOf (excluding ranged attackers and pre-contact PureMage targets); applied AfterTargetReduction and ShadowShare(ability, attacker) in EstimateRetaliationDamage while preserving AttackQuote/RetaliationOnlyMelee for V070ReviewCheck; removed 0.5f hit floor and <= 0 -> 1 fallback in RetaliationValue.",
+    "Tactics/ClearSightStepRules.cs & Tactics/TacticalEngine.cs: added IsEffectiveMoveFirst and NeedsAbilitySightSpot constants/predicates, per-decision TacticalContext.SightSpots cache, Approach.SightDetour, DeferredWalk.{AimAt,NeedLoS}, and ResolveAbilityApproach (receiving PlanApproach directly inside EvaluateAbility pass 0 and pass 1 to preserve AUDIT-V050 PERF-01 ordering without mutating cached ctx.Approaches), enforcing TightMoveFirstArrival = 0.1f when needed or rejecting blocked spots via UnusedReason.NoApproach.",
+    "tests/CompanionAI.Tests/V070PlaytestReviewTests.cs: +5 unit tests covering SkillCheckChance, CoupDeGraceEstimate, RetaliationValue, IsEffectiveMoveFirst/NeedsAbilitySightSpot, and 0-byte warm allocation over 10,000 calls.",
+    "tools/ProfileAudit/V070PlaytestReviewCheck.cs & Program.cs: added V070-PLAYTEST-REVIEW1 (5 checks) verifying compiled native/route contracts and ShieldOfDawnBuff/VampiricShadowShieldBuff stock fixtures."
+  ],
+  "investigated_left_unchanged": [
+    "AreaQuoteRules.MaxPathSeconds (6f): unchanged; burst path checks and friendly-fire abort (L7427) functioned cleanly.",
+    "Seelah 10% Arcane Spell Failure (4 failed arcana of 21 resolved casts): native 10% ASF math (x0.90) matches combat log outcomes.",
+    "arcan defensive concentration check (16 vs DC 30 at L1641-L1642): valid failed roll in close combat.",
+    "Orvath 130+-ability slow-decision latency (29 traces): slated for Milestone 3 (v0.8.0, Slice 3.2 antigravity/decision-perf-memo)."
+  ],
+  "checks": {
+    "release_build": "0 warnings, 0 errors (supplied game assemblies, UMM 0.33.2.0)",
+    "unit_tests": "1557 passed, 0 failed, 0 skipped (+5 new tests in V070PlaytestReviewTests.cs, including 0 bytes over 10000 warm calls)",
+    "script_tests": "27/21/3 passed (BlueprintInventory 27, InvocationLedger 21, ProfileAudit 3)",
+    "profileaudit": {
+      "exit": 0,
+      "loaded": 44822,
+      "local_supplement_blueprints": [
+        "Petrified.ea036116.jbp (ea0361160ee769242b6de33b4e82c093)",
+        "SubtypeOutsider.9054d398.jbp (9054d3988d491d944ac144e27b6bc318)",
+        "SubtypeEvil.5279fc83.jbp (5279fc8380dd9ba419b4471018ffadd1)",
+        "UndeadType.734a29b6.jbp (734a29b693e9ec346ba2951b27987e33)"
+      ],
+      "failed_allowed": "1 (AchaekekSacredWeaponFeature: SecurityException ECall methods must be packaged into a system module)",
+      "failures": 0,
+      "summary_blocks": 41,
+      "new_section": "V070-PLAYTEST-REVIEW1 5 checks, 0 failures",
+      "sections": {
+        "V070-PLAYTEST-REVIEW1": "5/0",
+        "V070-REVIEW": "4/0",
+        "V070-ROLES": "7/0",
+        "V070-MAGIC-FUSION": "7/0",
+        "ITEM-READING": "61/0 (95 read, 2 flat guess, 32 worth 0, 41 kept unread, 0 untracked)",
+        "AUDIT-V050": "43/0",
+        "BUFF-CONTEXT": "39/0 (10000 warm calls, 0 bytes)",
+        "V0670-AFFLICTION": "9/0",
+        "V0670-REVIEW1": "5/0",
+        "SHIFTER": "48/0",
+        "SHIFTER-FORMS": "21/0",
+        "FORM-REFERENCE": "14/0",
+        "SUMMON-CONTROL": "71/0"
+      },
+      "against_d96007d_baseline": {
+        "report_diff_lines": 27,
+        "report_diff_detail": "Only the new +V070-PLAYTEST-REVIEW1 5-check block and two BLOCKLIST timing variance lines",
+        "fusion_diff_lines": 0,
+        "summon_kits_diff_lines": 0
+      }
+    },
+    "native_harnesses": {
+      "ToggleCosts_Native": "TOGGLE-COST 98 checks (6 progression-shaped kits), 0 failures + PSIONICS-SCOPE",
+      "TomeBurn_Native": "TOME-BURN 14 checks, 0 failures",
+      "ToyBoxSpend_Native": "TOYBOX-SPEND 10 checks, 0 failures"
+    },
+    "sigdump": "2221 references (d96007d baseline: 2220; +1 verified Assembly-CSharp member Kingmaker.UnitLogic.UnitMechanicFeatures::FoolMagicFeature; 0 removed)",
+    "packaged_dll_audit": "Extracted CompanionAI_Pathfinder.dll and Info.json match built artifacts byte-for-byte via cmp; ProfileAudit on extracted packaged DLL exited 0 (fusion.diff = 0 lines, summon_kits.diff = 0 lines, report.diff = 13 lines containing only BLOCKLIST timing variance)."
+  },
+  "package": {
+    "archive": "test-builds/AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.zip",
+    "identity_file": "test-builds/AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.identity.json",
+    "sha256_file": "test-builds/AI-Control-FACC-v0.7.0-dev-review2-6201de4-UMM-test.sha256",
+    "zip_sha256": "3a8cb3d5bdf2ebb7ab06abd90d8206437c75670fff0b365d2756d8606b9c3d15",
+    "zip_size": 673211,
+    "dll_mvid": "baebbf1b-1cd9-47a1-8bc1-84898a68da12",
+    "dll_sha256": "4c14443c4cfb7d62061894ac863ef64faaffe4bb41df648c6bf31f50cebb7677",
+    "dll_size": 1654272,
+    "manifest_sha256": "ef4ff1138752cf5837fb07c19940a626fe9f745efed6397ba1af4e5048cbbde1",
+    "umm_version": "0.7.0",
+    "gameplay_status": "unplayed",
+    "retained_played_archives": [
+      "test-builds/AI-Control-FACC-v0.7.0-dev-review1-5b5b41f-UMM-test.zip",
+      "test-builds/AI-Control-FACC-v0.6.70-dev-test1-b83c498-UMM-test.zip"
+    ]
+  },
+  "provenance": {
+    "recorded_at_utc": "2026-12-07T22:57:27.462287+00:00",
+    "checked_source_commit": "6201de4ba35b9eed8494114d83d6c4dc58f85e0a",
+    "worktree_dirty_at_build": false,
+    "toolchain": {
+      "dotnet_sdk": "10.0.115",
+      "csharp_compiler": "5.0.0-2.26529.108 (8e0f8ed2)",
+      "components_sha256": {
+        "Roslyn/bincore/csc.dll": "85214bf2ae814c1010ab4fb0a2814690956de972215f817c5812887ee62cef3c",
+        "Roslyn/bincore/Microsoft.CodeAnalysis.dll": "d9ea8933f76dddf8cdb6b4831a3bf4ef6604b63004b5dd62a0cb8d0dce7c08e2",
+        "Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll": "13e1c76967889129ebb6c441edcfff2452a0eeefc1719dc1759a4f81bcd81b74",
+        "MSBuild.dll": "c512827f84165d85a03b445c706449940319b1649586199fc9be9e75e7dc8000"
+      },
+      "global_json": null,
+      "compiler_override": false
+    },
+    "effective_release_properties": {
+      "Configuration": "Release",
+      "TargetFramework": "net48",
+      "LangVersion": "latest",
+      "Optimize": "true",
+      "DebugType": "portable",
+      "NETCoreSdkVersion": "10.0.115",
+      "DefineConstants": "TRACE;RELEASE;NETFRAMEWORK;NET48;",
+      "Nullable": "disable",
+      "AllowUnsafeBlocks": "true",
+      "GenerateAssemblyInfo": "false"
+    },
+    "native_game_identity": {
+      "assembly": "Assembly-CSharp.dll",
+      "mvid": "90a9869c-2792-4c7b-bfb7-5a8b33da7c82",
+      "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953",
+      "size": 11891712
+    },
+    "unity_mod_manager_identity": {
+      "assembly": "UnityModManager.dll",
+      "mvid": "3e2067c0-cc53-4483-9367-ae51787c5913",
+      "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa",
+      "size": 204800
+    },
+    "resolved_compiler_references": [
+      { "name": "Assembly-CSharp.dll", "sha256": "2cb7160b7154d4ffacc77b9c51b1eb26199e1294300f04fdfc073367b2ef8953" },
+      { "name": "AstarPathfindingProject.dll", "sha256": "9cc4a4c6906ab9d48c18d03fdfb45b0ab36347a77b4314b972aee7f9bd6fcf54" },
+      { "name": "Newtonsoft.Json.dll", "sha256": "4b3266c9f61eee8b832813c7203ac7c5e3cb97131e723abbba515c176e93d155" },
+      { "name": "Owlcat.Runtime.Core.dll", "sha256": "76fcef053707ba99b9760496f1e71e3d254bab203fb9b28e04427d8da4f6a996" },
+      { "name": "Owlcat.Runtime.UI.dll", "sha256": "c7ec072d6591382bb8ceeb9fabac4e3440ef19bdcbf322c1ebaed3771e27634b" },
+      { "name": "Owlcat.Runtime.Validation.dll", "sha256": "3a3e913f56ba647a4efd2463282823ace7b507939b7b6b767a8f91982fed54e0" },
+      { "name": "Owlcat.Runtime.Visual.dll", "sha256": "391b971a24d837554e8b5c6aa4f0154b4e7cae32264ae55ba7113ef3d0ef06e7" },
+      { "name": "Owlcat.SharedTypes.dll", "sha256": "d1567493401788679bc01b741b64bb26497f906108cbe4fbe812807d745a9a37" },
+      { "name": "UniRx.dll", "sha256": "4146baaab262f585be431f8c6db4ee084de678f03ce4db57a55e1f9d6019bf25" },
+      { "name": "UnityEngine.AIModule.dll", "sha256": "e50b5a2b8621a88a1af0b9b45fe2590d975020e28c7719f70fbe8d9c6dfe5b0b" },
+      { "name": "UnityEngine.AnimationModule.dll", "sha256": "deb1b739c1844571c8fd365757fdd51218d79fad38e7087f2f411dffef500c74" },
+      { "name": "UnityEngine.CoreModule.dll", "sha256": "b040598ec99a249779661605123e1a09aeb845c2d7cf623940ab07a775440365" },
+      { "name": "UnityEngine.IMGUIModule.dll", "sha256": "2e627374d56a04cb8021b4adaa124c8ace1f43f7907cdaa68e11c965ab0f017f" },
+      { "name": "UnityEngine.PhysicsModule.dll", "sha256": "1af6cfa1ecd8c3e2b1fbcf453db55600becb08faf71d78469319a1c025415cff" },
+      { "name": "UnityEngine.TextRenderingModule.dll", "sha256": "a1fecfdfc8f6f40a7274549c26f04529842ae7a1f6fe6ee5d540cfb1dac424ea" },
+      { "name": "UnityEngine.dll", "sha256": "b44ec9eb6fd93a3c2d3953f9653ee7c6f141dade60505dea015db78868f85f5e" },
+      { "name": "UnityModManager.dll", "sha256": "e0b97c482ec2bf66cb97e0a671a562bbe8501b6ed22df2aa03222137f16a35aa" }
+    ]
+  },
+  "limits": [
+    "Unplayed in game (gameplay_status: unplayed); focused TB & RT replay required.",
+    "Offline ProfileAudit ran against 44,820 local exports plus 4 locally extracted stock blueprints in private scratch (Petrified.ea036116.jbp, SubtypeOutsider.9054d398.jbp, SubtypeEvil.5279fc83.jbp, UndeadType.734a29b6.jbp -> 44,822 loaded with 1 allowed SecurityException failure on AchaekekSacredWeaponFeature); none of these private blueprints are committed.",
+    "Raw playtest logs, game DLLs, exports, supplements, and decompiles remain local and are not committed."
+  ]
+}

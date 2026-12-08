@@ -430,6 +430,60 @@ namespace CompanionAI_Pathfinder.Tactics
             return weaponOffence >= spellOrHealOffence ? 1f : weaponOffence / (weaponOffence + spellOrHealOffence);
         }
 
+        /// <summary>
+        /// ★ v0.7.0 playtest review: expected damage and kill chance of a Coup de Grace from native weapon-hit readings
+        /// (ReadHitOnTarget + RuleCalculateWeaponStats + DR). Crit-immune targets (incorporeal, swarms, elementals, oozes,
+        /// fortification, undead, constructs) take the single unmultiplied hit without sneak attack; living targets still
+        /// roll Fortitude DC (10 + actual damage) when they survive (CoupDeGraceTTT / Pathfinder rules).
+        /// </summary>
+        public static void CoupDeGraceEstimate(
+            float hitDamage, float physicalPerHit, float physicalFactor, bool hitRead,
+            float rawPerHit, int critMultiplier, int sneakDice, float drValue,
+            bool critImmune, bool precisionImmune, bool fortKillImmune,
+            float targetHpLeft, int targetFortSave,
+            out float damage, out float killChance)
+        {
+            float pf = Clamp(physicalFactor, 0f, 10f);
+            float dr = float.IsNaN(drValue) || drValue < 0f ? 0f : drValue;
+            int mult = critMultiplier > 2 ? critMultiplier : 2;
+            float sneak = !precisionImmune && sneakDice > 0 ? 3.5f * sneakDice : 0f;
+
+            if (hitRead)
+            {
+                float baseHit = float.IsNaN(hitDamage) || hitDamage < 0f ? 0f : hitDamage;
+                if (critImmune)
+                {
+                    damage = baseHit;
+                }
+                else
+                {
+                    float phys = float.IsNaN(physicalPerHit) || physicalPerHit < 0f ? 0f : physicalPerHit;
+                    float extra = (phys * (mult - 1) + sneak) * pf;
+                    // Subtract unbypassed DR only once across the critical hit + sneak total: ReadHitOnTarget already
+                    // absorbed up to min(dr, phys * pf) on the first hit; deduct any remainder once from the extra damage.
+                    float drUsedOnFirst = Math.Min(dr, phys * pf);
+                    float remainingDr = Math.Max(0f, dr - drUsedOnFirst);
+                    damage = Math.Max(0f, baseHit + Math.Max(0f, extra - remainingDr));
+                }
+            }
+            else
+            {
+                float raw = float.IsNaN(rawPerHit) || rawPerHit < 0f ? 0f : rawPerHit;
+                float total = critImmune ? raw : raw * mult + sneak;
+                damage = Math.Max(0f, total * pf - dr);
+            }
+
+            if (damage >= Math.Max(1f, targetHpLeft))
+                killChance = 1f;
+            else if (fortKillImmune)
+                killChance = 0f;
+            else
+            {
+                float dc = 10f + damage;
+                killChance = Clamp((dc - targetFortSave - 1f) / 20f, 0.05f, 0.95f);
+            }
+        }
+
         // ★ v0.5.0 audit (LOGIC-04): NaN inputs clamp safely to min instead of propagating through scoring.
         private static float Clamp(float v, float min, float max) => float.IsNaN(v) || v < min ? min : v > max ? max : v;
     }
