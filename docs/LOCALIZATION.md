@@ -1,13 +1,13 @@
 # Localization
 
 The settings panel is available in English, Korean and the seven other languages the game ships: Russian, German,
-French, Simplified Chinese, Spanish, Brazilian Portuguese and Italian (9 December 2026, author request; Claude did the
+French, Simplified Chinese, Spanish, Brazilian Portuguese and Italian, plus Japanese (9 December 2026, author request; Claude did the
 work in place of the earlier Sonnet task prompt, which this page replaces).
 
 ## How it works
 
 - `Settings/ModSettings.cs`: `Language` is saved in `settings.json` as a number. English 0 and Korean 1 keep their
-  numbers; the new languages are appended (2-8). An unknown number (a newer file) falls back to English.
+  numbers; the new languages are appended (2-9, Japanese 9). An unknown number (a newer file) falls back to English.
 - English and Korean stay in the `Localization.Strings` table. Each other language is one file,
   `Settings/Lang/Strings.<Language>.cs`, keyed like the table. A missing key falls back to English.
 - `Localization.HasAllLanguages` (used by the `V070-ROLES`, `V070-MAGIC-FUSION` and `AUDIT-V050` audit checks) now
@@ -67,6 +67,25 @@ Mod terms (no game equivalent) per language:
 | friendly fire | дружественный огонь | Eigenbeschuss | tir allié | 友军误伤 | fuego amigo | fogo amigo | fuoco amico |
 
 "Dismiss Area Effect" has no entry in the game's files; it is described ("area dismissal") rather than named.
+
+## Japanese
+
+The game has no official Japanese. The Japanese table follows the fan translation *WotR Japanese Localization* 1.0.2
+(made with Owlcat's permission; rulebook terms from the Japanese PRDJ), read from its `jaJP.json`. Terms used:
+
+| English | 日本語 |
+|---|---|
+| Rage / Mobility / Fighting Defensively | 激怒 / 機動力 / 防御的戦闘 |
+| Power Attack / Bardic Performance / (shaman) Spirit | 強打 / 呪芸 / 霊 |
+| Grease / Web / Cloudkill / Acid Fog / Create Pit | グリース / ウェブ / クラウドキル / アシッド・フォッグ / クリエイト・ピット |
+| Dismiss Infusion / Magic Fusion | 注入の解除 / 魔法融合 |
+| Raise Dead / Resurrection | レイズ・デッド / リザレクション |
+| Dazzling Display / Dreadful Carnage | 威圧演武 / 恐るべき虐殺 |
+| Cantrips / Kineticist / Animal Companion / Spellbook | 初級秘術呪文 / キネティシスト / 動物の相棒 / 呪文書 |
+| Scroll / Wand / Potion / Alchemist's Fire / Swarm | 巻物 / ワンド / ポーション / 錬金術師の火 / スウォーム |
+| Turn-based / Melee / Ranged / Support | ターン制 / 近接 / 遠隔 / 支援 |
+
+With that mod active the game's locale is its added number 9, which the panel recognises on a first install.
 
 ## Limits
 

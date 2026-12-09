@@ -21,6 +21,7 @@ namespace CompanionAI_Pathfinder.Settings
         Spanish = 6,
         Portuguese = 7,
         Italian = 8,
+        Japanese = 9,   // no official Japanese: the fan translation "WotR Japanese Localization"
     }
 
     /// <summary>
@@ -344,6 +345,7 @@ namespace CompanionAI_Pathfinder.Settings
             [Language.Spanish] = Spanish,
             [Language.Portuguese] = Portuguese,
             [Language.Italian] = Italian,
+            [Language.Japanese] = Japanese,
         };
 
         public static bool HasAllLanguages(out string missing)
@@ -396,6 +398,7 @@ namespace CompanionAI_Pathfinder.Settings
             Language.Spanish => "Español",
             Language.Portuguese => "Português (BR)",
             Language.Italian => "Italiano",
+            Language.Japanese => "日本語",
             _ => "English",
         };
 
@@ -409,6 +412,9 @@ namespace CompanionAI_Pathfinder.Settings
             "esES" => Language.Spanish,
             "ptBR" => Language.Portuguese,
             "itIT" => Language.Italian,
+            // The Japanese fan translation adds locale number 9 (its LocaleIntegration.JapaneseSystem), which has no
+            // name in the game's enum, so ToString() gives "9".
+            "jaJP" or "9" => Language.Japanese,
             _ => Language.English,
         };
 

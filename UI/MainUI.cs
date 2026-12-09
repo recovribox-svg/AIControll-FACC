@@ -57,7 +57,7 @@ namespace CompanionAI_Pathfinder.UI
 
         private static string L(string key) => Localization.Get(key);
 
-        /// <summary>★ v0.8.0: on a first install the panel opens in the game's language (enGB, ruRU, deDE, frFR, zhCN,
+        /// <summary>★ v0.8.0: on a first install the panel opens in the game's language (enGB, ruRU, deDE, frFR, zhCN, jaJP from the fan translation,
         /// esES, ptBR, itIT). The game has set its locale by the time the panel is drawn.</summary>
         private static void ApplyGameLanguageOnFirstRun()
         {
