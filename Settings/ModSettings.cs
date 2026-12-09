@@ -11,14 +11,22 @@ namespace CompanionAI_Pathfinder.Settings
     /// </summary>
     public enum Language
     {
-        English,
-        Korean
+        // ★ v0.8.0 localization: saved as a number in settings.json - append only, never reorder.
+        English = 0,
+        Korean = 1,
+        Russian = 2,
+        German = 3,
+        French = 4,
+        Chinese = 5,
+        Spanish = 6,
+        Portuguese = 7,
+        Italian = 8,
     }
 
     /// <summary>
     /// 로컬라이제이션 시스템
     /// </summary>
-    public static class Localization
+    public static partial class Localization
     {
         public static Language CurrentLanguage { get; set; } = Language.English;
 
@@ -326,19 +334,47 @@ namespace CompanionAI_Pathfinder.Settings
             ["UIError"] = new() { { Language.English, "UI Error: {0}" }, { Language.Korean, "UI 오류: {0}" } },
         };
 
+        // ★ v0.8.0 localization: the game's own languages besides English (Korean stays in the table above).
+        private static readonly Dictionary<Language, Dictionary<string, string>> Tables = new()
+        {
+            [Language.Russian] = Russian,
+            [Language.German] = German,
+            [Language.French] = French,
+            [Language.Chinese] = Chinese,
+            [Language.Spanish] = Spanish,
+            [Language.Portuguese] = Portuguese,
+            [Language.Italian] = Italian,
+        };
+
         public static bool HasAllLanguages(out string missing)
         {
             foreach (var kv in Strings)
             {
                 if (!kv.Value.ContainsKey(Language.English)) { missing = kv.Key + " (English)"; return false; }
                 if (!kv.Value.ContainsKey(Language.Korean)) { missing = kv.Key + " (Korean)"; return false; }
+                foreach (var t in Tables)
+                {
+                    if (!t.Value.TryGetValue(kv.Key, out var text)) { missing = kv.Key + " (" + t.Key + ")"; return false; }
+                    // A format placeholder lost or added in a translation would break string.Format at run time.
+                    for (int i = 0; i < 3; i++)
+                    {
+                        string slot = "{" + i + "}";
+                        if (kv.Value[Language.English].Contains(slot) != text.Contains(slot))
+                        { missing = kv.Key + " (" + t.Key + ", placeholder " + slot + ")"; return false; }
+                    }
+                }
             }
+            foreach (var t in Tables)
+                foreach (var key in t.Value.Keys)
+                    if (!Strings.ContainsKey(key)) { missing = key + " (" + t.Key + ", unknown key)"; return false; }
             missing = null;
             return true;
         }
 
         public static string Get(string key)
         {
+            if (Tables.TryGetValue(CurrentLanguage, out var table) && table.TryGetValue(key, out var translated))
+                return translated;
             if (Strings.TryGetValue(key, out var translations))
             {
                 if (translations.TryGetValue(CurrentLanguage, out var text))
@@ -348,6 +384,33 @@ namespace CompanionAI_Pathfinder.Settings
             }
             return key;
         }
+
+        /// <summary>★ v0.8.0: each language's name in its own script, for the language buttons.</summary>
+        public static string NativeName(Language lang) => lang switch
+        {
+            Language.Korean => "한국어",
+            Language.Russian => "Русский",
+            Language.German => "Deutsch",
+            Language.French => "Français",
+            Language.Chinese => "简体中文",
+            Language.Spanish => "Español",
+            Language.Portuguese => "Português (BR)",
+            Language.Italian => "Italiano",
+            _ => "English",
+        };
+
+        /// <summary>★ v0.8.0: the panel language matching a game locale name (enGB, ruRU, ...); English otherwise.</summary>
+        public static Language FromGameLocale(string locale) => locale switch
+        {
+            "ruRU" => Language.Russian,
+            "deDE" => Language.German,
+            "frFR" => Language.French,
+            "zhCN" => Language.Chinese,
+            "esES" => Language.Spanish,
+            "ptBR" => Language.Portuguese,
+            "itIT" => Language.Italian,
+            _ => Language.English,
+        };
 
         public static string GetRangeName(RangePreference range) => Get($"Range_{range}");
         public static string GetSpellPolicyName(SpellResourcePolicy policy) => Get($"SpellPolicy_{policy}");
@@ -418,6 +481,9 @@ namespace CompanionAI_Pathfinder.Settings
         // ★ v0.2.119: off by default - verbose logging writes several lines per frame in turn-based mode
         public bool EnableDebugLogging { get; set; } = false;
         public Language UILanguage { get; set; } = Language.English;
+        /// <summary>★ v0.8.0: a first install takes the game's language once the game has set it (never saved;
+        /// a saved choice is never changed).</summary>
+        [JsonIgnore] public bool LanguageFromGamePending { get; set; }
 
         // 유닛 제어 설정
         public bool ControlMainCharacter { get; set; } = false;
@@ -572,6 +638,8 @@ namespace CompanionAI_Pathfinder.Settings
         {
             RealTimeDecisionInterval = SettingsSanitizer.ClampDecisionInterval(RealTimeDecisionInterval);
             PotionHealThresholdPercent = SettingsSanitizer.ClampPotionHealThreshold(PotionHealThresholdPercent);
+            // ★ v0.8.0: a language number this version does not know (a newer file) falls back to English.
+            if (!Enum.IsDefined(typeof(Language), UILanguage)) UILanguage = Language.English;
 
             if (CharacterSettings == null)
             {
@@ -684,7 +752,7 @@ namespace CompanionAI_Pathfinder.Settings
                 else
                 {
                     Main.Log("Settings file not found, creating default");
-                    Instance = new ModSettings();
+                    Instance = new ModSettings { LanguageFromGamePending = true };
                     Save();
                 }
             }

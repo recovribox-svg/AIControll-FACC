@@ -57,10 +57,31 @@ namespace CompanionAI_Pathfinder.UI
 
         private static string L(string key) => Localization.Get(key);
 
+        /// <summary>★ v0.8.0: on a first install the panel opens in the game's language (enGB, ruRU, deDE, frFR, zhCN,
+        /// esES, ptBR, itIT). The game has set its locale by the time the panel is drawn.</summary>
+        private static void ApplyGameLanguageOnFirstRun()
+        {
+            var settings = ModSettings.Instance;
+            if (!settings.LanguageFromGamePending) return;
+            settings.LanguageFromGamePending = false;
+            try
+            {
+                string locale = Kingmaker.Localization.LocalizationManager.CurrentLocale.ToString();
+                settings.UILanguage = Localization.FromGameLocale(locale);
+                Main.Log($"Settings: panel language {settings.UILanguage} from the game's language {locale}");
+                ModSettings.Save();
+            }
+            catch (Exception ex)
+            {
+                Main.Log($"Settings: could not read the game's language ({ex.Message}); English kept");
+            }
+        }
+
         public static void OnGUI()
         {
             if (ModSettings.Instance == null) return;
 
+            ApplyGameLanguageOnFirstRun();
             Localization.CurrentLanguage = ModSettings.Instance.UILanguage;
             InitStyles();
 
@@ -191,10 +212,21 @@ namespace CompanionAI_Pathfinder.UI
             GUILayout.BeginHorizontal();
             GUILayout.Label($"<b>{L("Language")}:</b>", _boldLabelStyle, UiScale.W(80));
 
+            // ★ v0.8.0: nine languages, five buttons a row, each named in its own script.
+            int col = 0;
             foreach (Language lang in AllLanguages)
             {
+                if (col == 5)
+                {
+                    GUILayout.FlexibleSpace();
+                    GUILayout.EndHorizontal();
+                    GUILayout.BeginHorizontal();
+                    UiScale.Space(80);
+                    col = 0;
+                }
+                col++;
                 bool isSelected = ModSettings.Instance.UILanguage == lang;
-                string langName = lang == Language.English ? "English" : "한국어";
+                string langName = Localization.NativeName(lang);
                 string buttonText = isSelected ? $"<color=#00FF00><b>{langName}</b></color>" : $"<color=#D8D8D8>{langName}</color>";
 
                 if (GUILayout.Button(buttonText, GUI.skin.button, UiScale.W(LANG_BUTTON_WIDTH), UiScale.H(30)))
