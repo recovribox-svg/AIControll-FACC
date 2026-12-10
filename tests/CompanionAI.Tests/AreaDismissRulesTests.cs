@@ -129,24 +129,60 @@ namespace CompanionAI.Tests
 
         private sealed class AutoDismissSettingsShape
         {
-            public bool AutoDismissPartyHazardsAfterCombat { get; set; } = false;
+            public bool AutoDismissPartyHazardsAfterCombat { get; set; } = true;
+            public bool AfterCombatDismissDefaultApplied { get; set; } = true;
+            public bool DismissPartyHazardsInCombat { get; set; } = false;
+        }
+
+        /// <summary>★ v0.8.0 review2 (author request): after-combat dismissal on by default, in-combat dismissal off.
+        /// A file saved before the marker existed is switched on once (ModSettings.Load); a later choice is kept.</summary>
+        [Fact]
+        public void DismissSettings_DefaultsAndOneTimeSwitch()
+        {
+            var fresh = new AutoDismissSettingsShape();
+            Assert.True(fresh.AutoDismissPartyHazardsAfterCombat);
+            Assert.False(fresh.DismissPartyHazardsInCombat);
+
+            // A v0.8.0 file saved the old default (false) and no marker: switched on once.
+            const string old = "{\"AiRecastsSelfBuffs\":true,\"AutoDismissPartyHazardsAfterCombat\":false}";
+            Assert.True(CompanionAI_Pathfinder.Settings.SettingsSanitizer.SavedBefore(old, "AfterCombatDismissDefaultApplied"));
+            // A file that names the marker keeps the player's choice, off included.
+            const string chosen = "{\"AutoDismissPartyHazardsAfterCombat\":false,\"AfterCombatDismissDefaultApplied\":true}";
+            Assert.False(CompanionAI_Pathfinder.Settings.SettingsSanitizer.SavedBefore(chosen, "AfterCombatDismissDefaultApplied"));
+            var kept = JsonConvert.DeserializeObject<AutoDismissSettingsShape>(chosen);
+            Assert.False(kept.AutoDismissPartyHazardsAfterCombat);
+            Assert.False(kept.DismissPartyHazardsInCombat);
+
+            fresh.DismissPartyHazardsInCombat = true;
+            var roundTrip = JsonConvert.DeserializeObject<AutoDismissSettingsShape>(JsonConvert.SerializeObject(fresh));
+            Assert.True(roundTrip.DismissPartyHazardsInCombat);
+            Assert.True(roundTrip.AutoDismissPartyHazardsAfterCombat);
+        }
+
+        /// <summary>★ v0.8.0 review2: a lane is blocked only when the ally's own decision was defeated by the area.</summary>
+        [Theory]
+        [InlineData(true, false, false, 0f, 10f, true)]    // waited
+        [InlineData(false, true, false, 3f, 10f, true)]    // only moved
+        [InlineData(false, false, true, 9f, 10f, true)]    // walked through it anyway
+        [InlineData(false, false, false, 4.9f, 10f, true)] // settled for under half
+        [InlineData(false, false, false, 5.1f, 10f, false)]// a fair alternative: not blocked
+        [InlineData(true, false, false, 0f, 0f, false)]    // no approach through the area worth anything
+        [InlineData(false, false, false, float.NaN, 10f, false)]
+        public void LaneBlockConfirmed_OnlyWhenTheDecisionWasDefeated(bool waited, bool onlyMoved, bool walked, float chosen,
+                                                                      float approach, bool expected)
+        {
+            Assert.Equal(expected, AreaDismissRules.IsLaneBlockConfirmed(waited, onlyMoved, walked, chosen, approach));
         }
 
         [Fact]
-        public void AutoDismissSettingShape_DefaultsFalseInLegacyJsonAndRoundTripsTrue()
+        public void BlockedAllyWeight_ScalesByAreaDanger()
         {
-            var fresh = new AutoDismissSettingsShape();
-            Assert.False(fresh.AutoDismissPartyHazardsAfterCombat);
-
-            var legacy = JsonConvert.DeserializeObject<AutoDismissSettingsShape>("{\"AiRecastsSelfBuffs\":true}");
-            Assert.NotNull(legacy);
-            Assert.False(legacy.AutoDismissPartyHazardsAfterCombat);
-
-            fresh.AutoDismissPartyHazardsAfterCombat = true;
-            string json = JsonConvert.SerializeObject(fresh);
-            var roundTrip = JsonConvert.DeserializeObject<AutoDismissSettingsShape>(json);
-            Assert.NotNull(roundTrip);
-            Assert.True(roundTrip.AutoDismissPartyHazardsAfterCombat);
+            Assert.Equal(10f, AreaDismissRules.BlockedAllyWeight(10f, 1f), 3);
+            Assert.Equal(10f, AreaDismissRules.BlockedAllyWeight(10f, 2.5f), 3);
+            Assert.Equal(2.5f, AreaDismissRules.BlockedAllyWeight(10f, 0.25f), 3);
+            Assert.Equal(0f, AreaDismissRules.BlockedAllyWeight(10f, 0f), 3);
+            Assert.Equal(0f, AreaDismissRules.BlockedAllyWeight(-1f, 0.5f), 3);
+            Assert.Equal(0f, AreaDismissRules.BlockedAllyWeight(float.NaN, 0.5f), 3);
         }
 
         [Fact]
@@ -174,6 +210,9 @@ namespace CompanionAI.Tests
                 total += 1f;
             if (AreaDismissRules.IsLaneBlockActive((seed & 4) == 0, 10d, 20d, 3, 3, 0.25f))
                 total += 1f;
+            if (AreaDismissRules.IsLaneBlockConfirmed((seed & 8) != 0, false, false, seed & 7, 10f))
+                total += 1f;
+            total += AreaDismissRules.BlockedAllyWeight(4f, (seed & 3) * 0.4f);
             return total;
         }
     }

@@ -729,6 +729,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (chosen?.RiskAt != null) chosen.CountPathAttackers = RealPathCounter(ctx, chosen);
             FlushNoFreeSide(ctx);   // ★ v0.3.70 features review: one row for the decision's crowded enemies
             LogDecision(ctx, usable, chosen);
+            NoteConfirmedLaneBlocks(ctx, candidates, chosen);   // ★ v0.8.0 review2
             NoteDeathTriggerAvoided(ctx, candidates, chosen);   // ★ v0.5.0 roadmap (Batch 7B)
             NoteFastBombs(unit, chosen);   // ★ v0.3.23 (bombs task)
             NoteArcherChoice(ctx, usable, chosen);   // ★ v0.3.23 (quiver task)
@@ -883,7 +884,8 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.24 (build1 logs, author-approved): a target the game's path does not lead to, found by any party member.
             if (c.Target != null && ctx.Unit.IsEnemy(c.Target) && CombatMemory.OutOfWalkingReach(c.Target) && WalksIntoMelee(ctx, c)) return true;
             if (c.Kind != CandidateKind.Ability || c.Ability == null) return false;
-            return CastOutcome.IsBlocked(ctx.Unit, c.Ability, aimed) || CastOutcome.WouldReplaceHeldCharge(ctx.Unit, c.Ability, c.Target);
+            return CastOutcome.IsBlocked(ctx.Unit, c.Ability, aimed) || CastOutcome.WouldReplaceHeldCharge(ctx.Unit, c.Ability, c.Target) ||
+                   CastOutcome.AreaBlocked(ctx.Unit, c.Ability);   // ★ v0.8.0 review2
         }
 
         /// <summary>★ v0.3.24: the option has to walk into melee or touch reach of its target: a weapon attack of a unit
@@ -2545,11 +2547,7 @@ namespace CompanionAI_Pathfinder.Tactics
             string takenNote = takenBy.HasValue ? TakerNote(takenBy.Value)
                              : claims && !realTime && !CellFreeAt(direct) ? "an ally holds the cell it would stand on" : null;
             if ((plan.Risk?.Area == null && !provokes && directSwarm == null && takenNote == null && !exposedDirect) || ctx.NoMovementLeft)
-            {
-                if (plan.Risk?.AreaEffect != null && target != null && unit.IsEnemy(target))
-                    CombatMemory.NoteAreaLaneBlock(unit, plan.Risk.AreaEffect);
                 return plan;
-            }
             string directArea = plan.Risk?.Area;
             int directAttacks = plan.Risk?.Attacks ?? 0;
             // Only the spot is in question: the nearest free sides are priced, a few at most (SpotRules.PricedSpots).
@@ -2657,8 +2655,9 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             s_SpotSearchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - searchStart;
             ctx.Approaches[key] = plan;
-            if (plan.Risk?.AreaEffect != null && target != null && unit.IsEnemy(target))
-                CombatMemory.NoteAreaLaneBlock(unit, plan.Risk.AreaEffect);
+            // ★ v0.8.0 review2: no lane block is noted here. Every approach planned, also one never chosen or one a detour
+            // got round, noted its area: in the review1 log each in-combat dismissal read 5-8 "blocked" allies and scored
+            // the capped bonus. Blocks are now noted when the decision was defeated by the area (NoteConfirmedLaneBlocks).
             return plan;
         }
 
@@ -4514,7 +4513,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 targets.AddRange(ctx.DeadAllies);
             }
             if (profile.IsAreaDismiss)
+            {
+                // ★ v0.8.0 review2 (author request): in-combat dismissal has its own setting, off by default.
+                if (!(ctx.Global?.DismissPartyHazardsInCombat ?? false))
+                {
+                    unused?.Record(witness, UnusedReason.InCombatDismissOff);
+                    return none;
+                }
                 return onlyTarget != null ? none : EvaluateAreaDismiss(ctx, ability, profile, slot, witness, unused, ignorePolicy);
+            }
 
             bool progressive = ctx.Settings.SpellPolicy == SpellResourcePolicy.Progressive && ability.Spellbook != null &&
                                ability.SourceItem == null;
@@ -8093,6 +8100,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 CastOutcome.Begin(unit, c.Ability, aimed, command, !rangedArm && IsVerifiable(profile), watchTarget: watch && !rangedArm,
                                   blockOnNoReach: !rangedArm && !ownLogic && profile != null && profile.HasTargetEffects,
                                   area: profile != null && profile.IsAoE, intendedBuffs: profile?.TargetBuffs);
+                // ★ v0.8.0 review2: a lingering area valued for the buff it puts on enemies is followed until it does
+                // (CastOutcome.Areas.cs). Seelah's nine Cloudkill scrolls in the review1 playtest reached no one.
+                if (profile != null && profile.AreaBuffs.Count > 0 && command is UnitUseAbility areaUse)
+                {
+                    Vector3 aimPoint = c.Point ?? (c.Target != null ? c.Target.Position : unit.Position);
+                    try { aimPoint = areaUse.Target?.Point ?? aimPoint; } catch { }
+                    CastOutcome.BeginArea(unit, c.Ability, profile, aimPoint);
+                }
             }
             else if (issued)
             {

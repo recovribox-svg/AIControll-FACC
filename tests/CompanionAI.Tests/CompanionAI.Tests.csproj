@@ -79,6 +79,7 @@
     <Compile Include="..\..\Tactics\RealTimePacing.cs" Link="RealTimePacing.cs" />
     <Compile Include="..\..\Tactics\WrathHandoff.cs" Link="WrathHandoff.cs" />
     <Compile Include="..\..\Tactics\ObserverRules.cs" Link="ObserverRules.cs" />
+    <Compile Include="..\..\Tactics\AreaDeliveryRules.cs" Link="AreaDeliveryRules.cs" />
     <Compile Include="..\..\Tactics\MagusChargeChance.cs" Link="MagusChargeChance.cs" />
     <Compile Include="..\..\Tactics\JointCostBudget.cs" Link="JointCostBudget.cs" />
     <Compile Include="..\..\Tactics\ShifterRules.cs" Link="ShifterRules.cs" />

@@ -755,47 +755,30 @@ namespace CompanionAI_Pathfinder.Analysis
 
                 // 시전자 확인
                 var caster = context.MaybeCaster;
+                var blueprint = aoe.Blueprint;
 
-                // 아군이 시전한 효과는 일반적으로 안전
-                if (caster != null && caster.IsPlayerFaction == unit.IsPlayerFaction)
+                // ★ v0.8.0 review2: sides by the game's own target rule (AreaEffectEntityData.IsSuitableTargetType): a unit is
+                // the caster's foe when the caster counts it as an enemy or it is neutral, and a foe is reached only when the
+                // area targets enemies (m_TargetType != Ally); a friend only when it targets allies (m_TargetType != Enemy)
+                // and Selective left allies in (m_CanAffectAllies). Before, sides were compared by IsPlayerFaction and an
+                // enemy's area that targets only its enemies (Eyes of the Bodak, Frightful Presence, Repulsion, Death Knell,
+                // the Sithhud seals - 76 stock areas) read as safe for the party, while an enemy's ally-only aura read as
+                // harmful. The same reading made the party's enemy-only areas count as harming no enemy inside them.
+                if (caster != null && blueprint != null)
                 {
-                    // 단, AffectEnemies와 동시에 AffectAllies가 false면 안전
-                    var blueprint = aoe.Blueprint;
-                    if (blueprint != null && !blueprint.AffectEnemies)
-                        return false;
+                    bool foe = caster.IsEnemy(unit) || (unit.Faction?.Neutral ?? false);
+                    if (foe)
+                        return blueprint.CanTargetEnemies;
 
+                    // A friend's area: only an offensive one that reaches allies and does harm counts.
+                    if (!blueprint.AffectEnemies || !blueprint.CanTargetAllies)
+                        return false;
                     // ★ v0.3.14: Selective, as the game applied it when the area spawned (Tabletop Tweaks keeps lasting
-                    // areas affecting allies). Before, every own area that could target allies counted, Selective or not.
+                    // areas affecting allies).
                     if (!CompanionAI_Pathfinder.Tactics.SelectiveRule.LiveAreaAffectsAllies(aoe))
                         return false;
-
-                    // 아군 타겟 가능하고 적 타겟 가능하면 위험할 수 있음
-                    // (Fireball, Cloudkill 등)
-                    if (blueprint != null && blueprint.AffectEnemies && blueprint.CanTargetAllies)
-                    {
-                        Content(aoe, out bool damaging, out bool impairing);
-                        if (damaging || impairing)
-                            return true;
-                    }
-
-                    return false;
-                }
-
-                // 적이 시전한 효과
-                if (caster != null && caster.IsPlayerFaction != unit.IsPlayerFaction)
-                {
-                    var blueprint = aoe.Blueprint;
-
-                    // 적 전용 효과면 체크
-                    if (blueprint != null && blueprint.AffectEnemies && !blueprint.CanTargetAllies)
-                        return false;  // 적에게만 영향 → 아군에게 안전
-
-                    // 아군에게 영향을 주는 적의 AoE → 위험
-                    if (blueprint != null && blueprint.CanTargetAllies)
-                        return true;
-
-                    // 모두에게 영향 (AffectEnemies && AffectAllies 둘 다 true 또는 기본값)
-                    return true;
+                    Content(aoe, out bool damaging, out bool impairing);
+                    return damaging || impairing;
                 }
 
                 // 시전자 없음 (환경 효과 등) - SpellDescriptor로 판단

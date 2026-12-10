@@ -72,9 +72,12 @@ namespace ProfileAudit
                       (pArmor == null || !pArmor.IsAreaDismiss),
                     "Stock blueprints: DismissAreaEffect and DismissInfusionAbility detected as IsAreaDismiss with HasDetectableEffect while Fireball/DispelMagicPoint/Grease/MageArmor remain false");
 
+                // ★ v0.8.0 review2 (author request): after-combat dismissal on by default, in-combat dismissal its own
+                // setting, off by default; an older file is switched on once (SettingsSanitizer.SavedBefore).
                 var fresh = new ModSettings();
                 var legacy = JsonConvert.DeserializeObject<ModSettings>("{}");
-                fresh.AutoDismissPartyHazardsAfterCombat = true;
+                fresh.AutoDismissPartyHazardsAfterCombat = false;
+                fresh.DismissPartyHazardsInCombat = true;
                 var roundTrip = JsonConvert.DeserializeObject<ModSettings>(JsonConvert.SerializeObject(fresh));
 
                 var savedLang = Localization.CurrentLanguage;
@@ -82,25 +85,30 @@ namespace ProfileAudit
                 try
                 {
                     Localization.CurrentLanguage = Language.English;
-                    string enTitle = Localization.Get("AutoDismissPartyHazardsAfterCombat");
-                    string enDesc = Localization.Get("AutoDismissPartyHazardsAfterCombatDesc");
-                    Localization.CurrentLanguage = Language.Korean;
-                    string koTitle = Localization.Get("AutoDismissPartyHazardsAfterCombat");
-                    string koDesc = Localization.Get("AutoDismissPartyHazardsAfterCombatDesc");
-                    stringsOk = !string.IsNullOrEmpty(enTitle) && enTitle != "AutoDismissPartyHazardsAfterCombat" &&
-                                !string.IsNullOrEmpty(enDesc) && enDesc != "AutoDismissPartyHazardsAfterCombatDesc" &&
-                                !string.IsNullOrEmpty(koTitle) && koTitle != "AutoDismissPartyHazardsAfterCombat" &&
-                                !string.IsNullOrEmpty(koDesc) && koDesc != "AutoDismissPartyHazardsAfterCombatDesc";
+                    stringsOk = true;
+                    foreach (Language lang in Enum.GetValues(typeof(Language)))
+                    {
+                        Localization.CurrentLanguage = lang;
+                        foreach (var key in new[] { "AutoDismissPartyHazardsAfterCombat", "AutoDismissPartyHazardsAfterCombatDesc",
+                                                    "DismissPartyHazardsInCombat", "DismissPartyHazardsInCombatDesc" })
+                        {
+                            string text = Localization.Get(key);
+                            stringsOk &= !string.IsNullOrEmpty(text) && text != key;
+                        }
+                    }
                 }
                 finally
                 {
                     Localization.CurrentLanguage = savedLang;
                 }
 
-                Check(!new ModSettings().AutoDismissPartyHazardsAfterCombat &&
-                      legacy != null && !legacy.AutoDismissPartyHazardsAfterCombat &&
-                      roundTrip != null && roundTrip.AutoDismissPartyHazardsAfterCombat && stringsOk,
-                    "Settings & UI strings: AutoDismissPartyHazardsAfterCombat defaults false, preserves legacy JSON, round-trips true, and has EN/KO strings");
+                Check(new ModSettings().AutoDismissPartyHazardsAfterCombat && !new ModSettings().DismissPartyHazardsInCombat &&
+                      legacy != null && legacy.AutoDismissPartyHazardsAfterCombat && !legacy.DismissPartyHazardsInCombat &&
+                      roundTrip != null && !roundTrip.AutoDismissPartyHazardsAfterCombat && roundTrip.DismissPartyHazardsInCombat &&
+                      SettingsSanitizer.SavedBefore("{\"AutoDismissPartyHazardsAfterCombat\":false}", nameof(ModSettings.AfterCombatDismissDefaultApplied)) &&
+                      !SettingsSanitizer.SavedBefore("{\"AfterCombatDismissDefaultApplied\":true}", nameof(ModSettings.AfterCombatDismissDefaultApplied)) &&
+                      stringsOk,
+                    "Settings & UI strings (review2): after-combat dismissal defaults on (older files switched on once), in-combat dismissal defaults off, both round-trip a player's choice and have strings in every language");
 
                 var engine = typeof(TacticalEngine);
                 var rt = typeof(RealTimeController);
@@ -123,15 +131,21 @@ namespace ProfileAudit
                       Calls(engine, "AreaDismissValue", "TryResolveDismissedAreas") &&
                       Calls(engine, "AreaDismissValue", "AreaRemovalWorth") &&
                       Calls(engine, "AreaDismissValue", "CombatDismissWorth") &&
-                      Calls(engine, "PlanApproachMiss", "NoteAreaLaneBlock"),
-                    "Combat IL routes: EvaluateAbility -> EvaluateAreaDismiss -> CollectDismissPoints/AreaDismissValue -> TryResolveDismissedAreas/CombatDismissWorth, and PlanApproachMiss -> NoteAreaLaneBlock");
+                      Calls(engine, "AreaDismissValue", "BlockedAllyWeight") &&
+                      Calls(engine, "EvaluateAbility", "get_DismissPartyHazardsInCombat") &&
+                      !Calls(engine, "PlanApproachMiss", "NoteAreaLaneBlock") &&
+                      Calls(engine, "Decide", "NoteConfirmedLaneBlocks") &&
+                      Calls(engine, "NoteConfirmedLaneBlocks", "IsLaneBlockConfirmed") &&
+                      Calls(engine, "NoteConfirmedLaneBlocks", "NoteAreaLaneBlock"),
+                    "Combat IL routes (review2): EvaluateAbility reads DismissPartyHazardsInCombat -> EvaluateAreaDismiss -> CollectDismissPoints/AreaDismissValue -> TryResolveDismissedAreas/CombatDismissWorth/BlockedAllyWeight; lane blocks only from Decide -> NoteConfirmedLaneBlocks (not PlanApproachMiss)");
 
                 Check(Calls(patches, "OnPartyCombatEnd", "DismissPartyHazardsOutOfCombat") &&
                       Calls(updater, "Update", "DismissPartyHazardsOutOfCombat") &&
                       Calls(rt, "DismissPartyHazardsOutOfCombat", "ShouldAutoDismissOutOfCombat") &&
                       Calls(rt, "DismissPartyHazardsOutOfCombat", "IsPartyHazardForPostCombatDismiss") &&
                       Calls(rt, "DismissPartyHazardsOutOfCombat", "Blocks") &&
-                      Calls(mainUi, "DrawCombatModeSettings", "set_AutoDismissPartyHazardsAfterCombat"),
+                      Calls(mainUi, "DrawCombatModeSettings", "set_AutoDismissPartyHazardsAfterCombat") &&
+                      Calls(mainUi, "DrawCombatModeSettings", "set_DismissPartyHazardsInCombat"),
                     "Post-combat & UI IL routes: OnPartyCombatEnd/PreBuffUpdater -> DismissPartyHazardsOutOfCombat -> ShouldAutoDismissOutOfCombat/IsPartyHazardForPostCombatDismiss/UserAbilityPolicy.Blocks, and MainUI persists AutoDismissPartyHazardsAfterCombat");
 
                 bool mathOk = AreaDismissRules.CombatDismissWorth(-4f, 1, 2, 20f, 1f, 0.15f) == 0f &&

@@ -667,9 +667,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     bool isRanged = ally.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false;
                     if (isRanged) continue;
                     if (!CombatMemory.IsBlockedByArea(ally, aoe)) continue;
-                    if (!(AoeDangerAnalyzer.AreaDangerOn(ally, aoe) > 0f)) continue;
+                    float allyDanger = AoeDangerAnalyzer.AreaDangerOn(ally, aoe);
+                    if (!(allyDanger > 0f)) continue;
                     blockedAllies ??= new HashSet<UnitEntityData>();
-                    if (blockedAllies.Add(ally)) blockedAllyWeight += AllyPerRound(ally);
+                    // ★ v0.8.0 review2: weighted by how much the area works against the ally (low saves weigh more).
+                    if (blockedAllies.Add(ally)) blockedAllyWeight += AreaDismissRules.BlockedAllyWeight(AllyPerRound(ally), allyDanger);
                 }
             }
 
@@ -686,6 +688,44 @@ namespace CompanionAI_Pathfinder.Tactics
                 ? $"dismisses area {total:+0.#;-0.#} ({dismissed.Count}, unblocks {blockedCount})"
                 : $"dismisses area {total:+0.#;-0.#} ({dismissed.Count})";
             return total;
+        }
+
+        /// <summary>
+        /// ★ v0.8.0 review2: notes a lane block (CombatMemory.NoteAreaLaneBlock) only when this melee unit's decision was
+        /// defeated by an area its best approach to an enemy had to cross (AreaDismissRules.IsLaneBlockConfirmed). A
+        /// dismissal then counts the unit as held back by that area.
+        /// </summary>
+        private static void NoteConfirmedLaneBlocks(TacticalContext ctx, List<Candidate> candidates, Candidate chosen)
+        {
+            try
+            {
+                var unit = ctx?.Unit;
+                if (unit == null || candidates == null || candidates.Count == 0 || ctx.NoMovementLeft) return;
+                if (unit.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false) return;
+                Candidate approach = null;
+                float approachValue = 0f;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    var c = candidates[i];
+                    if (c?.Risk?.AreaEffect == null || c.Target == null || !unit.IsEnemy(c.Target) || c.Kind == CandidateKind.Move) continue;
+                    float v = c.PreRiskValue > 0f ? c.PreRiskValue : c.Value;
+                    if (v > approachValue) { approach = c; approachValue = v; }
+                }
+                if (approach == null) return;
+                var area = approach.Risk.AreaEffect;
+                bool walkedThrough = chosen?.Risk?.AreaEffect != null && ReferenceEquals(chosen.Risk.AreaEffect, area);
+                if (!AreaDismissRules.IsLaneBlockConfirmed(chosen == null, chosen != null && chosen.Kind == CandidateKind.Move,
+                        walkedThrough, chosen?.Value ?? 0f, approachValue))
+                    return;
+                CombatMemory.NoteAreaLaneBlock(unit, area);
+                ReportOnce($"laneblock|{CombatMemory.Fight}|{unit.UniqueId}|{area.UniqueId}",
+                    () => $"[Dismiss] {unit.CharacterName}: held back by {area.Blueprint?.name} - best approach {approach.Label}=" +
+                          $"{approachValue:0.#}, chose {(chosen?.Label ?? "nothing")}={chosen?.Value ?? 0f:0.#}");
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[Dismiss] lane block note: {ex.Message}");
+            }
         }
 
         /// <summary>★ v0.8.0: emits candidate(s) for proactive in-combat Dismiss Area Effect / Dismiss Infusion casts.</summary>

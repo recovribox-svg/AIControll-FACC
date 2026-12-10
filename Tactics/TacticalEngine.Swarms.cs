@@ -250,8 +250,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 // As PreventionValue and DisengageRisk already price HP separately from lost fight productivity,
                 // preventing known direct HP damage keeps that reserve even when the chance to drop is negligible.
                 // Both points include all recognised casts, so entering another one cancels the supposed HP saving.
+                // ★ v0.8.0 review2: about to drop at both spots, the danger avoided still separates them
+                // (ValueModel.SaturatedEscapeReserve).
                 float gain = ValueModel.SwarmEscapeGain(pHere, SpotDrop(ctx, unit, point.Value), worth,
-                    directHpHere, SwarmDirectHpAt(ctx, point.Value), RiskTolerance(ctx));
+                    directHpHere, SwarmDirectHpAt(ctx, point.Value), RiskTolerance(ctx), dangerHere, dangerThere);
                 var p = point.Value;
                 float keeps = list.Where(c => c.Slot != ActionSlot.Free && c.Slot != ActionSlot.Swift && Affordable(ctx, c) && kept(c) &&
                                               (c.Kind != CandidateKind.WeaponAttack || ctx.HasRangedWeapon || ReachesFrom(unit, c.Target, p)) &&

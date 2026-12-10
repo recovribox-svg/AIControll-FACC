@@ -60,6 +60,14 @@ namespace CompanionAI_Pathfinder.Settings
         /// Writes <paramref name="content"/> to a sibling temporary file and atomically replaces <paramref name="path"/>
         /// so a crash or mid-write interruption cannot truncate settings.json.
         /// </summary>
+        /// <summary>
+        /// ★ v0.8.0 review2: a settings file saved before <paramref name="key"/> existed (its JSON names no such property).
+        /// A default changed by the author is applied once to such a file, as for summon control in v0.3.70; a file that
+        /// already names the marker keeps the player's choice.
+        /// </summary>
+        public static bool SavedBefore(string json, string key) =>
+            !string.IsNullOrEmpty(key) && (json == null || json.IndexOf("\"" + key + "\"", System.StringComparison.Ordinal) < 0);
+
         public static void WriteAtomicText(string path, string content)
         {
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("Target path is empty", nameof(path));

@@ -357,6 +357,13 @@ namespace CompanionAI_Pathfinder.UI
             GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("AutoDismissPartyHazardsAfterCombatDesc")}</size></color>", _descriptionStyle);
             UiScale.Space(3);
 
+            // ★ v0.8.0 review2 (author request): mid-combat dismissal has its own switch, off by default
+            bool prevCombatDismiss = ModSettings.Instance.DismissPartyHazardsInCombat;
+            ModSettings.Instance.DismissPartyHazardsInCombat = DrawCheckbox(
+                ModSettings.Instance.DismissPartyHazardsInCombat, L("DismissPartyHazardsInCombat"));
+            GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("DismissPartyHazardsInCombatDesc")}</size></color>", _descriptionStyle);
+            UiScale.Space(3);
+
             // ★ v0.3.20 (audit INT-001)
             bool prevTrapSteer = ModSettings.Instance.SteerPlayerWalksAroundTraps;
             ModSettings.Instance.SteerPlayerWalksAroundTraps = DrawCheckbox(ModSettings.Instance.SteerPlayerWalksAroundTraps, L("SteerPlayerWalksAroundTraps"));
@@ -379,6 +386,7 @@ namespace CompanionAI_Pathfinder.UI
                 prevRespect != ModSettings.Instance.RespectPlayerToggles ||
                 prevSelfBuffs != ModSettings.Instance.AiRecastsSelfBuffs ||
                 prevAutoDismiss != ModSettings.Instance.AutoDismissPartyHazardsAfterCombat ||
+                prevCombatDismiss != ModSettings.Instance.DismissPartyHazardsInCombat ||
                 prevTrapSteer != ModSettings.Instance.SteerPlayerWalksAroundTraps ||
                 prevWrathFirst != ModSettings.Instance.WrathTacticsFirst ||
                 prevTurnBased != ModSettings.Instance.EnableInTurnBased ||

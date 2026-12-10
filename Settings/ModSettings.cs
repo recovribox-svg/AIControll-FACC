@@ -140,8 +140,14 @@ namespace CompanionAI_Pathfinder.Settings
             // ★ v0.8.0: opt-in post-combat dismissal of lingering party-owned hazards
             ["AutoDismissPartyHazardsAfterCombat"] = new() { { Language.English, "After fights, AI companions dismiss their lingering harmful areas" }, { Language.Korean, "전투 후 AI 동료가 남아 있는 위험 지역 효과를 자동 해제" } },
             ["AutoDismissPartyHazardsAfterCombatDesc"] = new() {
-                { Language.English, "Off by default. When on, once combat ends each AI-controlled party member with Dismiss Area Effect or Dismiss Infusion ends its own lingering harmful or difficult areas (Grease, Web, Cloudkill, Acid Fog, Pit, etc.) so the party does not walk through them after the fight. Mid-combat tactical dismissal stays active either way." },
-                { Language.Korean, "기본값은 꺼짐입니다. 켜면 전투가 끝난 뒤 '지역 효과 해제(주문 해제)' 또는 '주입 해제'를 가진 AI 제어 동료가 자신이 남긴 위험·이동 방해 지역(그리스, 거미줄, 킬링 클라우드, 산성 안개, 구덩이 등)을 자동으로 해제해 전투 후 파티 피해를 막습니다. 전투 중 전술적 해제는 이 설정과 무관하게 작동합니다." }
+                { Language.English, "On by default. Once combat ends, each AI-controlled party member with Dismiss Area Effect or Dismiss Infusion ends its own lingering harmful or difficult areas (Grease, Web, Cloudkill, Acid Fog, Pit, etc.) so the party does not walk through them after the fight. Mid-combat dismissal has its own switch below." },
+                { Language.Korean, "기본값은 켜짐입니다. 전투가 끝나면 '지역 효과 해제(주문 해제)' 또는 '주입 해제'를 가진 AI 제어 동료가 자신이 남긴 위험·이동 방해 지역(그리스, 거미줄, 킬링 클라우드, 산성 안개, 구덩이 등)을 해제해 전투 후 파티가 그 안을 지나가지 않게 합니다. 전투 중 해제는 아래의 별도 설정을 따릅니다." }
+            },
+            // ★ v0.8.0 review2 (author request): mid-combat dismissal, off by default
+            ["DismissPartyHazardsInCombat"] = new() { { Language.English, "During fights, AI companions may dismiss their own areas when it helps the party" }, { Language.Korean, "전투 중 파티에 도움이 될 때 AI 동료가 자신의 지역 효과를 해제" } },
+            ["DismissPartyHazardsInCombatDesc"] = new() {
+                { Language.English, "Off by default. Dismissing takes an action, so it is chosen only when it beats the turn's other actions: the area hurts the allies inside it more than the enemies it holds, or it blocks allies who must cross it to reach the enemies and holds no enemy any more." },
+                { Language.Korean, "기본값은 꺼짐입니다. 해제에는 행동이 들기 때문에 그 턴의 다른 행동보다 나을 때만 선택합니다: 지역이 붙잡고 있는 적보다 안에 있는 아군을 더 해칠 때, 또는 적에게 가려면 지나가야 하는 아군을 막고 있고 안에 적이 더는 없을 때입니다." }
             },
             // ★ v0.3.20 (audit INT-001)
             ["SteerPlayerWalksAroundTraps"] = new() { { Language.English, "Steer my own walk orders around spotted traps" }, { Language.Korean, "내 이동 명령을 발견된 함정을 피해 우회" } },
@@ -547,8 +553,18 @@ namespace CompanionAI_Pathfinder.Settings
         public bool AiRecastsSelfBuffs { get; set; } = true;
 
         /// <summary>★ v0.8.0: after combat ends, AI-controlled party members with Dismiss Area Effect / Dismiss Infusion
-        /// automatically end their own lingering harmful or difficult areas. Off by default.</summary>
-        public bool AutoDismissPartyHazardsAfterCombat { get; set; } = false;
+        /// automatically end their own lingering harmful or difficult areas. ★ v0.8.0 review2 (author request): on by
+        /// default; a settings file from before is switched on once (<see cref="AfterCombatDismissDefaultApplied"/>).</summary>
+        public bool AutoDismissPartyHazardsAfterCombat { get; set; } = true;
+        /// <summary>★ v0.8.0 review2: the one-time switch of after-combat dismissal to its new default has been made.</summary>
+        public bool AfterCombatDismissDefaultApplied { get; set; } = true;
+
+        /// <summary>
+        /// ★ v0.8.0 review2 (author request): AI companions may cast Dismiss Area Effect / Dismiss Infusion during a fight, on
+        /// their own area that hurts the party or blocks its melee, when that beats the turn's other actions
+        /// (TacticalEngine.EvaluateAreaDismiss). Off by default. Before, in-combat dismissal ran whatever this panel said.
+        /// </summary>
+        public bool DismissPartyHazardsInCombat { get; set; } = false;
 
         /// <summary>★ v0.3.19: a toggle the player clicks during a fight is left as they set it until the fight ends.</summary>
         public bool RespectPlayerToggles { get; set; } = true;
@@ -738,11 +754,23 @@ namespace CompanionAI_Pathfinder.Settings
                         // experimental opt-in, saved off in every older file; such a file is switched on once.
                         try
                         {
-                            if (json.IndexOf("\"" + nameof(SummonControlDefaultApplied) + "\"", StringComparison.Ordinal) < 0)
+                            if (SettingsSanitizer.SavedBefore(json, nameof(SummonControlDefaultApplied)))
                             {
                                 settings.ControlSummons = true;
                                 settings.SummonControlDefaultApplied = true;
                                 Main.Log("Settings: summon control is on by default from this version (it can be switched off in the panel)");
+                            }
+                        }
+                        catch { }
+                        // ★ v0.8.0 review2 (author request): after-combat dismissal is on by default now. A file from
+                        // before saved it off (the old default); such a file is switched on once.
+                        try
+                        {
+                            if (SettingsSanitizer.SavedBefore(json, nameof(AfterCombatDismissDefaultApplied)))
+                            {
+                                settings.AutoDismissPartyHazardsAfterCombat = true;
+                                settings.AfterCombatDismissDefaultApplied = true;
+                                Main.Log("Settings: after-combat dismissal of the party's lingering areas is on by default from this version (it can be switched off in the panel)");
                             }
                         }
                         catch { }

@@ -8,6 +8,33 @@ namespace CompanionAI_Pathfinder.Tactics
         public const float BlockedLaneWeightFactor = 0.65f;
         public const float MaxBlockedLaneBonusAboveFloor = 6.0f;
         public const float LaneBlockMaxMoveMeters = 1.5f;
+        /// <summary>★ v0.8.0 review2: an ally that settled for less than this share of its best approach through the area
+        /// was held back by it.</summary>
+        public const float LaneBlockSettleShare = 0.5f;
+
+        /// <summary>
+        /// ★ v0.8.0 review2: an ally's lane through an area counts as blocked only when its own decision was defeated by it:
+        /// it waited, only moved, walked through the area anyway (taking its harm), or settled for less than
+        /// <see cref="LaneBlockSettleShare"/> of its best approach through it. Before, every approach the planner priced
+        /// across the area noted a block, chosen or not, and in-combat dismissals read 5-8 blocked allies (review1 log).
+        /// </summary>
+        public static bool IsLaneBlockConfirmed(bool waited, bool onlyMoved, bool walkedThroughSameArea, float chosenValue,
+                                                float approachValue)
+        {
+            if (float.IsNaN(approachValue) || !(approachValue > 0f)) return false;
+            if (waited || onlyMoved || walkedThroughSameArea) return true;
+            if (float.IsNaN(chosenValue)) return false;
+            return chosenValue < approachValue * LaneBlockSettleShare;
+        }
+
+        /// <summary>★ v0.8.0 review2: a blocked ally weighs its worth per round times how much the area works against it
+        /// (AoeDangerAnalyzer.AreaDangerOn, 0..1): a low-save ally who must cross weighs more than one who shrugs it off.</summary>
+        public static float BlockedAllyWeight(float perRound, float danger)
+        {
+            if (float.IsNaN(perRound) || float.IsInfinity(perRound) || !(perRound > 0f)) return 0f;
+            if (float.IsNaN(danger) || !(danger > 0f)) return 0f;
+            return perRound * (danger < 1f ? danger : 1f);
+        }
 
         /// <summary>
         /// Combat value of dismissing an owned area effect:

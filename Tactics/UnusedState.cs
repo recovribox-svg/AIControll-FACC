@@ -14,6 +14,8 @@ namespace CompanionAI_Pathfinder.Tactics
         HandoffTooRisky,
         /// <summary>★ v0.7.0: unfused offensive spellbook spell withheld when Magic Fusion only is enabled.</summary>
         MagicFusionOnly,
+        /// <summary>★ v0.8.0 review2: Dismiss Area Effect in combat while its setting is off.</summary>
+        InCombatDismissOff,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }

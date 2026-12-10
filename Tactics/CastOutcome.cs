@@ -33,7 +33,7 @@ using Kingmaker.Utility;
 
 namespace CompanionAI_Pathfinder.Tactics
 {
-    public sealed class CastOutcome :
+    public sealed partial class CastOutcome :
         IAbilityExecutionProcessHandler,
         IUnitBuffHandler,
         IGlobalRulebookHandler<RuleCastSpell>,
@@ -116,6 +116,7 @@ namespace CompanionAI_Pathfinder.Tactics
             Failures.Clear();
             AreaMisses.Clear();
             StuckCharges.Clear();
+            ClearAreas();   // ★ v0.8.0 review2
         }
 
         private static double Now => Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0d;
@@ -234,6 +235,7 @@ namespace CompanionAI_Pathfinder.Tactics
         public static void Settle(UnitEntityData caster)
         {
             if (caster == null) return;
+            SettleAreas();   // ★ v0.8.0 review2: lingering areas followed for their effect on enemies
             if (StuckCharges.Remove(caster.UniqueId)) ClearStuckCharge(caster);
             if (!ByCaster.TryGetValue(caster.UniqueId, out var p)) return;
             var step = ObserverRules.Settle(p.Command != null, p.Command?.IsFinished ?? true, p.Executed,
