@@ -9143,3 +9143,97 @@ idea was not taken: the time goes to cone recipient queries, which #150 already 
 4. A Tick Swarm or another swarm on a nauseated companion: it walks out instead of staying.
 5. A Cloudkill scroll: either the enemies inside show Cloudkill in the combat log, or a "[Cast] X: Cloudkill's area put
    its effect on no enemy" line with its positions; please send the log either way.
+
+## 272. v0.9.0 Milestone 4: metamagic rods, Lingering Performance, on-miss damage, Unholy Nimbus, team plays (10 December 2026, Claude)
+
+Milestone 4 of the road to v1.0.0, after review2. Code commits `88beced` (4.3), `ff07fad` (4.2), `50a9a96` (4.1) and
+`b3b94cc` (4.4); manifest `d587bd4` (0.9.0). Both combat modes. Not played.
+
+**4.1 Metamagic rods** (`Tactics/MetamagicRodRules.cs`, `TacticalEngine.Rods.cs`). The 50 stock rod toggles were never
+used ("toggle not managed: not activated by a command").
+- The game's rules (decompiled): a rod is a buff with `MetamagicRodMechanics`. Its `IsSuitableAbility` decides which casts
+  it changes: the metamagic must be one the spell allows, the spell at or below the rod's level, never a held touch, and
+  Quicken not while the swift action is spent. A charge is spent when the spell is cast. A rod in a quick slot starts on
+  (`IsOnByDefault`). Turning one on switches others in its group off when the group is full.
+- A rod that is off pairs with the cast it improves most (at most six candidate casts), when what the metamagic adds is
+  worth a charge after the easy-fight restraint (at least 1 point and 8 % of the cast's value). Valued: Empower, Maximize,
+  Persistent and Extend (the next-spell boosts' reading, shared as `MetamagicFlagsGain`), Intensified (+5 to a caster-level
+  rank's cap, at 0.7 of the extra dice) and Quicken (the standard action it frees, `QuickenFlagGain`).
+- The rod goes on just before the cast command is made: the game reads a quickened cast's action type then. Every rod
+  the AI switched on goes off before any other action and at each decision (`SettleRods`). A rod the player switched, or
+  one the game put on, is never touched; none is switched on where the game would turn another rod off.
+- A quickened cast takes a swift action: the driver no longer reads it as a standard action left unused
+  (`TacticalDriver.IssuedSlot`).
+- Audit: 37 rods valued, 13 not (Reach, Selective, Bolstered and the three with no metamagic).
+
+**4.1 Lingering Performance** (`LingeringPerformanceRules.cs`, `TacticalEngine.Lingering.cs`).
+- The game's rules: when a bardic performance stops and its owner has Lingering Performance, its buff stays two more
+  rounds. A performance switched off stops at its next round, before that round is paid.
+- A running performance paid each round goes off as soon as it has started: one round paid, two lingering. It is valued
+  again as its linger runs out, counting only allies whose copy ends with it.
+- Only when starting it again takes a free or swift action, or a move action while its rounds would not last the fight;
+  never a standard-action performance.
+
+**4.2 Damage from missed attacks** (`CombatMath.OnMiss.cs`). An attacker's on-miss weapon trigger that deals hit-point
+damage, directly or through a one-shot buff, is priced per attack line by the line's chance to be made and to miss. The
+native weapon filters, the fact's shared value (Destructive Shockwave: the Strength bonus) and the target's reduction
+apply. It counts in the party's weapon value (hit points, not the hits' kill chance) and in enemies' weapon threat. Read:
+Destructive Shockwave and the Broken Phylactery scythe; eight stock on-miss triggers stay unread (the audit lists why).
+
+**4.3 Unholy Nimbus** (`DelayedBurstRules.cs`, `TacticalEngine.DelayedBurst.cs`; the author asked for strict rules).
+The Nalfeshnee's glow lasts one round, then dazes every non-demon within 60 ft (18.3 m) on a failed Will save, friends
+and foes alike.
+- The blast is never cast on its own: it is the glow's expiry payload.
+- The glow is cast only when every unit on the caster's side the blast could reach is certainly beyond it when it goes
+  off. "Every unit" means allies, the party's summons, turned companions and neutral units, by the blast's own condition.
+  "Beyond" means farther than the radius plus a full round of walking for the caster and for that unit, both bodies and
+  1.5 m. Allies are never assumed to walk clear. A 30 ft companion must be over 64 m from a 40 ft Nalfeshnee.
+- Not cast again while the glow lasts.
+- Worth the blast's value now times the enemies that stay: held or in melee with the caster in full, the others half.
+- Smite Evil is read as an own-attack mark (one buff from two alignment branches; it was a flat guess). A unique mark's
+  holder is read once per decision, so a fight with more than eight enemies no longer makes it worth 0.
+- Summon-kit audit: self-centred areas that control or randomize take the enemy side, as scoring values them.
+
+**4.4 Team plays** (`TeamComboRules.cs`, `TacticalEngine.TeamCombo.cs`).
+- Save setup: a debuff that lowers saves (read by parts) is also worth the extra fail chance it gives a partner caster.
+  The partner must be another party member who can act and is not turned, with a save spell whose DC reaches the enemy's
+  save + 4. The bonus is at most a quarter of the debuff's own share. Each party member's best DC per save is read once a
+  fight from its spellbooks (10 + spell level + casting stat).
+- Ground-control overlap: a control area (or pit) counts an enemy at 0.4 when another of the party's live control areas
+  already holds it the same way: a shared control condition (mind-affecting is a descriptor, not a hold) or two pits. Only
+  the control share; damage is scored apart. Different holds still add in full (Web and Stinking Cloud).
+- Fusion control whatever the save: already done by Fusion F4 and #69 (Frigid Touch fusions: 262 of 298 offered). The 213
+  fusions still withheld as "an effect on a passed or either save outcome" are withheld by their partner spell's structure:
+  composite damage (Phantasmal Killer, Disintegrate, 64), a carrier (Curse of Magic Negation, 64), dynamic removal (Baleful
+  Polymorph, 56), a dispel dependency (28) and a guard fact (1). Not changed.
+
+**Checks** on `d587bd4` ([receipt](competence/V090_M4_CHECKS.json)):
+- Release 0 warnings; 1,654 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints, new `V090-M4` 12/12; `SAVE-BOOST` 17/17 and `JOINT-COST` follow the shared
+  metamagic readers. Against review2 the rest of the report changes only by the readings above: 50 rods move from "toggle
+  not managed" to "metamagic rod"; Unholy Nimbus, Smite Evil and the self-centred areas as described. The Fusion matrix is
+  byte-identical. The packaged DLL gives a byte-identical report.
+- Harnesses 98/14/10. SigDump 2,257 (+6 since review2, all in the supplied game assembly).
+
+**Package:** `test-builds/AI-Control-FACC-v0.9.0-dev-m4-d587bd4-UMM-test.zip`, MVID
+`8a225245-a250-493a-a76c-69b0d0e80010`, UMM 0.9.0. It contains review2 and replaces its unplayed package (in git history
+at `8855755`).
+
+**Limits:**
+- Rods: Reach, Selective and Bolstered are not valued (no Selective rescue of an ally-catching area).
+- Lingering restarts only for free, swift or move-action performances.
+- Unholy Nimbus: a summon that appears inside the area during the delay, and allies that teleport, are not foreseen.
+  Kalavakus' Enslave Soul (save and attack penalties, self-heal) is not read.
+- Save setup: the partner's DC leaves out DC feats and does not check that a slot is left.
+- Fusion: the composite, carrier and dynamic-removal withholds above.
+
+**Replay (both modes):**
+1. A caster with a rod in a quick slot (an Empower or Quicken rod): the rod goes on for one cast ("[Rod] X: rod with
+   spell") and is off afterwards; a quickened cast leaves the standard action for another spell.
+2. A bard with Lingering Performance and a free or swift-start performance: it goes off after starting ("off to linger")
+   and is started again as its linger ends.
+3. A Destructive Shockwave fighter: its misses deal damage in the combat log; the weapon value shows it.
+4. A Nalfeshnee summon: no Unholy Nimbus while any ally is within about 64 m; with the party far away, the glow, then the
+   blast one round later. Never the blast on its own.
+5. Two casters, one with a save-lowering debuff and one with save spells: "save setup" in the reasons. Two
+   ground-control areas of the same kind: the second is placed elsewhere.

@@ -13,8 +13,39 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (10 December 2026, Claude): v0.8.0 review2, fixes from the author's review1 playtest and two dismissal
-switches (author request), on development. Not played.** Read `docs/TACTICAL_AI.md` §271 and the
+**Current handover (10 December 2026, Claude): v0.9.0 Milestone 4 on development: metamagic rods, Lingering Performance,
+damage from missed attacks, Unholy Nimbus under strict party-safety rules (author request), team plays. Not played.** Read
+`docs/TACTICAL_AI.md` §272 and the [receipt](docs/competence/V090_M4_CHECKS.json). Both modes.
+- **Commit range for review:** `88beced` (4.3), `ff07fad` (4.2), `50a9a96` (4.1), `b3b94cc` (4.4), `d587bd4` (manifest
+  0.9.0), then the docs and package commit after it.
+- **Changes:**
+  1. Metamagic rods: a rod goes on for the one cast it improves when that is worth a charge, and off again before any other
+     action; rods the player set and full rod groups are left alone. A quickened cast is read as a swift action.
+  2. Lingering Performance: a performance paid each round goes off once started, when starting it again is cheap.
+  3. On-miss weapon damage (Destructive Shockwave) in weapon value and enemy threat.
+  4. Unholy Nimbus: the glow only when every unit on the caster's side the blast can reach is certainly beyond it when it
+     goes off (radius + a round of walking for both + bodies + 1.5 m); the blast is never cast alone; not while the glow
+     lasts. Smite Evil read as a mark.
+  5. Team plays: a save-lowering debuff counts a partner caster's extra fail chance (at most a quarter of its share); a
+     second ground-control area of the same kind on an enemy already held counts 0.4.
+  6. Fusion control whatever the save was already done (F4, #69); the remaining withholds are partner-spell structure.
+- **Checks** on `d587bd4`:
+  - Release 0 warnings; 1,654 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V090-M4` 12/12. Against review2 the report changes only by these readings (50 rods
+    valued or named, Nimbus, Smite Evil, self-centred control areas); Fusion matrix byte-identical. The packaged DLL gives a
+    byte-identical report.
+  - Harnesses 98/14/10; SigDump 2,257 (+6, all in the supplied game assembly).
+- **Package:** `test-builds/AI-Control-FACC-v0.9.0-dev-m4-d587bd4-UMM-test.zip`, MVID
+  `8a225245-a250-493a-a76c-69b0d0e80010`, UMM 0.9.0. It contains review2 and replaces its unplayed package (in git history
+  at `8855755`).
+- **Limits:** Reach, Selective and Bolstered rods not valued; Kalavakus' Enslave Soul not read; a summon appearing inside
+  the Nimbus area during the delay and teleporting allies not foreseen; the partner DC leaves out DC feats and slots.
+- **Next:**
+  - The author plays v0.9.0 (replay in §272, then review2's in §271).
+  - No `main`, tag or release.
+
+**Earlier handover (10 December 2026, Claude): v0.8.0 review2, fixes from the author's review1 playtest and two dismissal
+switches (author request), on development. Not played; contained in v0.9.0 Milestone 4.** Read `docs/TACTICAL_AI.md` §271 and the
 [receipt](docs/competence/V080_REVIEW2_CHECKS.json). Both modes.
 - **Commit range for review:**
   - Panel languages: `9345062` (seven languages), `f12d044` (Japanese), see [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
@@ -36,12 +67,10 @@ switches (author request), on development. Not played.** Read `docs/TACTICAL_AI.
   - ProfileAudit exit 0, new `V080-REVIEW2` 3/3. Every other line equals lang2 apart from the rewritten dismissal lines;
     Fusion matrix and summon detail byte-identical.
   - Harnesses 98/14/10; SigDump 2,251, unchanged.
-- **Package:** `test-builds/AI-Control-FACC-v0.8.0-dev-review2-16522d1-UMM-test.zip`, MVID
-  `63235dd9-82d5-44a3-8df2-4b93ed7b6b3a`, UMM 0.8.0. It replaces the unplayed lang2 package (in git history at `517fe97`).
-- **Next:**
-  - The author plays review2 (replay in §271).
-  - Claude continues with Milestone 4 (v0.9.0), starting with Unholy Nimbus under strict party-safety rules.
-  - No `main`, tag or release.
+- **Package (removed when v0.9.0 m4 replaced it; in git history at `8855755`):**
+  `test-builds/AI-Control-FACC-v0.8.0-dev-review2-16522d1-UMM-test.zip`, MVID `63235dd9-82d5-44a3-8df2-4b93ed7b6b3a`, UMM
+  0.8.0. It replaced the unplayed lang2 package (in git history at `517fe97`).
+- **Next:** done (Milestone 4, above).
 
 **Earlier handover (8 December 2026, Claude): PRs #147-#150 (Antigravity's v0.7.0 review1 playtest fixes, item reading
 slice 4b with combat resurrection, area dismissal, decision memoization) reviewed, merged into development and corrected.

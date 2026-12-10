@@ -1,0 +1,82 @@
+{
+  "review": "v0.9.0 Milestone 4: metamagic rods, Lingering Performance, damage from missed weapon attacks, Unholy Nimbus under strict party-safety rules, Smite Evil as a mark, team plays (save setup, ground-control overlap)",
+  "date": "2026-12-10",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "8855755 (development after v0.8.0 review2)",
+  "commits": {
+    "88beced": "4.3 Unholy Nimbus, Smite Evil, self-centred control areas in the summon-kit audit",
+    "ff07fad": "4.2 damage dealt by missed weapon attacks (Destructive Shockwave)",
+    "50a9a96": "4.1 metamagic rods and Lingering Performance",
+    "b3b94cc": "4.4 team plays: save setup for a partner caster, ground-control overlap",
+    "d587bd4": "manifest 0.9.0"
+  },
+  "checked_source": "d587bd4",
+  "checked_source_full": "d587bd4c9bb561c8499900aaacd937404f38ece0",
+  "native_rules_read": [
+    "MetamagicRodMechanics.IsSuitableAbility: metamagic in the spell's AvailableMetamagic, a spellbook Spell at or below MaxSpellLevel (or a listed ability), Quicken dropped while the swift action is on cooldown; the charge is spent in OnEventDidTrigger(RuleCastSpell).",
+    "Rod toggles: ActivationType Immediately, Group MetamagicRod, IsOnByDefault true (OnFactDidAttach sets IsOn); OnDidTurnOn switches other rods in the group off when it is full; a quickened cast's action type is read when the cast command is created (RuntimeActionType).",
+    "ActivatableAbility.Stop: a BardicPerformance with the LingeringPerformance mechanic leaves its buff for 2 rounds (RemoveAfterDelay); OnNewRound stops a toggle switched off before it pays the round.",
+    "AddInitiatorAttackWithWeaponTrigger with OnMiss returns on a hit; Destructive Shockwave deals the feat's shared Damage (Strength bonus) as physical damage through a one-shot buff.",
+    "Nalfeshnee_Ability_UnholyNimbusCast applies Nalfeshnee_Buff_UnholyNimbusDelay (one round); its end casts Nalfeshnee_Ability_UnholyNimbusBlast from the caster: AbilityTargetsAround 18.288 m, targets Any, condition not SubtypeDemon (friends and foes).",
+    "ValueModel.SaveFailChance is the game's d20 limits (5 % to 95 %)."
+  ],
+  "changes": [
+    "Tactics/MetamagicRodRules.cs, TacticalEngine.Rods.cs, TacticalEngine.cs, TacticalEngine.Boosters.cs, TacticalDriver.cs, CombatMemory.cs: rods pair with the cast they improve (at most six casts), worth a charge after the easy-fight restraint (at least 1 point and 8 % of the cast); Empower, Maximize, Persistent, Extend, Intensified and Quicken valued; switched on just before the cast command, off before any other action and at each decision; player-touched rods and full groups left alone; a quickened cast is read as a swift action (TacticalDriver.IssuedSlot).",
+    "Tactics/LingeringPerformanceRules.cs, TacticalEngine.Lingering.cs, TacticalEngine.Toggles.cs: a running performance paid each round goes off once started when it can be started again for a free or swift action (or a move action while its rounds would not last the fight); valued again as its linger runs out, counting only allies whose copy ends with it.",
+    "Tactics/CombatMath.OnMiss.cs and the weapon-value and threat paths: on-miss hit-point damage per attack line (WeaponAttackEstimate.LineMisses), the native weapon filters, the fact's shared value and the target's reduction.",
+    "Tactics/DelayedBurstRules.cs, TacticalEngine.DelayedBurst.cs: the blast is an expiry payload and never offered; the glow only when every unit on the caster's side the blast's condition reaches is beyond radius + a round of walking for both + bodies + 1.5 m; not while the glow lasts; worth the blast's value times the enemies that stay (held or in melee 1.0, others 0.5).",
+    "Smite Evil read as an own-attack mark (one buff from two alignment branches); a unique mark's holder read once per decision.",
+    "Tactics/TeamComboRules.cs, TacticalEngine.TeamCombo.cs, TacticalEngine.cs: save setup (a partner whose best save-spell DC reaches the enemy's save + 4, at most a quarter of the debuff's share, DCs read once a fight); a ground-control area counts an enemy at 0.4 when another party control area holds it the same way (a shared control condition other than mind-affecting, or two pits).",
+    "tools/ProfileAudit: V090M4Check (12 checks), Audit.ClassifyToggle rod verdicts, SaveBoostCheck and JointCostCheck follow the shared metamagic readers, self-centred control and randomizing areas take the enemy side in the summon-kit audit."
+  ],
+  "fusion_both_outcomes": "Already admitted by Fusion F4 and #69: Frigid Touch fusions 262 of 298 offered. The other 213 'effect on a passed or either save outcome' withholds are their partner spells' structure: composite damage (Phantasmal Killer, Disintegrate) 64, carrier (Curse of Magic Negation) 64, dynamic removal (Baleful Polymorph) 56, dispel dependency 28, guard fact 1. Not changed.",
+  "checks": {
+    "build": "Release, 0 warnings, 0 errors",
+    "unit_tests": 1654,
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": {
+      "exit": 0,
+      "blueprints": "45244 loaded, 1 allowed failure",
+      "sections": {
+        "V090-M4": "12/0",
+        "V080-REVIEW2": "3/0",
+        "V080-REVIEW": "4/0",
+        "V070-PLAYTEST-REVIEW1": "5/0",
+        "V070-REVIEW": "4/0",
+        "V070-ROLES": "7/0",
+        "V070-MAGIC-FUSION": "7/0",
+        "SAVE-BOOST": "17/0 (16 before; Persistent through MetamagicFlagsGain)",
+        "JOINT-COST": "31/0 (Quicken through QuickenFlagGain)",
+        "ITEM-READING": "61/0 (116 read, 0 flat guess, 13 worth 0, 41 kept unread, 0 untracked)",
+        "AUDIT-V050": "43/0",
+        "BUFF-CONTEXT": "39/0",
+        "SUMMON-CONTROL": "71/0",
+        "SUMMON-KITS": "8/0"
+      },
+      "against_review2_16522d1": "Changes only by the Milestone 4 readings: 50 rods move from 'toggle not managed: not activated by a command' (450 to 400) to 'metamagic rod' (37 valued, 13 not valued: 3 with no metamagic, 4 Bolstered, 3 Reach, 3 Selective); Unholy Nimbus blast 'not offered: expiry payload', the glow 'valued: delayed blast'; Smite Evil 'valued: caster weapon mark' (14 to 16); self-centred control areas valued on the enemy side (summon kits: read 948 to 950, guessed 22 to 20). Fusion matrix byte-identical.",
+      "team_plays_commit": "b3b94cc changes no report line outside V090-M4; summon detail and Fusion matrix byte-identical to 50a9a96"
+    },
+    "native_harnesses": "TOGGLE-COST 98/0, TOME-BURN 14/0, TOYBOX-SPEND 10/0",
+    "sigdump": "2257 references: 6 added since review2 (UnitMechanicFeatures::LingeringPerformance, MetamagicRodMechanics::Metamagic and ::IsSuitableAbility, MechanicsContext::get_Root, ActivatableAbility::Stop(bool), UnitEntityData::get_CombatSpeedMps), all in the supplied game assembly; 0 removed",
+    "package": "built from the committed d587bd4; the extracted DLL and Info.json are byte-identical to the build; the packaged DLL gives a byte-identical ProfileAudit report, Fusion matrix and summon detail"
+  },
+  "package": {
+    "archive": "test-builds/AI-Control-FACC-v0.9.0-dev-m4-d587bd4-UMM-test.zip",
+    "zip_sha256": "ae24317739908235b81b5eff4812803633ab86c3318ce4c5f5e636044bd41041",
+    "dll_mvid": "8a225245-a250-493a-a76c-69b0d0e80010",
+    "dll_sha256": "3dbd4335b9858b067c428eba6c04c6f0099556a3d49604f81247e99475c8aaa6",
+    "manifest_sha256": "cfdbc4d43d2de9136add1f2753315e6aa3784a29c95f94491bbeec7e9c99e5fc",
+    "umm_version": "0.9.0",
+    "gameplay_status": "unplayed",
+    "replaces": "unplayed v0.8.0-dev-review2 (16522d1), in git history at 8855755; the played v0.8.0 review1 package is kept"
+  },
+  "limits": [
+    "Not played.",
+    "Rods: Reach, Selective and Bolstered are not valued (no Selective rescue of an area that would catch allies).",
+    "Lingering Performance: restarted only for free, swift or move-action performances.",
+    "Unholy Nimbus: a summon that appears inside the area during the delay, and allies that teleport, are not foreseen. Kalavakus' Enslave Soul (save and attack penalties, self-heal) is not read.",
+    "Save setup: the partner's DC leaves out DC feats and does not check that a slot is left.",
+    "Fusion: the composite, carrier and dynamic-removal withholds listed above."
+  ]
+}
