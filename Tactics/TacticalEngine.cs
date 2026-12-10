@@ -124,6 +124,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility Rod;
         /// <summary>★ v0.9.0 M4.1: what the rod adds, in the candidate's value.</summary>
         public float RodGain;
+        /// <summary>★ M4 follow-up: priced on the cast as the rod makes it (Selective, Reach, Bolstered): not cast without it.</summary>
+        public bool RodRequired;
         /// <summary>★ v0.3.18 (AA-3): attack modes to switch (on / off) just before this weapon attack.</summary>
         public List<KeyValuePair<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility, bool>> Modes;
         /// <summary>★ v0.3.18 (AA-3): how much of a change in the attack's damage value reaches this option's value (its
@@ -175,6 +177,11 @@ namespace CompanionAI_Pathfinder.Tactics
         internal Dictionary<Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff, UnitEntityData> OwnMarkHolders;
         /// <summary>★ v0.9.0 M4.4: the party's live ground-control areas, listed once per decision when first needed.</summary>
         internal List<TacticalEngine.PartyControlArea> PartyControlAreas;
+        /// <summary>★ v0.9.0 M4 follow-up: each partner's best castable save-spell DC per save, read once per decision.</summary>
+        internal Dictionary<UnitEntityData, int[]> PartnerSaveDcs;
+        /// <summary>★ M4 follow-up: the rods a probe prices (Selective, Reach, Bolstered) that may go on now, read once.</summary>
+        internal List<KeyValuePair<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility, Kingmaker.Designers.Mechanics.Facts.MetamagicRodMechanics>> ProbeRods;
+        internal bool ProbeRodsRead;
         /// <summary>★ user-ability-blacklist: the "Abilities AI must not use" lists for this unit (taken once per decision),
         /// and <see cref="DiscoveredAbilities"/> without what they block (the same list when nothing is blocked).
         /// Discovery itself stays unfiltered; every choice and prediction of the unit's own actions reads this view.</summary>
@@ -3528,6 +3535,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // waited (v0.3.25-test1 real-time log). Held charges and spell-forbidding toggles still score theirs.
             bool attackFromHere = list.Any(c => ResolvesAttackFromHere(ctx, c));
             List<PureSummonEntry> pureSummons = null;
+            List<RodProbeEntry> rodProbes = null;
             foreach (var ability in ctx.AllowedAbilities)   // ★ v0.3.14: shared with real time
             {
                 int witness = ctx.Unused?.Observe(ability) ?? -1;
@@ -3603,6 +3611,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     CombatMath.MeasureHeap = ctx.Timings != null;
                     try { list.AddRange(EvaluateAbility(ctx, ability, captureControlAims: captureControlAims, witness: witness)); }
                     finally { CombatMath.MeasureHeap = false; }
+                    // ★ M4 follow-up: a Selective, Reach or Bolstered rod is priced on the cast as it makes it (AddRodProbes).
+                    if (available && RodProbeCarrier(ctx, ability, profile))
+                        (rodProbes ??= new List<RodProbeEntry>()).Add(new RodProbeEntry(ability, profile, before, list.Count));
                     if (ctx.Timings != null)
                     {
                         long grown = GC.GetTotalMemory(false) - heap;   // negative when a collection ran meanwhile
@@ -3625,6 +3636,11 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             if (pureSummons != null)
                 EvaluatePureSummonTiers(ctx, list, pureSummons, captureControlAims, memory, ref attackFromHere);
+            if (rodProbes != null)
+            {
+                try { AddRodProbes(ctx, list, rodProbes); }
+                catch (Exception ex) { Main.Error($"[Rod] {ctx.Unit.CharacterName}: rod probes skipped: {ex.Message}"); }
+            }
         }
 
         private sealed class ReferenceIdentityComparer : IEqualityComparer<object>
@@ -5615,6 +5631,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 why = "an ally is already casting it on this target";
                 return 0f;
             }
+            // ★ M4 follow-up: a soul bond (Enslave Soul) is valued by what its bond does (TacticalEngine.SoulBond.cs).
+            var soulBond = SoulBondOf(ability.Blueprint);
+            if (soulBond != null)
+            {
+                float bondValue = ScoreSoulBond(ctx, ability, profile, soulBond, target, out why);
+                ctx.AimCounted = bondValue > 0f;
+                return bondValue;
+            }
             // ★ coverage3 review: a Coup de Grace kills; an ally under an enemy's control is stopped, not killed.
             if (IsCoupDeGrace(ability) && ctx.TurnedAllies.Contains(target))
             {
@@ -5890,6 +5914,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 float friendlyDamageCost = 0f;
                 float turnedCost = 0f;   // ★ coverage3 review: damage to allies under an enemy's control
                 List<string> turnedHurt = null;
+                bool bolsteredCast = CombatMath.HasBolstered(ability);
+                List<KeyValuePair<UnitEntityData, float>> bolsteredHits = null;
                 // ★ v0.3.18 (C2): one resistance path - spell resistance (with penetration) and spell immunity in the
                 // effect chance, energy immunity and resistance in the damage estimate. A second analyser filtered here
                 // first, with its own rules (no penetration, immunity only for spells that allow spell resistance).
@@ -5982,6 +6008,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     if (geometryChance.HasValue) geometryChance = Math.Max(geometryChance.Value, beneficialChance);
                     dmgValue += part;
+                    // ★ M4 follow-up: a Bolstered cast's damage on this enemy also reaches the enemies within 5 feet of it.
+                    if (bolsteredCast && p > 0f && dmg > 0f) (bolsteredHits ??= new List<KeyValuePair<UnitEntityData, float>>())
+                        .Add(new KeyValuePair<UnitEntityData, float>(enemy, p));
                     // ★ cast disruption (real time): this enemy's cast may break under the damage (TacticalEngine.Disrupt.cs).
                     // Only lethal HP packets trigger damage concentration checks; DrainEquivalent and future ticks do not.
                     if (CombatMemory.IsRealTime) disrupt += AbilityDisruptBonus(ctx, ability, profile, enemy, castOrigin, p, immediateHp);
@@ -6012,6 +6041,16 @@ namespace CompanionAI_Pathfinder.Tactics
                         }
                     }
                     if (enemy == target && part > 0f) ctx.AimCounted = true;
+                }
+
+                if (bolsteredHits != null)
+                {
+                    float splash = BolsteredSplashValue(ctx, ability, profile, affectedEnemies, bolsteredHits, ref turnedCost, ref turnedHurt);
+                    if (splash > 0f)
+                    {
+                        dmgValue += splash;
+                        reasons.Add("bolstered splash");
+                    }
                 }
 
                 // Friendly fire: hurting an ally costs twice what the same damage on an enemy is worth.
@@ -8046,6 +8085,12 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.9.0 M4.1: the rod goes on before the command is made - a quickened cast's action type is read then
                     // (AbilityData.RuntimeActionType).
                     rodOn = castsNow && SwitchRodOn(unit, c);
+                    // ★ M4 follow-up: a cast priced with its rod's metamagic (Selective, Reach, Bolstered) is not made without it.
+                    if (c.RodRequired && !rodOn)
+                    {
+                        failure = "its metamagic rod could not go on";
+                        return false;
+                    }
                     command = UnitUseAbility.CreateCastCommand(c.Ability, wrapper);
                     if (command is UnitAttack)
                     {

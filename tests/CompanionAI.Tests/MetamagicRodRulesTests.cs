@@ -47,5 +47,57 @@ namespace CompanionAI.Tests
         [InlineData(true, false, false, false)]  // already off
         public void SwitchOff_OnlyTheAisOwnRodNotForTheNextAction(bool ai, bool on, bool paired, bool off) =>
             Assert.Equal(off, MetamagicRodRules.SwitchOff(ai, on, paired));
+    
+        // ★ M4 follow-up: Selective, Reach and Bolstered rods priced on the cast as the rod makes it.
+        [Fact]
+        public void WithRodValue_AFireballRefusedForItsAlliesIsWorthWhatTheRodAdds()
+        {
+            float value = MetamagicRodRules.WithRodValue(0f, 30f, 1f, out float worth);
+            Assert.Equal(30f, worth, 3);
+            Assert.Equal(30f, value, 3);
+        }
+
+        [Fact]
+        public void WithRodValue_TakesTheChargesRestraintOnTheGainOnly()
+        {
+            float value = MetamagicRodRules.WithRodValue(20f, 30f, 0f, out float worth);
+            Assert.Equal(10f * ValueModel.MinLimitedUseShare, worth, 3);
+            Assert.Equal(20f + worth, value, 3);
+        }
+
+        [Theory]
+        [InlineData(30f, 30.5f)]   // half a point: no charge for that
+        [InlineData(30f, 29f)]     // worse with the rod
+        [InlineData(float.NaN, 10f)]
+        public void WithRodValue_NothingWhenTheRodDoesNotPay(float plain, float withRod)
+        {
+            Assert.Equal(-1f, MetamagicRodRules.WithRodValue(plain, withRod, 1f, out float worth));
+            Assert.Equal(0f, worth);
+        }
+
+        [Theory]
+        [InlineData(10, 20)]   // Fireball at caster level 10: +20
+        [InlineData(1, 2)]
+        [InlineData(0, 0)]
+        [InlineData(-1, 0)]
+        public void BolsteredBonus_TwoPerDie(int dice, int bonus) => Assert.Equal(bonus, MetamagicRodRules.BolsteredBonus(dice));
+
+        [Theory]
+        [InlineData(1.5f, 0.5f, true)]
+        [InlineData(2.0f, 0.5f, true)]
+        [InlineData(2.1f, 0.5f, false)]
+        [InlineData(float.NaN, 0.5f, false)]
+        public void WithinBolsteredSplash_FiveFeetToTheBody(float distance, float body, bool within) =>
+            Assert.Equal(within, MetamagicRodRules.WithinBolsteredSplash(distance, body));
+
+        [Theory]
+        [InlineData(0, true)]    // Touch -> Close
+        [InlineData(1, true)]    // Close -> Medium
+        [InlineData(2, true)]    // Medium -> Long
+        [InlineData(3, false)]   // Long
+        [InlineData(4, false)]   // Projectile
+        [InlineData(6, false)]   // Personal
+        public void ReachExtends_TouchCloseAndMediumOnly(int range, bool extends) =>
+            Assert.Equal(extends, MetamagicRodRules.ReachExtends(range));
     }
 }

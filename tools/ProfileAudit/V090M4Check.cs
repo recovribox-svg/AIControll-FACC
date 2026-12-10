@@ -153,7 +153,7 @@ namespace ProfileAudit
                 var lesserEmpower = rods.FirstOrDefault(r => r.toggle.AssetGuid.ToString() == "ed10ddd385a528944bccbdc4254f8392");
                 lines.Add("V090-M4 note: rods by metamagic: " + string.Join(", ", rods.GroupBy(r => r.rod.Metamagic.ToString())
                           .OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")) +
-                          $"; {valuedRods} valued, {rodRows.Count - valuedRods} not valued (Reach, Selective, Bolstered)");
+                          $"; {valuedRods} valued, {rodRows.Count - valuedRods} not valued (no metamagic)");
                 Check(rods.Count >= 40 && rodRows.All(r => r?.Verdict?.StartsWith("metamagic rod:", StringComparison.Ordinal) == true) &&
                       valuedRods >= 30 && lesserEmpower.rod != null &&
                       lesserEmpower.rod.Metamagic == Kingmaker.UnitLogic.Abilities.Metamagic.Empower && lesserEmpower.rod.MaxSpellLevel == 3 &&
@@ -249,12 +249,16 @@ namespace ProfileAudit
                 int overlapAt = score.FindIndex(m => m.DeclaringType == combo && m.Name == "GroundOverlap");
                 Check(Calls(score, engine, "IsGroundControl") && Calls(score, engine, "HeldByOtherPartyArea") && overlapAt > disabledAt &&
                       Calls(score, engine, "SaveSetupBonus") && Calls(Body(engine, "SaveSetupBonus"), combo, "SaveSetupBonus") &&
-                      Calls(Body(engine, "SaveSetupBonus"), engine, "SaveCasterOf") &&
+                      Calls(Body(engine, "SaveSetupBonus"), engine, "CastableSaveDcs") &&
+                      Calls(Body(engine, "CastableSaveDcs"), engine, "SaveCasterOf") &&
+                      Calls(Body(engine, "CastableSaveDcs"), typeof(Kingmaker.UnitLogic.Spellbook), "GetAvailableForCastSpellCount") &&
+                      Calls(Body(engine, "SaveCasterOf"), typeof(Kingmaker.UnitLogic.Abilities.AbilityData), "CalculateParams") &&
                       Calls(Body(combo, "SaveSetupBonus"), typeof(ValueModel), "SaveFailChance") &&
                       Calls(Body(engine, "HeldByOtherPartyArea"), combo, "SameHold") &&
                       Math.Abs(TeamComboRules.SaveSetupBonus(0.6f, 2f, 20, 12) - 0.10f) < 1e-4f &&
                       TeamComboRules.SaveSetupBonus(0.6f, 2f, 15, 12) == 0f,
-                      "a save penalty adds a partner caster's extra fail chance (its best save-spell DC per save, read once a fight; " +
+                      "a save penalty adds a partner caster's extra fail chance (per save, its best save spell by the game's DC with feats, " +
+                      "read once a fight, among those it can still cast this decision; " +
                       "DC at least the save + 4; at most a quarter of the debuff); a ground-control area on an enemy another party " +
                       "area already holds the same way counts 0.4, after the disabled discount");
             }

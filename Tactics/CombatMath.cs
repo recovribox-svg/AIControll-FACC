@@ -770,6 +770,48 @@ namespace CompanionAI_Pathfinder.Tactics
             catch { }
         }
 
+        /// <summary>★ M4 follow-up: this cast is Bolstered (spellbook metamagic, a rod that is on, or a rod probe's copy).</summary>
+        internal static bool HasBolstered(AbilityData ability)
+        {
+            try { return ability != null && ability.HasMetamagic(Metamagic.Bolstered); }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// ★ M4 follow-up: the bonus Bolstered adds to one damage action of <paramref name="ability"/>: 2 per die of the action's
+        /// dice as the cast rolls them (MetamagicHelper.GetBolsteredDamageBonus on DamageInfo.Dices, a fused cast's cap included).
+        /// </summary>
+        internal static float BolsteredDamageBonus(AbilityData ability, ContextActionDealDamage dmg, MechanicsContext ctx, int casterLevel)
+        {
+            if (dmg?.Value?.DiceCountValue == null || dmg.ReadPreRolledFromSharedValue) return 0f;
+            int count = FusedDiceCount(ability, EvaluateValue(dmg.Value.DiceCountValue, ctx, Math.Min(casterLevel, 10)));
+            return MetamagicRodRules.BolsteredBonus(count);
+        }
+
+        /// <summary>
+        /// ★ M4 follow-up: what a Bolstered cast that damages <paramref name="hit"/> deals to <paramref name="neighbour"/>, another
+        /// enemy within 5 feet of it (UnitPartBolsteredAoE): the bonus of the first hit-point damage action that runs for
+        /// <paramref name="hit"/>, as one packet of its damage type through <paramref name="neighbour"/>'s resistances.
+        /// </summary>
+        internal static float BolsteredSplashDamage(AbilityData ability, AbilityProfile profile, UnitEntityData hit, UnitEntityData neighbour)
+        {
+            if (ability == null || profile == null || hit == null || neighbour == null) return 0f;
+            try
+            {
+                foreach (var action in profile.Damage)
+                {
+                    if (!(action is ContextActionDealDamage dmg) || !IsHitPointDamage(dmg)) continue;
+                    if (profile.AppliesTo(dmg, ability, hit) == EffectApplies.No) continue;
+                    var ctx = DamageContext(ability, profile, hit);
+                    int cl = Math.Max(1, ParamsOf(ability)?.CasterLevel ?? 1);
+                    float bonus = BolsteredDamageBonus(ability, dmg, ctx, cl);
+                    return bonus > 0f ? AfterTargetReduction(neighbour, dmg, bonus, ability) : 0f;
+                }
+            }
+            catch { }
+            return 0f;
+        }
+
         internal static int EvaluateValue(ContextValue value, MechanicsContext ctx, int fallback)
         {
             if (value == null) return 0;
@@ -937,6 +979,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var ctx = DamageContext(ability, profile, target);
             int cl = Math.Max(1, ParamsOf(ability)?.CasterLevel ?? 1);
             DamageMetamagic(ability, out bool maximize, out bool empower);
+            bool bolstered = HasBolstered(ability);
             var parts = new List<KeyValuePair<GameAction, float>>();
             bool physicalBypass = ignorePhysicalReduction ??
                 (profile.Damage.OfType<ContextActionDealDamage>().Any(d => d.DamageType?.Type == Kingmaker.RuleSystem.Rules.Damage.DamageType.Physical) &&
@@ -984,6 +1027,9 @@ namespace CompanionAI_Pathfinder.Tactics
                             avg = pre;
                         }
                         else avg = EvaluateDamageDice(ability, dmg.Value, ctx, Math.Min(cl, 10), maximize, empower);
+                        // ★ M4 follow-up: Bolstered adds 2 per die to the damage's bonus (ContextActionDealDamage.GetDamageRule:
+                        // MetamagicHelper.GetBolsteredDamageBonus), which Empower multiplies with the rest.
+                        if (bolstered) avg += BolsteredDamageBonus(ability, dmg, ctx, cl) * (empower ? 1.5f : 1f);
                         avg += KineticDamageBonus(ability, dmg, profile.NeedsAttackRoll || bladeWeapon != null, bladeWeapon);
                         // ★ v0.3.30 competence3: what the game adds at the roll (Throw Anything's cast-time buff, Point-Blank Shot).
                         avg += CastDamageBonus(ability, target);

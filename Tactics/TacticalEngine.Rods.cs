@@ -16,8 +16,9 @@
 //
 // Valued: Empower, Maximize, Persistent, Extend (MetamagicFlagsGain, the next-spell boosts' own reading), Intensified
 // (the damage dice a caster-level rank capped by its maximum gains, ContextRankConfig.ApplyMinMax: +5 to the cap) and
-// Quicken (the standard action it leaves for the best other action, QuickenFlagGain). Not valued (no number of the value
-// changes): Reach, Selective (a cast whose area would catch allies was never offered), Bolstered.
+// Quicken (the standard action it leaves for the best other action, QuickenFlagGain). Reach, Selective and Bolstered change
+// what the cast is rather than a share of its value; they are scored on a copy of the spell cast as the game makes it with
+// the rod on (TacticalEngine.RodProbes.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;

@@ -7,6 +7,10 @@
 // It is switched on and off at once and for free. The game puts a rod on when it reaches the quick slot (IsOnByDefault),
 // so a rod the player left on is the player's choice and is never touched; the AI only switches on a rod that is off, for
 // the one cast that gains from it, and switches it off again before anything else is cast.
+//
+// ★ M4 follow-up: Selective, Reach and Bolstered change who the cast reaches, from where, and how much it deals - things the
+// engine reads from the cast itself. A rod with one of them is priced by scoring a copy of the spell that carries its
+// metamagic (TacticalEngine.RodProbes.cs) and comparing it with the plain cast at the same aim.
 using System;
 
 namespace CompanionAI_Pathfinder.Tactics
@@ -48,5 +52,46 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public static bool SwitchOff(bool aiSwitchedOn, bool isOn, bool pairedWithNextAction) =>
             aiSwitchedOn && isOn && !pairedWithNextAction;
+
+        /// <summary>★ M4 follow-up: the spells per decision scored again with a Selective, Reach or Bolstered rod.</summary>
+        public const int MaxProbes = 4;
+
+        /// <summary>
+        /// ★ M4 follow-up: the value of a cast that goes with a rod scored on a copy carrying its metamagic
+        /// (<paramref name="withRod"/>) against the plain cast at the same aim (<paramref name="plain"/>; 0 when the plain cast
+        /// is not offered there - a Fireball refused for the allies it catches). The rod's gain takes the charge's restraint
+        /// (<see cref="Worth"/>) and must pay (<see cref="Pays"/>); -1 when it does not.
+        /// </summary>
+        public static float WithRodValue(float plain, float withRod, float difficulty, out float worth)
+        {
+            worth = 0f;
+            if (float.IsNaN(plain) || float.IsNaN(withRod)) return -1f;
+            float basis = Math.Max(0f, plain);
+            worth = Worth(withRod - basis, difficulty);
+            if (!Pays(worth, Math.Max(basis, withRod))) { worth = 0f; return -1f; }
+            return basis + worth;
+        }
+
+        /// <summary>★ M4 follow-up: Bolstered adds 2 points per damage die (MetamagicHelper.GetBolsteredDamageBonus).</summary>
+        public static int BolsteredBonus(int diceCount) => diceCount > 0 ? 2 * diceCount : 0;
+
+        /// <summary>★ M4 follow-up: the 5 feet around a creature the bolstered damage reaches (GetBolsteredAreaEffectUnits).</summary>
+        public const float BolsteredSplashMeters = 1.524f;
+
+        /// <summary>
+        /// ★ M4 follow-up: another enemy within 5 feet of a damaged creature, measured to its body (the game's capsule overlap
+        /// with the unit's bounds), takes the bolstered bonus too.
+        /// </summary>
+        public static bool WithinBolsteredSplash(float horizontalDistance, float corpulence) =>
+            !float.IsNaN(horizontalDistance) && horizontalDistance <= BolsteredSplashMeters + Math.Max(0f, corpulence);
+
+        /// <summary>
+        /// ★ M4 follow-up: Reach moves a touch spell to close range, close to medium and medium to long
+        /// (BlueprintAbility.GetRange: Touch, Close and Medium go one step up; nothing else changes).
+        /// </summary>
+        public static bool ReachExtends(int abilityRange) => abilityRange >= ReachTouch && abilityRange <= ReachMedium;
+
+        /// <summary>AbilityRange.Touch, Close and Medium (0-2, consecutive in the game's enum).</summary>
+        public const int ReachTouch = 0, ReachMedium = 2;
     }
 }

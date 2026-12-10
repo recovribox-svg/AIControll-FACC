@@ -27,6 +27,16 @@ namespace ProfileAudit
         /// the blueprint alone; nothing a unit or a fight decides). Pass <paramref name="isItem"/> = true when evaluating
         /// an item's cast/use power (TacticalEngine.BuffQuality uses ability.SourceItem != null).
         /// </summary>
+        private static readonly System.Reflection.MethodInfo s_SoulBondOf =
+            typeof(TacticalEngine).GetMethod("SoulBondOf", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+
+        /// <summary>★ M4 follow-up: the engine's soul-bond reading of <paramref name="bp"/> (null when it is not one).</summary>
+        internal static object SoulBondOf(BlueprintAbility bp) => s_SoulBondOf?.Invoke(null, new object[] { bp });
+
+        internal static object BondField(object bond, string name) =>
+            bond?.GetType().GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic |
+                                           System.Reflection.BindingFlags.Public)?.GetValue(bond);
+
         internal static Row VerdictOf(BlueprintAbility bp, bool isItem = false)
         {
             var row = new Row { Name = bp.name, Bp = bp, Path = Paths.TryGetValue(bp, out var path) ? path : "?" };
@@ -220,7 +230,10 @@ namespace ProfileAudit
                 var valued = Kingmaker.UnitLogic.Abilities.Metamagic.Empower | Kingmaker.UnitLogic.Abilities.Metamagic.Maximize |
                              Kingmaker.UnitLogic.Abilities.Metamagic.Persistent | Kingmaker.UnitLogic.Abilities.Metamagic.Extend |
                              Kingmaker.UnitLogic.Abilities.Metamagic.Intensified | Kingmaker.UnitLogic.Abilities.Metamagic.Quicken;
+                // ★ M4 follow-up: Selective, Reach and Bolstered by scoring the cast as the rod makes it (TacticalEngine.AddRodProbes).
                 row.Verdict = (rod.Metamagic & valued) != 0 ? "metamagic rod: switched on for the cast it improves"
+                    : (rod.Metamagic & TacticalEngine.ProbeMetamagic) != 0
+                        ? "metamagic rod: switched on for the cast it improves (scored as cast with " + rod.Metamagic + ")"
                     : "metamagic rod: not valued (" + rod.Metamagic + " changes no number of a cast's value)";
                 row.Detail = $"{rod.Metamagic}, spell level <= {rod.MaxSpellLevel}" +
                              (rod.AbilitiesWhiteList.Count() > 0 ? $", {rod.AbilitiesWhiteList.Count()} listed abilities" : "");
@@ -268,6 +281,17 @@ namespace ProfileAudit
                 // caster's side it could reach is certainly beyond it when it goes off (DelayedBurstRules.ClearDistance).
                 row.Verdict = "valued: delayed blast, only when every ally is certainly out of its reach";
                 row.Detail = "expiration callback " + delayed.name + "; worth its blast now x the enemies that stay";
+                return;
+            }
+            // ★ M4 follow-up: TacticalEngine.ScoreSoulBond - the bond's guard, save penalty and release heal on a failed save,
+            // its timed control on a passed one (Kalavakus' Enslave Soul).
+            if (SoulBondOf(bp) is object bond)
+            {
+                row.Verdict = "valued: soul bond (bound on a failed save, its timed control on a passed save)";
+                row.Detail = "bond " + (BondField(bond, "Bond") as Kingmaker.Blueprints.SimpleBlueprint)?.name +
+                             $", attack {BondField(bond, "AttackPenalty")}, saves {BondField(bond, "SavePenalty")} " +
+                             $"against {(BondField(bond, "AgainstFact") as Kingmaker.Blueprints.SimpleBlueprint)?.name}; " +
+                             $"release heal {BondField(bond, "ReleaseHeal")}";
                 return;
             }
             if (bp.Range == AbilityRange.Personal && GetExpiryPayloads().TryGetValue(bp, out var owner))

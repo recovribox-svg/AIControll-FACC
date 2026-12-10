@@ -1,8 +1,11 @@
 // ★ v0.9.0 M4.4: team plays (rules in TeamComboRules).
 //
 // Save setup: a save penalty is worth what it adds to a partner caster's save spells against the enemy. Each party
-// member's best save-spell DC per save is read once per fight from its spellbooks (10 + the spell's level in the book +
-// the casting stat's bonus; feats that raise a DC are left out, so it errs low); the decision then only compares numbers.
+// member's save spells are read once per fight from its spellbooks, each with the game's own DC (AbilityData.
+// CalculateParams: RuleCalculateAbilityParams with Spell Focus and every other DC feat or bonus), sorted highest first
+// per save. ★ M4 follow-up: each decision then takes, per save, the best of them the partner can still cast
+// (Spellbook.GetAvailableForCastSpellCount: a prepared copy left, or a spontaneous slot of its level) while it may cast
+// at all; a partner with no castable save spell left adds nothing.
 // Ground control overlap: the party's live control areas are listed once per decision, and only when a ground-control
 // spell is scored.
 using System;
@@ -10,6 +13,8 @@ using System.Collections.Generic;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using UnityEngine;
 using CompanionAI_Pathfinder.Analysis;
@@ -18,10 +23,18 @@ namespace CompanionAI_Pathfinder.Tactics
 {
     public static partial class TacticalEngine
     {
-        /// <summary>A party caster's best save-spell DC for Fortitude, Reflex and Will (0: none).</summary>
+        /// <summary>A party caster's save spells for Fortitude, Reflex and Will, each list by native DC, highest first.</summary>
         private sealed class SaveCaster
         {
-            internal readonly int[] Dc = new int[4];
+            internal readonly List<SaveSpell>[] Spells = new List<SaveSpell>[4];
+        }
+
+        private readonly struct SaveSpell
+        {
+            internal readonly Spellbook Book;
+            internal readonly AbilityData Spell;
+            internal readonly int Dc;
+            internal SaveSpell(Spellbook book, AbilityData spell, int dc) { Book = book; Spell = spell; Dc = dc; }
         }
 
         private static readonly Dictionary<string, SaveCaster> s_SaveCasters = new Dictionary<string, SaveCaster>();
@@ -43,9 +56,6 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (book?.Blueprint == null || book.CasterLevel <= 0) continue;
                     int max = book.MaxSpellLevel;
                     if (max < 1) continue;
-                    int stat = 0;
-                    var value = ally.Stats.GetStat(book.Blueprint.CastingAttribute);
-                    if (value != null) stat = (value.ModifiedValue - 10) / 2;
                     foreach (var spell in book.GetAllKnownSpells())
                     {
                         if (spell?.Blueprint == null) continue;
@@ -54,10 +64,16 @@ namespace CompanionAI_Pathfinder.Tactics
                         var profile = AbilityProfile.Get(spell);
                         if (profile == null || profile.Save == SavingThrowType.Unknown || !(profile.HarmfulEffects || profile.DealsDamage)) continue;
                         int slot = (int)profile.Save;
-                        if (slot < 0 || slot >= caster.Dc.Length) continue;
-                        caster.Dc[slot] = Math.Max(caster.Dc[slot], 10 + level + stat);
+                        if (slot < 1 || slot >= caster.Spells.Length) continue;
+                        int dc;
+                        try { dc = spell.CalculateParams()?.DC ?? 0; }
+                        catch { dc = 0; }
+                        if (dc <= 0) continue;
+                        (caster.Spells[slot] ??= new List<SaveSpell>()).Add(new SaveSpell(book, spell, dc));
                     }
                 }
+                foreach (var list in caster.Spells)
+                    list?.Sort((a, b) => b.Dc.CompareTo(a.Dc));
             }
             catch (Exception ex)
             {
@@ -65,6 +81,38 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             s_SaveCasters[ally.UniqueId] = caster;
             return caster;
+        }
+
+        /// <summary>
+        /// ★ M4 follow-up: the partner's best save-spell DC per save it can cast now (0: none), read once per decision. A
+        /// partner that may not cast (UnitState.CanCast, SpellcastingForbidden) has none.
+        /// </summary>
+        private static int[] CastableSaveDcs(TacticalContext ctx, UnitEntityData ally)
+        {
+            ctx.PartnerSaveDcs ??= new Dictionary<UnitEntityData, int[]>();
+            if (ctx.PartnerSaveDcs.TryGetValue(ally, out var dcs)) return dcs;
+            dcs = new int[4];
+            try
+            {
+                var state = ally.Descriptor.State;
+                if (state.CanCast && !state.HasCondition(UnitCondition.SpellcastingForbidden))
+                {
+                    var caster = SaveCasterOf(ally);
+                    for (int s = 1; s < caster.Spells.Length; s++)
+                    {
+                        var list = caster.Spells[s];
+                        if (list == null) continue;
+                        foreach (var spell in list)
+                            if (spell.Book.GetAvailableForCastSpellCount(spell.Spell) != 0) { dcs[s] = spell.Dc; break; }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[Combo] {ally.CharacterName}: castable save spells: {ex.Message}");
+            }
+            ctx.PartnerSaveDcs[ally] = dcs;
+            return dcs;
         }
 
         private static int SaveOf(UnitEntityData enemy, SavingThrowType save)
@@ -95,13 +143,13 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var ally in ctx.Allies)
             {
                 if (ally == ctx.Unit || ally == null || CombatMath.IsDisabled(ally) || ctx.TurnedAllies.Contains(ally)) continue;
-                var caster = SaveCasterOf(ally);
-                for (int s = 1; s < caster.Dc.Length; s++)
+                var dcs = CastableSaveDcs(ctx, ally);
+                for (int s = 1; s < dcs.Length; s++)
                 {
-                    if (caster.Dc[s] <= 0) continue;
+                    if (dcs[s] <= 0) continue;
                     int save = SaveOf(enemy, (SavingThrowType)s);
                     if (save == int.MaxValue) continue;
-                    float bonus = TeamComboRules.SaveSetupBonus(debuffShare, savePenalty, caster.Dc[s], save);
+                    float bonus = TeamComboRules.SaveSetupBonus(debuffShare, savePenalty, dcs[s], save);
                     if (bonus > best) { best = bonus; partner = ally; }
                 }
             }
