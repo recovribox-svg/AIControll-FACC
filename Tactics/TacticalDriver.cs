@@ -67,7 +67,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             memory.LastCommand = command;
             memory.LastCandidateKey = candidate.Key;
-            memory.LastSlot = candidate.Slot;
+            memory.LastSlot = IssuedSlot(candidate.Slot, command);
             memory.LastKind = candidate.Kind;
             memory.LastIssuePosition = unit.Position;
         }
@@ -103,6 +103,22 @@ namespace CompanionAI_Pathfinder.Tactics
             // offered next to whatever can be done from here (TacticalEngine.AddMovementCandidates).
             if (aimed != null && failure != null && failure.Contains(GameInterface.CommandDispatcher.LongerThanOneMoveFailure))
                 memory.NoteTooFar(aimed.UniqueId, candidate.Value);
+        }
+
+        /// <summary>
+        /// ★ v0.9.0 M4.1: the action the issued cast really takes. A quickened spell (a Quicken rod, a next-spell boost)
+        /// takes a swift action, and a mythic ability can take a move action (AbilityData.RuntimeActionType): the standard
+        /// action it was priced on stays unused, which is no failure.
+        /// </summary>
+        internal static ActionSlot IssuedSlot(ActionSlot priced, Kingmaker.UnitLogic.Commands.Base.UnitCommand command)
+        {
+            if (priced != ActionSlot.Standard || !(command is Kingmaker.UnitLogic.Commands.UnitUseAbility)) return priced;
+            switch (command.Type)
+            {
+                case Kingmaker.UnitLogic.Commands.Base.UnitCommand.CommandType.Swift: return ActionSlot.Swift;
+                case Kingmaker.UnitLogic.Commands.Base.UnitCommand.CommandType.Move: return ActionSlot.Move;
+                default: return priced;
+            }
         }
 
         /// <summary>Did the command that just ended use the action it was chosen for?</summary>

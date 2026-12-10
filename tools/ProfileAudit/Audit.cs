@@ -213,6 +213,19 @@ namespace ProfileAudit
                 }
                 return;
             }
+            // ★ v0.9.0 M4.1: a metamagic rod is switched on for the one cast it improves (TacticalEngine.CoupleMetamagicRods).
+            var rod = TacticalEngine.RodMechanicsOf(bp);
+            if (rod != null)
+            {
+                var valued = Kingmaker.UnitLogic.Abilities.Metamagic.Empower | Kingmaker.UnitLogic.Abilities.Metamagic.Maximize |
+                             Kingmaker.UnitLogic.Abilities.Metamagic.Persistent | Kingmaker.UnitLogic.Abilities.Metamagic.Extend |
+                             Kingmaker.UnitLogic.Abilities.Metamagic.Intensified | Kingmaker.UnitLogic.Abilities.Metamagic.Quicken;
+                row.Verdict = (rod.Metamagic & valued) != 0 ? "metamagic rod: switched on for the cast it improves"
+                    : "metamagic rod: not valued (" + rod.Metamagic + " changes no number of a cast's value)";
+                row.Detail = $"{rod.Metamagic}, spell level <= {rod.MaxSpellLevel}" +
+                             (rod.AbilitiesWhiteList.Count() > 0 ? $", {rod.AbilitiesWhiteList.Count()} listed abilities" : "");
+                return;
+            }
             var mode = modeOf.Invoke(null, new object[] { bp });
             var modeExcluded = Field(mode, "Excluded") as string;
             if (modeExcluded == null) { row.Verdict = "toggle valued: attack/move mode " + Field(mode, "Kind"); return; }

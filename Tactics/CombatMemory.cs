@@ -55,6 +55,18 @@ namespace CompanionAI_Pathfinder.Tactics
         public static bool WasOnBeforeAi(UnitEntityData unit, Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility toggle) =>
             ToggleBeforeAi.TryGetValue(ToggleKey(unit, toggle), out bool on) && on;
 
+        /// <summary>★ v0.9.0 M4.1: the toggle is on because the AI switched it on this fight (it was off before, and the
+        /// player has not switched it since): the AI may switch it off again.</summary>
+        public static bool AiSwitchedOn(UnitEntityData unit, Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility toggle)
+        {
+            string key = ToggleKey(unit, toggle);
+            return ToggleBeforeAi.TryGetValue(key, out bool on) && !on && !PlayerToggled.Contains(key);
+        }
+
+        /// <summary>★ v0.9.0 M4.1: the player switched the toggle this fight, whatever the "leave it alone" setting says.</summary>
+        public static bool PlayerTouchedToggle(UnitEntityData unit, Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility toggle) =>
+            PlayerToggled.Count > 0 && PlayerToggled.Contains(ToggleKey(unit, toggle));
+
         /// <summary>★ v0.3.19: "unit|toggle" → whether it was on before the AI first switched it this fight.</summary>
         private static readonly Dictionary<string, bool> ToggleBeforeAi = new Dictionary<string, bool>();
         /// <summary>★ v0.3.19: toggles the player switched during this fight (action bar clicks, PlayerTogglePatch).</summary>

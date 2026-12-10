@@ -63,7 +63,10 @@ namespace ProfileAudit
             Calls(Method(typeof(CombatMath), "ShadowShare", 3), shadow, "ordinary shadow route -> shared disbelief forecast");
             // ★ v0.3.30 competence2 (PR #20 review): free Persistent on the next spell uses the same save-effect factor.
             var persistent = Method(typeof(CombatMath), "PersistentBoostShare", 6);
-            Calls(Method(typeof(TacticalEngine), "MetamagicGain", 5), persistent, "MetamagicGain -> Persistent save-factor share");
+            // ★ v0.9.0 M4.1: next-spell boosts and metamagic rods share one reading of the flags.
+            var flagsGain = Method(typeof(TacticalEngine), "MetamagicFlagsGain", 5);
+            Calls(Method(typeof(TacticalEngine), "MetamagicGain", 5), flagsGain, "MetamagicGain -> shared metamagic flags reading");
+            Calls(flagsGain, persistent, "MetamagicFlagsGain -> Persistent save-factor share");
             Calls(persistent, Method(typeof(ValueModel), "PersistentBoostShare", 4), "Persistent share -> shared pure math");
             Calls(persistent, pureFactor, "Persistent share -> shared save outcome factor");
             lines.Insert(0, $"SAVE-BOOST: {checks} compiled call-path checks, failures {bad}; actor/native outcome NOT TESTED");

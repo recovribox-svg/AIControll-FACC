@@ -260,9 +260,13 @@ namespace CompanionAI_Pathfinder.Tactics
         /// the maximum (the game's rule for the pair); Persistent a second save, so a target resists only by passing both.
         /// Reach, Extend, Quicken, Selective and the rest change no number the value is made of: not counted.
         /// </summary>
-        private static float MetamagicGain(TacticalContext ctx, SpellBoost boost, Candidate main, AbilityProfile profile, List<string> parts)
+        private static float MetamagicGain(TacticalContext ctx, SpellBoost boost, Candidate main, AbilityProfile profile, List<string> parts) =>
+            MetamagicFlagsGain(ctx, boost.MetamagicFor(main.Ability), main, profile, parts);
+
+        /// <summary>★ v0.9.0 M4.1: <see cref="MetamagicGain"/> for given flags - a next-spell boost's or a metamagic rod's.</summary>
+        private static float MetamagicFlagsGain(TacticalContext ctx, Kingmaker.UnitLogic.Abilities.Metamagic flags, Candidate main,
+                                                AbilityProfile profile, List<string> parts)
         {
-            var flags = boost.MetamagicFor(main.Ability);
             if (flags == 0) return 0f;
             bool Has(Kingmaker.UnitLogic.Abilities.Metamagic f) => (flags & f) != 0 && !main.Ability.HasMetamagic(f);
             float share = 0f;
@@ -320,11 +324,16 @@ namespace CompanionAI_Pathfinder.Tactics
         /// swift booster would take the swift action the quickened spell needs) while a swift action is left. Reach and
         /// Selective change nothing the value is made of.
         /// </summary>
-        private static float QuickenGain(TacticalContext ctx, SpellBoost boost, Candidate main, Func<Candidate> second, List<string> parts)
+        private static float QuickenGain(TacticalContext ctx, SpellBoost boost, Candidate main, Func<Candidate> second, List<string> parts) =>
+            QuickenFlagGain(ctx, boost.MetamagicFor(main.Ability), main, second, parts);
+
+        /// <summary>★ v0.9.0 M4.1: <see cref="QuickenGain"/> for given flags - a next-spell boost's or a metamagic rod's.</summary>
+        private static float QuickenFlagGain(TacticalContext ctx, Kingmaker.UnitLogic.Abilities.Metamagic flags, Candidate main,
+                                             Func<Candidate> second, List<string> parts)
         {
             if (second == null || !ctx.HasSwift || main.Slot != ActionSlot.Standard ||
                 WalksBeforeActing(main)) return 0f;
-            if ((boost.MetamagicFor(main.Ability) & Kingmaker.UnitLogic.Abilities.Metamagic.Quicken) == 0 ||
+            if ((flags & Kingmaker.UnitLogic.Abilities.Metamagic.Quicken) == 0 ||
                 main.Ability.HasMetamagic(Kingmaker.UnitLogic.Abilities.Metamagic.Quicken)) return 0f;
             var followUp = second();
             if (followUp == null || WalksBeforeActing(followUp)) return 0f;

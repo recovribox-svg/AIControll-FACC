@@ -91,7 +91,10 @@ namespace ProfileAudit
                         method.Name + " performs no spend/refund/action/rule/context preview");
                 var quicken = typeof(TacticalEngine).GetMethod("QuickenGain", all);
                 var qs = SaveBoostCheck.ReferencedMembers(quicken).ToList();
-                Check(qs.Any(m => m.Name == "Invoke") && qs.Any(m => m.Name == "MetamagicFor"), "Quicken asks for its second action lazily after native eligibility");
+                // ★ v0.9.0 M4.1: the boost reads its flags natively, then the shared flag reading (also a Quicken rod's).
+                var qf = SaveBoostCheck.ReferencedMembers(typeof(TacticalEngine).GetMethod("QuickenFlagGain", all)).ToList();
+                Check(qs.Any(m => m.Name == "MetamagicFor") && qs.Any(m => m.Name == "QuickenFlagGain") && qf.Any(m => m.Name == "Invoke"),
+                      "Quicken asks for its second action lazily after native eligibility");
                 var coupling = SaveBoostCheck.ReferencedMembers(typeof(TacticalEngine).GetMethod("CoupleSpellBoosts", all)).ToList();
                 Check(coupling.Any(m => m.Name == "CanPay") && coupling.Any(m => m.Name == "BoostGain") && coupling.Any(m => m.Name == "FirstThisFight"),
                     "coupling checks joint cost and bounds failure diagnostics");

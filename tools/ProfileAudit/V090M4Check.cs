@@ -143,6 +143,86 @@ namespace ProfileAudit
                       "Destructive Shockwave: a missed melee attack deals the feat's shared Damage (Strength bonus) as physical damage " +
                       "through a one-shot buff; priced per suitable attack line's chance to be made and miss, after the target's " +
                       "reduction, in the party's weapon value and the enemies' weapon threat");
+
+                // 4.1 Metamagic rods: every rod read by its own mechanics, switched on only for the cast it improves.
+                var rods = list.OfType<Kingmaker.UnitLogic.ActivatableAbilities.BlueprintActivatableAbility>()
+                               .Select(a => (toggle: a, rod: TacticalEngine.RodMechanicsOf(a))).Where(r => r.rod != null).ToList();
+                var rodRows = rods.Select(r => Audit.VerdictOf(r.toggle)).ToList();
+                int valuedRods = rodRows.Count(r => r?.Verdict?.StartsWith("metamagic rod: switched on", StringComparison.Ordinal) == true);
+                var lesserEmpower = rods.FirstOrDefault(r => r.toggle.AssetGuid.ToString() == "ed10ddd385a528944bccbdc4254f8392");
+                lines.Add("V090-M4 note: rods by metamagic: " + string.Join(", ", rods.GroupBy(r => r.rod.Metamagic.ToString())
+                          .OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")) +
+                          $"; {valuedRods} valued, {rodRows.Count - valuedRods} not valued (Reach, Selective, Bolstered)");
+                Check(rods.Count >= 40 && rodRows.All(r => r?.Verdict?.StartsWith("metamagic rod:", StringComparison.Ordinal) == true) &&
+                      valuedRods >= 30 && lesserEmpower.rod != null &&
+                      lesserEmpower.rod.Metamagic == Kingmaker.UnitLogic.Abilities.Metamagic.Empower && lesserEmpower.rod.MaxSpellLevel == 3 &&
+                      lesserEmpower.toggle.IsOnByDefault && lesserEmpower.toggle.DeactivateImmediately &&
+                      lesserEmpower.toggle.Group == Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbilityGroup.MetamagicRod,
+                      $"{rods.Count} metamagic rods read by their MetamagicRodMechanics ({valuedRods} valued); the Lesser Empower " +
+                      "rod: Empower up to level 3, on by default in the quick slot, off at once, a group of one");
+                var couple = Body(engine, "CoupleMetamagicRods");
+                var suits = Body(engine, "RodSuits");
+                var switchable = Body(engine, "RodSwitchable");
+                var fits = Body(engine, "RodFitsGroup");
+                var settle = Body(engine, "SettleRods");
+                var execute = Body(engine, "Execute");
+                var decide = engine.GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
+                                   .Where(m => m.Name == "Decide" && m.GetParameters().Length == 5)
+                                   .SelectMany(m => BuffSuppressCheck.BodyWithLambdas(engine, "Decide")).ToList();
+                int rodOnAt = execute.FindIndex(m => m.Name == "SwitchRodOn");
+                int castAt = rodOnAt < 0 ? -1 : execute.FindIndex(rodOnAt, m => m.Name == "CreateCastCommand");
+                var rodRules = typeof(MetamagicRodRules);
+                Check(Calls(couple, engine, "RodSuits") && Calls(couple, engine, "MetamagicFlagsGain") &&
+                      Calls(couple, engine, "IntensifiedGain") && Calls(couple, engine, "QuickenFlagGain") &&
+                      Calls(couple, rodRules, "Worth") && Calls(couple, rodRules, "Pays") &&
+                      suits.Any(m => m.Name == "IsSuitableAbility") && suits.Any(m => m.Name == "get_StickyTouch") &&
+                      Calls(switchable, typeof(CombatMemory), "PlayerTouchedToggle") && switchable.Any(m => m.Name == "get_IsAvailable") &&
+                      Calls(fits, rodRules, "FitsGroup") && fits.Any(m => m.Name == "GetGroupSize") &&
+                      Calls(settle, rodRules, "SwitchOff") && Calls(settle, typeof(CombatMemory), "AiSwitchedOn") &&
+                      Calls(execute, engine, "SettleRods") && rodOnAt >= 0 && castAt > rodOnAt && Calls(execute, engine, "SwitchRodOff") &&
+                      Calls(decide, engine, "CoupleMetamagicRods") && Calls(decide, engine, "SettleRods") &&
+                      Calls(Body(typeof(TacticalDriver), "RecordIssued"), typeof(TacticalDriver), "IssuedSlot"),
+                      "a rod pairs with the spell it improves by the game's own suitability rule (never a held touch), worth a " +
+                      "charge after the easy-fight restraint; only a rod off, charged, never switched by the player and with room " +
+                      "in its group; it goes on before the cast command is made (quickened action type) and every rod the AI " +
+                      "switched on goes off before any other action and before each decision; a quickened cast is no failed standard");
+
+                // 4.1 Lingering Performance: the native rule (a stopped bardic performance keeps its buff two rounds, a
+                // switched-off toggle stops at its next round before paying) and the engine's pulse and timed restart.
+                var lingering = list.OfType<Kingmaker.Blueprints.Classes.BlueprintFeature>()
+                                    .FirstOrDefault(f => f.AssetGuid.ToString() == "17239b298065efc459cffe2220ecb559");
+                var mechanics = lingering?.GetComponent<Kingmaker.UnitLogic.FactLogic.AddMechanicsFeature>();
+                var activatable = typeof(Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility);
+                var stop = Body(activatable, "Stop");
+                var newRound = Body(activatable, "OnNewRound");
+                int stopAt = newRound.FindIndex(m => m.Name == "Stop");
+                int payAt = newRound.FindIndex(m => m.Name == "OnNewRound" && m.DeclaringType != activatable);
+                var songs = list.OfType<Kingmaker.UnitLogic.ActivatableAbilities.BlueprintActivatableAbility>()
+                                .Where(a => a.Group == Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbilityGroup.BardicPerformance &&
+                                            a.GetComponent<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbilityResourceLogic>()?.SpendType ==
+                                            Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbilityResourceLogic.ResourceSpendType.NewRound)
+                                .ToList();
+                Check(mechanics != null && mechanics.Feature == Kingmaker.UnitLogic.FactLogic.AddMechanicsFeature.MechanicsFeatureType.LingeringPerformance &&
+                      stop.Any(m => m.Name == "LingeringPerformance") && stop.Any(m => m.Name == "RemoveAfterDelay") &&
+                      newRound.Any(m => m.Name == "get_IsOn") && stopAt >= 0 && (payAt < 0 || stopAt < payAt) && songs.Count >= 30,
+                      $"Lingering Performance ({lingering?.name}) sets the mechanic Stop reads: a stopped bardic performance's buff stays " +
+                      $"two rounds; a toggle switched off stops at its next round before any payment; {songs.Count} performances pay each round");
+                var add = Body(engine, "AddToggleCandidates");
+                int pulseAt = add.FindIndex(m => m.Name == "LingerPulse");
+                int oncePerRoundAt = add.FindIndex(m => m.Name == "ToggleSwitchedThisRound");
+                var pulse = Body(engine, "LingerPulse");
+                var value = Body(engine, "ToggleValue");
+                var lingerRules = typeof(LingeringPerformanceRules);
+                Check(pulseAt >= 0 && oncePerRoundAt > pulseAt &&
+                      Calls(pulse, lingerRules, "PulseAllowed") && Calls(pulse, typeof(CombatMemory), "PlayerOwnsToggle") &&
+                      Calls(pulse, typeof(CombatMemory), "RecordToggle") && Calls(pulse, engine, "TryToggleSpendWindow") &&
+                      Calls(value, engine, "LingerRestartDue") && Calls(value, engine, "GrantEndsWithLinger") &&
+                      Calls(Body(engine, "LingerRestartDue"), lingerRules, "RestartDue") &&
+                      !LingeringPerformanceRules.PulseAllowed(false, false, 0f, 10f) && LingeringPerformanceRules.RestartDue(1f) &&
+                      !LingeringPerformanceRules.RestartDue(6f),
+                      "a running song with Lingering Performance goes off as soon as it has started (before the one-switch-a-round " +
+                      "rule), only when starting it again takes a free or swift action, or a move action while its rounds would not " +
+                      "last the fight; it is valued again as its linger runs out, counting only allies whose copy ends with it");
             }
             catch (Exception ex)
             {

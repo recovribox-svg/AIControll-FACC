@@ -1,0 +1,274 @@
+// ★ v0.9.0 M4.1: metamagic rods (MetamagicRodMechanics, rules in MetamagicRodRules).
+//
+// A rod in a quick slot is an activatable ability. While it is on, the game gives every spell the rod suits its metamagic
+// (RuleCalculateAbilityParams) and spends one of the rod's daily charges on the cast (RuleCastSpell); switching it on or off
+// is instant and free (ActivationType Immediately, DeactivateImmediately). The 46 rods of the base game were never used:
+// the audit read every one as "toggle not managed".
+//
+// The AI now switches a rod on for one cast: the spell it improves most, when what the metamagic adds is worth one of the
+// rod's charges (MetamagicRodRules.Worth/Pays, the easy-fight restraint of a daily resource). The game's own rule decides
+// which spells a rod suits (MetamagicRodMechanics.IsSuitableAbility: a spellbook spell up to the rod's level, the
+// metamagic allowed for it, Quicken only while the swift action is free; never a held touch). The rod goes on just before
+// the cast command is made (a quickened spell's action type is read then) and off again before anything else is issued, so
+// a charge is never spent on a cast that was not priced with the rod. A rod that is on already - the game switches a rod on
+// when it reaches the quick slot, and the player may leave it on - is the player's and is never touched; a rod is never
+// switched on where the game would switch another rod off to make room (rods share a group of one).
+//
+// Valued: Empower, Maximize, Persistent, Extend (MetamagicFlagsGain, the next-spell boosts' own reading), Intensified
+// (the damage dice a caster-level rank capped by its maximum gains, ContextRankConfig.ApplyMinMax: +5 to the cap) and
+// Quicken (the standard action it leaves for the best other action, QuickenFlagGain). Not valued (no number of the value
+// changes): Reach, Selective (a cast whose area would catch allies was never offered), Bolstered.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Kingmaker.Blueprints;
+using Kingmaker.Designers.Mechanics.Facts;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Mechanics.Components;
+using Kingmaker.UnitLogic.Parts;
+
+namespace CompanionAI_Pathfinder.Tactics
+{
+    public static partial class TacticalEngine
+    {
+        private static readonly Dictionary<BlueprintActivatableAbility, MetamagicRodMechanics> s_RodMechanics =
+            new Dictionary<BlueprintActivatableAbility, MetamagicRodMechanics>();
+        /// <summary>Units with a rod the AI switched on (so housekeeping costs nothing for everyone else).</summary>
+        private static readonly HashSet<string> s_UnitsWithAiRod = new HashSet<string>();
+
+        /// <summary>The rod mechanics of an activatable ability's buff; null when it is not a metamagic rod.</summary>
+        public static MetamagicRodMechanics RodMechanicsOf(BlueprintActivatableAbility blueprint)
+        {
+            if (blueprint == null) return null;
+            if (!s_RodMechanics.TryGetValue(blueprint, out var mechanics))
+            {
+                try { mechanics = blueprint.Buff?.GetComponent<MetamagicRodMechanics>(); }
+                catch { mechanics = null; }
+                s_RodMechanics[blueprint] = mechanics;
+            }
+            return mechanics;
+        }
+
+        /// <summary>
+        /// The game's rule for whether a rod's metamagic goes on <paramref name="spell"/> (MetamagicRodMechanics: the
+        /// spell is suitable and not a held touch's delivery).
+        /// </summary>
+        public static bool RodSuits(MetamagicRodMechanics mechanics, AbilityData spell)
+        {
+            if (mechanics == null || spell == null) return false;
+            try { return spell.StickyTouch == null && mechanics.IsSuitableAbility(spell); }
+            catch { return false; }
+        }
+
+        /// <summary>The weight of the rod's group that is on or started, and the group's size (ActivatableAbility.TryStart).</summary>
+        private static bool RodFitsGroup(UnitEntityData unit, ActivatableAbility rod)
+        {
+            var bp = rod.Blueprint;
+            if (bp.Group == ActivatableAbilityGroup.None) return true;
+            long weight = 0;
+            foreach (var other in unit.ActivatableAbilities.RawFacts)
+                if (other != rod && other?.Blueprint != null && other.Blueprint.Group == bp.Group && (other.IsStarted || other.IsOn))
+                    weight += other.Blueprint.WeightInGroup;
+            int size = unit.Get<UnitPartActivatableAbility>()?.GetGroupSize(bp.Group) ?? 1;
+            return MetamagicRodRules.FitsGroup(weight, bp.WeightInGroup, size);
+        }
+
+        /// <summary>A rod the AI may switch on now: one that starts at once (no command), off, charged, not switched by the player
+        /// this fight (whatever the "leave it alone" setting: the AI must be able to switch its own rod off again), not on a
+        /// list, room in its group.</summary>
+        private static bool RodSwitchable(UnitEntityData unit, ActivatableAbility rod) =>
+            rod?.Blueprint != null && rod.Blueprint.ActivateImmediately && !rod.IsOn && !rod.IsStarted && rod.IsAvailable &&
+            ToggleLockRules.CanSwitchOn(rod.Blueprint.WeightInGroup) &&
+            !CombatMemory.PlayerTouchedToggle(unit, rod) && !UserAbilityPolicy.Blocks(unit, rod) && RodFitsGroup(unit, rod);
+
+        private static List<KeyValuePair<ActivatableAbility, MetamagicRodMechanics>> SwitchableRods(UnitEntityData unit)
+        {
+            if (!(Settings.ModSettings.Instance?.AiManagesToggles ?? true) || unit?.ActivatableAbilities == null) return null;
+            List<KeyValuePair<ActivatableAbility, MetamagicRodMechanics>> rods = null;
+            foreach (var toggle in unit.ActivatableAbilities.Enumerable)
+            {
+                var mechanics = RodMechanicsOf(toggle?.Blueprint);
+                if (mechanics == null || !RodSwitchable(unit, toggle)) continue;
+                (rods ??= new List<KeyValuePair<ActivatableAbility, MetamagicRodMechanics>>())
+                    .Add(new KeyValuePair<ActivatableAbility, MetamagicRodMechanics>(toggle, mechanics));
+            }
+            return rods;
+        }
+
+        /// <summary>A cast a rod can go with: the unit's own spellbook spell, cast where it stands, now.</summary>
+        private static bool RodCarrier(Candidate c) =>
+            c.Kind == CandidateKind.Ability && c.Ability != null && c.Rod == null && c.Ability.Spellbook != null &&
+            c.Ability.SourceItem == null && c.Ability.MagicHackData == null && c.Ability.StickyTouch == null &&
+            c.Ability.Blueprint.Type == AbilityType.Spell && c.InfusionSwitch == null && c.Value >= MinMainValue &&
+            !WalksBeforeActing(c) && !TouchApproachFirst(c);
+
+        /// <summary>
+        /// The best spells of the decision each take the rod that adds most to them, when that is worth a charge
+        /// (MetamagicRodRules). Every pair is priced against the values as they were decided, then applied.
+        /// </summary>
+        private static List<Candidate> CoupleMetamagicRods(TacticalContext ctx, List<Candidate> usable, bool explain)
+        {
+            if (usable == null || usable.Count == 0) return usable;
+            var rods = SwitchableRods(ctx.Unit);
+            if (rods == null) return usable;
+            List<Candidate> seconds = null;
+            SpellCostReader costs = null;
+            List<(Candidate cast, ActivatableAbility rod, float worth, string note)> picks = null;
+            int tried = 0;
+            foreach (var c in usable)
+            {
+                if (tried >= MetamagicRodRules.MaxSpells) break;
+                if (!RodCarrier(c)) continue;
+                tried++;
+                var profile = AbilityProfile.Get(c.Ability);
+                if (profile == null) continue;
+                var main = c;
+                // Quicken: the best other standard action the swift cast leaves room for, both paid from what is left.
+                Candidate Second()
+                {
+                    seconds ??= usable.Where(s => s.Slot == ActionSlot.Standard && s.Value > 0f && !WalksBeforeActing(s)).ToList();
+                    costs ??= new SpellCostReader(ctx.Unit);
+                    foreach (var s in seconds)
+                        if (s != main && s.Ability != main.Ability && costs.CanPay(main, s)) return s;
+                    return null;
+                }
+                ActivatableAbility best = null;
+                float bestWorth = 0f;
+                string bestNote = null;
+                foreach (var pair in rods)
+                {
+                    if (!RodSuits(pair.Value, c.Ability)) continue;
+                    var flags = pair.Value.Metamagic;
+                    var parts = new List<string>();
+                    float gain = c.Value * (MetamagicFlagsGain(ctx, flags, c, profile, parts) + IntensifiedGain(c, flags, profile, parts)) +
+                                 QuickenFlagGain(ctx, flags, c, Second, parts);
+                    float worth = MetamagicRodRules.Worth(gain, ctx.Difficulty);
+                    if (worth <= bestWorth || !MetamagicRodRules.Pays(worth, c.Value)) continue;
+                    best = pair.Key;
+                    bestWorth = worth;
+                    bestNote = string.Join(", ", parts);
+                }
+                if (best != null) (picks ??= new List<(Candidate, ActivatableAbility, float, string)>()).Add((c, best, bestWorth, bestNote));
+            }
+            if (picks == null) return usable;
+            foreach (var (cast, rod, worth, note) in picks)
+            {
+                cast.Rod = rod;
+                cast.RodGain = worth;
+                cast.Value += worth;
+                cast.Label += $" [{rod.Name} +{worth:F1}]";
+                if (explain)
+                    ReportOnce($"rod|{ctx.Unit.UniqueId}|{CombatMemory.Round}|{cast.Key}|{rod.Blueprint.AssetGuid}",
+                               $"[Rod] {ctx.Unit.CharacterName}: {rod.Name} with {cast.Ability.Name} = {worth:F1} ({note})");
+            }
+            return usable.OrderByDescending(c => c.Value).ToList();
+        }
+
+        private static readonly System.Reflection.FieldInfo RankIntensified =
+            HarmonyLib.AccessTools.Field(typeof(ContextRankConfig), "m_AffectedByIntensifiedMetamagic");
+
+        /// <summary>
+        /// Intensified: a caster-level rank that counts Intensified raises its maximum by 5 (ContextRankConfig.ApplyMinMax),
+        /// so a caster past the cap gets up to five more dice: the share of the damage dice that adds.
+        /// </summary>
+        private static float IntensifiedGain(Candidate main, Kingmaker.UnitLogic.Abilities.Metamagic flags, AbilityProfile profile,
+                                             List<string> parts)
+        {
+            if ((flags & Kingmaker.UnitLogic.Abilities.Metamagic.Intensified) == 0 || !profile.DealsDamage ||
+                main.Ability.HasMetamagic(Kingmaker.UnitLogic.Abilities.Metamagic.Intensified)) return 0f;
+            int level = Math.Max(1, main.Ability.Spellbook?.CasterLevel ?? 1);
+            float best = 0f;
+            try
+            {
+                foreach (var config in main.Ability.Blueprint.GetComponents<ContextRankConfig>())
+                {
+                    if (RankBase?.GetValue(config)?.ToString() != "CasterLevel") continue;
+                    if (!(RankIntensified?.GetValue(config) is bool counts && counts)) continue;
+                    if (!(RankUseMax?.GetValue(config) is bool useMax && useMax) || !(RankMax?.GetValue(config) is int cap)) continue;
+                    float now = Math.Min(level, cap), then = Math.Min(level, cap + 5);
+                    if (then <= now || now <= 0f) continue;
+                    float gain = (then - now) / now;
+                    if (RankProgression?.GetValue(config)?.ToString() != "AsIs") gain *= 0.5f;
+                    best = Math.Max(best, gain);
+                }
+            }
+            catch
+            {
+            }
+            if (best <= 0f) return 0f;
+            parts.Add($"intensified: +{best:P0} damage dice");
+            return 0.7f * best;   // the damage part of a damage spell's value
+        }
+
+        /// <summary>Switch <paramref name="c"/>'s rod on just before its cast; false when it cannot go on any more.</summary>
+        private static bool SwitchRodOn(UnitEntityData unit, Candidate c)
+        {
+            var rod = c.Rod;
+            if (rod == null) return false;
+            try
+            {
+                if (!(Settings.ModSettings.Instance?.AiManagesToggles ?? true) || !RodSwitchable(unit, rod) ||
+                    !RodSuits(RodMechanicsOf(rod.Blueprint), c.Ability))
+                {
+                    Main.Verbose($"[Rod] {unit.CharacterName}: {rod.Name} not switched on for {c.Ability?.Name} (no longer possible)");
+                    return false;
+                }
+                rod.IsOn = true;
+                if (!rod.IsStarted)
+                {
+                    rod.IsOn = false;
+                    Main.Verbose($"[Rod] {unit.CharacterName}: {rod.Name} did not start");
+                    return false;
+                }
+                CombatMemory.RecordToggle(unit, rod, true, false);
+                s_UnitsWithAiRod.Add(unit.UniqueId);
+                Main.Log($"[Rod] {unit.CharacterName}: {rod.Name} on for {c.Ability.Name} (+{c.RodGain:F1})");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[Rod] {unit.CharacterName}: {rod.Name}: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void SwitchRodOff(UnitEntityData unit, ActivatableAbility rod, string reason)
+        {
+            try
+            {
+                bool wasOn = rod.IsOn;
+                rod.IsOn = false;
+                if (rod.IsStarted) rod.Stop();
+                CombatMemory.RecordToggle(unit, rod, false, wasOn);
+                Main.Verbose($"[Rod] {unit.CharacterName}: {rod.Name} off ({reason})");
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[Rod] {unit.CharacterName}: {rod.Name} off: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Every rod the AI switched on goes off, except <paramref name="keep"/> (the rod of the cast about to be issued).
+        /// Runs whatever the toggle setting: switching the AI's own rod off is always safe.
+        /// </summary>
+        private static void SettleRods(UnitEntityData unit, ActivatableAbility keep)
+        {
+            if (unit?.ActivatableAbilities == null || s_UnitsWithAiRod.Count == 0 || !s_UnitsWithAiRod.Contains(unit.UniqueId)) return;
+            bool anyLeft = false;
+            foreach (var toggle in unit.ActivatableAbilities.Enumerable)
+            {
+                if (RodMechanicsOf(toggle?.Blueprint) == null) continue;
+                bool on = toggle.IsOn || toggle.IsStarted;
+                bool ai = on && CombatMemory.AiSwitchedOn(unit, toggle);
+                if (MetamagicRodRules.SwitchOff(ai, on, toggle == keep))
+                    SwitchRodOff(unit, toggle, keep == null ? "before the next decision" : "another action");
+                else if (ai) anyLeft = true;
+            }
+            if (!anyLeft) s_UnitsWithAiRod.Remove(unit.UniqueId);
+        }
+    }
+}

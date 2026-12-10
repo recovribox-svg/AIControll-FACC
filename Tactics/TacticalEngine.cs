@@ -120,6 +120,10 @@ namespace CompanionAI_Pathfinder.Tactics
         public Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility Toggle;
         /// <summary>★ v0.3.19 (test6): the Toggle candidate switches it off (an infusion whose burn blocks every blast).</summary>
         public bool ToggleOff;
+        /// <summary>★ v0.9.0 M4.1: the metamagic rod switched on just before this cast (and off again before anything else).</summary>
+        public Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility Rod;
+        /// <summary>★ v0.9.0 M4.1: what the rod adds, in the candidate's value.</summary>
+        public float RodGain;
         /// <summary>★ v0.3.18 (AA-3): attack modes to switch (on / off) just before this weapon attack.</summary>
         public List<KeyValuePair<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility, bool>> Modes;
         /// <summary>★ v0.3.18 (AA-3): how much of a change in the attack's damage value reaches this option's value (its
@@ -450,6 +454,12 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!preview)
             {
                 try { MobilityHousekeeping(unit); } catch (Exception ex) { Main.Verbose($"[Modes] {unit.CharacterName}: {ex.Message}"); }
+                // ★ v0.9.0 M4.1: a metamagic rod the AI switched on for its last cast goes off before anything else is chosen
+                // (a cast still under way keeps it until it is done).
+                if (!GameInterface.GameAPI.HasPendingCommands(unit))
+                {
+                    try { SettleRods(unit, null); } catch (Exception ex) { Main.Verbose($"[Rod] {unit.CharacterName}: {ex.Message}"); }
+                }
             }
             var ctx = BuildContext(unit);
             if (ctx != null) ctx.Timings = timings;
@@ -632,6 +642,9 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.19 (test9): next-spell boosts (Arcane Reservoir) are worth what they add to the spell cast next.
             try { usable = CoupleSpellBoosts(ctx, usable); }
             catch (Exception ex) { Main.Error($"[Tactics] {unit.CharacterName} spell boosts: {ex.Message}"); }
+            // ★ v0.9.0 M4.1: a metamagic rod that is off goes with the spell it improves enough to spend a charge on.
+            try { usable = CoupleMetamagicRods(ctx, usable, explain: !preview); }
+            catch (Exception ex) { Main.Error($"[Rod] {unit.CharacterName}: rods skipped: {ex.Message}"); }
             timings?.Mark(DecisionStage.Boosts);
             // ★ v0.3.70 playtest: what this unit's spells are worth over its other main actions, for a prohibition's price.
             if (!preview)
@@ -7927,6 +7940,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 failure = "potion handoff requires another non-summoned ally";
                 return false;
             }
+            // ★ v0.9.0 M4.1: only the rod this cast was priced with may be on when anything is issued.
+            bool castsNow = c.Kind == CandidateKind.Ability && c.Rod != null && c.InfusionSwitch == null && !c.MoveFirst &&
+                            !TouchApproachFirst(c);
+            try { SettleRods(unit, castsNow ? c.Rod : null); } catch (Exception ex) { Main.Verbose($"[Rod] {unit.CharacterName}: {ex.Message}"); }
             if (c.InfusionSwitch != null) return ExecuteInfusionSwitch(unit, c, out command, out failure);
             // ★ v0.3.17: an approach around a harmful area walks to the spot it was priced for, then acts on the next
             // decision (as touch spells do in turn-based). The plain path the game would pick to the target goes through
@@ -7951,6 +7968,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 return false;
             }
+            bool rodOn = false;
             switch (c.Kind)
             {
                 case CandidateKind.Toggle:
@@ -8005,11 +8023,15 @@ namespace CompanionAI_Pathfinder.Tactics
                         }
                         return false;
                     }
+                    // ★ v0.9.0 M4.1: the rod goes on before the command is made - a quickened cast's action type is read then
+                    // (AbilityData.RuntimeActionType).
+                    rodOn = castsNow && SwitchRodOn(unit, c);
                     command = UnitUseAbility.CreateCastCommand(c.Ability, wrapper);
                     if (command is UnitAttack)
                     {
                         failure = "native held touch requires a priced weapon-delivery candidate";
                         command = null;
+                        if (rodOn) SwitchRodOff(unit, c.Rod, "cast not issued");
                         return false;
                     }
                     break;
@@ -8043,6 +8065,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     failure = c.Teleport != null ? "native teleport would require an unpriced walking approach"
                         : "native leap would require an unpriced walking approach";
+                    if (rodOn) SwitchRodOff(unit, c.Rod, "cast not issued");
                     return false;
                 }
             }
@@ -8052,6 +8075,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                                 fiveFootOnly: IsFiveFootStepKey(c.Key) && !CombatMemory.IsRealTime,
                                                 pathAttackers: c.CountPathAttackers, pricedAttacks: PricedAttacks(c),
                                                 pathConstraint: c.PathConstraint);
+            if (rodOn && !issued) SwitchRodOff(unit, c.Rod, "cast not issued");
             // ★ v0.3.18 (AA-3, review): the attack's modes once the dispatcher has taken the attack - before, a refused
             // attack left them switched (and locked for the round) for whatever option came next. The attack rolls on
             // later ticks; Fighting Defensively starts on the attack itself (RuleAttackWithWeapon).

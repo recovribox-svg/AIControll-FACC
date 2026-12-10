@@ -541,10 +541,24 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         private static bool TryToggleSpendWindow(TacticalContext ctx, ActivatableAbility toggle,
-            out ValueModel.ToggleSpendWindow window, out string note)
+            out ValueModel.ToggleSpendWindow window, out string note) =>
+            TryToggleSpendWindow(ctx, toggle, out window, out note, out _);
+
+        /// <summary>★ v0.9.0 M4.1: what a priced toggle pays: its cadence, the resource left and the cost of one payment.</summary>
+        private readonly struct ToggleSpendFacts
+        {
+            internal readonly ValueModel.ToggleSpendCadence Cadence;
+            internal readonly int Quantity, Cost;
+            internal ToggleSpendFacts(ValueModel.ToggleSpendCadence cadence, int quantity, int cost)
+            { Cadence = cadence; Quantity = quantity; Cost = cost; }
+        }
+
+        private static bool TryToggleSpendWindow(TacticalContext ctx, ActivatableAbility toggle,
+            out ValueModel.ToggleSpendWindow window, out string note, out ToggleSpendFacts facts)
         {
             window = default;
             note = "";
+            facts = default;
             try
             {
                 if (toggle.SourceItem != null) { note = "item-charge fallback"; return false; }
@@ -621,6 +635,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (ValueModel.ToggleEventLifetimeUnknown(toggle.Blueprint.DeactivateImmediately, quantity, cost, window, needsPositivePool))
                 { note = "depleted-pool event lifetime fallback"; return false; }
                 note = $"{quantity} units left, {cost}/{cadence}, start {window.StartCost}, upcoming {window.ContinueCost}";
+                facts = new ToggleSpendFacts(cadence, quantity, cost);
                 return true;
             }
             catch { note = "unread spend fallback"; return false; }
@@ -676,6 +691,10 @@ namespace CompanionAI_Pathfinder.Tactics
             float modelled = 0f, legacy = 0f;
             int helped = 0;
             var details = new List<string>();
+            // ★ v0.9.0 M4.1: a lingering song about to run out: what it still gives counts as gone (started again now).
+            bool lingerDue = !toggle.IsStarted && LingerRestartDue(unit, toggle);
+            bool Holds(UnitEntityData holder, BlueprintBuff buff) =>
+                holder.Buffs.HasFact(buff) && !(lingerDue && GrantEndsWithLinger(holder, buff, unit, toggle));
             foreach (var ally in ToggleRecipients(ctx, p, enemies: false))
             {
                 // What reaches this ally: a self buff, or the area's grants whose conditions hold for it.
@@ -688,7 +707,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (w > 0f) reaching.Add((grant.Buff, w, grant));
                     }
                 // ★ v0.3.21 (audit review): harmful by what it does too (AbilityProfile.IsHarmfulBuff), not only the flag.
-                var useful = reaching.Where(r => r.Buff != null && !AbilityProfile.IsHarmfulBuff(r.Buff) && !ally.Buffs.HasFact(r.Buff) &&
+                var useful = reaching.Where(r => r.Buff != null && !AbilityProfile.IsHarmfulBuff(r.Buff) && !Holds(ally, r.Buff) &&
                                                  BuffStackingAnalyzer.Analyze(r.Buff, ally).IsEffective &&
                                                  // ★ suppressed buffs (slice C1): a grant the bearer's form suppresses does nothing.
                                                  !BuffSuppression.OnArrival(r.Buff, ally, grantDescriptor, grantSchool)).ToList();
@@ -740,7 +759,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 bool reaches = p.Area == null
                     ? p.SelfBuff != null && AbilityProfile.IsHarmfulBuff(p.SelfBuff)
                     // ★ v0.3.21 (audit review): Dirge of Doom's Shaken buff carries no harmful flag - it was never valued.
-                    : p.Grants.Any(g => HarmfulGrant(g) && !enemy.Buffs.HasFact(g.Buff) && !CombatMath.BuffImmune(enemy, g.Buff, null) &&
+                    : p.Grants.Any(g => HarmfulGrant(g) && !Holds(enemy, g.Buff) && !CombatMath.BuffImmune(enemy, g.Buff, null) &&
                                         GrantReaches(g, toggleCtx, enemy) > 0f);
                 if (!reaches) continue;
                 value += 0.25f * CombatMath.ControlWorth(enemy) * rounds * RoleWeight(ctx, RoleCategory.Control);
@@ -763,7 +782,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 value -= penalty;
                 if (penalty > 0f) forbidNote = $", forbids casting (-{penalty:F1})";
             }
-            note = (helped > 0 ? $"{helped} {(p.Area == null ? "self" : "in range")}" : "") +
+            note = (lingerDue ? "its linger runs out, " : "") + (helped > 0 ? $"{helped} {(p.Area == null ? "self" : "in range")}" : "") +
                    (hindered > 0 ? $"{(helped > 0 ? ", " : "")}{hindered} enemies" : "") +
                    (priced ? (spendNote.Length > 0 ? ", " + spendNote : "")
                        : (resource.HasValue ? $", {resource.Value} units left" : "") + ", " + spendNote) + forbidNote;
@@ -783,6 +802,15 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (ToggleExclusion(unit, toggle) != null) continue;
                 var p = ProfileOf(toggle.Blueprint);
+                // ★ v0.9.0 M4.1: a song with Lingering Performance goes off right after it starts (it lingers two rounds for
+                // free) - in the round it was started too, so not after the one-switch-a-round rule.
+                if (!preview && toggle.IsOn && toggle.IsStarted)
+                {
+                    bool lingers = false;
+                    try { lingers = LingerPulse(ctx, toggle, p); }
+                    catch (Exception ex) { Main.Verbose($"[Toggle] {unit.CharacterName}: {toggle.Name} linger: {ex.Message}"); }
+                    if (lingers) continue;
+                }
                 if (CombatMemory.ToggleSwitchedThisRound(unit, toggle)) continue;
                 // ★ v0.3.19: switched by the player during this fight.
                 if (CombatMemory.PlayerOwnsToggle(unit, toggle)) continue;
