@@ -173,6 +173,8 @@ namespace CompanionAI_Pathfinder.Tactics
         internal bool ScoringExpiryPayload;
         /// <summary>★ v0.9.0 M4.3: the enemy carrying this unit's copy of each unique own-attack mark (TacticalEngine.OwnMarkHolder).</summary>
         internal Dictionary<Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff, UnitEntityData> OwnMarkHolders;
+        /// <summary>★ v0.9.0 M4.4: the party's live ground-control areas, listed once per decision when first needed.</summary>
+        internal List<TacticalEngine.PartyControlArea> PartyControlAreas;
         /// <summary>★ user-ability-blacklist: the "Abilities AI must not use" lists for this unit (taken once per decision),
         /// and <see cref="DiscoveredAbilities"/> without what they block (the same list when nothing is blocked).
         /// Discovery itself stays unfiltered; every choice and prediction of the unit's own actions reads this view.</summary>
@@ -6374,6 +6376,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (downedInside.Count > 0 && PartyCanRevive(ctx, downedInside))
                         allyControlCost += downedInside.Sum(a => 0.5f * ValueModel.ReviveWorth(Level(a), ctx.ExpectedRounds, IsSummon(a)));
                 }
+                bool groundControl = IsGroundControl(profile);
                 foreach (var enemy in affectedEnemies)
                 {
                     if (fusionControl != null && fusionControl.TryGetValue(enemy, out float jointControl))
@@ -6485,6 +6488,20 @@ namespace CompanionAI_Pathfinder.Tactics
                         byParts = DebuffShareOfWithPenalties(ctx, ability, enemy, buffs, out bool partial,
                             out atkPen, out dmgPen, out acPen, out savePen);
                         if (byParts >= 0f) share = partial ? Math.Max(byParts * repeat, strength) : byParts * repeat;
+                        // ★ v0.9.0 M4.4: a save penalty sets up a partner caster's save spells (TeamComboRules).
+                        if (byParts >= 0f && savePen >= 1f && !ctx.TurnedAllies.Contains(enemy))
+                        {
+                            float setup = SaveSetupBonus(ctx, enemy, share, savePen, out var partner);
+                            if (setup > 0f)
+                            {
+                                share += setup;
+                                if (!reasons.Contains("save setup")) reasons.Add("save setup");
+                                if (Main.VerboseOn && partner != null &&
+                                    CombatMemory.FirstThisFight($"setup|{unit.UniqueId}|{ability.Blueprint.AssetGuid}|{partner.UniqueId}"))
+                                    Main.Verbose($"[Combo] {unit.CharacterName}: {ability.Name} on {enemy.CharacterName} -{savePen:0.#} saves " +
+                                                 $"for {partner.CharacterName}'s save spells (+{setup:P0} of its worth)");
+                            }
+                        }
                     }
                     bool turnedEnemy = ctx.TurnedAllies.Contains(enemy);
                     float poisonHp = buffs.Sum(b => CombatMath.PoisonHpLoss(ability, b, enemy, ctx.ExpectedRounds));
@@ -6545,6 +6562,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.3.18 (review): x0.4 on top of Threat's own x0.25 for a disabled enemy - 0.1 of its worth, as
                     // meant; the two discounts together had made it 0.025.
                     if (CombatMath.IsDisabled(enemy)) enemyValue *= 0.4f;
+                    // ★ v0.9.0 M4.4: a ground-control area adds little on an enemy another of the party's areas holds the same way.
+                    if (enemyValue > 0f && groundControl && HeldByOtherPartyArea(ctx, profile, enemy))
+                        enemyValue *= TeamComboRules.GroundOverlap(true);
                     // A one-round mark only pays off when someone else in the party is fighting that enemy now.
                     if (oneShotMark && !costlessUnreadMark && !otherAllyEngaging)
                         enemyValue *= 0.5f;

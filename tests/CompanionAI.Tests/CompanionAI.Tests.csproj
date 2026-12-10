@@ -83,6 +83,7 @@
     <Compile Include="..\..\Tactics\DelayedBurstRules.cs" Link="DelayedBurstRules.cs" />
     <Compile Include="..\..\Tactics\MetamagicRodRules.cs" Link="MetamagicRodRules.cs" />
     <Compile Include="..\..\Tactics\LingeringPerformanceRules.cs" Link="LingeringPerformanceRules.cs" />
+    <Compile Include="..\..\Tactics\TeamComboRules.cs" Link="TeamComboRules.cs" />
     <Compile Include="..\..\Tactics\MagusChargeChance.cs" Link="MagusChargeChance.cs" />
     <Compile Include="..\..\Tactics\JointCostBudget.cs" Link="JointCostBudget.cs" />
     <Compile Include="..\..\Tactics\ShifterRules.cs" Link="ShifterRules.cs" />

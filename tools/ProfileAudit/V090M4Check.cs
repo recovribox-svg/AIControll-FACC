@@ -15,6 +15,7 @@ namespace ProfileAudit
     /// ★ v0.9.0 Milestone 4, on the stock blueprints and the compiled routes.
     /// 4.3 Unholy Nimbus: the glow is cast only when every unit on the caster's side the blast could reach is certainly
     /// beyond it when it goes off; the blast is never cast on its own; a second glow is not cast while one lasts.
+    /// 4.1 metamagic rods and Lingering Performance, 4.2 on-miss triggers, 4.4 team plays (save setup, ground overlap).
     /// </summary>
     internal static class V090M4Check
     {
@@ -223,6 +224,39 @@ namespace ProfileAudit
                       "a running song with Lingering Performance goes off as soon as it has started (before the one-switch-a-round " +
                       "rule), only when starting it again takes a free or swift action, or a move action while its rounds would not " +
                       "last the fight; it is valued again as its linger runs out, counting only allies whose copy ends with it");
+
+                // 4.4 (1) Ground control: the stock spells the overlap rule reads, and which of them hold the same way.
+                var groundOf = engine.GetMethod("IsGroundControl", BindingFlags.NonPublic | BindingFlags.Static);
+                AbilityProfile Profile(string guid) { var a = Find<BlueprintAbility>(guid); return a != null ? AbilityProfile.Get(a) : null; }
+                bool Ground(AbilityProfile p) => p != null && (bool)groundOf.Invoke(null, new object[] { p });
+                bool Same(AbilityProfile a, AbilityProfile b) =>
+                    TeamComboRules.SameHold((int)a.Control, (int)b.Control, a.Pit != null, b.Pit != null, (int)CompanionAI_Pathfinder.Analysis.CCType.AllCC);
+                var entangle = Profile("0fd00984a2c0e0a429cf1a911b4ec5ca");
+                var web = Profile("134cb6d492269aa4f8662700ef57449f");
+                var stinking = Profile("68a9e6d7256f1354289a39003a46d826");
+                var fireball = Profile("2d81362af43aeac4387a3d4fced489c3");
+                var groundNames = new[] { "0fd00984a2c0e0a429cf1a911b4ec5ca", "134cb6d492269aa4f8662700ef57449f", "68a9e6d7256f1354289a39003a46d826",
+                                          "95851f6e85fe87d4190675db0419d112", "29ccc62632178d344ad0be0865fd3113", "29b0f9026ad05e14789d84e867cc6dff" }
+                                  .Select(Profile).Where(Ground).Select(p => p.Blueprint.name).ToList();
+                var pit = Profile("29ccc62632178d344ad0be0865fd3113");
+                Check(groundOf != null && Ground(entangle) && Ground(web) && Ground(stinking) && Ground(pit) && !Ground(fireball) &&
+                      Same(entangle, web) && !Same(web, stinking) && Same(pit, pit),
+                      $"ground control read on the stock spells ({string.Join(", ", groundNames)}; not Fireball); Entangle and Web " +
+                      "hold the same way (a second one on a held enemy counts 0.4), Web and Stinking Cloud layer in full");
+                var score = Body(engine, "ScoreAbility");
+                var combo = typeof(TeamComboRules);
+                int disabledAt = score.FindIndex(m => m.Name == "IsDisabled");
+                int overlapAt = score.FindIndex(m => m.DeclaringType == combo && m.Name == "GroundOverlap");
+                Check(Calls(score, engine, "IsGroundControl") && Calls(score, engine, "HeldByOtherPartyArea") && overlapAt > disabledAt &&
+                      Calls(score, engine, "SaveSetupBonus") && Calls(Body(engine, "SaveSetupBonus"), combo, "SaveSetupBonus") &&
+                      Calls(Body(engine, "SaveSetupBonus"), engine, "SaveCasterOf") &&
+                      Calls(Body(combo, "SaveSetupBonus"), typeof(ValueModel), "SaveFailChance") &&
+                      Calls(Body(engine, "HeldByOtherPartyArea"), combo, "SameHold") &&
+                      Math.Abs(TeamComboRules.SaveSetupBonus(0.6f, 2f, 20, 12) - 0.10f) < 1e-4f &&
+                      TeamComboRules.SaveSetupBonus(0.6f, 2f, 15, 12) == 0f,
+                      "a save penalty adds a partner caster's extra fail chance (its best save-spell DC per save, read once a fight; " +
+                      "DC at least the save + 4; at most a quarter of the debuff); a ground-control area on an enemy another party " +
+                      "area already holds the same way counts 0.4, after the disabled discount");
             }
             catch (Exception ex)
             {
