@@ -2805,9 +2805,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// CombatMath.OnHitHp), for the hits it is expected to land.</remarks>
         /// <remarks>★ G1: and the grapple a hit of it may start (Grabber and its kin, <see cref="GrappleHold"/>): the attacks
         /// after it are already cut from the estimate, its hold is valued here.</remarks>
+        /// <remarks>★ v0.9.0 M4.2: and what its misses deal (Destructive Shockwave: CombatMath.OnMissHp), as damage that
+        /// lands later in the routine - it counts for hit points and progress, not for the kill chance of the hits.</remarks>
         private static float DamageValue(UnitEntityData enemy, WeaponAttackEstimate est, float factor = 1f) =>
             est == null ? 0f : DamageValue(enemy, est.ExpectedDamage * factor,
-                                           est.AnyHitChance, est.EndsRegeneration, onHitUtility: CombatMath.OnHitHp(est, enemy)) +
+                                           est.AnyHitChance, est.EndsRegeneration, laterDamage: CombatMath.OnMissHp(est, enemy),
+                                           onHitUtility: CombatMath.OnHitHp(est, enemy)) +
                                GrappleHold(enemy, est);
 
         /// <summary>★ G1: the control horizon of this decision (min(expected rounds, 3), as for control effects).</summary>

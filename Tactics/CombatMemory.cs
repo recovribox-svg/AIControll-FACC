@@ -576,6 +576,7 @@ namespace CompanionAI_Pathfinder.Tactics
             TacticalEngine.ClearCombatCaches(); // ★ v0.5.0 audit (HYG-01): drop retained entity/context caches at combat end
             CombatMath.ClearCombatCaches();     // ★ v0.5.0 audit (HYG-01): drop routines, DamageContexts, ImmunityComponents, DeliveryWeapons
             CombatMath.ResetAfflictionSources(); // The fact-bearing on-hit readers cannot retain actors across fights.
+            CombatMath.ResetMissSources();       // ★ v0.9.0 M4.2: the on-miss readers too.
             PendingCasts.Clear();
             PendingHeals.Clear();
             RefusedWalks.Clear();

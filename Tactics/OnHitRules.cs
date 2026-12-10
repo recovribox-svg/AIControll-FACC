@@ -33,5 +33,25 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             return (firstHitOnly ? 1f - none : sum) * Math.Min(1f, reached);
         }
+
+        /// <summary>
+        /// ★ v0.9.0 M4.2: how many misses of a weapon routine fire an on-miss trigger (AbstractWeaponTrigger.OnMiss, which
+        /// returns on a hit): the sum over the suitable attack lines of each line's chance to be made and to miss.
+        /// </summary>
+        /// <param name="misses">Each attack line's chance to be made and miss, in the same order as <paramref name="suits"/>.</param>
+        public static float FiringMisses(IList<bool> suits, IList<float> misses)
+        {
+            if (suits == null || misses == null) return 0f;
+            int count = Math.Min(suits.Count, misses.Count);
+            float sum = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                if (!suits[i]) continue;
+                float m = misses[i];
+                if (float.IsNaN(m) || float.IsInfinity(m)) return 0f;
+                sum += m < 0f ? 0f : m > 1f ? 1f : m;
+            }
+            return sum;
+        }
     }
 }

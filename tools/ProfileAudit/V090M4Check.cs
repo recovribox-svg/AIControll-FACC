@@ -111,6 +111,38 @@ namespace ProfileAudit
                       $"Smite Evil applies {smiteProfile?.TargetBuffs.FirstOrDefault()?.name} from both alignment branches and reads as an " +
                       $"own-attack mark (attack, damage, DR bypass, unique): '{smiteRow?.Verdict}'; the unique copy's holder is found once " +
                       "per decision, so more than eight enemies no longer zero it");
+
+                // 4.2 On-miss triggers: Destructive Shockwave read; the other stock on-miss triggers named with why not.
+                var onMiss = new List<string>();
+                var unsupported = new List<string>();
+                Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage shockDeal = null;
+                foreach (var bp in list.OfType<BlueprintScriptableObject>())
+                {
+                    if (bp.ComponentsArray == null) continue;
+                    foreach (var t in bp.ComponentsArray.OfType<Kingmaker.UnitLogic.Mechanics.Components.AddInitiatorAttackWithWeaponTrigger>())
+                    {
+                        if (!t.OnMiss) continue;
+                        bool supported = CombatMath.SupportedMissTrigger(t);
+                        var deal = supported ? CombatMath.MissDealOf(t) : null;
+                        if (deal != null) { onMiss.Add(bp.name); if (bp.AssetGuid.ToString() == "263a65c1e92dd964192ba7d41a76b4e3") shockDeal = deal; }
+                        else unsupported.Add(bp.name + (supported ? " (not a damage-only action)" : t.ActionsOnInitiator ? " (on the initiator)" : " (filtered)"));
+                    }
+                }
+                lines.Add("V090-M4 note: on-miss triggers read: " + string.Join(", ", onMiss.OrderBy(n => n)) +
+                          "; not read: " + string.Join(", ", unsupported.OrderBy(n => n)));
+                var damageBody = Body(engine, "DamageValue");
+                var threat = Body(typeof(EnemyThreat), "Assess");
+                var missHp = Body(typeof(CombatMath), "OnMissHp");
+                Check(shockDeal != null && shockDeal.DamageType?.Type == Kingmaker.RuleSystem.Rules.Damage.DamageType.Physical &&
+                      shockDeal.Value?.BonusValue?.ValueType == Kingmaker.UnitLogic.Mechanics.ContextValueType.Shared &&
+                      Calls(damageBody, typeof(CombatMath), "OnMissHp") && Calls(threat, typeof(CombatMath), "OnMissHp") &&
+                      Calls(missHp, typeof(OnHitRules), "FiringMisses") &&
+                      Calls(missHp, typeof(CombatMath), "AfterTargetReduction") && Calls(missHp, typeof(CombatMath), "RiderSuitsWeapon") &&
+                      Body(typeof(CombatMath), "EstimateWeaponAttackCore").Any(m => m.Name == "LineMisses") &&
+                      Math.Abs(OnHitRules.FiringMisses(new[] { true, true, false }, new[] { 0.3f, 0.55f, 0.8f }) - 0.85f) < 1e-4f,
+                      "Destructive Shockwave: a missed melee attack deals the feat's shared Damage (Strength bonus) as physical damage " +
+                      "through a one-shot buff; priced per suitable attack line's chance to be made and miss, after the target's " +
+                      "reduction, in the party's weapon value and the enemies' weapon threat");
             }
             catch (Exception ex)
             {

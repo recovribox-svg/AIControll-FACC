@@ -335,6 +335,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var attack = CombatMath.EstimateWeaponAttack(enemy, victim, full: true);
                     a.Weapon = attack?.ExpectedDamage ?? 0f;
+                    // ★ v0.9.0 M4.2: what its misses deal (an enemy with Destructive Shockwave), apart from its hits.
+                    if (attack != null) a.Weapon += CombatMath.OnMissHp(attack, victim);
                     if (attack != null && attack.FirstHitChance > 0f)
                     {
                         a.FirstWeaponRollPass = CombatMath.HitProbability(attack.FirstAttackBonus, attack.FirstArmorClass);

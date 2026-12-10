@@ -69,6 +69,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Each attack line's marginal hit chance, including its chance of being reached, for on-hit riders that
         /// fire only for some weapons or attacks (CombatMath.OnHitHp reads the line's weapon from the routine).</summary>
         internal float[] LineHits;
+        /// <summary>★ v0.9.0 M4.2: each attack line's chance to be made and to miss, for on-miss triggers (CombatMath.OnMissHp).</summary>
+        internal float[] LineMisses;
         /// <summary>★ sneak attack (slice D2): this attack makes the target flanked, as its second engager, with
         /// <see cref="FlankPartner"/> (the one other unit that counts as engaging it).</summary>
         public bool FlankedBySecond;
@@ -322,12 +324,15 @@ namespace CompanionAI_Pathfinder.Tactics
             float freeDamage = 0f;
             int natural = 0;
             result.LineHits = new float[routine.Lines.Count];
+            result.LineMisses = new float[routine.Lines.Count];
             int lineAt = 0;
             foreach (var line in routine.Lines)
             {
                 var d = delta?.Invoke(line.Weapon, line.Index) ?? new KeyValuePair<int, float>(0, 0f);
                 float lineDamage = ExpectedWeaponLine(line, d.Key, d.Value, lands, out float p, out float perHit);
-                result.LineHits[lineAt++] = p * (grapple != null ? run.Reach : 1f);
+                float lineReach = grapple != null ? run.Reach : 1f;
+                result.LineMisses[lineAt] = (1f - p) * lineReach;
+                result.LineHits[lineAt++] = p * lineReach;
                 if (grapple != null) lineDamage = PriceGrabLine(line, grapple, lineDamage, p, ref run, ref freeDamage, ref natural);
                 if (MagusMechanics.WeaponDeliversTouch(line.Weapon?.Blueprint, trackTouch, line.Weapon == unit.Body.EmptyHandWeapon))
                 {
