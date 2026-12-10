@@ -1,25 +1,25 @@
 # Test builds
 
-## v0.9.0 Milestone 4: metamagic rods, Lingering Performance, on-miss damage, Unholy Nimbus, team plays (10 December 2026, Claude)
+## v0.9.0 Milestone 4b: partner caster DC, Selective/Reach/Bolstered rods, Enslave Soul, on top of Milestone 4 (10 December 2026, Claude)
 
-[UMM ZIP](AI-Control-FACC-v0.9.0-dev-m4-d587bd4-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.9.0-dev-m4-d587bd4-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.9.0-dev-m4-d587bd4-UMM-test.sha256)
- · [Design log §272](../docs/TACTICAL_AI.md#272-v090-milestone-4-metamagic-rods-lingering-performance-on-miss-damage-unholy-nimbus-team-plays-10-december-2026-claude) · [Checks](../docs/competence/V090_M4_CHECKS.json).
+[UMM ZIP](AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.sha256)
+ · [Design log §273](../docs/TACTICAL_AI.md#273-v090-milestone-4-follow-up-partner-caster-dc-selective-reach-and-bolstered-rods-enslave-soul-10-december-2026-claude) · [Checks](../docs/competence/V090_M4B_CHECKS.json).
 
-UMM **0.9.0**, checked source `d587bd4` on development, startup module `8a225245-a250-493a-a76c-69b0d0e80010`, DLL SHA-256
-`3dbd4335b9858b067c428eba6c04c6f0099556a3d49604f81247e99475c8aaa6`, **unplayed**. It contains v0.8.0 review2 (`16522d1`:
-the two dismissal switches and the review1 playtest fixes, [§271](../docs/TACTICAL_AI.md#271-v080-review2-review1-playtest-fixes-and-the-two-dismissal-switches-10-december-2026-claude))
-and replaces its unplayed package (in git history at `8855755`). Release 0 warnings; 1,654 unit + 27/21/3 script tests;
-ProfileAudit exit 0 on 45,244 blueprints, new `V090-M4` 12/12 (the packaged DLL gives a byte-identical report); harnesses
-98/14/10; SigDump 2,257. Both modes:
-- **Metamagic rods:** a rod goes on for the one cast it improves when that is worth a charge, and off again before anything
-  else; a rod the player set is never touched. A quickened cast leaves the standard action free.
-- **Lingering Performance:** a performance that is cheap to start again is switched off once started, so each paid round
-  lingers two more.
-- **Damage from missed attacks** (Destructive Shockwave) counts in weapon value and enemy threat.
-- **Unholy Nimbus** (Nalfeshnee): only when every ally is certainly out of the blast's reach when it goes off; never the
-  blast on its own. Smite Evil is read as a mark.
-- **Team plays:** a save-lowering debuff counts what it adds to a partner caster's save spells; a second ground-control area
-  of the same kind on an enemy already held counts less.
+UMM **0.9.0**, checked source `3d11138` on development, startup module `62679fd9-d032-412a-8e9a-fa784feee243`, DLL SHA-256
+`ea904f5291caeceda10cbb95f87d6b5a884e36e73e0f229693ccf8d39c332650`, **unplayed**. It contains Milestone 4 (`d587bd4`,
+[§272](../docs/TACTICAL_AI.md#272-v090-milestone-4-metamagic-rods-lingering-performance-on-miss-damage-unholy-nimbus-team-plays-10-december-2026-claude))
+and v0.8.0 review2, and replaces the unplayed Milestone 4 package (in git history at `d0cce14`). Release 0 warnings; 1,681
+unit + 27/21/3 script tests; ProfileAudit exit 0 on 45,244 blueprints, new `V090-M4B` 11/11 (the packaged DLL gives a byte-identical report); harnesses 98/14/10;
+SigDump 2,266. Both modes:
+- **Milestone 4:** metamagic rods (one cast at a time, off again before anything else), Lingering Performance, damage from
+  missed attacks, Unholy Nimbus only when every ally is certainly out of reach, team plays (save setup, ground-control
+  overlap).
+- **Selective, Reach and Bolstered rods:** the spell is scored as the game casts it with the rod on; the rod goes on when
+  that beats the plain cast by more than a charge is worth. Bolstered damage and its 5-foot splash are counted on any cast
+  that has it.
+- **Partner caster DC:** the save setup uses the partner's DC with its feats, and only spells it can still cast.
+- **Kalavakus' Enslave Soul:** read as what it does (a bond that weakens the bound enemy's attacks and saves against the
+  caster, a heal when it ends, a stagger on a resisted save); not cast on an enemy already bound or immune.
 
 ## v0.8.0 review1: PRs #147-#150 merged (item reading 4b, combat resurrection, v0.7.0 review1 playtest fixes, area dismissal, decision memoization) with review corrections (8 December 2026, Claude)
 

@@ -9237,3 +9237,87 @@ at `8855755`).
    blast one round later. Never the blast on its own.
 5. Two casters, one with a save-lowering debuff and one with save spells: "save setup" in the reasons. Two
    ground-control areas of the same kind: the second is placed elsewhere.
+
+## 273. v0.9.0 Milestone 4 follow-up: partner caster DC, Selective, Reach and Bolstered rods, Enslave Soul (10 December 2026, Claude)
+
+The author asked for three of §272's limits to be covered where worthwhile: the partner caster's DC, the Reach, Selective
+and Bolstered rods, and Kalavakus' Enslave Soul. All three were. Code commit `3d11138`. Both combat modes. Not played.
+
+**Partner caster DC** (`TacticalEngine.TeamCombo.cs`). The save setup of §272 read each partner's best DC as 10 + spell
+level + casting stat, and did not check that the spell could still be cast.
+- Each partner's save spells are now read once a fight with the game's own DC (`AbilityData.CalculateParams`, which runs
+  `RuleCalculateAbilityParams`: Spell Focus and other DC feats count), sorted best first per save.
+- Each decision takes, per save, the best of them the partner can still cast: a slot or a spontaneous casting of that
+  level left (`Spellbook.GetAvailableForCastSpellCount`), and casting not forbidden (`UnitState.CanCast`,
+  `SpellcastingForbidden`). A partner with nothing left adds nothing.
+
+**Selective, Reach and Bolstered rods** (`TacticalEngine.RodProbes.cs`, `MetamagicRodRules.cs`; the 10 stock rods were
+"not valued").
+- The game's rules (decompiled):
+  - Selective keeps the caster's allies out of an area where the area can target both sides and has no "is ally"
+    condition.
+  - Reach moves a touch spell to close range, close to medium and medium to long (`BlueprintAbility.GetRange`), and a
+    touch becomes a ray.
+  - Bolstered adds 2 points per damage die (`MetamagicHelper.GetBolsteredDamageBonus`). Every other enemy within 5 feet
+    of a creature the spell damages takes the same once per projectile (`UnitPartBolsteredAoE`).
+  - The game reads all three from the cast (`AbilityData.HasMetamagic`, the ability parameters), and keeps two casts
+    with different metamagic apart (`AbilityData.Equals`, `GetHashCode`).
+- These change what the cast is, not a share of its value. So the spell is scored again on a copy that carries the
+  rod's metamagic at no level cost, as the rod casts it. The friendly-fire rule, the native area, cone and line queries,
+  the range and approach and the damage estimate all read the copy. At most four spells a decision, highest level first,
+  and only where the rod could change something: an area with an ally near an enemy, a touch/close/medium spell not
+  castable from where the caster stands, or a damage spell.
+- What beats the plain cast's best by more than the charge's restraint joins the options as the real spell with the rod
+  attached (`MetamagicRodRules.WithRodValue`). An option that walks first is not kept (the walk would be made for the
+  plain range). The rod goes on just before the cast, and the cast is not made if it cannot (`Candidate.RodRequired`).
+- Bolstered is also read on any cast that has it (spellbook metamagic, or a rod the player left on): its bonus in the
+  damage estimate (Empower multiplies it), and its splash on enemies within 5 feet of one it damages, after their
+  reduction (`BolsteredSplashValue`). A turned ally in the splash is a cost.
+- A rod that also has other metamagic (the Rod of Magical Affinity) stays with the §272 pairing, which prices its
+  Empower and Maximize.
+
+**Kalavakus' Enslave Soul** (`TacticalEngine.SoulBond.cs`, `SoulBondRules.cs`). It was read as soft control plus a
+guessed buff: the stagger was counted on a failed save, though it is the passed save's effect.
+- The game's rules: a Will save, only against an enemy that has not resisted this caster's bond today.
+  - Failed save: a permanent bond on the target. Its weapon attacks on the caster take -6 (against the caster's Horns
+    fact) and so do its saves against the caster. The caster gets a buff whose end heals it 120 and cleanses it. The
+    bond's end removes that buff. One bond per caster (`UniqueBuff`): binding another ends the old bond, so the heal
+    comes at once.
+  - Passed save: staggered for a round, and immune to that caster's bond for a day.
+- The reader finds that shape in the ability's actions and nothing else; one stock ability reads as a soul bond.
+- Value: on a failed save, the bound enemy's attacks on the caster the penalty prevents (its own full attack, the share
+  aimed at the caster) for up to three rounds; what the save penalty adds to the caster's own control-save abilities; and
+  the release heal (now when another bond ends, half of it for a later end). On a passed save, the stagger. Nothing for
+  an enemy already bound or immune to this caster's bond.
+
+**Checks** on `3d11138` ([receipt](competence/V090_M4B_CHECKS.json)):
+- Release 0 warnings; 1,681 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints, new `V090-M4B` 11/11. Against Milestone 4 the report changes only by these
+  readings: the 10 rods are switched on for the cast they improve (47 rods valued, the 3 with no metamagic not), Enslave
+  Soul reads as a soul bond, and the Kalavakus summon kits move from "read with a guessed part" to "read". The Fusion
+  matrix is byte-identical. The packaged DLL gives a byte-identical report.
+- Harnesses 98/14/10. SigDump 2,266 (+9, all in the supplied game assembly).
+
+**Package:** `test-builds/AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.zip`, MVID
+`62679fd9-d032-412a-8e9a-fa784feee243`, UMM 0.9.0. It contains Milestone 4 and replaces its unplayed package (in git
+history at `d0cce14`).
+
+**Limits:**
+- Rods: an option that walks before the cast is not kept with a Selective, Reach or Bolstered rod; a Reach option that
+  needs any walk is not kept. At most four spells a decision are tried with these rods.
+- Bolstered: the splash counts one projectile per neighbour; pre-rolled damage gets no bonus; the precision damage the
+  metamagic removes is not counted (the engine does not count precision on spells).
+- Enslave Soul: the cleanses of the release are not priced; the save penalty counts only for the caster's own control
+  abilities; the share of the bound enemy's attacks aimed at the caster is approximate (all of them when engaged, else
+  one ally's share).
+- Partner DC: metamagic copies in higher prepared slots are not counted.
+
+**Replay (both modes):**
+1. A caster with a Selective rod and an area spell, allies next to the enemies: the rod goes on ("[Rod] X: ... Selective")
+   and no ally is caught.
+2. A Reach rod and a touch spell on an enemy out of touch range: the spell is cast from where the caster stands, the rod
+   on for it.
+3. A Bolstered rod and a damage spell on clustered enemies: "bolstered splash" in the reasons.
+4. A Kalavakus summon: Enslave Soul on an enemy attacking it, not on one already bound; after a resisted save, not again
+   on that enemy.
+5. A partner caster with no save spell left: no "save setup" for the debuffer.

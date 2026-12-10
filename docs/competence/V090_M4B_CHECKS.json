@@ -1,0 +1,64 @@
+{
+  "review": "v0.9.0 Milestone 4 follow-up (author request): the partner caster's DC with feats and a slot check, Selective, Reach and Bolstered metamagic rods, Kalavakus' Enslave Soul",
+  "date": "2026-12-10",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "d0cce14 (development after v0.9.0 Milestone 4)",
+  "commits": {
+    "3d11138": "partner caster DC, Selective/Reach/Bolstered rods, Enslave Soul, ProfileAudit V090-M4B"
+  },
+  "checked_source": "3d11138",
+  "checked_source_full": "3d1113829988318bdd7139c487c82f412e1561b1",
+  "native_rules_read": [
+    "AbilityData.CalculateParams runs RuleCalculateAbilityParams (DC feats such as Spell Focus included); Spellbook.GetAvailableForCastSpellCount: available memorized slots of the spell at its level in a prepared book (halved for opposition schools and descriptors), spontaneous slots of that level otherwise; UnitState.CanCast is !UseAbilityForbidden.",
+    "BlueprintAbility.GetRange(reach): Touch -> Close (30 ft), Close -> Medium (40 ft), Medium -> Long (50 ft); AbilityData.IsRay treats a touch-weapon delivery with Reach as a ray; UnitUseAbility casts a held touch's delivery directly with Reach.",
+    "Selective: a context with Selective spares allies where the area targets Any and has no IsAlly condition (AbilityTargetsAround, a projectile's CanTargetUnit, a lasting area's CheckSelective).",
+    "MetamagicHelper.GetBolsteredDamageBonus: 2 x dice.Rolls when the context has Bolstered, added to the damage bonus in ContextActionDealDamage.GetDamageRule; UnitPartBolsteredAoE: every other enemy of the caster within 5 ft of a damaged creature by its bounds (GetBolsteredAreaEffectUnits) takes it once per projectile.",
+    "AbilityData.HasMetamagic reads MetamagicData (or a rod that is on); RuleCalculateAbilityParams copies the AbilityData's MetamagicData; AbilityData.Equals and GetHashCode include MetamagicData; MetamagicData has a public constructor, Add and Clone; AbilityData.MetamagicData has a public setter.",
+    "Kalavakus_Ability_EnslaveSoul (bebd0ad2): guarded by ContextConditionIsEnemy and not ContextConditionHasBuffFromCaster(Kalavakus_Buff_EnslaveSoulImmunity); Will save; failed: Kalavakus_Buff_EnslaveSoul on the target (permanent, UniqueBuff, AttackBonusAgainstFactOwner -6 and SavingThrowBonusAgainstFact -6 against Kalavakus_Feature_Horns, Deactivated removes the caster buff) and Kalavakus_Buff_EnslaveSoulActive on the caster (Deactivated heals 120 and cleanses); passed: Staggered 1 round and the immunity for a day.",
+    "AttackBonusAgainstFactOwner adds AttackBonus x rank + Bonus to weapon attacks on a target with the fact; SavingThrowBonusAgainstFact adds Value x rank to saves against a caster with the fact whose alignment has the component (None: any)."
+  ],
+  "changes": [
+    "Tactics/TacticalEngine.TeamCombo.cs, TacticalEngine.cs: each partner's save spells read once a fight with the game's DC (CalculateParams), sorted best first per save; each decision takes per save the best one the partner can still cast (GetAvailableForCastSpellCount, CanCast, SpellcastingForbidden), cached in TacticalContext.PartnerSaveDcs.",
+    "Tactics/TacticalEngine.RodProbes.cs, MetamagicRodRules.cs, TacticalEngine.cs: a spell a Selective, Reach or Bolstered rod suits (native IsSuitableAbility) and could improve is scored again on a copy carrying the rod's metamagic at no level cost (EvaluateAbility); at most four spells a decision, highest level first; only rods whose metamagic is all of these three; options that walk first, and Reach options that need any walk, are not kept; kept as the real spell with the rod (Candidate.RodRequired), worth the plain cast's best plus what the rod adds after the charge's restraint (WithRodValue); Execute refuses the cast when the rod does not go on.",
+    "Tactics/CombatMath.cs, TacticalEngine.RodProbes.cs, TacticalEngine.cs: any Bolstered cast adds 2 per die in the damage estimate (Empower multiplies it) and its 5-foot splash on other enemies after their reduction (BolsteredSplashValue); a turned ally in the splash is a cost.",
+    "Tactics/SoulBondRules.cs, TacticalEngine.SoulBond.cs, TacticalEngine.cs: a soul bond read by structure (guarded save, failed branch binding the target with penalties against the caster's fact and a caster buff whose end heals, passed branch timed buffs); scored by the bound enemy's prevented attacks on the caster, the save penalty for the caster's own control-save abilities, the release heal (now when another bond ends, half later) and the stagger on a passed save; 0 for an enemy already bound or immune.",
+    "tools/ProfileAudit: V090M4FollowupCheck (V090-M4B, 11 checks); V090M4Check 4.4 route check extended to CastableSaveDcs; rod verdicts for the probe rods; soul-bond verdict."
+  ],
+  "checks": {
+    "build": "Release, 0 warnings, 0 errors",
+    "unit_tests": 1681,
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": {
+      "exit": 0,
+      "blueprints": "45244 loaded, 1 allowed failure",
+      "sections": {
+        "V090-M4B": "11/0",
+        "V090-M4": "12/0"
+      },
+      "against_m4_d587bd4": "Changes only by these readings: the 10 Selective, Reach and Bolstered rods move from 'metamagic rod: not valued' to 'metamagic rod: switched on for the cast it improves (scored as cast with ...)' (47 valued, 3 with no metamagic not valued); Kalavakus_Ability_EnslaveSoul from 'valued: control Soft (+ guessed buff by old quality (unread 0.5))' to 'valued: soul bond'; summon kits all creatures read 950 to 953, read with a guessed part 28 to 25; party-reachable read 566 to 568, guessed part 16 to 14 (the Kalavakus kits). Fusion matrix byte-identical.",
+      "packaged_dll": "the extracted DLL and Info.json are byte-identical to the build of 3d11138; the packaged DLL gives a byte-identical ProfileAudit report, Fusion matrix and summon detail"
+    },
+    "native_harnesses": "TOGGLE-COST 98/0, TOME-BURN 14/0, TOYBOX-SPEND 10/0 (on the packaged DLL)",
+    "sigdump": "2266 references: 9 added since Milestone 4 (AttackBonusAgainstFactOwner::Not and ::get_CheckedFact, MetamagicData::.ctor, ::Add and ::Clone, AbilityData::set_MetamagicData, ContextConditionHasBuffFromCaster::get_Buff, UnitState::get_CanCast, Spellbook::GetAvailableForCastSpellCount), all in the supplied game assembly; 0 removed"
+  },
+  "package": {
+    "archive": "test-builds/AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.zip",
+    "zip_sha256": "7b122c512bf808c6ed3518a1002b9af87e5e26fee7972f2f9af7eb0ebe5d86e4",
+    "dll_mvid": "62679fd9-d032-412a-8e9a-fa784feee243",
+    "dll_sha256": "ea904f5291caeceda10cbb95f87d6b5a884e36e73e0f229693ccf8d39c332650",
+    "manifest_sha256": "cfdbc4d43d2de9136add1f2753315e6aa3784a29c95f94491bbeec7e9c99e5fc",
+    "umm_version": "0.9.0",
+    "gameplay_status": "unplayed",
+    "replaces": "unplayed v0.9.0-dev-m4 (d587bd4), in git history at d0cce14; the played v0.8.0 review1 package is kept"
+  },
+  "limits": [
+    "Not played.",
+    "Rods: an option that walks before the cast is not kept with a Selective, Reach or Bolstered rod, nor a Reach option that needs any walk; at most four spells a decision are tried with these rods.",
+    "Bolstered: the splash counts one projectile per neighbour; pre-rolled damage gets no bonus; the precision damage the metamagic removes is not counted (the engine does not count precision on spells).",
+    "Enslave Soul: the cleanses of the release are not priced; the save penalty counts only for the caster's own control abilities; the share of the bound enemy's attacks aimed at the caster is approximate.",
+    "Partner DC: metamagic copies in higher prepared slots are not counted.",
+    "Unholy Nimbus: a summon that appears inside the area during the delay, and allies that teleport, are not foreseen (unchanged).",
+    "Lingering Performance and Fusion withholds: as in Milestone 4."
+  ]
+}

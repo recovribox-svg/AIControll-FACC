@@ -13,8 +13,41 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (10 December 2026, Claude): v0.9.0 Milestone 4 on development: metamagic rods, Lingering Performance,
-damage from missed attacks, Unholy Nimbus under strict party-safety rules (author request), team plays. Not played.** Read
+**Current handover (10 December 2026, Claude): v0.9.0 Milestone 4 follow-up on development (author request): the partner
+caster's DC with feats and a slot check, Selective/Reach/Bolstered rods, Kalavakus' Enslave Soul. Not played.** Read
+`docs/TACTICAL_AI.md` §273 and the [receipt](docs/competence/V090_M4B_CHECKS.json). Both modes.
+- **Commit range for review:** `3d11138` (code), then the docs and package commit after it.
+- **Changes:**
+  1. Save setup: each partner's save spells read once a fight with the game's DC (`AbilityData.CalculateParams`, DC feats
+     included); each decision takes per save the best one it can still cast (a slot left, casting not forbidden).
+  2. Selective, Reach and Bolstered rods: the spell is scored again on a copy carrying the rod's metamagic, as the game
+     casts it with the rod on (at most four spells a decision); kept as the real spell with the rod when it beats the plain
+     cast after the charge's restraint; the cast is not made if the rod does not go on. No walk-first options.
+  3. Bolstered read on any cast that has it: 2 per die in the damage estimate and its 5-foot splash on other enemies.
+  4. Enslave Soul read as a soul bond: the bound enemy's -6 on attacks and saves against the caster, the release heal,
+     the stagger on a passed save; nothing for an enemy already bound or immune.
+- **Checks** on `3d11138`:
+  - Release 0 warnings; 1,681 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V090-M4B` 11/11. Against Milestone 4 the report changes only by these readings (10 rods,
+    Enslave Soul, the Kalavakus summon kits); Fusion matrix byte-identical. The packaged DLL gives a
+    byte-identical report.
+  - Harnesses 98/14/10; SigDump 2,266 (+9, all in the supplied game assembly).
+- **Package:** `test-builds/AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.zip`, MVID
+  `62679fd9-d032-412a-8e9a-fa784feee243`, UMM 0.9.0. It contains Milestone 4 and replaces its unplayed package (in git
+  history at `d0cce14`).
+- **Limits:**
+  - Rod options that walk first are not kept, nor Reach options that need any walk.
+  - Bolstered splash counts one projectile per neighbour.
+  - Enslave Soul's cleanses are not priced, and the aimed share of the bound enemy's attacks is approximate.
+  - Partner DC: metamagic copies in higher slots are not counted.
+  - Unholy Nimbus: a summon appearing inside the area during the delay and teleporting allies are not foreseen.
+- **Next:**
+  - The author plays v0.9.0 (replay in §273, then §272's, then review2's in §271).
+  - No `main`, tag or release.
+
+**Earlier handover (10 December 2026, Claude): v0.9.0 Milestone 4 on development: metamagic rods, Lingering Performance,
+damage from missed attacks, Unholy Nimbus under strict party-safety rules (author request), team plays. Not played;
+contained in the Milestone 4 follow-up.** Read
 `docs/TACTICAL_AI.md` §272 and the [receipt](docs/competence/V090_M4_CHECKS.json). Both modes.
 - **Commit range for review:** `88beced` (4.3), `ff07fad` (4.2), `50a9a96` (4.1), `b3b94cc` (4.4), `d587bd4` (manifest
   0.9.0), then the docs and package commit after it.
@@ -35,14 +68,13 @@ damage from missed attacks, Unholy Nimbus under strict party-safety rules (autho
     valued or named, Nimbus, Smite Evil, self-centred control areas); Fusion matrix byte-identical. The packaged DLL gives a
     byte-identical report.
   - Harnesses 98/14/10; SigDump 2,257 (+6, all in the supplied game assembly).
-- **Package:** `test-builds/AI-Control-FACC-v0.9.0-dev-m4-d587bd4-UMM-test.zip`, MVID
-  `8a225245-a250-493a-a76c-69b0d0e80010`, UMM 0.9.0. It contains review2 and replaces its unplayed package (in git history
-  at `8855755`).
-- **Limits:** Reach, Selective and Bolstered rods not valued; Kalavakus' Enslave Soul not read; a summon appearing inside
-  the Nimbus area during the delay and teleporting allies not foreseen; the partner DC leaves out DC feats and slots.
-- **Next:**
-  - The author plays v0.9.0 (replay in §272, then review2's in §271).
-  - No `main`, tag or release.
+- **Package (removed when the follow-up replaced it; in git history at `d0cce14`):**
+  `test-builds/AI-Control-FACC-v0.9.0-dev-m4-d587bd4-UMM-test.zip`, MVID `8a225245-a250-493a-a76c-69b0d0e80010`, UMM 0.9.0.
+  It replaced the unplayed review2 package (in git history at `8855755`).
+- **Limits:** Reach, Selective and Bolstered rods not valued, Kalavakus' Enslave Soul not read, the partner DC leaving out
+  DC feats and slots (all three covered by the follow-up); a summon appearing inside the Nimbus area during the delay and
+  teleporting allies not foreseen.
+- **Next:** done (the follow-up, above).
 
 **Earlier handover (10 December 2026, Claude): v0.8.0 review2, fixes from the author's review1 playtest and two dismissal
 switches (author request), on development. Not played; contained in v0.9.0 Milestone 4.** Read `docs/TACTICAL_AI.md` §271 and the

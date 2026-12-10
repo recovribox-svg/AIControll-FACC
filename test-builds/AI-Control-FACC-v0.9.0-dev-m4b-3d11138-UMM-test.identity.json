@@ -1,0 +1,28 @@
+{
+  "build_label": "v0.9.0-dev-m4b",
+  "kind": "development-test",
+  "version": "0.9.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "3d11138",
+  "source_commit_full": "3d1113829988318bdd7139c487c82f412e1561b1",
+  "base_commit": "d0cce14",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "62679fd9-d032-412a-8e9a-fa784feee243",
+    "sha256": "ea904f5291caeceda10cbb95f87d6b5a884e36e73e0f229693ccf8d39c332650",
+    "size": 1917952
+  },
+  "archive": "AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.zip",
+  "zip_sha256": "7b122c512bf808c6ed3518a1002b9af87e5e26fee7972f2f9af7eb0ebe5d86e4",
+  "zip_size": 761129,
+  "manifest_sha256": "cfdbc4d43d2de9136add1f2753315e6aa3784a29c95f94491bbeec7e9c99e5fc",
+  "checks_receipt": "docs/competence/V090_M4B_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "contains": "v0.9.0 Milestone 4 (d587bd4) and its follow-up (3d11138): partner caster DC with feats and a slot check, Selective/Reach/Bolstered rods, Kalavakus' Enslave Soul",
+  "replaces": "unplayed v0.9.0-dev-m4 (d587bd4), in git history at d0cce14; the played v0.8.0 review1 package is kept"
+}
