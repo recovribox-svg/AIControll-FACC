@@ -674,6 +674,11 @@ namespace ProfileAudit
             foreach (var line in v080Review2Lines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, v080Review2Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v080Review2Failures;
+
+            var v090Lines = V090M4Check.Run(loaded.Values, out int v090Failures);
+            foreach (var line in v090Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, v090Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += v090Failures;
             if (failed > 0)
             {
                 string partial = $"PARTIAL: loaded {loaded.Count}, failed {failed}, allowed {options.AllowFailures}. Failed blueprints:";

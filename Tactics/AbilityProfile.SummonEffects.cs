@@ -25,6 +25,9 @@ namespace CompanionAI_Pathfinder.Tactics
         internal float RedirectChance { get; private set; }
 
         internal BlueprintAbility DelayedControlBurst { get; private set; }
+        /// <summary>★ v0.9.0 M4.3: the buff on the caster whose end casts <see cref="DelayedControlBurst"/> (Unholy Nimbus's
+        /// glow); a second cast while it lasts does nothing (its stacking is Ignore).</summary>
+        internal BlueprintBuff DelayedBurstCarrier { get; private set; }
         internal OwnAttackMark AttackMark { get; private set; }
         internal bool StatDamageCarrier { get; private set; }
 
@@ -48,9 +51,14 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (Fusion != null) return;
             StatDamageCarrier = TargetBuffs.Count > 0 && TargetBuffs.Any(CombatMath.HasPoisonStatDamage);
-            if (TargetBuffs.Count != 1 || RemovesAnything || Summons || Enchants || CasterBuffs.Count != 0 || DealsDamage || Heals.Count != 0 ||
+            if (TargetBuffs.Count == 0 || RemovesAnything || Summons || Enchants || CasterBuffs.Count != 0 || DealsDamage || Heals.Count != 0 ||
                 Maneuvers.Count != 0) return;
             var buff = TargetBuffs[0];
+            // ★ v0.9.0 M4.3: one buff, possibly from several branches - Smite Evil applies SmiteEvilBuff from its Holy
+            // Devotee's Wrath branch (not Good) and its ordinary one (Evil, not an ally); each target's branch is still read
+            // by BuffAppliesTo. Two different buffs are not one mark.
+            for (int i = 1; i < TargetBuffs.Count; i++)
+                if (TargetBuffs[i] != buff) return;
             if (MarksForOwnAttacks)
             {
                 if (TryReadOwnAttackMark(buff, out var mark)) AttackMark = mark;
@@ -127,6 +135,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (payload?.HarmfulEffects != true || payload.ControlStrength == ControlStrength.None ||
                 payload.HelpfulToAllies || payload.DealsDamage || payload.Heals.Count != 0) return false;
             DelayedControlBurst = cast.Spell;
+            DelayedBurstCarrier = buff;
             return true;
         }
 

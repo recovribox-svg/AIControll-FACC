@@ -148,6 +148,10 @@ namespace CompanionAI_Pathfinder.Tactics
         internal float PreDeathValue;
 
         public override string ToString() => $"{Label}={Value:F1}";
+
+        /// <summary>★ v0.9.0 M4.3: this option issued as another ability on the same aim (a delayed burst's cast priced by its
+        /// payload).</summary>
+        internal Candidate CopyAs(AbilityData ability) { var copy = (Candidate)MemberwiseClone(); copy.Ability = ability; return copy; }
     }
 
     /// <summary>Per-decision snapshot of the battlefield as seen by one unit.</summary>
@@ -161,6 +165,10 @@ namespace CompanionAI_Pathfinder.Tactics
         internal List<TacticalEngine.InfusionHit> ScoredInfusionHits;
         internal readonly List<Candidate> InfusionProspects = new List<Candidate>();
         internal List<AbilityData> DiscoveredAbilities;
+        /// <summary>★ v0.9.0 M4.3: a delayed burst is pricing its payload (the payload is otherwise never offered).</summary>
+        internal bool ScoringExpiryPayload;
+        /// <summary>★ v0.9.0 M4.3: the enemy carrying this unit's copy of each unique own-attack mark (TacticalEngine.OwnMarkHolder).</summary>
+        internal Dictionary<Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff, UnitEntityData> OwnMarkHolders;
         /// <summary>★ user-ability-blacklist: the "Abilities AI must not use" lists for this unit (taken once per decision),
         /// and <see cref="DiscoveredAbilities"/> without what they block (the same list when nothing is blocked).
         /// Discovery itself stays unfiltered; every choice and prediction of the unit's own actions reads this view.</summary>
@@ -4426,6 +4434,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 ReferenceEquals(MagusMechanics.Held(ctx.Unit), ability) && MagusSpell(nativeMagus, ability);
             var profile = AbilityProfile.Get(ability);
             if (profile == null) { unused?.Record(witness, UnusedReason.Unread); return none; }
+            // ★ v0.9.0 M4.3: the blast a delayed burst casts when its buff ends (Unholy Nimbus) is the game's to cast, not
+            // an action of its own (TacticalEngine.DelayedBurst.cs).
+            if (!ctx.ScoringExpiryPayload && IsExpiryPayload(ctx, ability, profile))
+            { unused?.Record(witness, UnusedReason.ExpiryPayload); return none; }
             bool coup = IsCoupDeGrace(ability);
             ItemEntityWeapon coupWeapon = null;
             if (coup && !CoupDeGraceDelivery.TryWeapon(ctx.Unit, ability, out coupWeapon, out var coupFailure))
@@ -4455,15 +4467,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 AbilityDiscovery.ReportOnce("value-selection|" + AbilityDiscovery.Key(ability),
                     () => $"[ValueSelection] {ability.Name}: common buff/fixed minimum duration only; longer selected outcome unpriced; " +
                           "ally checks retain the longer duration and possible refresh (first per configuration)");
-            if (profile.DelayedControlBurst != null)
-            {
-                unused?.Record(witness, UnusedReason.DelayedDelivery);
-                return none;
-            }
             if (!PureMagePolicy.AllowsAbility(ctx.Settings, ability, profile))
             { unused?.Record(witness, UnusedReason.PureMage); return none; }
             if (!ignorePolicy && MagicFusionPolicy.WithholdBeforeEvaluation(ctx.Settings, ability, profile))
             { unused?.Record(witness, UnusedReason.MagicFusionOnly); return none; }
+            // ★ v0.9.0 M4.3 (author request): Unholy Nimbus only when no ally it can affect can be in its blast.
+            if (profile.DelayedControlBurst != null)
+                return EvaluateDelayedBurst(ctx, ability, profile, onlyTarget, unused, witness);
             var targetingBlueprint = ability.GetDeliverBlueprint() ?? ability.Blueprint;
 
             var sourceItem = ability.SourceItem as ItemEntityUsable;

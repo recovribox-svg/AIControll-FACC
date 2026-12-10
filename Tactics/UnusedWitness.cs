@@ -208,7 +208,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 case UnusedReason.NoGain: return "no positive effect";
                 case UnusedReason.ItemBar: return "below item bar";
                 case UnusedReason.SlotCopy: return "slot copy available";
-                case UnusedReason.DelayedDelivery: return "delayed delivery has no safe recipient forecast";
+                case UnusedReason.DelayedDelivery: return "delayed burst: its blast gains nothing now";
+                case UnusedReason.ExpiryPayload: return "the game casts it when another ability's glow ends";
+                case UnusedReason.DelayedBurstUnsafe: return "an ally could be inside the delayed blast";
+                case UnusedReason.DelayedBurstPending: return "its delayed blast is already pending";
                 case UnusedReason.TeleportLanding: return "no verified safe teleport landing";
                 case UnusedReason.TeleportWithheld: return "teleport route withheld (cost, mount, held charge or crowd)";
                 case UnusedReason.RecipientHoldsOwn: return "the ally holds a matching or healing potion and can drink it";

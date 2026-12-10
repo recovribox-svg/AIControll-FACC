@@ -16,6 +16,12 @@ namespace CompanionAI_Pathfinder.Tactics
         MagicFusionOnly,
         /// <summary>★ v0.8.0 review2: Dismiss Area Effect in combat while its setting is off.</summary>
         InCombatDismissOff,
+        /// <summary>★ v0.9.0 M4.3: the blast a delayed burst casts when its buff ends (Unholy Nimbus): only the game casts it.</summary>
+        ExpiryPayload,
+        /// <summary>★ v0.9.0 M4.3: a delayed burst whose blast an ally could be inside when it goes off.</summary>
+        DelayedBurstUnsafe,
+        /// <summary>★ v0.9.0 M4.3: a delayed burst already glowing on the caster (a second cast does nothing).</summary>
+        DelayedBurstPending,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }

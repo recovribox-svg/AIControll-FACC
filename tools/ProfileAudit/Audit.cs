@@ -56,6 +56,29 @@ namespace ProfileAudit
         private static List<SimpleBlueprint> s_All;
         private static HashSet<BlueprintBuff> s_CasterSideMarkBuffs;
 
+        private static Dictionary<BlueprintAbility, BlueprintAbility> s_ExpiryPayloads;
+
+        /// <summary>★ v0.9.0 M4.3: blasts other abilities cast when their glow ends (AbilityProfile.DelayedControlBurst).</summary>
+        private static Dictionary<BlueprintAbility, BlueprintAbility> GetExpiryPayloads()
+        {
+            if (s_ExpiryPayloads != null) return s_ExpiryPayloads;
+            var map = new Dictionary<BlueprintAbility, BlueprintAbility>();
+            if (s_All != null)
+            {
+                foreach (var a in s_All.OfType<BlueprintAbility>())
+                {
+                    if (a.Range != AbilityRange.Personal) continue;
+                    try
+                    {
+                        if (SummonEffectsCheck.Property(AbilityProfile.Get(a), "DelayedControlBurst") is BlueprintAbility payload && !map.ContainsKey(payload))
+                            map[payload] = a;
+                    }
+                    catch { }
+                }
+            }
+            return s_ExpiryPayloads = map;
+        }
+
         private static HashSet<BlueprintBuff> GetCasterSideMarkBuffs()
         {
             if (s_CasterSideMarkBuffs != null) return s_CasterSideMarkBuffs;
@@ -80,6 +103,7 @@ namespace ProfileAudit
         {
             s_All = all;
             s_CasterSideMarkBuffs = null;
+            s_ExpiryPayloads = null;
             var rows = new List<Row>();
             int errors = 0;
             foreach (var bp in all.OfType<BlueprintAbility>())
@@ -227,8 +251,17 @@ namespace ProfileAudit
             }
             if (SummonEffectsCheck.Property(p, "DelayedControlBurst") is BlueprintAbility delayed)
             {
-                row.Verdict = "nothing: delayed control forecast withheld";
-                row.Detail = "read expiration callback " + delayed.name;
+                // ★ v0.9.0 M4.3: TacticalEngine.EvaluateDelayedBurst - the blast's value now, only when every unit on the
+                // caster's side it could reach is certainly beyond it when it goes off (DelayedBurstRules.ClearDistance).
+                row.Verdict = "valued: delayed blast, only when every ally is certainly out of its reach";
+                row.Detail = "expiration callback " + delayed.name + "; worth its blast now x the enemies that stay";
+                return;
+            }
+            if (bp.Range == AbilityRange.Personal && GetExpiryPayloads().TryGetValue(bp, out var owner))
+            {
+                // ★ v0.9.0 M4.3: TacticalEngine.IsExpiryPayload - the game casts it when the other ability's glow ends.
+                row.Verdict = "not offered: expiry payload";
+                row.Detail = "cast by the end of " + owner.name;
                 return;
             }
 
@@ -274,7 +307,10 @@ namespace ProfileAudit
             if (selfOnly && self && p.IsAoE)
             {
                 // an area around the caster reaches both sides it is meant for
-                enemies = p.AoETargets != TargetType.Ally && (p.HarmfulEffects || p.DealsDamage || p.Maneuvers.Count > 0 || p.IsWeaponAttack);
+                // ★ v0.9.0 M4.3: as ScoreAbility values its enemy recipients - control and randomized outcomes count even
+                // without a harmful flag (the S1 inventory's personal-area labels disagreed with the runtime there).
+                enemies = p.AoETargets != TargetType.Ally && (p.HarmfulEffects || p.DealsDamage || p.Maneuvers.Count > 0 || p.IsWeaponAttack ||
+                                                              p.ControlStrength != ControlStrength.None || HasRandomizedOutcomes(p));
                 allies = p.AoETargets != TargetType.Enemy;
             }
             if (!enemies && !allies && !self)

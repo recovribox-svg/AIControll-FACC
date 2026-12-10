@@ -29,13 +29,12 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 // A unique mark can remove another copy that still pays off. Keep its current appraisal until that
                 // fight target drops, including marks placed by hand. An oversized fight is outside this quote.
+                // ★ v0.9.0 M4.3: the holder is found once per decision (OwnMarkHolder), so a large fight is no longer
+                // outside the quote - Smite Evil was worth 0 with more than eight enemies.
                 if (mark.Unique)
                 {
-                    if (ctx.Enemies.Count > 8) return 0f;
-                    foreach (var enemy in ctx.Enemies)
-                        if (enemy != target && !CombatMath.IsDisabled(enemy) &&
-                            enemy.Buffs.Enumerable.Any(b => b.Blueprint == mark.Buff && b.Context?.MaybeCaster == ctx.Unit))
-                            return 0f;
+                    var holder = OwnMarkHolder(ctx, mark.Buff);
+                    if (holder != null && holder != target) return 0f;
                 }
 
                 var wrapper = new Kingmaker.Utility.TargetWrapper(target);
@@ -70,6 +69,25 @@ namespace CompanionAI_Pathfinder.Tactics
                 return gain * Math.Max(0f, rounds);
             }
             catch { return 0f; }
+        }
+
+        /// <summary>
+        /// ★ v0.9.0 M4.3: the able enemy that carries this caster's copy of a unique mark, read once per decision (null: none).
+        /// </summary>
+        private static UnitEntityData OwnMarkHolder(TacticalContext ctx, BlueprintBuff buff)
+        {
+            if (ctx.OwnMarkHolders == null) ctx.OwnMarkHolders = new Dictionary<BlueprintBuff, UnitEntityData>();
+            if (ctx.OwnMarkHolders.TryGetValue(buff, out var holder)) return holder;
+            holder = null;
+            foreach (var enemy in ctx.Enemies)
+            {
+                if (enemy == null || CombatMath.IsDisabled(enemy)) continue;
+                foreach (var b in enemy.Buffs.Enumerable)
+                    if (b.Blueprint == buff && b.Context?.MaybeCaster == ctx.Unit) { holder = enemy; break; }
+                if (holder != null) break;
+            }
+            ctx.OwnMarkHolders[buff] = holder;
+            return holder;
         }
 
         /// <summary>What a mark gives its caster against the marked enemy, read from the caster's own facts.</summary>
