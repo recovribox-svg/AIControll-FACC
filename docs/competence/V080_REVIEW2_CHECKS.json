@@ -1,0 +1,79 @@
+{
+  "review": "v0.8.0 review2: fixes from the author's v0.8.0 review1 playtest, and separate in-combat and after-combat area dismissal switches (author request)",
+  "date": "2026-12-10",
+  "reviewer": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "517fe97 (development after the panel languages, lang2)",
+  "played_input": {
+    "build": "v0.8.0 review1 (25eaefe)",
+    "module": "3e149817-b149-4597-8b24-f5f985be19e9",
+    "fights": "six, both modes",
+    "commands": "731 issued, 731 ended (260 turn-based, 471 real time)",
+    "ai_control_exceptions": 0,
+    "party_deaths": "Seelah, Camellia (twice), the wolf animal companion"
+  },
+  "checked_source": "16522d1",
+  "checked_source_full": "16522d15b84d40c7daabc79a941eeb06478c5165",
+  "findings": [
+    "In-combat Dismiss Spell was issued 9 times at the +6.7 cap. Its 'unblocks' count came from melee-lane notes written while approaches were priced (PlanApproach, PlanApproachMiss), not from walks the area stopped, and each blocked ally counted fully whatever the area did to it.",
+    "Nauseated Seelah (danger 300.3 where she stood, 98.1 outside) and Camellia stayed in the Tick Swarm: 'the best way out is worth 0'. With both drop chances near 1 the escape gain used only direct HP, lost at both spots.",
+    "AoeDangerAnalyzer.IsEffectHarmfulToUnit split friend and foe by IsPlayerFaction. AreaEffectEntityData.IsSuitableTargetType counts a unit as a foe when caster.IsEnemy(unit) or its faction is neutral; foes are reached when the area can target enemies, friends when it can target allies and is not Selective.",
+    "Seelah cast 12 Cloudkill scrolls (11 real time, 1 turn-based), all ended with acted=True. combatLog.txt has no Cloudkill effect, save or Constitution damage; Constitution damage came only from the Tick Swarm and a Derakni. The items2 and v0.6.70 playtests show the same. The game-side cause was not found (buff on entry via AbilityAreaEffectBuff, AbilityAreaEffectMovement drift and its ground raycast checked against the decompiled game)."
+  ],
+  "changes": [
+    "Settings/ModSettings.cs, UI/MainUI.cs, Settings/Lang/*: AutoDismissPartyHazardsAfterCombat on by default (older files switched on once through AfterCombatDismissDefaultApplied and SettingsSanitizer.SavedBefore); new DismissPartyHazardsInCombat, off by default; strings in all ten panel languages.",
+    "Tactics/TacticalEngine.cs: EvaluateAbility leaves dismiss abilities out while the in-combat switch is off (UnusedReason.InCombatDismissOff); the speculative lane notes in PlanApproach and PlanApproachMiss are removed; Decide calls NoteConfirmedLaneBlocks after the choice.",
+    "Tactics/AreaDismissRules.cs, Tactics/TacticalEngine.Relief.cs: IsLaneBlockConfirmed (melee unit with movement left; best approach crossed the area; chose a wait, a plain move, a walk through the same area, or less than half that approach's value) and BlockedAllyWeight (worth per round times the area's danger to the ally, at most 1).",
+    "Tactics/ValueModel.Swarm.cs, Tactics/TacticalEngine.Swarms.cs: SaturatedEscapeReserve (danger avoided at 0.3 a point, at most the unit's worth, ramping in from a 0.8 drop chance at both spots to full at 0.95); the larger of it and the direct-HP reserve counts.",
+    "Analysis/AoeDangerAnalyzer.cs: IsEffectHarmfulToUnit decides sides by the native IsSuitableTargetType rule.",
+    "Tactics/CastOutcome.Areas.cs, Tactics/AreaDeliveryRules.cs: lingering harmful areas are followed through IAreaEffectHandler and IAreaEffectEnterHandler; a miss (no enemy with the area's buff within 6 s of the spawn, or no spawn within 15 s) is logged with aim, spawn and current positions and the enemies that entered; after two misses in a fight the caster does not cast that area again in that fight.",
+    "Tests: AreaDismissRulesTests (settings shape, lane-block confirmation, blocked-ally weight, warm 0-byte pass), SwarmEscapeTests (saturated reserve). ProfileAudit: V080-DISMISS-AREA settings and route checks rewritten; new V080-REVIEW2 (3 checks)."
+  ],
+  "not_changed": [
+    "Slow decisions (Orvath up to 1,045 ms turning a Dragon's Breath cone). The time goes to cone recipient queries, which the #150 footprint memo already shares; a nearest-enemy memo would not reach it."
+  ],
+  "checks": {
+    "release_build": "0 warnings, 0 errors (supplied game assemblies, UMM 0.33.2.0)",
+    "unit_tests": "1601 passed, 0 failed",
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": {
+      "exit": 0,
+      "loaded": 45244,
+      "failed_allowed": "1 (AchaekekSacredWeaponFeature: Unity ECall, the known failure)",
+      "failures": 0,
+      "new_section": "V080-REVIEW2 3 checks, 0 failures (native area-side rule in IL, saturated swarm escape values, Cloudkill delivery watch: stock area buff, judge cases, handlers and IL routes); note: 64 offensive stock areas target enemies only",
+      "sections": {
+        "V080-DISMISS-AREA": "5/0 (settings and combat routes rewritten for the two switches; 0 bytes over 10,000 warm calls)",
+        "V080-REVIEW": "4/0",
+        "V070-PLAYTEST-REVIEW1": "5/0",
+        "V070-REVIEW": "4/0",
+        "V070-ROLES": "7/0",
+        "V070-MAGIC-FUSION": "7/0",
+        "ITEM-READING": "61/0 (116 read, 0 flat guess, 13 worth 0, 41 kept unread, 0 untracked)",
+        "AUDIT-V050": "43/0",
+        "BUFF-CONTEXT": "39/0",
+        "SUMMON-CONTROL": "71/0",
+        "SUMMON-KITS": "8/0"
+      },
+      "against_lang2_517fe97": "every line equal apart from the two rewritten V080-DISMISS-AREA lines and the new V080-REVIEW2 lines; Fusion matrix and summon detail byte-identical"
+    },
+    "native_harnesses": "TOGGLE-COST 98/0, TOME-BURN 14/0, TOYBOX-SPEND 10/0",
+    "sigdump": "2251 references, the same set as lang2 (0 added, 0 removed)",
+    "package": "built from the committed 16522d1; the packaged DLL gives a byte-identical ProfileAudit report, Fusion matrix and summon detail"
+  },
+  "package": {
+    "archive": "test-builds/AI-Control-FACC-v0.8.0-dev-review2-16522d1-UMM-test.zip",
+    "zip_sha256": "fbf00021dfe52e6fc246414c4f3ed6cfc931fa53e4af79ae95a1b2c44ed89ebd",
+    "dll_mvid": "63235dd9-82d5-44a3-8df2-4b93ed7b6b3a",
+    "dll_sha256": "d9f0c7f78ebd3a09c27a9829299745dca81f964fb088788e589e4b0506add0cc",
+    "manifest_sha256": "a680a9ed7065428a40efe0c1770b35f48ca9dcb092f70cc94117c81eb2638374",
+    "umm_version": "0.8.0",
+    "gameplay_status": "unplayed",
+    "replaces": "unplayed v0.8.0-dev-lang2 (f12d044), in git history at 517fe97; the played v0.8.0 review1 package is kept"
+  },
+  "limits": [
+    "Not played.",
+    "Why Cloudkill delivered nothing in play is still unknown; the watch stops repeats and logs the positions needed to find it.",
+    "The saturated escape reserve uses the danger figures at both spots; it does not model a second swarm on the way out."
+  ]
+}

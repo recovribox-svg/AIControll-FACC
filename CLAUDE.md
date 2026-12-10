@@ -13,9 +13,39 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (8 December 2026, Claude): PRs #147-#150 (Antigravity's v0.7.0 review1 playtest fixes, item reading
+**Current handover (10 December 2026, Claude): v0.8.0 review2, fixes from the author's review1 playtest and two dismissal
+switches (author request), on development. Not played.** Read `docs/TACTICAL_AI.md` §271 and the
+[receipt](docs/competence/V080_REVIEW2_CHECKS.json). Both modes.
+- **Commit range for review:**
+  - Panel languages: `9345062` (seven languages), `f12d044` (Japanese), see [docs/LOCALIZATION.md](docs/LOCALIZATION.md).
+    The author confirmed they all work in game.
+  - Review2 code `16522d1`, then the docs and package commit after it.
+- **Playtest** (review1, module `3e149817`): six fights, 731 commands issued and ended, no AI Control exception; Seelah and
+  Camellia died.
+- **Changes:**
+  1. Two switches: after-combat dismissal of the party's lingering areas on by default (older settings switched on once);
+     in-combat dismissal off by default.
+  2. In-combat dismissal: lane blocks only when the decision confirms one, and blocked allies weighted by the area's
+     danger to them (it was issued 9 times at the +6.7 cap).
+  3. Swarm escape when both spots are deadly: the danger avoided counts (nauseated Seelah stayed at danger 300).
+  4. Area sides by the game's `IsSuitableTargetType` rule, not `IsPlayerFaction`.
+  5. Cloudkill: 12 scroll casts with no effect in the combat log; cause not found. A delivery watch logs the positions and
+     stops the caster after two misses in a fight.
+- **Checks** on `16522d1`:
+  - Release 0 warnings; 1,601 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V080-REVIEW2` 3/3. Every other line equals lang2 apart from the rewritten dismissal lines;
+    Fusion matrix and summon detail byte-identical.
+  - Harnesses 98/14/10; SigDump 2,251, unchanged.
+- **Package:** `test-builds/AI-Control-FACC-v0.8.0-dev-review2-16522d1-UMM-test.zip`, MVID
+  `63235dd9-82d5-44a3-8df2-4b93ed7b6b3a`, UMM 0.8.0. It replaces the unplayed lang2 package (in git history at `517fe97`).
+- **Next:**
+  - The author plays review2 (replay in §271).
+  - Claude continues with Milestone 4 (v0.9.0), starting with Unholy Nimbus under strict party-safety rules.
+  - No `main`, tag or release.
+
+**Earlier handover (8 December 2026, Claude): PRs #147-#150 (Antigravity's v0.7.0 review1 playtest fixes, item reading
 slice 4b with combat resurrection, area dismissal, decision memoization) reviewed, merged into development and corrected.
-Not played.** Read `docs/TACTICAL_AI.md` §270 and the [receipt](docs/competence/V080_REVIEW_CHECKS.json). Both modes.
+Played (findings in §271).** Read `docs/TACTICAL_AI.md` §270 and the [receipt](docs/competence/V080_REVIEW_CHECKS.json). Both modes.
 - **Commit range for review:**
   - Merges `036c479` (#148), `35e9d4f` (#147), `8e7a3c1` (#149) and `9d8e848` (#150). Documentation conflicts were resolved
     by keeping both sides; #149's code conflicts with #147 were resolved by keeping both branches.

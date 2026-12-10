@@ -9062,3 +9062,84 @@ recorded when a crossing was priced rather than refused; it only raises a dismis
    enemies stuck inside: kept. With "post-combat hazard dismissal" on, party hazards end after the fight.
 5. A summoner with several Summon Monster tiers and a cone caster: the same picks as before, with shorter decisions in the
    slow-decision lines.
+
+## 271. v0.8.0 review2: review1 playtest fixes and the two dismissal switches (10 December 2026, Claude)
+
+The author played v0.8.0 review1 (`25eaefe`, module `3e149817`): six fights in both modes, 731 commands issued and ended
+(260 turn-based, 471 real time), no AI Control exception. Seelah and Camellia died. The author asked for in-combat and
+after-combat dismissal to be separate switches. Code commit `16522d1`; not played.
+
+**Findings:**
+1. **In-combat Dismiss Spell was over-valued.** Seelah dismissed party areas 9 times, each worth the +6.7 cap (logged as
+   "dismisses area +6.7 (1, unblocks 5)"). The "unblocks" count came from melee-lane notes written while approaches were
+   only being priced (`PlanApproach`, `PlanApproachMiss`), not from walks the area actually stopped. Every blocked ally
+   counted fully whatever the area did to it.
+2. **Nauseated units stayed in the Tick Swarm.** Seelah (danger 300 where she stood, 98 outside) and Camellia were told
+   "the best way out is worth 0". With both drop chances near 1, the escape gain used only direct HP, which was already
+   lost at both spots.
+3. **Area sides read wrongly.** `AoeDangerAnalyzer.IsEffectHarmfulToUnit` split friend and foe by `IsPlayerFaction`. The
+   game (`AreaEffectEntityData.IsSuitableTargetType`) treats a unit as a foe when `caster.IsEnemy(unit)` or its faction is
+   neutral. A foe is reached when the area can target enemies; a friend only when it can target allies and is not
+   Selective.
+4. **Cloudkill did nothing.** Seelah cast 12 Cloudkill scrolls (11 in real time, values up to 320.6). The combat log has no
+   Cloudkill effect, save or Constitution damage at all; the only Constitution damage came from the Tick Swarm and a
+   Derakni. Earlier playtests (items2, v0.6.70) show the same. The game-side cause was not found: buff application on
+   entry, the area's drift and its ground raycast were all checked against the decompiled game and look right. The
+   engine's Cloudkill value is consistent with the spell's rules (instant death at 3 HD or less, Fortitude or die at
+   4-6 HD, then Constitution damage each round).
+
+**Changes (both modes):**
+1. **Two switches** (Settings, Combat Mode):
+   - "After fights, AI companions dismiss their own lingering areas": on by default. Older settings files are switched on
+     once (`AfterCombatDismissDefaultApplied`; `SettingsSanitizer.SavedBefore`); a later choice is kept.
+   - "During fights, AI companions may dismiss their own areas when it helps the party": off by default
+     (`DismissPartyHazardsInCombat`). While off, dismiss abilities are left out with the reason "in-combat dismissal
+     switched off". Strings in all ten panel languages.
+2. **In-combat dismissal follows the author's guide.** It takes an action, so it competes with everything else the unit
+   could do. It is worth something only when the area hurts the allies inside more than the enemies it holds, or when it
+   blocks allies who must cross it and holds no enemy any more.
+   - A lane block is recorded only after a decision, for a melee unit with movement left, when its best approach was
+     through that area and the chosen action was a wait, a plain move, a walk through the same area, or worth less than
+     half that approach (`AreaDismissRules.IsLaneBlockConfirmed`, `NoteConfirmedLaneBlocks`).
+   - A blocked ally counts by the danger the area holds for it (`BlockedAllyWeight`: its worth per round times the
+     danger, at most 1).
+3. **Swarm escape when both spots are deadly** (`ValueModel.SaturatedEscapeReserve`). When the drop chance is above 0.8
+   at both the current spot and the way out, the escape is also worth the danger avoided (0.3 a point, at most the unit's
+   worth), ramping in fully at 0.95. It is not added to the direct-HP reserve; the larger counts. Seelah's case: 0 before,
+   40 now. Ordinary drop chances are unchanged.
+4. **Area sides by the native rule** (`IsEffectHarmfulToUnit`): the game's foe test, then `CanTargetEnemies`, or for
+   friends `CanTargetAllies`, `AffectEnemies` and not Selective (`SelectiveRule.LiveAreaAffectsAllies`). 64 stock offensive
+   areas target enemies only.
+5. **Lingering-area delivery watch** (`CastOutcome.Areas.cs`, pure rule `AreaDeliveryRules`). A cast whose area buff
+   carries harm or damage (Cloudkill) is followed through the game's area events: spawn, each unit's entry, and whether
+   the entering enemy got a buff from that area (`SourceAreaEffectId`). If no enemy got the area's buff within 6 s of the
+   spawn (or nothing spawned within 15 s), the log line gives the aim point, the spawn point, the area's position now and
+   how many enemies entered. After two such misses in a fight the caster does not use that area again in that fight.
+
+**Not changed:** slow decisions (Orvath up to 1,045 ms, turning a Dragon's Breath cone). Antigravity's nearest-enemy memo
+idea was not taken: the time goes to cone recipient queries, which #150 already shares.
+
+**Checks** on `16522d1` ([receipt](competence/V080_REVIEW2_CHECKS.json)):
+- Release 0 warnings; 1,601 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints, new `V080-REVIEW2` 3/3; `V080-DISMISS-AREA` 5/5 with its settings and route
+  checks rewritten for the two switches. Against lang2 every other line is equal; the Fusion matrix and summon detail are
+  byte-identical. The packaged DLL gives a byte-identical report.
+- Harnesses 98/14/10. SigDump 2,251, the same references as lang2.
+
+**Package:** `test-builds/AI-Control-FACC-v0.8.0-dev-review2-16522d1-UMM-test.zip`, MVID
+`63235dd9-82d5-44a3-8df2-4b93ed7b6b3a`, UMM 0.8.0. It contains the panel languages and replaces the unplayed lang2 package
+(in git history at `517fe97`).
+
+**Limits:**
+- Why Cloudkill delivered nothing is still unknown. The watch stops repeats and logs what is needed to find it.
+- The saturated reserve uses the danger figures at both spots; it does not model a second swarm on the way out.
+
+**Replay (both modes):**
+1. Settings: after-combat dismissal on and in-combat dismissal off on a fresh install and on an old settings file.
+2. With in-combat dismissal off: no Dismiss Spell in a fight. With it on: a party Grease or Web with no enemy left inside,
+   across a melee ally's only way to the enemies, is dismissed; with enemies stuck inside it is kept. Look for
+   "[Dismiss] X: held back by ..." lines.
+3. After a fight with party areas left: they are dismissed (after-combat switch on).
+4. A Tick Swarm or another swarm on a nauseated companion: it walks out instead of staying.
+5. A Cloudkill scroll: either the enemies inside show Cloudkill in the combat log, or a "[Cast] X: Cloudkill's area put
+   its effect on no enemy" line with its positions; please send the log either way.

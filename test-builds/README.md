@@ -1,12 +1,33 @@
 # Test builds
 
+## v0.8.0 review2: review1 playtest fixes, separate in-combat and after-combat dismissal switches (10 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v0.8.0-dev-review2-16522d1-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.8.0-dev-review2-16522d1-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.8.0-dev-review2-16522d1-UMM-test.sha256)
+ · [Design log §271](../docs/TACTICAL_AI.md#271-v080-review2-review1-playtest-fixes-and-the-two-dismissal-switches-10-december-2026-claude) · [Checks](../docs/competence/V080_REVIEW2_CHECKS.json).
+
+UMM **0.8.0**, checked source `16522d1` on development, startup module `63235dd9-82d5-44a3-8df2-4b93ed7b6b3a`, DLL SHA-256
+`d9f0c7f78ebd3a09c27a9829299745dca81f964fb088788e589e4b0506add0cc`, **unplayed**. It contains the settings panel in all the
+game's languages and replaces the unplayed lang2 package (`f12d044`, in git history at `517fe97`). Release 0 warnings;
+1,601 unit + 27/21/3 script tests; ProfileAudit exit 0 on 45,244 blueprints, new `V080-REVIEW2` 3/3 (the packaged DLL
+gives a byte-identical report); harnesses 98/14/10; SigDump 2,251. Both modes:
+- **Two dismissal switches:** after-combat dismissal of the party's lingering areas is on by default (older settings files
+  are switched on once); in-combat dismissal is a separate switch, off by default, and when on it is chosen only when the
+  area hurts allies more than the enemies it holds, or blocks allies who must cross it and holds no enemy.
+- **Swarm escape:** a unit about to drop inside a swarm walks out even when the way out is also dangerous: the danger it
+  avoids now counts (the Tick Swarm killed nauseated Seelah and Camellia).
+- **Area sides by the game's rule:** who an area can reach follows the game's friend-or-foe test.
+- **Cloudkill watch:** a lingering harmful area that puts its effect on no enemy is logged with its positions, and not cast
+  again by that caster after two such misses in a fight.
+
 ## v0.8.0 review1: PRs #147-#150 merged (item reading 4b, combat resurrection, v0.7.0 review1 playtest fixes, area dismissal, decision memoization) with review corrections (8 December 2026, Claude)
+
+**Played** (10 December 2026; findings in [design log §271](../docs/TACTICAL_AI.md#271-v080-review2-review1-playtest-fixes-and-the-two-dismissal-switches-10-december-2026-claude)).
 
 [UMM ZIP](AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.8.0-dev-review1-25eaefe-UMM-test.sha256)
  · [Design log §270](../docs/TACTICAL_AI.md#270-v080-review-prs-147-150-merged-with-corrections-8-december-2026-claude) · [Checks](../docs/competence/V080_REVIEW_CHECKS.json).
 
 UMM **0.8.0**, checked source `25eaefe` on development, startup module `3e149817-b149-4597-8b24-f5f985be19e9`, DLL SHA-256
-`6ea8996a76897d8fb7048c14b8134097537d0124959a75a8d56c4993a9506695`, **unplayed**. It contains the unplayed review2
+`6ea8996a76897d8fb7048c14b8134097537d0124959a75a8d56c4993a9506695`, played. It contains the unplayed review2
 (`6201de4`), items3 (`65506c9`) and m3 (`a9d9251`) packages and replaces them (in git history at `25eaefe`). Release 0
 warnings; 1,591 unit + 27/21/3 script tests; ProfileAudit exit 0 on 45,244 blueprints, new `V080-REVIEW` 4/4 (the packaged
 DLL gives the same report); harnesses 98/14/10; SigDump 2,246. Both modes:
