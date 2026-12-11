@@ -1,45 +1,46 @@
-# AI Control v0.6.70 — UMM package
+# AI Control v1.0.0 — UMM package
 
-**[Download CompanionAI_Pathfinder_v0.6.70.zip](CompanionAI_Pathfinder_v0.6.70.zip?raw=true)**
+**[Download CompanionAI_Pathfinder_v1.0.0.zip](CompanionAI_Pathfinder_v1.0.0.zip?raw=true)**
 
-The author asked for this build to be released as stable (5 December 2026). It is v0.6.0 plus one change: the rule that
-never permanently cripples a companion (Petrification, Baleful Polymorph, Insanity, Blindness) no longer blocks effects that
-wear off by themselves, at the end of the fight or on any heal.
+The author played the v1.0.0 release candidate and asked for the release (11 December 2026). It is release candidate 1
+with one change: companions may dismiss their own areas during fights by default.
 
-`Info.json` is 0.6.70. [Release notes](CHANGELOG_v0.6.70.md). Coming from v0.5.50: also read the
-[v0.6.0 notes](CHANGELOG_v0.6.0.md); v0.6.70 contains all of v0.6.0.
+`Info.json` is 1.0.0. [Release notes](CHANGELOG_v1.0.0.md). Coming from v0.6.70: v1.0.0 contains everything since.
 
 ## Install
 
 1. Fully exit the game.
 2. Install/update the ZIP through Unity Mod Manager's **Mods** tab.
-3. UMM should display **0.6.70**. Existing settings remain under `CompanionAI_Pathfinder`.
+3. UMM should display **1.0.0**. Existing settings remain under `CompanionAI_Pathfinder`.
 4. The complete startup log identifies the package:
 
 ```text
-[Build] v0.6.70 module=a86e42a9-2c26-4c05-8b01-2ba6edb3680b
+[Build] v1.0.0 module=77fef904-e0df-46f8-a5cb-a344a422d317
 ```
 
 The flat ZIP contains exactly `CompanionAI_Pathfinder.dll` and `Info.json`.
-- ZIP SHA-256: `c3861111cbfb22a6f9ced7a33f083ee153bbc2fa678d89ea1c30033ab12971d4`
-- DLL SHA-256: `a2b876fe278703712e514cebad434981b0061746a70c9086d802ce4daf1db14a`
-- [Identity](CompanionAI_Pathfinder_v0.6.70.identity.json) · [Checksums](SHA256SUMS.txt) ·
-  [Checks](../docs/competence/V0670_TEST1_CHECKS.json)
+- ZIP SHA-256: `ecaad351dadace5c0327861edfb472d12f87ebd3f0706720f28ace9803b4ba14`
+- DLL SHA-256: `dcc073b28e9bb068307c03aeef33efbb6b2d94bff008ca046e7c84dea1233d6f`
+- [Identity](CompanionAI_Pathfinder_v1.0.0.identity.json) · [Checksums](SHA256SUMS.txt) ·
+  [Checks](../docs/competence/V100_RELEASE_CHECKS.json)
 
-The last played build is items2. v0.6.0's corrections and this change passed the automated checks but have not been played.
+The release candidate (module `375ca6fe`) was played in both modes without an error or a defect. The in-combat dismissal
+default is the only change since; the dismissal itself was played in a v0.8.0 build.
 
 ## Publish on GitHub — author action
 
 Claude prepared the package and brought `main` to the release revision; the author creates the GitHub release and tag
 (tag pushes from Claude are refused).
-- **Releases → Draft a new release.** Tag: **v0.6.70** (new tag). Target: **`main`**.
-- Title: `AI Control - Fully Autonomous Combat Companions v0.6.70`.
-- Description: paste [CHANGELOG_v0.6.70.md](CHANGELOG_v0.6.70.md).
+- **Releases → Draft a new release.** Tag: **v1.0.0** (new tag). Target: **`main`**.
+- Title: `AI Control - Fully Autonomous Combat Companions v1.0.0`.
+- Description: paste [CHANGELOG_v1.0.0.md](CHANGELOG_v1.0.0.md).
 - Attach **this ZIP** (download it above) as the release asset, then publish.
-- If v0.6.0 is not published yet, it can be published the same way (tag **v0.6.0** on commit `e755488`), or skipped:
-  v0.6.70 contains it.
 
 ## Previous releases
+
+- [v0.6.70](CompanionAI_Pathfinder_v0.6.70.zip?raw=true) (startup
+  `[Build] v0.6.70 module=a86e42a9-2c26-4c05-8b01-2ba6edb3680b`, [notes](CHANGELOG_v0.6.70.md),
+  [identity](CompanionAI_Pathfinder_v0.6.70.identity.json)).
 
 - [v0.6.0](CompanionAI_Pathfinder_v0.6.0.zip?raw=true) (startup
   `[Build] v0.6.0 module=38605be9-fb24-408a-9a68-2f19be43ee90`, [notes](CHANGELOG_v0.6.0.md),

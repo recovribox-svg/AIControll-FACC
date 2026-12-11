@@ -1,0 +1,76 @@
+{
+ "review": "v1.0.0 rc1 playtest review (no defect found), in-combat area dismissal on by default (author request), stable v1.0.0 release (author request)",
+ "date": "2026-12-11",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "6b69860 (development after the rc1 package)",
+ "commits": {
+  "dd23ed6": "DismissPartyHazardsInCombat defaults to true; a settings file without the new InCombatDismissDefaultApplied marker is switched on once in ModSettings.FromJson; panel text in all ten languages; V080-DISMISS-AREA and V100-RC check the new default and the one-time switch"
+ },
+ "checked_source": "dd23ed6",
+ "checked_source_full": "dd23ed6b3c9f0cb48c8ecf5164246f88f23ed3bf",
+ "playtest_inputs": {
+  "build": "v1.0.0 rc1, module 375ca6fe-b015-4519-b2ff-81bc2129ad9d (the [Build] line of Log.txt)",
+  "Log.txt": {
+   "sha256": "7a62a2341616f3586919efd58b8d7e2f2834048f5c340e6861720d3aded7d96b",
+   "lines": 7720
+  },
+  "combatLog.txt": {
+   "sha256": "4124ec4985cdd793aed2970e14a450321d361458259dd95e377d505a8cf737bb",
+   "lines": 36803
+  },
+  "committed": false
+ },
+ "playtest_findings": {
+  "fights": "8 (5 turn-based, 3 real time); another mod (random reinforcements) added enemies mid-fight, up to 41 enemies in fight 6 and 36 in fight 1",
+  "commands": "564 issued, each with an end row: 424 succeeded, 64 interrupted after acting, 75 interrupted before acting, 1 failed after acting (a defensive-casting concentration check, 13 against DC 16). Turn-based issued 145, real time 419. The interruptions were traced to targets dying and to re-decisions the log names (walks on the spot, newcomers, provoke, engaged on the way, arrived, stuck).",
+  "errors": "no AI Control exception; only ToyBox warnings",
+  "party": "no party member died",
+  "turn_ends": "144 decisions ended the turn or found nothing: no action left, staggered, spellcasting forbidden by a grapple, a lone swarm with no weapon option against it (Thin Bhoga Swarm; the casters killed it) or allies held back by the party's own Cloudkill",
+  "rods": "15 rod casts (Quicken 9, Empower 3, Maximize 2, Reach 1); the rc1 fix chose the quickened turn over a swift action 4 times (vlad's Controlled Fireball, Orvath's Blindness, Cure Moderate Wounds and Grease), each followed by its standard action",
+  "friendly_fire": "Controlled Fireball caught 7 allies for its minimum (40 each) and 34 enemies; priced -140 against 2,850. Other casts that caught allies were priced trades, mostly on summons. Three Explosive Runes fusions were cancelled before landing by the burst re-check.",
+  "dismissal": "31 lane notes: allies held back by the party's own areas (Cloudkill most often, then Grease and Corrosive Bomb). With in-combat dismissal off, none was dismissed; with it on, the caster may dismiss its own area once it holds no enemy.",
+  "performance": "51 slow decisions in 8 fights, median 362 ms; the worst 2,067 ms (Orvath, fight 6 with 41 enemies, a memory clean-up inside it, cones 125-233 ms each). Fight 6 real time: 498 decisions, median 46 ms, 95 % under 336 ms. Consistent with the fight size; not a regression.",
+  "defects": []
+ },
+ "changes": [
+  "Settings/ModSettings.cs: DismissPartyHazardsInCombat = true; InCombatDismissDefaultApplied marker; FromJson switches an older file on once and logs it; English and Korean text.",
+  "Settings/Lang/Strings.*.cs: 'On by default' in the eight other languages.",
+  "tests/CompanionAI.Tests/AreaDismissRulesTests.cs: defaults, the marker and a player's off kept.",
+  "tools/ProfileAudit/V080DismissAreaCheck.cs, V100RcCheck.cs: the new default, the one-time switch for v0.3.19, v0.5.50, v0.6.70 and a v0.9.0 file, and a v1.0.0 save with both switches off kept."
+ ],
+ "checks": {
+  "build": "Release, 0 warnings, 0 errors",
+  "unit_tests": 1696,
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": {
+   "exit": 0,
+   "blueprints": "45244 loaded, 1 allowed failure",
+   "release_gate": "RELEASE-GATE passed: section failures 0, FAILED lines 0, blueprints failing to load 1 (allowed 1), required sections all present, item reading with 0 flat guesses yes, rods and lingering yes, on-miss yes, team plays yes",
+   "sections": {
+    "V100-RC": "10/0",
+    "V080-DISMISS-AREA": "passed (settings line rewritten)"
+   },
+   "against_rc1_ca49ab6": "Changes only by the V100-RC settings lines (one new: a v0.9.0 file) and the V080-DISMISS-AREA settings line. Fusion matrix and summon detail byte-identical.",
+   "packaged_dll": "the extracted DLL and Info.json are the build of dd23ed6; the packaged DLL gives the same report (timings aside), Fusion matrix and summon detail, and the gate passes"
+  },
+  "harnesses": "on the packaged DLL: ToggleCosts.Native 98/0, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0 (exit 0 each)",
+  "sigdump": "2269, identical to rc1"
+ },
+ "package": {
+  "archive": "release/CompanionAI_Pathfinder_v1.0.0.zip",
+  "zip_sha256": "ecaad351dadace5c0327861edfb472d12f87ebd3f0706720f28ace9803b4ba14",
+  "dll_mvid": "77fef904-e0df-46f8-a5cb-a344a422d317",
+  "dll_sha256": "dcc073b28e9bb068307c03aeef33efbb6b2d94bff008ca046e7c84dea1233d6f",
+  "manifest_sha256": "dfda09e8c2b0d4f8c1e307ad4fa7063767c4aa1a801772151c2a4c811e18aadb",
+  "umm_version": "1.0.0",
+  "gameplay_status": "release candidate rc1 played; the dismissal default since is not played (the in-combat dismissal itself was played in v0.8.0 review1)",
+  "release": true
+ },
+ "release_step": "release/ ZIP, identity and checksums; release/CHANGELOG_v1.0.0.md; release/README.md and README.md; main brought to the release revision. The author creates tag v1.0.0 and the GitHub release.",
+ "limits": [
+  "The in-combat dismissal default is not played; review2's corrections to the in-combat decision (confirmed lane blocks, danger-weighted blocked allies) passed the automated checks.",
+  "Very large real-time fights can still have a decision of about two seconds now and then.",
+  "The limits of §274 and §275 still hold."
+ ]
+}

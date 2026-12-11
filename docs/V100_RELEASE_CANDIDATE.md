@@ -8,6 +8,10 @@ The roadmap's last step, the v1.0.0 release itself (release ZIP, notes, `main`, 
 the stress playtest below. This candidate does not take that step. `Info.json` already says 1.0.0, so a candidate the
 author passes can be released unchanged.
 
+**Outcome (11 December 2026):** the author played this candidate and asked for the release, with in-combat dismissal on by
+default. No defect was found; v1.0.0 is this candidate plus that default (section 7, design log §276,
+[release notes](../release/CHANGELOG_v1.0.0.md)).
+
 ## 1. What is in it
 
 | Part | What |
@@ -156,7 +160,7 @@ Send `Log.txt` and `combatLog.txt`, and say which steps you could not try. When 
   - An optional switch for resurrection items and spells in combat, used sparingly.
 - **Area dismissal** (v0.8.0):
   - After a fight, the party's lingering areas are dismissed (on by default).
-  - In a fight, an area that blocks or hurts allies is dismissed (off by default).
+  - In a fight, an area that blocks or hurts allies is dismissed (off in this candidate; on by default in v1.0.0).
 - **Speed:** per-decision memos for cones, lines, summon points and summon stats.
 - **Languages:** the panel in the game's eight languages besides English, and Japanese (the fan translation).
 - **Metamagic rods** (v0.9.0):
@@ -176,3 +180,16 @@ Send `Log.txt` and `combatLog.txt`, and say which steps you could not try. When 
   - Turn-based: a cast waits for the unit's own projectile, chain or delayed cast to land.
   - A swift action no longer takes the place of a better quickened cast.
   - Many more; the design log lists them all.
+
+## 7. Played and released
+
+- **Playtest** (module `375ca6fe`): 8 fights (5 turn-based, 3 real time, up to 41 enemies), 564 commands each with an end
+  row, no AI Control exception, no party death. The quickened-cast fix of section 2 chose the quickened turn 4 times.
+  No defect was found; the details are in design log §276.
+- **Change:** in-combat area dismissal is on by default (author request). An older settings file is switched on once;
+  a file saved by v1.0.0 keeps the player's choice.
+- **Release:** [`release/CompanionAI_Pathfinder_v1.0.0.zip`](../release/CompanionAI_Pathfinder_v1.0.0.zip?raw=true),
+  startup `[Build] v1.0.0 module=77fef904-e0df-46f8-a5cb-a344a422d317`, notes
+  [CHANGELOG_v1.0.0.md](../release/CHANGELOG_v1.0.0.md), checks
+  [V100_RELEASE_CHECKS.json](competence/V100_RELEASE_CHECKS.json). `main` is at the release revision; the author creates
+  tag `v1.0.0` and the GitHub release.

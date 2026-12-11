@@ -1,0 +1,29 @@
+{
+  "build_label": "v1.0.0 stable",
+  "kind": "stable-release-package",
+  "version": "1.0.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "dd23ed6b3c9f0cb48c8ecf5164246f88f23ed3bf",
+  "integration_commit": "dd23ed6b3c9f0cb48c8ecf5164246f88f23ed3bf",
+  "integration_note": "v1.0.0 release candidate 1 (ca49ab6, played by the author) plus one change: in-combat area dismissal is on by default (author request, 11 December 2026). The DLL was built from source_commit and is the one checked.",
+  "previous_release": "0.6.70",
+  "release_candidate": "test-builds/AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip (module 375ca6fe-b015-4519-b2ff-81bc2129ad9d)",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "77fef904-e0df-46f8-a5cb-a344a422d317",
+    "sha256": "dcc073b28e9bb068307c03aeef33efbb6b2d94bff008ca046e7c84dea1233d6f",
+    "size": 1927680
+  },
+  "manifest_sha256": "dfda09e8c2b0d4f8c1e307ad4fa7063767c4aa1a801772151c2a4c811e18aadb",
+  "zip_sha256": "ecaad351dadace5c0327861edfb472d12f87ebd3f0706720f28ace9803b4ba14",
+  "zip_size": 765390,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V100_RELEASE_CHECKS.json",
+  "gameplay_status": "The release candidate rc1 was played (8 fights, both modes, no AI Control exception, no defect found). The in-combat dismissal default is the only change since; the dismissal itself was played in v0.8.0 review1 and review2's corrections passed the automated checks.",
+  "scope": "Stable v1.0.0 requested by the author. See release/CHANGELOG_v1.0.0.md.",
+  "release": true,
+  "public_release_published": false
+}

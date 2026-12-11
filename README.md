@@ -9,15 +9,15 @@ replaces your companions' combat AI with a tactical one. Each companion estimate
 supported attacks, spells, abilities, items and movement, then chooses among them. It works in **turn-based** and
 **real-time** combat.
 
-**Current repository package: v0.6.70** —
-[download ZIP](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.6.70.zip) ·
-[identity](release/CompanionAI_Pathfinder_v0.6.70.identity.json) ·
-[checksums](release/CompanionAI_Pathfinder_v0.6.70.sha256) ·
-[release notes](release/CHANGELOG_v0.6.70.md) (and [v0.6.0's](release/CHANGELOG_v0.6.0.md))
+**Current repository package: v1.0.0** —
+[download ZIP](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v1.0.0.zip) ·
+[identity](release/CompanionAI_Pathfinder_v1.0.0.identity.json) ·
+[checksums](release/CompanionAI_Pathfinder_v1.0.0.sha256) ·
+[release notes](release/CHANGELOG_v1.0.0.md)
 
-Most of v0.6.70 was played in development builds. The corrections from the last playtest and the final review passed
-automated verification but have not been played yet. [Validation results](docs/competence/V0670_TEST1_CHECKS.json)
-record the checks and their limits.
+The v1.0.0 release candidate was played in both modes without an error or a defect; v1.0.0 adds one default change to it
+(in-combat area dismissal on). [Validation results](docs/competence/V100_RELEASE_CHECKS.json) record the checks and their
+limits.
 Published tags and release assets are listed separately under [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
 
 ---
@@ -25,7 +25,7 @@ Published tags and release assets are listed separately under [GitHub Releases](
 ## Contents
 
 - [What it does](#what-it-does)
-- [What's new in v0.6.70](#whats-new-in-v0670)
+- [What's new in v1.0.0](#whats-new-in-v100)
 - [Install](#install)
 - [Settings](#settings)
 - [Abilities AI must not use](#abilities-ai-must-not-use)
@@ -59,6 +59,7 @@ Published tags and release assets are listed separately under [GitHub Releases](
 **Uses your items.**
 
 - Potions, scrolls, wands and bombs **in quick slots**, when they are worth it.
+- Metamagic rods: a rod goes on for the one cast it improves, and off again.
 
 **Handles class features.** Some examples:
 
@@ -83,23 +84,21 @@ spending; *Aggressive* makes offensive spell slots more attractive. Target defen
 
 ---
 
-## What's new in v0.6.70
+## What's new in v1.0.0
 
-Since v0.5.50 (v0.6.0 and v0.6.70 together):
+Since v0.6.70:
 
-- **Items read by what they do:** over 1,200 usable items and 200 equipment powers checked against the game. Newly read:
-  shadow scrolls, Glitterdust, Faerie Fire, Cloudkill, Fester, Paralyzing Bomb, Potion of Invincibility and Scroll of
-  Instant Recovery (with their drawbacks), and more.
-- **Dominated allies are stopped, not killed:** no attacks of opportunity or retargeting onto them, no charges or cleaves
-  through them, grapples on them released. Nothing that could permanently cripple a companion (Petrification, Baleful
-  Polymorph, Insanity, Blindness) is cast where it could catch one; effects that wear off after the fight are weighed like
-  any other.
-- **Healing:** spells first, then abilities, potions, scrolls and wands; better potion hand-overs; area heals counted.
-- **New class support:** Flash Step (Stormwalker Ranger) and Spell Dance (Spell Dancer Magus).
-- **Teleports, dispels and Mobility** corrected; drifting clouds (Cloudkill) aimed away from the caster; in real time,
-  companions no longer walk into a breath an ally is casting.
+- **Roles:** two new roles, Balanced and Controller, and each character's role and range suggested from their build.
+- **Metamagic rods:** all 46 base-game rods, used for the one cast each improves.
+- **Items:** every usable item the mod could only guess at is read now, including shape-changing items, drawback items
+  and an optional switch to raise fallen companions in combat.
+- **Areas:** companions dismiss the party's lingering areas after a fight, and their own areas during a fight when those
+  hurt or block allies (both on by default).
+- **More reading:** Lingering Performance, Destructive Shockwave, Unholy Nimbus, Smite Evil, Enslave Soul, and team plays
+  between casters.
+- **Magic Fusion only** for Magic Deceivers, the panel in ten languages, and faster decisions in big fights.
 
-Full list and known limitations: [v0.6.70 notes](release/CHANGELOG_v0.6.70.md) and [v0.6.0 notes](release/CHANGELOG_v0.6.0.md).
+Full list and known limitations: [v1.0.0 notes](release/CHANGELOG_v1.0.0.md).
 The release archive includes a build identity and checksum. Packaging and automated checks do not establish that every
 supported mechanic has been exercised in game.
 
@@ -108,7 +107,7 @@ supported mechanic has been exercised in game.
 ## Install
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) for the game (the mod requires version 0.27.0 or newer).
-2. Download [CompanionAI_Pathfinder_v0.6.70.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v0.6.70.zip).
+2. Download [CompanionAI_Pathfinder_v1.0.0.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v1.0.0.zip).
 3. **Fully exit the game.** In Unity Mod Manager, open the *Mods* tab and drag the ZIP onto the window.
    - Or extract it to `<game>\Mods\CompanionAI_Pathfinder\`.
 4. Start the game and press **Ctrl+F10** to open the settings.
@@ -138,13 +137,14 @@ Open with **Ctrl+F10**. The defaults suit most players.
 
 | Setting | What it does |
 |---|---|
-| Role: DPS / Tank / Support | What the character puts first: damage, protecting allies, or healing and buffs. |
+| Role: DPS / Tank / Support / Balanced / Controller | What the character puts first: damage, protecting allies, healing and buffs, an even mix, or control and summons. |
 | Range: Mixed / Melee / Ranged | Where the character prefers to fight. Ranged remains usable by noncasters and does not itself forbid weapon attacks. |
 | Pure Mage (under Ranged) | Optional, off by default. Disables ordinary physical attacks in favor of spells/cantrips; supported exceptions and existing safety checks apply. Mixed/Melee suspend the setting. |
 | Spell Use: Conservative / Standard / Aggressive | Controls offensive spell-slot spending. Conservative was previously labelled Progressive. Cantrips, buffs, heals and items retain their own policies. |
 | Heal Spells & Scrolls Threshold | Default 30 (range 5–80). Heals allies below this value + 20 percentage points (minimum 35%; default 30 heals allies below 50% HP) with spells, abilities, scrolls, and wands, and sets Pure Mage's critical touch-heal threshold. Healing potions use the global potion threshold. |
 | Avoid Friendly Fire | Default On. On: any harm to an ally vetoes the cast. Off: ally harm is weighed against tactical gain. Permanent-death and dominated-ally protections apply either way. |
 | Suggest from build (button) | Sets role and range from the character's weapons, feats and spellcasting. Characters seen for the first time get this automatically; *Suggest roles for the whole party* does it for everyone. Saved choices change only when you press a button. |
+| Magic Fusion only | Off. Shown for characters with Magic Fusion: offensive spellbook spells are cast only as fusions. Buffs, heals, summons, items and weapon attacks are unaffected. |
 | Abilities AI must not use | See [below](#abilities-ai-must-not-use). |
 
 ### Behaviour
@@ -156,6 +156,8 @@ Open with **Ctrl+F10**. The defaults suit most players.
 | After fights, recast long-lasting self buffs | On | Missing hour-long and permanent self buffs are recast. Switch off if you buff by hand or with a buff mod. |
 | Conservative: allow higher spell levels against bosses | On | Conservative casters may use stronger spells on bosses. |
 | Steer my own walk orders around spotted traps | On | Your own walk orders avoid traps the party has spotted. |
+| After fights, AI companions dismiss their lingering harmful areas | On | Companions with Dismiss Area Effect or Dismiss Infusion end their own Grease, Web, Cloudkill and similar areas once the fight is over. |
+| During fights, AI companions may dismiss their own areas when it helps the party | On | A companion dismisses its own area when it hurts the allies inside more than the enemies it holds, or blocks allies who must cross it and holds no enemy. It takes an action, so it is chosen only when it beats the turn's other actions. |
 
 ### Items
 
@@ -165,10 +167,13 @@ Open with **Ctrl+F10**. The defaults suit most players.
 | Potions / Scrolls and wands / Alchemical and thrown items | On | Each item type separately. |
 | Drink healing potions below HP % | 50 | When a companion drinks a healing potion. |
 | Animal companions can use their belt items | On | Pets may use items in their belt slots. |
+| Raise fallen companions in combat (spells and items, sparingly) | Off | Resurrection spells (Raise Dead, Resurrection) and items, used sparingly: a key companion, a hard fight, a safe caster and a heal to follow. |
 
 ### Other
 
 - **Pre-Buff Party** (button): the AI-controlled casters put useful low-level buffs on the party before a fight.
+- **Panel language:** English, Korean, Chinese, French, German, Italian, Japanese, Portuguese, Russian or Spanish. The
+  panel follows Unity Mod Manager's UI scale.
 - **Enable Debug Logging** (off): writes many extra lines to the log. Switch it on only when you are asked to.
 
 ---
@@ -217,7 +222,7 @@ What it does **not** change:
 2. Send `Log.txt` from the affected session:
    - where: `<game>\Wrath_Data\Managed\UnityModManager\Log.txt`, or the *Logs* tab in Unity Mod Manager;
    - its first lines identify your version, for example
-     `[Build] v0.6.70 module=a86e42a9-2c26-4c05-8b01-2ba6edb3680b`.
+     `[Build] v1.0.0 module=77fef904-e0df-46f8-a5cb-a344a422d317`.
 3. If you have an exported `combatLog.txt`, include the matching session's file to help compare decisions with
    actual outcomes. Keep different builds/sessions clearly labelled.
 4. Debug logging is not needed unless asked for. When requested, enable it before reproducing the issue and retain
@@ -233,10 +238,10 @@ Selected actions are logged with candidate values; quiet real-time waits may be 
 
 ## Versions and test builds
 
-- **Repository packages:** [release folder](release/README.md), including v0.3.50–v0.6.0 and current v0.6.70,
+- **Repository packages:** [release folder](release/README.md), including v0.3.50–v0.6.70 and current v1.0.0,
   with identities, checksums and validation limits. Updating `main` does not create a GitHub Release.
 - **Published releases:** [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
-- **Release notes:** [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
+- **Release notes:** [v1.0.0](release/CHANGELOG_v1.0.0.md) · [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
   [v0.3.26](release/CHANGELOG_v0.3.26.md) · [v0.3.25](release/CHANGELOG_v0.3.25.md) ·
   [older](release/).
 - **Test builds:** development builds for play-testing, in [test-builds](test-builds/README.md). They are not releases.

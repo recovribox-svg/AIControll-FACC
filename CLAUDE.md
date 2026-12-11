@@ -13,9 +13,35 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (11 December 2026, Claude): m4c playtest reviewed and its one defect fixed; Milestone 5 Slice 5.1
+**Current handover (11 December 2026, Claude): rc1 playtest reviewed (no defect found); in-combat area dismissal on by
+default; stable v1.0.0 released to the repository, all at the author's request. `main` brought to the release revision.**
+Read `docs/TACTICAL_AI.md` §276, the [receipt](docs/competence/V100_RELEASE_CHECKS.json) and the
+[release notes](release/CHANGELOG_v1.0.0.md). Both modes.
+- **Commit range for review:** `dd23ed6` (code), then the release commit after it.
+- **Log** (rc1, module `375ca6fe`):
+  - 8 fights (5 TB, 3 RT, up to 41 enemies); 564 commands, each with an end row.
+  - No AI Control exception and no party death.
+  - The rc1 fix chose the quickened turn 4 times; rods were used 15 times.
+  - Interruptions, turns that ended, friendly-fire picks and slow decisions were traced: none is a defect.
+- **Change (`dd23ed6`):**
+  - `DismissPartyHazardsInCombat` defaults to true.
+  - A file without the `InCombatDismissDefaultApplied` marker is switched on once (`ModSettings.FromJson`); a file with it
+    keeps the player's choice.
+  - Panel text in ten languages.
+- **Checks** on `dd23ed6`:
+  - Release 0 warnings; 1,696 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, `V100-RC` 10/10, `RELEASE-GATE passed`. Against rc1 only the dismissal settings lines change;
+    Fusion matrix and summon detail byte-identical. The packaged DLL gives the same report.
+  - Harnesses 98/14/10; SigDump 2,269, unchanged.
+- **Release:** `release/CompanionAI_Pathfinder_v1.0.0.zip`.
+  - MVID `77fef904-e0df-46f8-a5cb-a344a422d317`, ZIP SHA-256 `ecaad351…`, UMM 1.0.0.
+  - Notes `release/CHANGELOG_v1.0.0.md`; `release/README.md` and the README updated.
+- **Author action:** create tag `v1.0.0` on `main` and the GitHub release (instructions in `release/README.md`).
+- **Next:** the author plays v1.0.0. The in-combat dismissal default is not yet seen in play.
+
+**Earlier handover (11 December 2026, Claude): m4c playtest reviewed and its one defect fixed; Milestone 5 Slice 5.1
 (release-candidate hardening and the release gate) done, at the author's request. v1.0.0 release candidate 1 on development.
-Not played. The release step is not taken.** Read [docs/V100_RELEASE_CANDIDATE.md](docs/V100_RELEASE_CANDIDATE.md),
+Played (findings in §276); released as v1.0.0 with in-combat dismissal on by default.** Read [docs/V100_RELEASE_CANDIDATE.md](docs/V100_RELEASE_CANDIDATE.md),
 `docs/TACTICAL_AI.md` §275 and the [receipt](docs/competence/V100_RC1_CHECKS.json). Both modes.
 - **Commit range for review:** `ca49ab6` (code), `0632ddd` (audit tool only), then the docs and package commit after it.
 - **Log** (m4c, module `26805bc8`):
@@ -38,11 +64,7 @@ Not played. The release step is not taken.** Read [docs/V100_RELEASE_CANDIDATE.m
   - Harnesses 98/14/10; SigDump 2,269, unchanged.
 - **Package:** `test-builds/AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip`, MVID
   `375ca6fe-b015-4519-b2ff-81bc2129ad9d`, UMM 1.0.0. It contains m4c; the played m4c package is kept.
-- **Next:**
-  1. The author runs the stress playtest (section 5 of the candidate page) and sends the logs.
-  2. On the author's approval, the release step: the release ZIP, `CHANGELOG_v1.0.0.md` (drafted in section 6),
-     `release/README.md`, `main` brought to the release revision. The author creates tag `v1.0.0` and the GitHub release.
-  3. Until then, no `main`, tag or release.
+- **Next:** done (the v1.0.0 release, above).
 
 **Earlier handover (11 December 2026, Claude): m4b playtest reviewed; fixes and the follow-up's limits (author request) on
 development as v0.9.0-dev-m4c. Played (findings in §275); contained in v1.0.0 rc1.** Read `docs/TACTICAL_AI.md` §274 and the

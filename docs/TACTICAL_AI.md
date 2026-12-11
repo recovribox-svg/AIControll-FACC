@@ -9519,3 +9519,78 @@ tag) is authorized by the author after the stress playtest. The notes are drafte
 
 **Replay:** the stress playtest in section 5 of the candidate page. Step 2 covers the quickened cast against a swift
 spell (vlad: Quicken rod and Cold Ice Strike).
+
+## 276. v1.0.0 rc1 playtest review, in-combat dismissal on by default, and the v1.0.0 release (11 December 2026, Claude)
+
+The author played release candidate 1 (module `375ca6fe`) and asked for the review and fixes, for in-combat area
+dismissal on by default, and then for the v1.0.0 release. Code commit `dd23ed6`. Both combat modes. The release notes are
+[CHANGELOG_v1.0.0.md](../release/CHANGELOG_v1.0.0.md); the receipt is [V100_RELEASE_CHECKS.json](competence/V100_RELEASE_CHECKS.json).
+
+**Log** (`Log.txt` and `combatLog.txt`; fingerprints in the receipt):
+- 8 fights (5 turn-based, 3 real time). Another mod added enemies mid-fight: up to 36 in fight 1 and 41 in fight 6.
+- 564 commands issued, each with an end row:
+  - 424 succeeded, 64 were interrupted after acting and 75 before acting;
+  - 1 failed after acting: arcan's defensive-casting concentration check, 13 against DC 16.
+- No AI Control exception (only ToyBox warnings), and no party member died.
+
+**rc1 change seen working:** the quickened cast won over a swift action 4 times, each followed by its standard action.
+- vlad: Controlled Fireball.
+- Orvath: Blindness, Cure Moderate Wounds and Grease.
+
+Rods were used 15 times: Quicken 9, Empower 3, Maximize 2, Reach 1.
+
+**Checked, no defect:**
+- **Interruptions.** Each was traced to a target that died or to a re-decision the log names: walks on the spot,
+  newcomers, provoke, engaged on the way, arrived, stuck.
+- **144 turns that ended or found nothing.** Causes:
+  - no action left;
+  - staggered;
+  - spellcasting forbidden by a grapple;
+  - a lone Thin Bhoga Swarm with no weapon option against it (the casters killed it);
+  - allies held back by the party's own Cloudkill.
+- **Friendly fire.**
+  - vlad's Controlled Fireball caught 7 allies for its minimum (40 each) and 34 enemies, priced -140 against 2,850.
+  - The other casts that caught allies were priced trades, mostly on summons.
+  - Three Explosive Runes fusions were cancelled before landing by the burst re-check (§189).
+- **Performance.**
+  - 51 slow decisions, median 362 ms.
+  - The worst took 2,067 ms: Orvath in fight 6 with 41 enemies, with a memory clean-up inside it; his cones took 125 to
+    233 ms each.
+  - Fight 6 in real time: 498 decisions, median 46 ms, 95 % under 336 ms.
+  - This matches the fight size (features5 had the same with 42-47 enemies), so it is not a regression.
+
+**In-combat dismissal on by default** (author request).
+- The log has 31 lane notes: allies held back by the party's own areas, most often Cloudkill, then Grease and Corrosive
+  Bomb. With the switch off, none was dismissed.
+- With it on, the decision of §271 applies:
+  - the caster may dismiss its own area once it holds no enemy and an ally's own decision was defeated by it;
+  - or when the area hurts the allies inside more than the enemies it holds.
+  - Dismissing takes an action, so it must beat the turn's other actions.
+- `DismissPartyHazardsInCombat` defaults to true.
+- A settings file without the new `InCombatDismissDefaultApplied` marker saved the switch off under the old default.
+  `ModSettings.FromJson` switches it on once and logs it; a file with the marker keeps the player's choice.
+- The panel text says "On by default" in all ten languages.
+- `V080-DISMISS-AREA` and `V100-RC` check:
+  - the default;
+  - the one-time switch for v0.3.19, v0.5.50, v0.6.70 and a v0.9.0 file;
+  - a v1.0.0 save with both switches off, kept.
+
+**Release.**
+- `release/CompanionAI_Pathfinder_v1.0.0.zip`, module `77fef904-e0df-46f8-a5cb-a344a422d317`, with its identity and
+  checksums.
+- `release/CHANGELOG_v1.0.0.md`, `release/README.md` and the README.
+- `main` brought to the release revision. The author creates tag `v1.0.0` and the GitHub release.
+
+**Checks** on `dd23ed6`:
+- Release 0 warnings; 1,696 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints, `V100-RC` 10/10, `RELEASE-GATE passed`.
+  - Against rc1 the report changes only by the dismissal settings lines (one new, a v0.9.0 file).
+  - The Fusion matrix and the summon detail are byte-identical.
+  - The packaged DLL gives the same report.
+- Harnesses 98/14/10 on the packaged DLL. SigDump 2,269, identical to rc1.
+
+**Limits:**
+- The new default is not played; the in-combat dismissal itself was played in v0.8.0 review1, and review2's corrections
+  passed the automated checks.
+- Very large real-time fights can still have a decision of about two seconds now and then.
+- The limits of §274 and §275 still hold.
