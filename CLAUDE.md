@@ -13,7 +13,37 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (11 December 2026, Claude): v1.0.1 released. The author published v1.0.0 (tag at `311a9ad`) and v1.0.1
+**Current handover (11 December 2026, Claude): v1.0.1 playtest reviewed; one defect fixed on development as v1.0.2-dev
+review1. Not played.** Read `docs/TACTICAL_AI.md` §278 and the [receipt](docs/competence/V101_REVIEW_CHECKS.json). Both modes.
+- **Commit range for review:** `af547d8` (code), `889607e` (`Info.json` 1.0.2), then the docs and package commit.
+- **Log** (v1.0.1, module `1ab7ba5f`):
+  - 15 fights (5 TB, 10 RT, up to 21 enemies); 1,673 `[Cmd]` lines; no AI Control exception.
+  - Rods were used 24 times, all in hard fights or against the boss.
+  - Interruptions come in waves on target deaths, as in rc1.
+- **Defect:** the party was immune to Seelah's Cloudkill buff (Poison; "is immune to Cloudkill" 126 times in the combat
+  log). The cast was priced right (friendly fire 0). The area-danger reader, though, asked only the area-membership
+  descriptor test. Allies issued "Leave Cloudkill" 23 times and were held back by it 18 times.
+- **Fix:** `AoeDangerAnalyzer.ImmuneToAreaBuffs`.
+  - It covers an area whose only effect on units is the buffs it gives (122 of 601 area blueprints, among them Cloudkill
+    and Grease).
+  - Such an area is no danger to a unit immune to every one of those buffs. Immunity is asked through
+    `CombatMath.BuffImmune(target, buff, caster, descriptor)` under the area's context, the same rule the cast valuation
+    uses.
+- **Checks** on `889607e`:
+  - Release 0 warnings; 1,705 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V101-REVIEW` 10/10 (in the gate's required sections), `RELEASE-GATE passed`. Against
+    v1.0.1 only the new section changes; Fusion matrix and summon detail byte-identical. The packaged DLL gives the same
+    report.
+  - Harnesses 98/14/10; SigDump 2,274 (+1).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.zip`, MVID
+  `48d5aa80-dcc9-45a8-b953-0dd8f5284e33`, UMM 1.0.2.
+- **For the author:**
+  - Against a boss a rod charge counts in full whatever the spell level: Orvath quickened Grease on Kerdrin at
+    difficulty 0.32 and 0.57.
+  - The area scans stop at 64 areas; nothing in this log shows it mattering.
+- **Next:** the author plays v1.0.2-dev review1.
+
+**Earlier handover (11 December 2026, Claude): v1.0.1 released. The author published v1.0.0 (tag at `311a9ad`) and v1.0.1
 (tag at `5e8f0fe`, asset `AIControll-FACC-1.0.1.zip`) on GitHub; Claude added the v1.0.1 package to `release/`, updated
 both READMEs and brought `main` to development. The author is playtesting v1.0.1.** The v1.0.1 package
 `release/CompanionAI_Pathfinder_v1.0.1.zip` (notes `release/CHANGELOG_v1.0.1.md`) is byte-identical to the GitHub asset and

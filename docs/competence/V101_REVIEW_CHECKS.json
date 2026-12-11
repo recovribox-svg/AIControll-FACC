@@ -1,0 +1,59 @@
+{
+  "review": "v1.0.1 playtest review: areas whose buffs the unit is immune to",
+  "date": "2026-12-11",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "28de184",
+  "commits": {
+    "code": "af547d8",
+    "manifest": "889607e"
+  },
+  "checked_source": "889607e",
+  "checked_source_full": "889607e1073e747d4cf3f6022dbd1bbff3a7d89d",
+  "evidence": {
+    "inputs": {
+      "Log.txt_sha256_prefix": "d3fea7e0cb5c6144",
+      "combatLog.txt_sha256_prefix": "3f8a42123eaa1afd",
+      "build_header": "[Build] v1.0.1 module=1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2"
+    },
+    "fights": "15 (1-3 and 14-15 turn-based, 4-13 real time), up to 21 enemies",
+    "commands": "1,673 [Cmd] lines; ended 556 Success, 275 Interrupt, 4 Fail; no AI Control exception; slowest decision 843 ms",
+    "cloudkill": "Seelah issued 6 Item:Cloudkill; combat log 'is immune to Cloudkill' 126 times (party, party summons, undead enemies); Log: 'Cloudkill affects it at 100%' for party members, 23 'Leave Cloudkill' issued, 18 'held back by CloudkillArea'",
+    "interrupts": "waves on target deaths (e.g. arcan and the Drow Magus at Kerdrin as Fire Snake killed him); no loop",
+    "rods": "24 uses, all in hard fights or against the boss Kerdrin"
+  },
+  "native_rules_read": [
+    "AbilityAreaEffectBuff.TryApplyBuff: unit.Descriptor.AddBuff(Buff, context) with the area's context",
+    "MechanicsContext constructor: SpellDescriptor = parent's | blueprint SpellDescriptorComponent",
+    "RuleCanApplyBuff.OnTrigger: Immunity and not IgnoreImmunity -> CanApply false; RulebookCanApplyBuffLogThread logs 'is immune to'",
+    "BuffDescriptorImmunity.IsImmune: Descriptor.HasAnyFlag(context.SpellDescriptor); SpecificBuffImmunity by buff, alignment, caster fact",
+    "UnitPartSpellResistance.IsImmune(spellDescriptorOnly) is the area membership test and does not ask buff immunity"
+  ],
+  "rule": "AoeDangerAnalyzer.ImmuneToAreaBuffs: an area whose only effect on units is the buffs it gives (AbilityAreaEffectBuff, besides AbilityAreaEffectMovement, AbillityAreaEffectRoundFX, SpellDescriptorComponent, ContextRankConfig and empty AbilityAreaEffectRunAction lists; BuffsOnlyOf, once per blueprint) is not harmful to a unit immune to every one of those buffs under the area context's caster and descriptor (CombatMath.BuffImmune(target, buff, caster, descriptor), the rule the cast valuation uses). Checked in IsEffectHarmfulToUnit, so it covers escape orders, walk prices, lane blocks and dismissal values in both modes.",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "1,705 passed",
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": "exit 0; V101-REVIEW 10/10 (new, in the release gate's required sections); RELEASE-GATE passed; 122 of 601 area blueprints act only through buffs",
+    "report_vs_v1.0.1": "only the new section differs; Fusion matrix and summon detail byte-identical",
+    "packaged_dll": "same report, Fusion matrix and summon detail",
+    "harnesses": "98/14/10",
+    "sigdump": "2274 (+1: ActionList.get_HasActions, in the supplied game assembly)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.zip",
+    "mvid": "48d5aa80-dcc9-45a8-b953-0dd8f5284e33",
+    "dll_sha256": "27c708b840343693708772ee70f61a64fc7f1cd93c9f1e6d5dda6689a6c7e364",
+    "zip_sha256": "f683f2fbc98f4f8f39f65415a74642e77f72e52da2cc9c828f57585c8f71757c",
+    "umm": "1.0.2",
+    "gameplay_status": "unplayed"
+  },
+  "not_changed": [
+    "Boss fights spend a rod charge in full whatever the spell level (Orvath's quickened Grease on Kerdrin at difficulty 0.32 and 0.57): author's call",
+    "Area scans stop at 64 areas (AreaQuoteRules.MaxAreas); no budget note in this log"
+  ],
+  "limits": [
+    "An area with any action of its own keeps the old reading",
+    "An immunity a mod adds through another component is not read, here or in the cast valuation"
+  ]
+}

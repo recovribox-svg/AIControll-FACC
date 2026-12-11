@@ -9657,3 +9657,73 @@ On the rc1 cases:
 
 **Release:** the author published v1.0.0 and then this build as v1.0.1 on GitHub (asset `AIControll-FACC-1.0.1.zip`,
 tag at `5e8f0fe`). The same ZIP is `release/CompanionAI_Pathfinder_v1.0.1.zip` (notes `release/CHANGELOG_v1.0.1.md`).
+
+## 278. v1.0.1 playtest review: areas whose buffs the unit is immune to (11 December 2026, Claude)
+
+**Log** (v1.0.1, module `1ab7ba5f`):
+- 15 fights: 1-3 and 14-15 turn-based, 4-13 real time; up to 21 enemies.
+- 1,673 `[Cmd]` lines, each issued command with an end row (556 succeeded, 275 interrupted, 4 failed); no AI Control
+  exception; slowest decision 843 ms.
+- Rods: 24 uses, all in hard fights or against the boss Kerdrin.
+- After-combat dismissal ended Orvath's Entangle and Woljif's Grease.
+- Interruptions come in waves when a target dies, as in rc1. For example, arcan's and the Drow Magus's casts at Kerdrin
+  were dropped as Fire Snake killed him. No loop was found.
+
+**Defect: Cloudkill.**
+- Seelah used 6 Cloudkill scrolls.
+- The combat log reports "is immune to Cloudkill" 126 times. Every unit it touched was immune:
+  - the party (Seelah, Camellia, Wenduag, arcan, the wolf, the player);
+  - the party's summons (Vrocks, Babau, Drow Magus, Cambion Cleric, Succubus, Skeleton Champions);
+  - the undead enemies.
+- This is `RuleCanApplyBuff.Immunity` (`RulebookCanApplyBuffLogThread`), set by `BuffDescriptorImmunity` or
+  `SpecificBuffImmunity`.
+- The cast's price was right: its friendly-fire cost was 0, because `TryPeriodicDamage` asks `CombatMath.BuffImmune`.
+- The area-danger reader asked only the descriptor immunity the game uses for who is inside an area
+  (`UnitPartSpellResistance.IsImmune`, spellDescriptorOnly). It therefore read "Cloudkill affects it at 100%" for every
+  party member.
+- As a result:
+  - allies issued "Leave Cloudkill" 23 times;
+  - melee units were "held back" by it 18 times;
+  - Seelah, unable to approach, cast more Cloudkill instead.
+
+**Native rules read:**
+- `AbilityAreaEffectBuff.TryApplyBuff` puts the buff on with `AddBuff(Buff, context)` under the area's context.
+- `MechanicsContext`'s constructor sets the descriptor to the parent's plus the blueprint's own `SpellDescriptorComponent`.
+- `RuleCanApplyBuff` refuses the buff when `Immunity` is set.
+
+**Fix** (`af547d8`, both modes):
+- `AoeDangerAnalyzer.ImmuneToAreaBuffs` decides when an area is no danger to a unit. It applies only to an area whose only
+  effect on units is the buffs it gives. Besides those buffs, such an area may have only movement, effects, a descriptor, a
+  rank config and empty action lists. This is read once per blueprint by `BuffsOnlyOf`.
+- For such an area, the unit must be immune to every one of those buffs, asked under the area context's caster and
+  descriptor. The check is `CombatMath.BuffImmune(target, buff, caster, descriptor)`, the same rule the cast valuation
+  uses; the spell overload now forwards to it.
+- `IsEffectHarmfulToUnit` checks this before the side rules. So there is no escape order, no area price on walks, no lane
+  block and no dismissal value from such an area for that unit.
+- An immune enemy inside the party's buff-only area also no longer counts for an in-combat dismissal.
+- 122 of 601 area blueprints act only through buffs. Among them are Cloudkill and Grease. Stinking Cloud, Acid Fog and
+  Incendiary Cloud are not: they run actions of their own.
+
+**Checks** on `af547d8` (package from `889607e`, `Info.json` 1.0.2):
+- Release 0 warnings; 1,705 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 with `RELEASE-GATE passed`, including the new `V101-REVIEW` section (10/10, added to the gate's
+  required sections). That section covers the native hooks, the area reading on the real blueprints and the compiled
+  route.
+  - Against v1.0.1, only the new section changes. The Fusion matrix and the summon detail are byte-identical.
+  - The packaged DLL gives the same report.
+- Harnesses 98/14/10.
+- SigDump 2,274 (+1: `ActionList.get_HasActions`, in the supplied game assembly).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.zip`, MVID
+`48d5aa80-dcc9-45a8-b953-0dd8f5284e33`, UMM 1.0.2.
+
+**Not changed (judgment):**
+- Rods against a boss: a charge counts in full whatever the fight's difficulty or the spell's level. In the two Kerdrin
+  fights Orvath quickened Grease, a 1st-level spell, at difficulty 0.32 (turn-based, two enemies left) and 0.57 (real time).
+  That follows §277's rule; whether a boss fight should also weigh the spell's level is the author's call.
+- The area scans (point dispel, in-combat and after-combat dismissal, the walk quote) stop at 64 areas. A crowded fight
+  could leave a new area unseen. Nothing in this log shows it: the "budget exceeded" note never appears.
+
+**Limits:**
+- An area with any action of its own keeps the old reading, even for a unit immune to all of it.
+- An immunity a mod adds through another component is not read, here or in the cast valuation.

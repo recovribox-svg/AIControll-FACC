@@ -1,5 +1,18 @@
 # Test builds
 
+## v1.0.2-dev review1: v1.0.1 playtest fix, on top of v1.0.1 (11 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.sha256)
+ · [Design log §278](../docs/TACTICAL_AI.md#278-v101-playtest-review-areas-whose-buffs-the-unit-is-immune-to-11-december-2026-claude) · [Checks](../docs/competence/V101_REVIEW_CHECKS.json).
+
+UMM **1.0.2**, checked source `889607e` on development (code `af547d8`), startup module
+`48d5aa80-dcc9-45a8-b953-0dd8f5284e33`, DLL SHA-256 `27c708b840343693708772ee70f61a64fc7f1cd93c9f1e6d5dda6689a6c7e364`, **unplayed**. It is v1.0.1 plus one fix
+from the v1.0.1 playtest. Release 0 warnings; 1,705 unit + 27/21/3 script tests; ProfileAudit exit 0, new `V101-REVIEW`
+10/10 and `RELEASE-GATE passed` (the packaged DLL gives the same report); harnesses 98/14/10; SigDump 2,274. Both modes:
+- An area that acts on units only through the buffs it gives (Cloudkill, Grease) is no danger to a unit immune to all of
+  those buffs. The party was immune to Seelah's Cloudkill, yet allies walked out of it 23 times and were held back by it 18
+  times.
+
 ## v1.0.1-dev rods1: rod charges kept for hard fights and big spells, on top of v1.0.0 (11 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.1-dev-rods1-d23965d-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.1-dev-rods1-d23965d-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.1-dev-rods1-d23965d-UMM-test.sha256)
@@ -7,7 +20,7 @@
 
 UMM **1.0.1** (author request), checked source `d23965d` on development (code `da2332a`), startup module
 `1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2`, DLL SHA-256 `02d10825547c117b5c1e93ed49655f05bba9eb158eb4319a61895a3d0f236c2b`, **released as v1.0.1** (byte-identical to
-`release/CompanionAI_Pathfinder_v1.0.1.zip` and the GitHub asset), being played. It is the v1.0.0 release plus
+`release/CompanionAI_Pathfinder_v1.0.1.zip` and the GitHub asset). **Played** (findings in design log §278). It is the v1.0.0 release plus
 one change (author question: are rods used carefully?). Release 0 warnings; 1,705 unit + 27/21/3 script tests; ProfileAudit exit 0,
 `V100-RC` 12/12 and `RELEASE-GATE passed` (the packaged DLL gives the same report); harnesses 98/14/10; SigDump 2,273. Both
 modes:

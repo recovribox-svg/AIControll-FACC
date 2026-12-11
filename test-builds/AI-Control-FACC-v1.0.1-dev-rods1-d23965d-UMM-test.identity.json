@@ -18,6 +18,6 @@
     "Info.json"
   ],
   "checks_receipt": "docs/competence/V100_RODS1_CHECKS.json",
-  "gameplay_status": "unplayed",
-  "release": false
+  "gameplay_status": "played (v1.0.1 playtest, design log 278)",
+  "release": true
 }
