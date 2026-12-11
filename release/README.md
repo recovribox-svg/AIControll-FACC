@@ -1,42 +1,38 @@
-# AI Control v1.0.0 — UMM package
+# AI Control v1.0.1 — UMM package
 
-**[Download CompanionAI_Pathfinder_v1.0.0.zip](CompanionAI_Pathfinder_v1.0.0.zip?raw=true)**
+**[Download CompanionAI_Pathfinder_v1.0.1.zip](CompanionAI_Pathfinder_v1.0.1.zip?raw=true)**
 
-The author played the v1.0.0 release candidate and asked for the release (11 December 2026). It is release candidate 1
-with one change: companions may dismiss their own areas during fights by default.
+v1.0.0 with one change: companions keep metamagic rod charges for hard fights and big spells. Published by the author on
+GitHub as tag **v1.0.1** (asset `AIControll-FACC-1.0.1.zip`, byte-identical to this ZIP).
 
-`Info.json` is 1.0.0. [Release notes](CHANGELOG_v1.0.0.md). Coming from v0.6.70: v1.0.0 contains everything since.
+`Info.json` is 1.0.1. [Release notes](CHANGELOG_v1.0.1.md). Coming from v0.6.70: also read the
+[v1.0.0 notes](CHANGELOG_v1.0.0.md); v1.0.1 contains everything in them.
 
 ## Install
 
 1. Fully exit the game.
 2. Install/update the ZIP through Unity Mod Manager's **Mods** tab.
-3. UMM should display **1.0.0**. Existing settings remain under `CompanionAI_Pathfinder`.
+3. UMM should display **1.0.1**. Existing settings remain under `CompanionAI_Pathfinder`.
 4. The complete startup log identifies the package:
 
 ```text
-[Build] v1.0.0 module=77fef904-e0df-46f8-a5cb-a344a422d317
+[Build] v1.0.1 module=1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2
 ```
 
 The flat ZIP contains exactly `CompanionAI_Pathfinder.dll` and `Info.json`.
-- ZIP SHA-256: `ecaad351dadace5c0327861edfb472d12f87ebd3f0706720f28ace9803b4ba14`
-- DLL SHA-256: `dcc073b28e9bb068307c03aeef33efbb6b2d94bff008ca046e7c84dea1233d6f`
-- [Identity](CompanionAI_Pathfinder_v1.0.0.identity.json) · [Checksums](SHA256SUMS.txt) ·
-  [Checks](../docs/competence/V100_RELEASE_CHECKS.json)
+- ZIP SHA-256: `bef044c7970248afd5b4509268c8e3b123efa9744f1dbb400c0a913e01c551d5`
+- DLL SHA-256: `02d10825547c117b5c1e93ed49655f05bba9eb158eb4319a61895a3d0f236c2b`
+- [Identity](CompanionAI_Pathfinder_v1.0.1.identity.json) · [Checksums](SHA256SUMS.txt) ·
+  [Checks](../docs/competence/V100_RODS1_CHECKS.json)
 
-The release candidate (module `375ca6fe`) was played in both modes without an error or a defect. The in-combat dismissal
-default is the only change since; the dismissal itself was played in a v0.8.0 build.
-
-## Publish on GitHub — author action
-
-Claude prepared the package and brought `main` to the release revision; the author creates the GitHub release and tag
-(tag pushes from Claude are refused).
-- **Releases → Draft a new release.** Tag: **v1.0.0** (new tag). Target: **`main`**.
-- Title: `AI Control - Fully Autonomous Combat Companions v1.0.0`.
-- Description: paste [CHANGELOG_v1.0.0.md](CHANGELOG_v1.0.0.md).
-- Attach **this ZIP** (download it above) as the release asset, then publish.
+The rod change passed the automated checks and is not yet played. v1.0.0's release candidate was played in both modes
+without an error or a defect.
 
 ## Previous releases
+
+- [v1.0.0](CompanionAI_Pathfinder_v1.0.0.zip?raw=true) (startup
+  `[Build] v1.0.0 module=77fef904-e0df-46f8-a5cb-a344a422d317`, [notes](CHANGELOG_v1.0.0.md),
+  [identity](CompanionAI_Pathfinder_v1.0.0.identity.json)).
 
 - [v0.6.70](CompanionAI_Pathfinder_v0.6.70.zip?raw=true) (startup
   `[Build] v0.6.70 module=a86e42a9-2c26-4c05-8b01-2ba6edb3680b`, [notes](CHANGELOG_v0.6.70.md),

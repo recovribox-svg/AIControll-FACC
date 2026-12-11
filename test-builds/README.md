@@ -6,7 +6,8 @@
  · [Design log §277](../docs/TACTICAL_AI.md#277-metamagic-rod-charges-kept-for-hard-fights-and-big-spells-11-december-2026-claude) · [Checks](../docs/competence/V100_RODS1_CHECKS.json).
 
 UMM **1.0.1** (author request), checked source `d23965d` on development (code `da2332a`), startup module
-`1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2`, DLL SHA-256 `02d10825547c117b5c1e93ed49655f05bba9eb158eb4319a61895a3d0f236c2b`, **unplayed**. It is the v1.0.0 release plus
+`1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2`, DLL SHA-256 `02d10825547c117b5c1e93ed49655f05bba9eb158eb4319a61895a3d0f236c2b`, **released as v1.0.1** (byte-identical to
+`release/CompanionAI_Pathfinder_v1.0.1.zip` and the GitHub asset), being played. It is the v1.0.0 release plus
 one change (author question: are rods used carefully?). Release 0 warnings; 1,705 unit + 27/21/3 script tests; ProfileAudit exit 0,
 `V100-RC` 12/12 and `RELEASE-GATE passed` (the packaged DLL gives the same report); harnesses 98/14/10; SigDump 2,273. Both
 modes:

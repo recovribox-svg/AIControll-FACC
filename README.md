@@ -10,14 +10,14 @@ supported attacks, spells, abilities, items and movement, then chooses among the
 **real-time** combat.
 
 **Current repository package: v1.0.1** —
-[download ZIP](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v1.0.0.zip) ·
-[identity](release/CompanionAI_Pathfinder_v1.0.0.identity.json) ·
-[checksums](release/CompanionAI_Pathfinder_v1.0.0.sha256) ·
-[release notes](release/CHANGELOG_v1.0.0.md)
+[download ZIP](https://github.com/recovribox-svg/AIControll-FACC/releases/download/v1.0.1/AIControll-FACC-1.0.1.zip) ·
+[identity](release/CompanionAI_Pathfinder_v1.0.1.identity.json) ·
+[checksums](release/CompanionAI_Pathfinder_v1.0.1.sha256) ·
+[release notes](release/CHANGELOG_v1.0.1.md)
 
-The v1.0.0 release candidate was played in both modes without an error or a defect; v1.0.0 adds one default change to it
-(in-combat area dismissal on). [Validation results](docs/competence/V100_RELEASE_CHECKS.json) record the checks and their
-limits.
+v1.0.1 is v1.0.0 with careful metamagic rod use. The v1.0.0 release candidate was played in both modes without an error or
+a defect; the rod change passed the automated checks and is not yet played. Validation results:
+[v1.0.1](docs/competence/V100_RODS1_CHECKS.json) · [v1.0.0](docs/competence/V100_RELEASE_CHECKS.json).
 Published tags and release assets are listed separately under [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
 
 ---
@@ -25,7 +25,7 @@ Published tags and release assets are listed separately under [GitHub Releases](
 ## Contents
 
 - [What it does](#what-it-does)
-- [What's new in v1.0.0](#whats-new-in-v100)
+- [What's new in v1.0.1](#whats-new-in-v101)
 - [Install](#install)
 - [Settings](#settings)
 - [Abilities AI must not use](#abilities-ai-must-not-use)
@@ -84,9 +84,13 @@ spending; *Aggressive* makes offensive spell slots more attractive. Target defen
 
 ---
 
-## What's new in v1.0.0
+## What's new in v1.0.1
 
-Since v0.6.70:
+- **Metamagic rods are used carefully:** charges are spent freely against bosses and in hard fights, and kept in easier
+  ones. The fewer charges left and the lower the spell, the harder the fight must be. Details:
+  [v1.0.1 notes](release/CHANGELOG_v1.0.1.md).
+
+v1.0.0, since v0.6.70:
 
 - **Roles:** two new roles, Balanced and Controller, and each character's role and range suggested from their build.
 - **Metamagic rods:** all 46 base-game rods, used for the one cast each improves.
@@ -98,7 +102,7 @@ Since v0.6.70:
   between casters.
 - **Magic Fusion only** for Magic Deceivers, the panel in ten languages, and faster decisions in big fights.
 
-Full list and known limitations: [v1.0.0 notes](release/CHANGELOG_v1.0.0.md).
+Full list and known limitations: [v1.0.1 notes](release/CHANGELOG_v1.0.1.md) · [v1.0.0 notes](release/CHANGELOG_v1.0.0.md).
 The release archive includes a build identity and checksum. Packaging and automated checks do not establish that every
 supported mechanic has been exercised in game.
 
@@ -107,7 +111,8 @@ supported mechanic has been exercised in game.
 ## Install
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) for the game (the mod requires version 0.27.0 or newer).
-2. Download [AIControll-FACC-1.0.1.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v1.0.0.zip).
+2. Download [AIControll-FACC-1.0.1.zip](https://github.com/recovribox-svg/AIControll-FACC/releases/download/v1.0.1/AIControll-FACC-1.0.1.zip)
+   (the same file is in the repository as [CompanionAI_Pathfinder_v1.0.1.zip](release/CompanionAI_Pathfinder_v1.0.1.zip)).
 3. **Fully exit the game.** In Unity Mod Manager, open the *Mods* tab and drag the ZIP onto the window.
    - Or extract it to `<game>\Mods\CompanionAI_Pathfinder\`.
 4. Start the game and press **Ctrl+F10** to open the settings.
@@ -222,7 +227,7 @@ What it does **not** change:
 2. Send `Log.txt` from the affected session:
    - where: `<game>\Wrath_Data\Managed\UnityModManager\Log.txt`, or the *Logs* tab in Unity Mod Manager;
    - its first lines identify your version, for example
-     `[Build] v1.0.0 module=77fef904-e0df-46f8-a5cb-a344a422d317`.
+     `[Build] v1.0.1 module=1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2`.
 3. If you have an exported `combatLog.txt`, include the matching session's file to help compare decisions with
    actual outcomes. Keep different builds/sessions clearly labelled.
 4. Debug logging is not needed unless asked for. When requested, enable it before reproducing the issue and retain
@@ -238,10 +243,10 @@ Selected actions are logged with candidate values; quiet real-time waits may be 
 
 ## Versions and test builds
 
-- **Repository packages:** [release folder](release/README.md), including v0.3.50–v0.6.70 and current v1.0.0,
+- **Repository packages:** [release folder](release/README.md), including v0.3.50–v1.0.0 and current v1.0.1,
   with identities, checksums and validation limits. Updating `main` does not create a GitHub Release.
 - **Published releases:** [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
-- **Release notes:** [v1.0.0](release/CHANGELOG_v1.0.0.md) · [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
+- **Release notes:** [v1.0.1](release/CHANGELOG_v1.0.1.md) · [v1.0.0](release/CHANGELOG_v1.0.0.md) · [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
   [v0.3.26](release/CHANGELOG_v0.3.26.md) · [v0.3.25](release/CHANGELOG_v0.3.25.md) ·
   [older](release/).
 - **Test builds:** development builds for play-testing, in [test-builds](test-builds/README.md). They are not releases.

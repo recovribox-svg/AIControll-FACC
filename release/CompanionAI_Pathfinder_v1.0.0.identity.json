@@ -25,5 +25,5 @@
   "gameplay_status": "The release candidate rc1 was played (8 fights, both modes, no AI Control exception, no defect found). The in-combat dismissal default is the only change since; the dismissal itself was played in v0.8.0 review1 and review2's corrections passed the automated checks.",
   "scope": "Stable v1.0.0 requested by the author. See release/CHANGELOG_v1.0.0.md.",
   "release": true,
-  "public_release_published": false
+  "public_release_published": true
 }

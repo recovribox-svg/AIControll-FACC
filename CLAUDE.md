@@ -13,9 +13,14 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (11 December 2026, Claude): metamagic rod charges kept for hard fights and big spells (author
-question), on development after the v1.0.0 release revision as v1.0.1-dev (author request). Not played; not in the v1.0.0
-release ZIP.** Read
+**Current handover (11 December 2026, Claude): v1.0.1 released. The author published v1.0.0 (tag at `311a9ad`) and v1.0.1
+(tag at `5e8f0fe`, asset `AIControll-FACC-1.0.1.zip`) on GitHub; Claude added the v1.0.1 package to `release/`, updated
+both READMEs and brought `main` to development. The author is playtesting v1.0.1.** The v1.0.1 package
+`release/CompanionAI_Pathfinder_v1.0.1.zip` (notes `release/CHANGELOG_v1.0.1.md`) is byte-identical to the GitHub asset and
+to the rods1 test build below (ZIP SHA-256 `bef044c7…`).
+
+**Earlier handover (11 December 2026, Claude): metamagic rod charges kept for hard fights and big spells (author
+question), on development after the v1.0.0 release revision as v1.0.1-dev (author request). Released as v1.0.1 (above).** Read
 `docs/TACTICAL_AI.md` §277 and the [receipt](docs/competence/V100_RODS1_CHECKS.json). Both modes.
 - **Commit range for review:** `da2332a` (code), `d23965d` (`Info.json` 1.0.1), then the docs and package commits.
 - **Evidence (rc1 log):** Maximize on Cure Moderate Wounds at difficulty 0.13 and Quicken on Magic Missile at 0.29. Rod gains
@@ -28,8 +33,7 @@ release ZIP.** Read
 - **Checks** on `da2332a`: Release 0 warnings; 1,705 unit + 27/21/3 script tests; ProfileAudit exit 0, `V100-RC` 12/12,
   `RELEASE-GATE passed`, nothing else changed; harnesses 98/14/10; SigDump 2,273 (+4).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.1-dev-rods1-d23965d-UMM-test.zip`, MVID `1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2`, UMM 1.0.1.
-- **Next:** the author plays v1.0.1-dev. `main` and `release/` hold v1.0.0 without this change; a v1.0.1 release only on
-  the author's request.
+- **Next:** the author plays v1.0.1.
 
 **Earlier handover (11 December 2026, Claude): rc1 playtest reviewed (no defect found); in-combat area dismissal on by
 default; stable v1.0.0 released to the repository, all at the author's request. `main` brought to the release revision.**

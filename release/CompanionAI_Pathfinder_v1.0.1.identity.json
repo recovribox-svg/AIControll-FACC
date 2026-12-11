@@ -1,0 +1,27 @@
+{
+  "build_label": "v1.0.1 stable",
+  "kind": "stable-release-package",
+  "version": "1.0.1",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "d23965d436bc4b2543272b279a70d2ef7c06a385",
+  "integration_note": "v1.0.0 plus careful rod charges (MetamagicRodRules.ChargeKeep, code da2332a); Info.json 1.0.1 (d23965d). Byte-identical to test-builds/AI-Control-FACC-v1.0.1-dev-rods1-d23965d-UMM-test.zip and to the GitHub release asset AIControll-FACC-1.0.1.zip (tag v1.0.1, published by the author).",
+  "previous_release": "1.0.0",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2",
+    "sha256": "02d10825547c117b5c1e93ed49655f05bba9eb158eb4319a61895a3d0f236c2b",
+    "size": 1929216
+  },
+  "manifest_sha256": "dc685fc3a6ba332c4f5a85009b61e30779150bdde20ba2186cb394fe9af51394",
+  "zip_sha256": "bef044c7970248afd5b4509268c8e3b123efa9744f1dbb400c0a913e01c551d5",
+  "zip_size": 766235,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V100_RODS1_CHECKS.json",
+  "gameplay_status": "The rod change is not yet played; the author is playtesting v1.0.1. v1.0.0's release candidate was played (8 fights, both modes, no defect).",
+  "scope": "Stable v1.0.1, published by the author on GitHub (tag v1.0.1). See release/CHANGELOG_v1.0.1.md.",
+  "release": true,
+  "public_release_published": true
+}

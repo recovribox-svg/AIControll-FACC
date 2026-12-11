@@ -9654,3 +9654,6 @@ On the rc1 cases:
 - A charge is not held back for a bigger spell later in the same fight.
 - Mini-bosses have no game marker and count through the fight's difficulty.
 - Whether the party rests before the next fight is unknown; the charges left are read as they are.
+
+**Release:** the author published v1.0.0 and then this build as v1.0.1 on GitHub (asset `AIControll-FACC-1.0.1.zip`,
+tag at `5e8f0fe`). The same ZIP is `release/CompanionAI_Pathfinder_v1.0.1.zip` (notes `release/CHANGELOG_v1.0.1.md`).
