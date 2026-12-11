@@ -1,6 +1,23 @@
 # Test builds
 
+## v1.0.0 release candidate 1: m4c playtest fix and Milestone 5.1 (release gate), on top of m4c (11 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.sha256)
+ · [Candidate page and stress playtest](../docs/V100_RELEASE_CANDIDATE.md) · [Design log §275](../docs/TACTICAL_AI.md#275-v090-m4c-playtest-review-and-v100-release-candidate-1-milestone-51-11-december-2026-claude) · [Checks](../docs/competence/V100_RC1_CHECKS.json).
+
+UMM **1.0.0**, checked source `ca49ab6` on development, startup module `375ca6fe-b015-4519-b2ff-81bc2129ad9d`, DLL SHA-256
+`ed5b453e828eb4bf4f4d0e8716296e04cc209ca0d1d54152aae6732e4340e7e5`, **unplayed**. A release candidate, not a release: the
+release ZIP, `main` and the tag wait for the stress playtest. It contains m4c (below), which is kept because it was played.
+Release 0 warnings; 1,696 unit + 27/21/3 script tests; ProfileAudit exit 0, new `V100-RC` 9/9 and `RELEASE-GATE passed`
+(the packaged DLL gives the same report); harnesses 98/14/10; SigDump 2,269. Both modes:
+- **Quickened rod casts:** a swift action no longer takes the place of a better spell quickened by a rod. The two turns are
+  compared, each with the main action it leaves.
+- **Settings files** saved by v0.3.19, v0.5.50, v0.6.70 and v0.9.0 load with every choice kept; unknown values fall back.
+- **Panel:** every size goes through UMM's UI scale, every string exists in all ten languages.
+
 ## v0.9.0 m4c: m4b playtest fixes and the follow-up's limits, on top of m4b (11 December 2026, Claude)
+
+**Played** (11 December 2026; findings in [design log §275](../docs/TACTICAL_AI.md#275-v090-m4c-playtest-review-and-v100-release-candidate-1-milestone-51-11-december-2026-claude)).
 
 [UMM ZIP](AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.sha256)
  · [Design log §274](../docs/TACTICAL_AI.md#274-v090-m4b-playtest-review-and-the-follow-ups-limits-m4c-11-december-2026-claude) · [Checks](../docs/competence/V090_M4C_CHECKS.json).

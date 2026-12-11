@@ -9426,3 +9426,96 @@ The author played m4b (module `62679fd9`) and asked whether any metamagic rod wa
 3. A kineticist or an item user with a Quicken rod: the follow-up can be a blast or an item.
 4. A Reach rod and a touch spell on an enemy beyond the rod's range: one walk-and-cast command with the rod on.
 5. A Bolstered ray spell (Scorching Ray) on an enemy beside others: "bolstered splash" in the reasons.
+
+## 275. v0.9.0 m4c playtest review and v1.0.0 release candidate 1 (Milestone 5.1) (11 December 2026, Claude)
+
+The author played m4c (module `26805bc8`) and asked for the review and fixes, then for Milestone 5 (v1.0.0: release
+candidate hardening and the release gate) and the rest of the roadmap as appropriate. Code commit `ca49ab6`; the audit
+tool commit `0632ddd` leaves the mod DLL unchanged. Both combat modes. Not played. The candidate, its stress playtest and
+the release notes draft are in [V100_RELEASE_CANDIDATE.md](V100_RELEASE_CANDIDATE.md).
+
+**Log** (`Log.txt` and `combatLog.txt`; fingerprints in the [receipt](competence/V100_RC1_CHECKS.json)):
+- 9 fights (3 turn-based, 6 real time), 443 commands issued, each with an end row. No AI Control exception; the only
+  errors are WrathPatches' `OwnerBlueprint` lines.
+- Turn-based is clean.
+  - Commands that failed after acting went from 12 in m4b to 0; commands that ended without acting went from 14 to 1.
+  - The wait for the unit's own projectile, chain or delayed cast (§274) ran before every decision after such a cast.
+- Real time: 110 of 364 commands ended without acting, against 43 of 173 in m4b (30 % and 25 %). Each was traced to a
+  target that died (several units drop their order on the same death) or to a re-decision the log names. No defect.
+- 18 slow decisions (m4b 32), the worst 1,087 ms: a first decision that read 104 profiles.
+
+**m4c changes seen working:**
+- 21 rod casts with Quicken, Empower, Lesser Empower and Maximize. The Reach rod was weighed on heals, touches and control
+  areas, and lost each time.
+- A quickened cast is followed by the standard action it was priced with: Chain Lightning, then Finger of Death.
+- Items and kinetic blasts count as that follow-up: Mud Blast 21 times, Dragon's Breath 16 times.
+- Enslave Soul: 24 casts, 9 bonds and 15 passed saves. Immunity after a passed save holds against that Kalavakus only, as
+  the game rules it: the second Kalavakus bound the Fiendish Minotaur that had resisted the first.
+
+**Defect found and fixed: a swift action dropped a better quickened cast** (`TacticalEngine.QuickenedOverSwift`,
+`MetamagicRodRules.QuickenedTurnWins`).
+- `Decide` takes a swift or free candidate that clears its bar before the main action, since it leaves the main action
+  free. A rod's Quicken makes its spell a swift action too (`AbilityData.RuntimeActionType`). The engine files that option
+  under its standard slot, so the two never met.
+- vlad cast Cold Ice Strike (236, swift) over a quickened Chain Lightning with Stormbolts after it (2,404). The swift action
+  he spent took the Quicken with it.
+- It happened in 8 of the 22 decisions where a quickened cast was the best option in m4c, and in 4 of 15 in m4b.
+- Now a swift candidate that clears its bar is weighed against the best quickened cast (`Candidate.RodQuickens`). The
+  quickened turn is the cast's value, which already carries the standard action it leaves. The swift turn is the swift
+  action plus the best main action left without it: the quickened spell cast plainly, or any other main option.
+- When the quickened turn wins, the swift action is dropped for this decision, and one `[Rod]` line per round says so.
+  Orvath's swift Grease (412) then Eruption (488) still beat his quickened Blindness (557).
+- A free action never competes, because the quickened cast still follows it. A next-spell boost is free, so it is
+  unchanged.
+
+**Seen, not changed:** a passed save against Enslave Soul staggers for a round, priced as 0.4 of the target's round like
+every stagger. That is high for a caster, who keeps its standard-action spells, but changing it would move every
+staggering spell.
+
+**Milestone 5, Slice 5.1** (the roadmap's hardening and release gate):
+1. **Release gate.** ProfileAudit ends with one `RELEASE-GATE` line over its whole report (`V100RcCheck.Gate`). It passes
+   when:
+   - no section fails and no line reads FAILED;
+   - no more blueprints fail to load than allowed;
+   - every section the roadmap names is present: `ITEM-READING` with 0 flat guesses, `FUSION-COVERAGE`, `SUMMON-KITS`,
+     `V070-ROLES`, `V080-DISMISS-AREA`, `V090-M4`, `V090-M4B`, `V090-M4C` and `V100-RC`;
+   - rods, Lingering Performance, on-miss triggers and the team plays are reported.
+
+   It counts toward the exit code only on the full audit (`--fusion-coverage`). The native harnesses run the audit
+   without the Fusion matrix and print "RELEASE-GATE not run" (`0632ddd`).
+2. **Hot rules.** The 35 pure rule classes that had no allocation check now have one (`HotRuleAllocationTests`): 10,000
+   warm calls each, 0 bytes.
+3. **Settings files** (`ModSettings.FromJson`).
+   - `Load` reads the file through one method: the file's choices, the one-time default changes (the old toggle switches,
+     summon control, after-combat dismissal), then `Sanitize`.
+   - `V100-RC` reads one file of each earlier shape through it: v0.3.19, v0.5.50, v0.6.70, and a v0.9.0 save-and-load.
+   - Every choice is checked: roles 0, 1 and 2 stay DPS, Tank and Support, out-of-range numbers are clamped, and an
+     unknown role or language falls back to DPS or English.
+4. **Panel at UMM's UI scale.** The IL of the panel's 54 methods sets no fixed `GUILayout` size outside `UiScale`, and its
+   one font size goes through `UiScale.Font`. Every string exists in all ten languages with the same placeholders.
+5. **Stress playtest checklist**, both modes, all five roles: section 5 of the candidate page.
+6. `Info.json` 1.0.0, so a candidate the author passes can be released unchanged.
+
+**Not done: the release step.** The roadmap's last step (release ZIP, `CHANGELOG_v1.0.0.md`, `release/README.md`, `main`,
+tag) is authorized by the author after the stress playtest. The notes are drafted in section 6 of the candidate page.
+
+**Checks** on `ca49ab6`:
+- Release 0 warnings; 1,696 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints, new `V100-RC` 9/9, `RELEASE-GATE passed`.
+  - Against m4c the report changes only by the new section and the gate line.
+  - The Fusion matrix and the summon detail are byte-identical.
+  - The packaged DLL gives the same report.
+- Harnesses 98/14/10 on the packaged DLL (after `0632ddd`). SigDump 2,269, identical to m4c.
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip`, MVID
+`375ca6fe-b015-4519-b2ff-81bc2129ad9d`, UMM 1.0.0. It contains m4c; the played m4c package is kept.
+
+**Limits:**
+- The quickened turn takes the best main action left as its follow-up; it does not plan a second swift action later in
+  the turn.
+- The gate reads the audit report. The build, tests, SigDump, harnesses and packaged audit are checked outside it.
+- How long translations wrap at 0.8x and 1.5x is a playtest step, not an audit check.
+- The limits of §274 still hold.
+
+**Replay:** the stress playtest in section 5 of the candidate page. Step 2 covers the quickened cast against a swift
+spell (vlad: Quicken rod and Cold Ice Strike).

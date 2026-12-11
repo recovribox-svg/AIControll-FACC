@@ -13,8 +13,39 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (11 December 2026, Claude): m4b playtest reviewed; fixes and the follow-up's limits (author request) on
-development as v0.9.0-dev-m4c. Not played.** Read `docs/TACTICAL_AI.md` §274 and the
+**Current handover (11 December 2026, Claude): m4c playtest reviewed and its one defect fixed; Milestone 5 Slice 5.1
+(release-candidate hardening and the release gate) done, at the author's request. v1.0.0 release candidate 1 on development.
+Not played. The release step is not taken.** Read [docs/V100_RELEASE_CANDIDATE.md](docs/V100_RELEASE_CANDIDATE.md),
+`docs/TACTICAL_AI.md` §275 and the [receipt](docs/competence/V100_RC1_CHECKS.json). Both modes.
+- **Commit range for review:** `ca49ab6` (code), `0632ddd` (audit tool only), then the docs and package commit after it.
+- **Log** (m4c, module `26805bc8`):
+  - 9 fights (3 TB, 6 RT), 443 commands, each with an end row; no AI Control exception.
+  - Turn-based: 0 failed commands and 1 not acted (m4b: 12 and 14).
+  - Rods were used 21 times; items and blasts served as quickened follow-ups.
+- **Fix:** a swift action taken first had dropped a better quickened rod cast (8 of 22 cases). The two turns are now
+  compared, each with the main action it leaves (`QuickenedOverSwift`, `MetamagicRodRules.QuickenedTurnWins`).
+- **Slice 5.1:**
+  1. ProfileAudit ends with a `RELEASE-GATE` line over the whole report: every named section present, no failure, 0 flat
+     guesses. It counts only on the full audit (`--fusion-coverage`).
+  2. Allocation checks on 35 more hot rule classes: 0 bytes.
+  3. `ModSettings.FromJson`: settings files of v0.3.19, v0.5.50, v0.6.70 and v0.9.0 load with every choice kept (`V100-RC`).
+  4. The panel goes through UMM's UI scale and has every string in ten languages.
+  5. `Info.json` 1.0.0.
+- **Checks** on `ca49ab6`:
+  - Release 0 warnings; 1,696 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V100-RC` 9/9, `RELEASE-GATE passed`. Against m4c the report changes only by the new section
+    and the gate line; Fusion matrix and summon detail byte-identical. The packaged DLL gives the same report.
+  - Harnesses 98/14/10; SigDump 2,269, unchanged.
+- **Package:** `test-builds/AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip`, MVID
+  `375ca6fe-b015-4519-b2ff-81bc2129ad9d`, UMM 1.0.0. It contains m4c; the played m4c package is kept.
+- **Next:**
+  1. The author runs the stress playtest (section 5 of the candidate page) and sends the logs.
+  2. On the author's approval, the release step: the release ZIP, `CHANGELOG_v1.0.0.md` (drafted in section 6),
+     `release/README.md`, `main` brought to the release revision. The author creates tag `v1.0.0` and the GitHub release.
+  3. Until then, no `main`, tag or release.
+
+**Earlier handover (11 December 2026, Claude): m4b playtest reviewed; fixes and the follow-up's limits (author request) on
+development as v0.9.0-dev-m4c. Played (findings in §275); contained in v1.0.0 rc1.** Read `docs/TACTICAL_AI.md` §274 and the
 [receipt](docs/competence/V090_M4C_CHECKS.json). Both modes unless noted.
 - **Commit range for review:** `c9e0acd` (code), then the docs and package commit after it.
 - **Log** (m4b, module `62679fd9`): 6 fights, 350 commands issued and ended (TB 177, RT 173), no AI Control exception.
@@ -46,9 +77,7 @@ development as v0.9.0-dev-m4c. Not played.** Read `docs/TACTICAL_AI.md` §274 an
   - A rod option that walks to a spot is credited with the rod's gain before the walk.
   - Enslave Soul's save penalty counts only for the caster's own control abilities.
   - Unholy Nimbus: as before.
-- **Next:**
-  - The author plays m4c (replay in §274).
-  - No `main`, tag or release.
+- **Next:** done (v1.0.0 rc1, above).
 
 **Earlier handover (10 December 2026, Claude): v0.9.0 Milestone 4 follow-up on development (author request): the partner
 caster's DC with feats and a slot check, Selective/Reach/Bolstered rods, Kalavakus' Enslave Soul. Played (findings in

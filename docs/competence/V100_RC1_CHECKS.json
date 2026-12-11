@@ -1,0 +1,99 @@
+{
+ "review": "v0.9.0 m4c playtest review (one defect fixed) and Milestone 5 Slice 5.1 (release-candidate hardening and release gate), v1.0.0 release candidate 1 (author request)",
+ "date": "2026-12-11",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "29fbb62 (development after the m4c package)",
+ "commits": {
+  "ca49ab6": "Quickened rod casts weighed against a swift action taken first (MetamagicRodRules.QuickenedTurnWins, TacticalEngine.QuickenedOverSwift); ModSettings.FromJson; allocation checks on 35 hot rule classes; ProfileAudit V100-RC and the RELEASE-GATE line; Info.json 1.0.0",
+  "0632ddd": "ProfileAudit only: the release gate counts toward the exit code only on the full audit (--fusion-coverage), so the native harnesses' partial audits are not gated; the mod DLL is unchanged"
+ },
+ "checked_source": "ca49ab6",
+ "checked_source_full": "ca49ab6291c694f1b67d9658b762167d5aeb4ff3",
+ "playtest_inputs": {
+  "build": "v0.9.0-dev-m4c, module 26805bc8-3368-4351-b74f-c2565c87bac0 (the [Build] line of Log.txt)",
+  "Log.txt": {
+   "sha256": "3830563d2f747eeeefd324da4f03f76ef0b0308162b8c5dae8bfe3f8d4ca6422",
+   "lines": 6126
+  },
+  "combatLog.txt": {
+   "sha256": "9b1dc8a0616137e3af6a7678f21de4270609837951476051cf40a36f8650de99",
+   "lines": 20085
+  },
+  "committed": false
+ },
+ "playtest_findings": {
+  "fights": "9 (3 turn-based, 6 real time)",
+  "commands": "443 issued, each with an end row. Turn-based: 0 failed after acting and 1 not acted (m4b: 12 and 14). Real time: 110 of 364 ended without acting (m4b: 43 of 173), from target deaths and named re-decisions; no defect among them.",
+  "errors": "no AI Control exception; only OwnerBlueprint errors from WrathPatches",
+  "delivery_wait": "the turn-based wait for the unit's own projectile, chain or delayed cast ran before every decision after such a cast",
+  "rods": "21 rod casts (Quicken, Empower, Lesser Empower, Maximize); the Reach rod was weighed on heals, touches and control areas and lost each time; quickened casts were followed by the standard action they were priced with; items and kinetic blasts now count as that follow-up (Mud Blast 21 times, Dragon's Breath 16 times)",
+  "enslave_soul": "24 casts: 9 bonds, 15 passed saves; immunity per caster as the game rules it (the second Kalavakus bound the Fiendish Minotaur that had resisted the first)",
+  "performance": "18 slow decisions (m4b 32), the worst 1,087 ms on a first decision with 104 profiles",
+  "defects": [
+   "A swift action that cleared its bar was taken first and spent the action a rod's Quicken needs: vlad cast Cold Ice Strike (236, swift) over a quickened Chain Lightning followed by Stormbolts (2,404). 8 of the 22 decisions where a quickened cast was the best option (m4c), 4 of 15 in m4b. Fixed: the swift action is weighed against the best quickened cast, each with the best main action it leaves."
+  ],
+  "seen_not_changed": [
+   "A passed save against Enslave Soul staggers for a round, priced at the shared 0.4 control share; high for a caster that keeps its standard-action spells, but changing it would move every staggering spell."
+  ]
+ },
+ "native_rules_read": [
+  "AbilityData.RuntimeActionType: a spell carrying Quicken (a rod's metamagic included) is cast as a swift action; the candidate keeps its Standard slot in the engine, so it never competed with a swift option taken first.",
+  "TacticalEngine.Decide takes a Free or Swift candidate that clears QuickBar before the main action; a free action leaves the swift action free, so only a swift candidate conflicts with a quickened cast.",
+  "UnityModManager settings: ModSettings.Load reads settings.json; enum fields deserialize to any integer, so SettingsSanitizer maps undefined roles to DPS and undefined languages to English."
+ ],
+ "changes": [
+  "Tactics/MetamagicRodRules.cs: QuickenedTurnWins(quickenedTurn, swiftValue, bestStandardWithout), pure, NaN-safe.",
+  "Tactics/TacticalEngine.cs, TacticalEngine.Rods.cs: Candidate.RodQuickens set when a Quicken rod is paired and the spell lacks Quicken; QuickenedOverSwift compares the quickened cast (with the standard action it leaves) against the swift action plus the best main action without the rod; logs one [Rod] line per round.",
+  "Settings/ModSettings.cs: FromJson(json) holds deserialization, the one-time default changes (toggle switches, summon control, after-combat dismissal) and Sanitize; Load calls it.",
+  "tests/CompanionAI.Tests/HotRuleAllocationTests.cs: 35 pure rule classes, 10,000 warm calls each, 0 bytes allocated.",
+  "tools/ProfileAudit/V100RcCheck.cs: V100-RC (quickened route, Load through FromJson, v0.3.19/v0.5.50/v0.6.70/v0.9.0 settings payloads, panel scale IL, all ten languages) and the RELEASE-GATE line.",
+  "tools/ProfileAudit/V0370FeatureReviewCheck.cs, AuditV050Check.cs: read the default changes and Sanitize in FromJson.",
+  "Info.json: 1.0.0."
+ ],
+ "checks": {
+  "build": "Release, 0 warnings, 0 errors",
+  "unit_tests": 1696,
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "allocation": "35 hot rule classes, 0 bytes over 10,000 warm calls each (plus the existing per-rule checks)",
+  "profile_audit": {
+   "exit": 0,
+   "blueprints": "45244 loaded, 1 allowed failure",
+   "release_gate": "RELEASE-GATE passed: section failures 0, FAILED lines 0, blueprints failing to load 1 (allowed 1), required sections all present, item reading with 0 flat guesses yes, rods and lingering yes, on-miss yes, team plays yes",
+   "sections": {
+    "V100-RC": "9/0",
+    "V090-M4C": "8/0",
+    "V090-M4B": "11/0",
+    "V090-M4": "12/0",
+    "V070-ROLES": "7/0",
+    "SUMMON-KITS": "8/0",
+    "ITEM-READING": "61/0 (116 read, 0 flat guess, 13 worth 0, 41 kept unread, 0 untracked)",
+    "FUSION-COVERAGE": "15494 configurations, 14789 accepted, 705 withheld, 0 reader errors"
+   },
+   "against_m4c_c9e0acd": "Changes only by the new V100-RC section and the RELEASE-GATE line. Fusion matrix and summon detail byte-identical.",
+   "packaged_dll": "the extracted DLL and Info.json are byte-identical to the build of ca49ab6; the packaged DLL gives a byte-identical report (timings aside), Fusion matrix and summon detail, and the gate passes"
+  },
+  "harnesses": "on the packaged DLL: ToggleCosts.Native 98/0, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0 (exit 0 each, after 0632ddd)",
+  "sigdump": "2269, identical to m4c"
+ },
+ "package": {
+  "archive": "test-builds/AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip",
+  "zip_sha256": "afcae11cd3786f1496ecd8a5d994062f4d3fb06b327d951c5fc45116fcdc3e39",
+  "dll_mvid": "375ca6fe-b015-4519-b2ff-81bc2129ad9d",
+  "dll_sha256": "ed5b453e828eb4bf4f4d0e8716296e04cc209ca0d1d54152aae6732e4340e7e5",
+  "manifest_sha256": "dfda09e8c2b0d4f8c1e307ad4fa7063767c4aa1a801772151c2a4c811e18aadb",
+  "umm_version": "1.0.0",
+  "gameplay_status": "unplayed",
+  "release": false,
+  "replaces": "nothing: the played m4c package is kept"
+ },
+ "release_step": "Not taken. The roadmap's release step (release/ ZIP, CHANGELOG_v1.0.0.md, release/README.md, main, tag) waits for the author's stress playtest (docs/V100_RELEASE_CANDIDATE.md section 5) and approval.",
+ "limits": [
+  "Not played.",
+  "The quickened-over-swift comparison takes the best main action left as the follow-up; it does not plan a second swift action later in the turn.",
+  "The release gate reads the audit report; the build, tests, SigDump, harnesses and packaged audit are checked against their last result outside ProfileAudit.",
+  "The panel scale check reads the IL (every size through UiScale); how long translations wrap at 0.8x and 1.5x is on the playtest checklist.",
+  "Enslave Soul's stagger on a passed save is priced as any stagger (0.4 of the target's round).",
+  "The limits of §274 still hold."
+ ]
+}

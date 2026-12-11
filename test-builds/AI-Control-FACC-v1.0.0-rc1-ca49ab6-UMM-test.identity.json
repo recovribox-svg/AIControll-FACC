@@ -1,0 +1,28 @@
+{
+  "build_label": "v1.0.0-rc1",
+  "kind": "release-candidate-test",
+  "version": "1.0.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "ca49ab6",
+  "source_commit_full": "ca49ab6291c694f1b67d9658b762167d5aeb4ff3",
+  "base_commit": "29fbb62",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "375ca6fe-b015-4519-b2ff-81bc2129ad9d",
+    "sha256": "ed5b453e828eb4bf4f4d0e8716296e04cc209ca0d1d54152aae6732e4340e7e5",
+    "size": 1927168
+  },
+  "archive": "AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip",
+  "zip_sha256": "afcae11cd3786f1496ecd8a5d994062f4d3fb06b327d951c5fc45116fcdc3e39",
+  "zip_size": 765332,
+  "manifest_sha256": "dfda09e8c2b0d4f8c1e307ad4fa7063767c4aa1a801772151c2a4c811e18aadb",
+  "checks_receipt": "docs/competence/V100_RC1_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "contains": "v0.9.0 m4c (c9e0acd) and the m4c playtest fix with Milestone 5 Slice 5.1 (ca49ab6): quickened rod casts weighed against a swift action taken first, settings files of every earlier shape loaded through ModSettings.FromJson, allocation checks on the hot rules, the V100-RC audit section and the release gate",
+  "replaces": "nothing: the played v0.9.0-dev-m4c package is kept"
+}
