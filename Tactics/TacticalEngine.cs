@@ -126,6 +126,13 @@ namespace CompanionAI_Pathfinder.Tactics
         public float RodGain;
         /// <summary>★ M4 follow-up: priced on the cast as the rod makes it (Selective, Reach, Bolstered): not cast without it.</summary>
         public bool RodRequired;
+        /// <summary>
+        /// ★ m4b review (limit): the rod's metamagic and the probe the option was priced on (the spell carrying it) - the
+        /// approach of a Reach cast is checked on the probe, as the game makes it with the rod on (AbilityData.HasMetamagic
+        /// reads the rod: GetApproachDistance).
+        /// </summary>
+        public Metamagic RodMetamagic;
+        public AbilityData RodProbe;
         /// <summary>★ v0.3.18 (AA-3): attack modes to switch (on / off) just before this weapon attack.</summary>
         public List<KeyValuePair<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility, bool>> Modes;
         /// <summary>★ v0.3.18 (AA-3): how much of a change in the attack's damage value reaches this option's value (its
@@ -178,7 +185,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.9.0 M4.4: the party's live ground-control areas, listed once per decision when first needed.</summary>
         internal List<TacticalEngine.PartyControlArea> PartyControlAreas;
         /// <summary>★ v0.9.0 M4 follow-up: each partner's best castable save-spell DC per save, read once per decision.</summary>
-        internal Dictionary<UnitEntityData, int[]> PartnerSaveDcs;
+        internal Dictionary<UnitEntityData, TacticalEngine.PartnerDcs> PartnerSaveDcs;
         /// <summary>★ M4 follow-up: the rods a probe prices (Selective, Reach, Bolstered) that may go on now, read once.</summary>
         internal List<KeyValuePair<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility, Kingmaker.Designers.Mechanics.Facts.MetamagicRodMechanics>> ProbeRods;
         internal bool ProbeRodsRead;

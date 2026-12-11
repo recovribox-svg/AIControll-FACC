@@ -99,5 +99,34 @@ namespace CompanionAI.Tests
         [InlineData(6, false)]   // Personal
         public void ReachExtends_TouchCloseAndMediumOnly(int range, bool extends) =>
             Assert.Equal(extends, MetamagicRodRules.ReachExtends(range));
-    }
+    
+        [Fact]
+        public void BolsteredSplash_OneKeyForABurstOrChain_SummedPerProjectile()
+        {
+            // A neighbour beside two damaged enemies: 6 and 4 points, landing 50 % and 80 %.
+            var splash = new MetamagicRodRules.BolsteredSplash();
+            splash.Add(6f, 0.5f, 1);
+            splash.Add(4f, 0.8f, 1);
+            float any = 1f - 0.5f * 0.2f;
+            Assert.Equal(any, splash.Chance, 4);
+            // A burst or a chain: one entry (the first damage) when any of them lands.
+            Assert.Equal(6f * any, splash.Expected(perProjectile: false), 3);
+            // Separate projectiles: each adds its own.
+            Assert.Equal(6f * 0.5f + 4f * 0.8f, splash.Expected(perProjectile: true), 3);
+        }
+
+        [Fact]
+        public void BolsteredSplash_RaysCountEachProjectile_NothingWithoutDamage()
+        {
+            var rays = new MetamagicRodRules.BolsteredSplash();
+            rays.Add(4f, 0.6f, 3);   // three rays at the creature beside the neighbour
+            Assert.Equal(3f * 4f * 0.6f, rays.Expected(perProjectile: true), 3);
+            Assert.Equal(1f - 0.4f * 0.4f * 0.4f, rays.Chance, 4);
+            var none = new MetamagicRodRules.BolsteredSplash();
+            none.Add(0f, 0.9f, 1);
+            none.Add(5f, float.NaN, 1);
+            Assert.Equal(0f, none.Expected(true));
+            Assert.Equal(0f, none.Chance);
+        }
+}
 }

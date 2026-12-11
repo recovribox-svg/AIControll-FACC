@@ -91,6 +91,38 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public static bool ReachExtends(int abilityRange) => abilityRange >= ReachTouch && abilityRange <= ReachMedium;
 
+        /// <summary>
+        /// ★ m4b review (limit): what a Bolstered cast's splash gives one neighbour. The game (UnitPartBolsteredAoE.AddDamage) keeps
+        /// the first damage of each projectile key (the delivery target's Projectile, or none) that damages a creature beside the
+        /// neighbour, and deals their sum when the cast ends: one entry for a burst, a cone, a line or a chain (AbilityDeliverChain
+        /// yields its jumps without a projectile, so they share the "none" key), one per projectile for rays and missiles
+        /// (AbilityDeliverProjectile's simple projectiles each carry their own). Add each damaged creature beside the neighbour;
+        /// <see cref="Expected"/> is the sum per projectile or, for one shared key, the best bonus when any of them lands.
+        /// </summary>
+        public struct BolsteredSplash
+        {
+            public float PerProjectileSum, BestBonus, MissAll;
+            public bool Any;
+
+            /// <summary>A creature beside the neighbour, damaged by <paramref name="deliveries"/> projectiles of the cast with <paramref name="chance"/> each.</summary>
+            public void Add(float bonus, float chance, int deliveries)
+            {
+                if (float.IsNaN(bonus) || bonus <= 0f || float.IsNaN(chance) || chance <= 0f) return;
+                chance = Math.Min(1f, chance);
+                int k = Math.Max(1, deliveries);
+                if (!Any) { MissAll = 1f; Any = true; }
+                PerProjectileSum += bonus * chance * k;
+                BestBonus = Math.Max(BestBonus, bonus);
+                for (int i = 0; i < k; i++) MissAll *= 1f - chance;
+            }
+
+            /// <summary>The chance some of the splash lands.</summary>
+            public float Chance => Any ? 1f - MissAll : 0f;
+
+            /// <summary>The splash's expected damage on the neighbour: per projectile, or once for a shared key.</summary>
+            public float Expected(bool perProjectile) => !Any ? 0f : perProjectile ? PerProjectileSum : BestBonus * Chance;
+        }
+
         /// <summary>AbilityRange.Touch, Close and Medium (0-2, consecutive in the game's enum).</summary>
         public const int ReachTouch = 0, ReachMedium = 2;
     }

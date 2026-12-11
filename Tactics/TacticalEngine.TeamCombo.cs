@@ -6,6 +6,9 @@
 // per save. ★ M4 follow-up: each decision then takes, per save, the best of them the partner can still cast
 // (Spellbook.GetAvailableForCastSpellCount: a prepared copy left, or a spontaneous slot of its level) while it may cast
 // at all; a partner with no castable save spell left adds nothing.
+// ★ m4b review (limit): metamagic copies (Spellbook.GetAllCustomSpells) are read too, each at its raised level and DC - a
+// prepared caster's copies sit in higher slots, so their plain spell's count missed them - and a Persistent copy is priced
+// with the enemy's two saves.
 // Ground control overlap: the party's live control areas are listed once per decision, and only when a ground-control
 // spell is scored.
 using System;
@@ -34,7 +37,22 @@ namespace CompanionAI_Pathfinder.Tactics
             internal readonly Spellbook Book;
             internal readonly AbilityData Spell;
             internal readonly int Dc;
-            internal SaveSpell(Spellbook book, AbilityData spell, int dc) { Book = book; Spell = spell; Dc = dc; }
+            internal readonly bool Persistent;
+            internal SaveSpell(Spellbook book, AbilityData spell, int dc, bool persistent)
+            { Book = book; Spell = spell; Dc = dc; Persistent = persistent; }
+        }
+
+        /// <summary>A partner's castable save DCs this decision, by save: the best, and the best of its Persistent copies.</summary>
+        internal sealed class PartnerDcs
+        {
+            internal readonly int[] Best = new int[4], Persistent = new int[4];
+        }
+
+        /// <summary>A spellbook's known spells and its metamagic copies.</summary>
+        private static IEnumerable<AbilityData> SpellsAndCopies(Spellbook book)
+        {
+            foreach (var spell in book.GetAllKnownSpells()) yield return spell;
+            foreach (var spell in book.GetAllCustomSpells()) yield return spell;
         }
 
         private static readonly Dictionary<string, SaveCaster> s_SaveCasters = new Dictionary<string, SaveCaster>();
@@ -56,7 +74,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (book?.Blueprint == null || book.CasterLevel <= 0) continue;
                     int max = book.MaxSpellLevel;
                     if (max < 1) continue;
-                    foreach (var spell in book.GetAllKnownSpells())
+                    foreach (var spell in SpellsAndCopies(book))
                     {
                         if (spell?.Blueprint == null) continue;
                         int level = book.GetSpellLevel(spell);
@@ -69,7 +87,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         try { dc = spell.CalculateParams()?.DC ?? 0; }
                         catch { dc = 0; }
                         if (dc <= 0) continue;
-                        (caster.Spells[slot] ??= new List<SaveSpell>()).Add(new SaveSpell(book, spell, dc));
+                        bool persistent = spell.MetamagicData?.Has(Metamagic.Persistent) == true;
+                        (caster.Spells[slot] ??= new List<SaveSpell>()).Add(new SaveSpell(book, spell, dc, persistent));
                     }
                 }
                 foreach (var list in caster.Spells)
@@ -87,11 +106,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// ★ M4 follow-up: the partner's best save-spell DC per save it can cast now (0: none), read once per decision. A
         /// partner that may not cast (UnitState.CanCast, SpellcastingForbidden) has none.
         /// </summary>
-        private static int[] CastableSaveDcs(TacticalContext ctx, UnitEntityData ally)
+        private static PartnerDcs CastableSaveDcs(TacticalContext ctx, UnitEntityData ally)
         {
-            ctx.PartnerSaveDcs ??= new Dictionary<UnitEntityData, int[]>();
+            ctx.PartnerSaveDcs ??= new Dictionary<UnitEntityData, PartnerDcs>();
             if (ctx.PartnerSaveDcs.TryGetValue(ally, out var dcs)) return dcs;
-            dcs = new int[4];
+            dcs = new PartnerDcs();
             try
             {
                 var state = ally.Descriptor.State;
@@ -103,7 +122,13 @@ namespace CompanionAI_Pathfinder.Tactics
                         var list = caster.Spells[s];
                         if (list == null) continue;
                         foreach (var spell in list)
-                            if (spell.Book.GetAvailableForCastSpellCount(spell.Spell) != 0) { dcs[s] = spell.Dc; break; }
+                        {
+                            if (dcs.Best[s] > 0 && (dcs.Persistent[s] > 0 || !spell.Persistent)) continue;
+                            if (spell.Book.GetAvailableForCastSpellCount(spell.Spell) == 0) continue;
+                            if (dcs.Best[s] == 0) dcs.Best[s] = spell.Dc;
+                            if (spell.Persistent && dcs.Persistent[s] == 0) dcs.Persistent[s] = spell.Dc;
+                            if (dcs.Persistent[s] > 0) break;
+                        }
                     }
                 }
             }
@@ -144,12 +169,13 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (ally == ctx.Unit || ally == null || CombatMath.IsDisabled(ally) || ctx.TurnedAllies.Contains(ally)) continue;
                 var dcs = CastableSaveDcs(ctx, ally);
-                for (int s = 1; s < dcs.Length; s++)
+                for (int s = 1; s < dcs.Best.Length; s++)
                 {
-                    if (dcs[s] <= 0) continue;
+                    if (dcs.Best[s] <= 0) continue;
                     int save = SaveOf(enemy, (SavingThrowType)s);
                     if (save == int.MaxValue) continue;
-                    float bonus = TeamComboRules.SaveSetupBonus(debuffShare, savePenalty, dcs[s], save);
+                    float bonus = Math.Max(TeamComboRules.SaveSetupBonus(debuffShare, savePenalty, dcs.Best[s], save),
+                                           TeamComboRules.SaveSetupBonus(debuffShare, savePenalty, dcs.Persistent[s], save, persistent: true));
                     if (bonus > best) { best = bonus; partner = ally; }
                 }
             }

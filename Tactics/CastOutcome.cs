@@ -117,6 +117,7 @@ namespace CompanionAI_Pathfinder.Tactics
             AreaMisses.Clear();
             StuckCharges.Clear();
             ClearAreas();   // ★ v0.8.0 review2
+            s_Deliveries.Clear();
         }
 
         private static double Now => Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0d;
@@ -466,6 +467,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public void HandleExecutionProcessStart(AbilityExecutionContext context)
         {
+            try { NoteDeliveryStart(context); } catch { }   // ★ m4b review: the unit's own delivery under way
             try
             {
                 var p = For(context?.MaybeCaster);
@@ -479,6 +481,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public void HandleExecutionProcessEnd(AbilityExecutionContext context)
         {
+            try { NoteDeliveryEnd(context); } catch { }
             try
             {
                 var p = For(context?.MaybeCaster);

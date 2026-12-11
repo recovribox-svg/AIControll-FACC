@@ -27,6 +27,15 @@ namespace CompanionAI_Pathfinder.Tactics
             return Math.Max(0, Math.Min(available, context[delivery.MaxProjectilesCountRank]));
         }
 
+        /// <summary>★ m4b review: <see cref="ProjectileDeliveries"/> in the damage context of a cast on <paramref name="target"/>.</summary>
+        internal static int ProjectileDeliveriesOn(Kingmaker.UnitLogic.Abilities.AbilityData ability, AbilityProfile profile,
+                                                   Kingmaker.EntitySystem.Entities.UnitEntityData target)
+        {
+            if (profile?.SimpleProjectiles == null) return 1;
+            try { return Math.Max(1, ProjectileDeliveries(profile, DamageContext(ability, profile, target))); }
+            catch { return 1; }
+        }
+
         internal static bool ObserveProjectileRolls(AbilityProfile profile) => profile.Fusion == null &&
             profile.SimpleProjectiles?.NeedAttackRoll == true && profile.SimpleProjectiles.Projectiles.Length > 1;
     }

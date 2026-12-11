@@ -77,6 +77,22 @@ namespace CompanionAI_Pathfinder.Core.TurnBased
                 }
                 memory.Waiting = false;
 
+                // ★ m4b playtest review: the unit's own projectile, chain or delayed burst is still being delivered (the
+                // command ended once the spell was cast). Decided now, the next action would be aimed by hit points the
+                // delivery is about to change: vlad's empowered Chain Lightnings went three times to enemies his quickened
+                // one was about to kill, and the game interrupted each. Wait for it (CastOutcome, at most 3 s of game time).
+                if (CastOutcome.DeliveryRunning(unit, out string landing))
+                {
+                    if (!memory.DeliveryWaiting)
+                    {
+                        memory.DeliveryWaiting = true;
+                        memory.DeliveryWaits++;
+                        Main.Verbose($"[TBController] {unitName}: waits for its {landing} to land before deciding");
+                    }
+                    return ExecutionResult.Waiting("Own cast still landing");
+                }
+                memory.DeliveryWaiting = false;
+
                 // Learn from the previous command: if it ended without acting (interrupted, no path, target gone),
                 // do not pick the same option again this turn. ★ v0.3.14: shared with real time (TacticalDriver).
                 TacticalDriver.LearnFromLastCommand(unit, memory, "[TBController]");

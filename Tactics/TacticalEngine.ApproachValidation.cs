@@ -208,7 +208,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (TouchApproachFirst(c))
                     return new UnitMoveTo(c.Target.Position, c.Ability.GetApproachDistance(c.Target) * 0.8f);
                 var aim = c.Target != null ? new TargetWrapper(c.Target) : new TargetWrapper(c.Point ?? ctx.Unit.Position);
-                return new UnitUseAbility(c.Ability, aim);
+                // ★ m4b review (limit): a Reach rod's cast approaches as the probe does (the rod is not on yet).
+                return new UnitUseAbility(ReachRodCast(c) && c.RodProbe != null ? c.RodProbe : c.Ability, aim);
             }
             if (c.Kind == CandidateKind.Move)
                 return new UnitMoveTo(c.Point ?? ctx.Unit.Position, c.ApproachRadius) { NeedLoS = c.NeedLoS };
@@ -240,6 +241,13 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static bool TouchApproachFirst(Candidate c) => c.NeedsMove && c.Target != null && c.Ability != null &&
             (c.Ability.PotionForOther || c.Ability.StickyTouch == null && c.Ability.Blueprint.StickyTouch != null &&
-             SpellDelivery.IsPhysicalTouch(c.Ability));
+             SpellDelivery.IsPhysicalTouch(c.Ability) && !ReachRodCast(c));
+
+        /// <summary>
+        /// ★ m4b review (limit): a cast priced with a Reach rod. With the rod on, the game casts the touch as a ray
+        /// (SpellDelivery.IsPhysicalTouch: not with Reach) and approaches to the reached range (AbilityData.GetApproachDistance
+        /// reads the rod), so it walks and casts in one command - the rod goes on before it.
+        /// </summary>
+        private static bool ReachRodCast(Candidate c) => c.RodRequired && (c.RodMetamagic & Metamagic.Reach) != 0;
     }
 }

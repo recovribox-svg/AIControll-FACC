@@ -44,5 +44,18 @@ namespace CompanionAI.Tests
             Assert.Equal(TeamComboRules.GroundOverlapFactor, TeamComboRules.GroundOverlap(true));
             Assert.Equal(1f, TeamComboRules.GroundOverlap(false));
         }
-    }
+    
+        [Fact]
+        public void SaveSetup_PersistentCopyCountsTheEnemysTwoSaves()
+        {
+            // DC 24 against save +19: fails on 4 or less (20 %); -2 makes it 30 %. Two saves: 36 % -> 51 %.
+            float plain = TeamComboRules.SaveSetupBonus(1f, 2f, 24, 19);
+            float persistent = TeamComboRules.SaveSetupBonus(1f, 2f, 24, 19, persistent: true);
+            Assert.Equal(0.10f, plain, 3);
+            Assert.Equal(0.15f, persistent, 3);
+            // Against a weak save the second roll adds less: 1 - 0.45² -> 1 - 0.35².
+            Assert.Equal((1f - 0.35f * 0.35f) - (1f - 0.45f * 0.45f), TeamComboRules.SaveSetupBonus(1f, 2f, 24, 12, persistent: true), 3);
+            Assert.Equal(0f, TeamComboRules.SaveSetupBonus(1f, 2f, 0, 12, persistent: true));
+        }
+}
 }

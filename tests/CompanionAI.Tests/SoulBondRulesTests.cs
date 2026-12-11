@@ -38,5 +38,23 @@ namespace CompanionAI.Tests
             Assert.Equal(0.5f * 12f, SoulBondRules.Value(0.5f, 0f, 0f, 3f, 0f, 12f, 0f, 0f), 3);
             Assert.Equal(0f, SoulBondRules.Value(float.NaN, float.NaN, -1f, 3f, -2f, float.NaN, -3f, -4f));
         }
-    }
+    
+        [Fact]
+        public void Value_RebindingCostsTheCurrentBondOnAFailedSaveOnly()
+        {
+            float lost = SoulBondRules.HoldWorth(4f, 3f, 2f);
+            Assert.Equal(14f, lost, 3);
+            float value = SoulBondRules.Value(0.6f, 0.4f, 5f, 3f, 0f, 20f, 0f, 4f, lost);
+            Assert.Equal(0.6f * (15f + 20f - 14f) + 0.4f * 4f, value, 3);
+            Assert.Equal(0f, SoulBondRules.HoldWorth(float.NaN, 3f, -1f));
+        }
+
+        [Theory]
+        [InlineData(true, false, false, true)]    // this caster's bond is there
+        [InlineData(false, true, false, true)]    // another caster's (Stacking Ignore): the game keeps it
+        [InlineData(false, true, true, false)]    // a bond that stacks or replaces takes hold
+        [InlineData(false, false, false, false)]
+        public void AlreadyBound_ByThisCasterOrAKeptBond(bool mine, bool another, bool takesHold, bool bound) =>
+            Assert.Equal(bound, SoulBondRules.AlreadyBound(mine, another, takesHold));
+}
 }

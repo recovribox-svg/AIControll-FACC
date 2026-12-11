@@ -15,7 +15,9 @@
 // and the game's own equality keeps it apart in every cache. Such a copy is scored like any spell (EvaluateAbility); its
 // options go back to the real spell with the rod attached, worth the plain cast's best plus what the rod adds after the
 // charge's restraint (MetamagicRodRules.WithRodValue). The rod goes on just before the cast and must go on
-// (Candidate.RodRequired); an option that walks first is not kept for Reach (the walk would be made for the plain range).
+// (Candidate.RodRequired). ★ m4b review (limit): options that walk first are kept - the walk to a spot is made without the
+// rod and the next decision pairs it again; a Reach cast with a walk goes in one command with the rod on (the game's approach
+// reads the rod), and a Reach touch is no longer walked into touch range first.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -158,19 +160,22 @@ namespace CompanionAI_Pathfinder.Tactics
                             () => $"[Rod] {entry.Ability.Name} with {pair.Key.Name}: not scored ({ex.GetType().Name}: {ex.Message})");
                         continue;
                     }
-                    bool reach = (flags & Metamagic.Reach) != 0;
                     foreach (var option in options)
                     {
-                        if (option.Kind != CandidateKind.Ability || option.InfusionSwitch != null || option.MoveFirst) continue;
+                        if (option.Kind != CandidateKind.Ability || option.InfusionSwitch != null) continue;
+                        // ★ m4b review (limit): options that walk first are kept. A walk to a spot (MoveFirst) or a touch's
+                        // walk into reach (TouchApproachFirst) is made with the rod off, to the spot or range the probe was
+                        // priced for; the cast follows on the next decision, which pairs the rod again from there. A walk and
+                        // cast in one command goes with the rod on: the game approaches to the reached range itself.
                         var withRod = option.CopyAs(entry.Ability);
-                        // A walk is made with the plain spell before the rod goes on: the plain range, never the rod's.
-                        if (TouchApproachFirst(withRod) || reach && option.NeedsMove) continue;
                         float value = MetamagicRodRules.WithRodValue(plain, option.Value, ctx.Difficulty, out float worth);
                         if (value < 0f) continue;
                         withRod.Value = value;
                         withRod.Rod = pair.Key;
                         withRod.RodGain = worth;
                         withRod.RodRequired = true;
+                        withRod.RodMetamagic = flags;
+                        withRod.RodProbe = probe;
                         withRod.Label += $" [{pair.Key.Name} +{worth:F1}]";
                         list.Add(withRod);
                         ReportOnce($"rod|{ctx.Unit.UniqueId}|{CombatMemory.Round}|{withRod.Key}|{pair.Key.Blueprint.AssetGuid}",
@@ -184,14 +189,18 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>
         /// ★ M4 follow-up: what a Bolstered cast's 5-foot splash is worth: every other enemy within 5 feet of an enemy it damages
-        /// (and outside the cast) takes the bonus when that damage lands (the best of its neighbours' chances; the game keeps
-        /// one splash per projectile). An ally under an enemy's control the splash reaches is a cost, as any friendly fire.
+        /// (and outside the cast) takes the bonus when that damage lands. ★ m4b review (limit): by the game's key per projectile
+        /// (MetamagicRodRules.BolsteredSplash) - each ray or missile adds up, a burst's, cone's, line's or chain's hits count once,
+        /// when any of them lands. An ally
+        /// under an enemy's control the splash reaches is a cost, as any friendly fire.
         /// </summary>
         private static float BolsteredSplashValue(TacticalContext ctx, AbilityData ability, AbilityProfile profile,
                                                   List<UnitEntityData> recipients, List<KeyValuePair<UnitEntityData, float>> hits,
                                                   ref float turnedCost, ref List<string> turnedHurt)
         {
-            Dictionary<UnitEntityData, KeyValuePair<float, float>> splashed = null;
+            int deliveries = profile.SimpleProjectiles != null ? CombatMath.ProjectileDeliveriesOn(ability, profile, hits[0].Key) : 1;
+            bool perProjectile = deliveries > 1;
+            Dictionary<UnitEntityData, MetamagicRodRules.BolsteredSplash> splashed = null;
             foreach (var hit in hits)
             {
                 var at = hit.Key.Position;
@@ -201,10 +210,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!MetamagicRodRules.WithinBolsteredSplash(HorizontalDistance(at, other.Position), other.Corpulence)) continue;
                     float bonus = CombatMath.BolsteredSplashDamage(ability, profile, hit.Key, other);
                     if (!(bonus > 0f)) continue;
-                    float expected = bonus * hit.Value;
-                    splashed ??= new Dictionary<UnitEntityData, KeyValuePair<float, float>>();
-                    if (!splashed.TryGetValue(other, out var prior) || prior.Key < expected)
-                        splashed[other] = new KeyValuePair<float, float>(expected, hit.Value);
+                    splashed ??= new Dictionary<UnitEntityData, MetamagicRodRules.BolsteredSplash>();
+                    splashed.TryGetValue(other, out var acc);
+                    acc.Add(bonus, hit.Value, deliveries);
+                    splashed[other] = acc;
                 }
             }
             if (splashed == null) return 0f;
@@ -212,7 +221,8 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var pair in splashed)
             {
                 var other = pair.Key;
-                float expected = pair.Value.Key, chance = pair.Value.Value;
+                float expected = pair.Value.Expected(perProjectile), chance = pair.Value.Chance;
+                if (!(expected > 0f)) continue;
                 if (ctx.TurnedAllies.Contains(other))
                 {
                     turnedCost += Math.Min(expected, Math.Max(0f, other.HPLeft)) * 2f;

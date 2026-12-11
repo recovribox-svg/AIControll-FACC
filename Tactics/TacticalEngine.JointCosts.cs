@@ -66,7 +66,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 try
                 {
                     if (!ReferenceEquals(ability.Caster?.Unit, unit)) return CostQuote.Unknown("different caster");
-                    if (ability.SourceItem != null || ability.RequireMaterialComponent) return CostQuote.Unknown("item/material payment has no joint quote");
+                    if (ability.RequireMaterialComponent) return CostQuote.Unknown("material payment has no joint quote");
+                    // ★ m4b playtest review: an item pays from itself (a charge, or one of its stack), never from a spell slot or
+                    // a class resource: one use of it now is what the option already needs to be offered (native IsAvailable),
+                    // and a second use of the same item in the plan is refused. Orvath's quickened spells read their follow-up
+                    // as Dimension Door (73) because his Dragon's Breath items (208) were unknown here.
+                    if (ability.SourceItem != null)
+                        return new CostQuote(new[] { JointCostBudget.Charge.FromPool(ability.SourceItem, -1, 1, 1) });
                     if (ability.StickyTouch != null) return CostQuote.Unknown("held-charge delivery");
                     var source = SlotSource(ability);
                     if (source == null || !ReferenceEquals(source.Caster?.Unit, unit)) return CostQuote.Unknown("conversion depth/caster");
@@ -130,6 +136,17 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     if (!ReferenceEquals(ability.Caster?.Unit, unit)) { issue = "resource source has another caster"; return false; }
                     var logic = ability.ResourceLogic;
+                    // ★ m4b playtest review: a kinetic blast pays burn this round (AbilityKineticist.IsAbilityRestrictionPassed:
+                    // LeftBurnThisRound and MaxBurnPerRound; Spend: UnitPartKineticist.AcceptBurn), a pool no spell slot draws on.
+                    if (logic is Kingmaker.UnitLogic.Class.Kineticist.AbilityKineticist kinetic)
+                    {
+                        var part = unit.Get<Kingmaker.UnitLogic.Class.Kineticist.UnitPartKineticist>();
+                        if (part == null) { issue = "kinetic blast without a kineticist part"; return false; }
+                        int burn = Math.Max(0, kinetic.CalculateCost(ability));
+                        if (burn > part.MaxBurnPerRound) { issue = "burn above this round's limit"; return false; }
+                        if (burn > 0) result.Add(JointCostBudget.Charge.FromPool(part, -1, part.LeftBurnThisRound, burn));
+                        return true;
+                    }
                     if (logic != null)
                     {
                         // A derived/override Spend may use additional pools; do not infer it from CalculateCost alone.

@@ -116,13 +116,13 @@ namespace ProfileAudit
                       Calls(probes, engine, "ProbeRods") && Calls(probes, engine, "RodSuits") && Calls(probes, engine, "ProbeCanMatter") &&
                       Calls(probes, engine, "MetamagicProbe") && Calls(probes, engine, "EvaluateAbility") &&
                       Calls(probes, rodRules, "WithRodValue") && probes.Any(m => m.Name == "CopyAs") &&
-                      probes.Any(m => m.Name == "TouchApproachFirst") && probes.Any(m => m.Name == "RodRequired") &&
+                      probes.Any(m => m.Name == "RodRequired") &&
                       Calls(matter, rodRules, "ReachExtends") && matter.Any(m => m.Name == "HasMetamagic") &&
                       Calls(Body(engine, "ProbeRods"), engine, "SwitchableRods") &&
                       rodOnAt >= 0 && requiredAt > rodOnAt && castAt > requiredAt,
                       "a spell a Selective, Reach or Bolstered rod suits (by the game's rule) and could improve is scored again as a " +
                       "copy carrying the rod's metamagic (at most four spells a decision); what beats the plain cast after the charge's " +
-                      "restraint joins the options as the real spell with the rod, never an option that walks first; a cast that " +
+                      "restraint joins the options as the real spell with the rod (options that walk first: V090-M4C); a cast that " +
                       "needs its rod is not made when the rod does not go on");
                 var raw = Body(typeof(CombatMath), "EstimateAbilityDamageRaw");
                 var bonus = Body(typeof(CombatMath), "BolsteredDamageBonus");
@@ -173,7 +173,8 @@ namespace ProfileAudit
                 Check(row?.Verdict?.StartsWith("valued: soul bond", StringComparison.Ordinal) == true && bonds >= 1 && bonds <= 2,
                       $"Enslave Soul reads '{row?.Verdict}' (was soft control on the wrong branch plus a guessed buff); {bonds} stock " +
                       "ability reads as a soul bond");
-                var scoreBond = Body(engine, "ScoreSoulBond");
+                // ★ m4c: the guard is in BondGuard (V090-M4C).
+                var scoreBond = Body(engine, "ScoreSoulBond").Concat(Body(engine, "BondGuard")).ToList();
                 var read = Body(engine, "ReadSoulBond");
                 var bondRules = typeof(SoulBondRules);
                 int bondAt = score.FindIndex(m => m.Name == "SoulBondOf");

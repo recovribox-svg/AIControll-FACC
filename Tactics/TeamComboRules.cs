@@ -27,16 +27,22 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>
         /// What a save penalty of <paramref name="savePenalty"/> points adds for a partner whose save spells have DC
         /// <paramref name="partnerDc"/> against an enemy with save bonus <paramref name="enemySave"/>: the partner's extra
-        /// chance the enemy fails (the game's d20 limits), at most <see cref="MaxSetupShare"/> of the debuff's own
-        /// <paramref name="debuffShare"/>.
+        /// chance the enemy fails (the game's d20 limits; two saves for a <paramref name="persistent"/> copy), at most
+        /// <see cref="MaxSetupShare"/> of the debuff's own <paramref name="debuffShare"/>.
         /// </summary>
-        public static float SaveSetupBonus(float debuffShare, float savePenalty, int partnerDc, int enemySave)
+        public static float SaveSetupBonus(float debuffShare, float savePenalty, int partnerDc, int enemySave, bool persistent = false)
         {
             if (float.IsNaN(debuffShare) || float.IsNaN(savePenalty) || debuffShare <= 0f || savePenalty < 1f || partnerDc <= 0) return 0f;
             if (partnerDc < enemySave + MinDcMargin) return 0f;
             int points = (int)Math.Floor(savePenalty);
             float before = ValueModel.SaveFailChance(partnerDc, enemySave);
             float after = ValueModel.SaveFailChance(partnerDc, enemySave - points);
+            // ★ m4b review (limit): a Persistent copy makes the enemy pass two saves at the DC (ValueModel.PersistentFail).
+            if (persistent)
+            {
+                before = ValueModel.PersistentFail(before);
+                after = ValueModel.PersistentFail(after);
+            }
             return Math.Min(MaxSetupShare * debuffShare, Math.Max(0f, after - before));
         }
 
