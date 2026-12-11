@@ -102,6 +102,53 @@ namespace ProfileAudit
                     MetamagicRodRules.QuickenedTurnWins(2403.9f, 235.9f, 1315.0f),
                     !MetamagicRodRules.QuickenedTurnWins(557.0f, 411.7f, 488.2f));
 
+                // ★ v1.0.0 (author question: are rods used carefully?). A rod's charges are its item's (three a day, restored on
+                // rest; ActivatableAbilityResourceLogic spends the item's charge when it names no resource), and a charge is
+                // kept for hard fights and big spells (MetamagicRodRules.ChargeKeep), in both the paired and the probed rods.
+                var rodItems = new List<Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipment>();
+                foreach (var bp in blueprints)
+                {
+                    if (!(bp is Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipment equipment)) continue;
+                    var toggle = equipment.ActivatableAbility;
+                    if (toggle == null || TacticalEngine.RodMechanicsOf(toggle) == null) continue;
+                    rodItems.Add(equipment);
+                }
+                bool Resource(Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipment i) =>
+                    i.ActivatableAbility.GetComponent<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbilityResourceLogic>()?.RequiredResource != null;
+                int resourced = rodItems.Count(Resource);
+                int unlimited = rodItems.Count(i => !Resource(i) && !i.SpendCharges);
+                int restored = rodItems.Count(i => !Resource(i) && i.SpendCharges && i.RestoreChargesOnRest);
+                int lasting = rodItems.Count(i => !Resource(i) && i.SpendCharges && !i.RestoreChargesOnRest);
+                int three = rodItems.Count(i => !Resource(i) && i.SpendCharges && i.RestoreChargesOnRest && i.Charges == 3);
+                var charges = Body(engine, "RodCharges");
+                var keepBody = Body(engine, "RodChargeKeep");
+                var probes = Body(engine, "AddRodProbes");
+                var rodRules = typeof(MetamagicRodRules);
+                CheckAll($"rod charges: {rodItems.Count} rod items - {restored} spend item charges restored on rest ({three} of them " +
+                         $"three), {lasting} item charges that never come back (priced as the last one), {resourced} an ability " +
+                         $"resource, {unlimited} nothing; the engine reads them so, a boss and the spell level against the rod's and " +
+                         "the caster's top, in the paired and the probed rods",
+                    rodItems.Count >= 46, three >= 30, restored + lasting + resourced + unlimited == rodItems.Count,
+                    lasting > 0 && unlimited > 0 && resourced > 0,
+                    charges.Any(m => m.Name == "get_Charges") && charges.Any(m => m.Name == "get_RequiredResource") &&
+                    charges.Any(m => m.Name == "GetResourceAmount") && charges.Any(m => m.Name == "RestoreChargesOnRest") &&
+                    charges.Any(m => m.Name == "SpendCharges"),
+                    Calls(keepBody, rodRules, nameof(MetamagicRodRules.ChargeKeep)) && keepBody.Any(m => m.Name == "get_MaxSpellLevel") &&
+                    Calls(keepBody, engine, "ResourcesEndWithUnit"),
+                    Calls(couple, engine, "RodChargeKeep") && Calls(couple, engine, "BossFight"),
+                    Calls(probes, engine, "RodChargeKeep") && Calls(probes, rodRules, nameof(MetamagicRodRules.WithRodValue)));
+                CheckAll("rc1 rod uses: kept for harder fights - Maximize on Cure Moderate Wounds (difficulty 0.13), Quicken on " +
+                         "Magic Missile (0.29, level 1 of 6), Empower on Fire Snake at 0.32 (+25.3, under a point kept); spent at " +
+                         "full value - quickened Controlled Fireball (2.0, 36 enemies), quickened Cure Moderate Wounds (1.72), any " +
+                         "boss fight",
+                    MetamagicRodRules.ChargeKeep(0.13f, false, 3, 3, 2, 6) == 0f,
+                    MetamagicRodRules.ChargeKeep(0.29f, false, 3, 3, 1, 6) == 0f,
+                    !MetamagicRodRules.Pays(MetamagicRodRules.Worth(25.3f, MetamagicRodRules.ChargeKeep(0.32f, false, 3, 3, 5, 6)), 50f),
+                    MetamagicRodRules.ChargeKeep(2.0f, false, 1, 3, 5, 6) == 1f,
+                    MetamagicRodRules.ChargeKeep(1.72f, false, 2, 3, 2, 6) == 1f,
+                    MetamagicRodRules.ChargeKeep(0.3f, true, 1, 3, 1, 6) == 1f,
+                    MetamagicRodRules.ChargeKeep(0.6f, false, 5, 5, 6, 6, false) < MetamagicRodRules.ChargeKeep(0.6f, false, 5, 5, 6, 6));
+
                 // (2) Settings files of earlier versions through the reader the game uses (Load -> FromJson).
                 var load = Body(typeof(ModSettings), "Load");
                 Check(Calls(load, typeof(ModSettings), nameof(ModSettings.FromJson)),

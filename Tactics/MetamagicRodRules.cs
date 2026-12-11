@@ -25,14 +25,48 @@ namespace CompanionAI_Pathfinder.Tactics
         public const int MaxSpells = 6;
 
         /// <summary>
-        /// What spending a charge on the cast is worth: what the metamagic adds (<paramref name="gain"/>), with the easy-fight
-        /// restraint every daily resource takes (<see cref="ValueModel.LimitedUseDiscount"/>).
+        /// What spending a charge on the cast is worth: what the metamagic adds (<paramref name="gain"/>), the share of it a
+        /// charge spent now keeps (<paramref name="keep"/>, <see cref="ChargeKeep"/>).
         /// </summary>
-        public static float Worth(float gain, float difficulty)
+        public static float Worth(float gain, float keep)
         {
-            if (float.IsNaN(gain) || gain <= 0f) return 0f;
-            return gain * (1f - ValueModel.LimitedUseDiscount(difficulty));
+            if (float.IsNaN(gain) || gain <= 0f || float.IsNaN(keep) || keep <= 0f) return 0f;
+            return gain * Math.Min(1f, keep);
         }
+
+        /// <summary>★ v1.0.0: at full charges and on the highest spell level the rod can take, a charge is spent from this
+        /// difficulty up (the enemies' threat against the party's power, 0.1 to 2).</summary>
+        public const float ChargeFrom = 0.25f;
+        /// <summary>★ v1.0.0: how much later a charge is spent as the rod's charges run out (the last of three adds two thirds).</summary>
+        public const float SpentChargesShift = 0.3f;
+        /// <summary>★ v1.0.0: how much later a charge is spent on a spell below the highest level the rod can take.</summary>
+        public const float LowLevelShift = 0.3f;
+
+        /// <summary>
+        /// ★ v1.0.0 (author question: are rods used carefully?). A rod holds three charges a day, a caster dozens of spell
+        /// slots, so the slots' easy-fight restraint (keeping 55 % or more of the value) let a charge go on any cast it improved:
+        /// in the rc1 playtest a Maximize charge went on Cure Moderate Wounds (+8.9) against two enemies at difficulty 0.13, a
+        /// Quicken charge on Magic Missile with three enemies left. What the charge adds now counts in full in a fight with a
+        /// boss (<paramref name="boss"/>, the game's marker) or at least as dangerous as the party (difficulty 1). Below that it
+        /// counts only from a difficulty that rises as the rod's charges run out (<paramref name="chargesLeft"/> of
+        /// <paramref name="maxCharges"/>) and as the spell falls below the highest level the rod can take for this caster
+        /// (<paramref name="spellLevel"/> against <paramref name="topLevel"/>): kept for hard fights and big spells. A rod
+        /// whose charges are not limited (<paramref name="maxCharges"/> 0 or less) keeps everything; a charge that never comes
+        /// back (<paramref name="restoresOnRest"/> false: Sithhud's rod, the Rod of Magical Affinity) is priced as the last one.
+        /// </summary>
+        public static float ChargeKeep(float difficulty, bool boss, int chargesLeft, int maxCharges, int spellLevel, int topLevel,
+                                       bool restoresOnRest = true)
+        {
+            if (boss || maxCharges <= 0) return 1f;
+            if (float.IsNaN(difficulty)) return 0f;
+            if (difficulty >= 1f) return 1f;
+            float full = restoresOnRest ? Clamp01(chargesLeft / (float)maxCharges) : 0f;
+            float level = topLevel > 0 ? Clamp01((Math.Max(0, spellLevel) + 1f) / (topLevel + 1f)) : 1f;
+            float from = ChargeFrom + SpentChargesShift * (1f - full) + LowLevelShift * (1f - level);
+            return Clamp01((difficulty - from) / (1f - from));
+        }
+
+        private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
 
         /// <summary>A charge is spent only when what it adds is worth it next to the cast it goes with.</summary>
         public static bool Pays(float worth, float castValue) =>
@@ -60,14 +94,15 @@ namespace CompanionAI_Pathfinder.Tactics
         /// ★ M4 follow-up: the value of a cast that goes with a rod scored on a copy carrying its metamagic
         /// (<paramref name="withRod"/>) against the plain cast at the same aim (<paramref name="plain"/>; 0 when the plain cast
         /// is not offered there - a Fireball refused for the allies it catches). The rod's gain takes the charge's restraint
-        /// (<see cref="Worth"/>) and must pay (<see cref="Pays"/>); -1 when it does not.
+        /// (<see cref="Worth"/>, <paramref name="keep"/> from <see cref="ChargeKeep"/>) and must pay (<see cref="Pays"/>); -1
+        /// when it does not.
         /// </summary>
-        public static float WithRodValue(float plain, float withRod, float difficulty, out float worth)
+        public static float WithRodValue(float plain, float withRod, float keep, out float worth)
         {
             worth = 0f;
             if (float.IsNaN(plain) || float.IsNaN(withRod)) return -1f;
             float basis = Math.Max(0f, plain);
-            worth = Worth(withRod - basis, difficulty);
+            worth = Worth(withRod - basis, keep);
             if (!Pays(worth, Math.Max(basis, withRod))) { worth = 0f; return -1f; }
             return basis + worth;
         }

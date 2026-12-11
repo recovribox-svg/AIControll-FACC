@@ -139,6 +139,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 return false;
             }
             int probes = 0;
+            bool boss = BossFight(ctx);
             foreach (var entry in entries.OrderByDescending(e => e.Ability.SpellLevel).ThenByDescending(PlainBest))
             {
                 if (probes >= MetamagicRodRules.MaxProbes) break;
@@ -149,6 +150,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var flags = pair.Value.Metamagic;
                     if (!RodSuits(pair.Value, entry.Ability) || !ProbeCanMatter(ctx, entry.Ability, entry.Profile, flags, plain, here)) continue;
+                    // ★ v1.0.0: a charge kept for a harder fight is not scored at all (MetamagicRodRules.ChargeKeep).
+                    float keep = RodChargeKeep(ctx, boss, pair.Key, pair.Value, entry.Ability);
+                    if (!(keep > 0f)) continue;
                     var probe = MetamagicProbe(entry.Ability, flags);
                     if (probe == null) continue;
                     probed = true;
@@ -168,7 +172,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         // priced for; the cast follows on the next decision, which pairs the rod again from there. A walk and
                         // cast in one command goes with the rod on: the game approaches to the reached range itself.
                         var withRod = option.CopyAs(entry.Ability);
-                        float value = MetamagicRodRules.WithRodValue(plain, option.Value, ctx.Difficulty, out float worth);
+                        float value = MetamagicRodRules.WithRodValue(plain, option.Value, keep, out float worth);
                         if (value < 0f) continue;
                         withRod.Value = value;
                         withRod.Rod = pair.Key;

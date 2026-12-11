@@ -64,7 +64,7 @@ namespace CompanionAI.Tests
                 ("MagusToggleRules", () => s_Bool = MagusToggleRules.CanChangeNow(true, true, true, true, false)),
                 ("MetamagicRodRules", () =>
                 {
-                    float worth = MetamagicRodRules.Worth(60f, 0.5f);
+                    float worth = MetamagicRodRules.Worth(60f, MetamagicRodRules.ChargeKeep(0.7f, false, 2, 3, 4, 6));
                     var splash = new MetamagicRodRules.BolsteredSplash();
                     splash.Add(6f, 0.5f, 2);
                     s_Bool = MetamagicRodRules.Pays(worth, 80f) && MetamagicRodRules.QuickenedTurnWins(2403.9f, 235.9f, 1315f);

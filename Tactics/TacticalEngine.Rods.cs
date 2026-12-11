@@ -6,7 +6,9 @@
 // the audit read every one as "toggle not managed".
 //
 // The AI now switches a rod on for one cast: the spell it improves most, when what the metamagic adds is worth one of the
-// rod's charges (MetamagicRodRules.Worth/Pays, the easy-fight restraint of a daily resource). The game's own rule decides
+// rod's charges (MetamagicRodRules.Worth/Pays). ★ v1.0.0: a charge is kept for hard fights and big spells
+// (MetamagicRodRules.ChargeKeep: a boss or difficulty 1 spends at full value; below, later as charges run out and for spells
+// below the rod's top level). The game's own rule decides
 // which spells a rod suits (MetamagicRodMechanics.IsSuitableAbility: a spellbook spell up to the rod's level, the
 // metamagic allowed for it, Quicken only while the swift action is free; never a held touch). The rod goes on just before
 // the cast command is made (a quickened spell's action type is read then) and off again before anything else is issued, so
@@ -85,6 +87,74 @@ namespace CompanionAI_Pathfinder.Tactics
             ToggleLockRules.CanSwitchOn(rod.Blueprint.WeightInGroup) &&
             !CombatMemory.PlayerTouchedToggle(unit, rod) && !UserAbilityPolicy.Blocks(unit, rod) && RodFitsGroup(unit, rod);
 
+        /// <summary>
+        /// ★ v1.0.0: a rod's charges left and the most it holds. A base-game rod spends its item's charges (three, restored on
+        /// rest: BlueprintItemEquipment.Charges, ActivatableAbilityResourceLogic.SpendResource with no resource); a rod that
+        /// names an ability resource spends that. <paramref name="max"/> is 0 when nothing limits the rod (an item that spends
+        /// no charges); <paramref name="restores"/> is false for an item whose charges do not come back on rest. Rod items read
+        /// in the game's data hold 1 to 20 charges (ProfileAudit V100-RC). Unread: one of one, limited.
+        /// </summary>
+        private static void RodCharges(UnitEntityData unit, ActivatableAbility rod, out int left, out int max, out bool restores)
+        {
+            left = 1;
+            max = 1;
+            restores = true;
+            try
+            {
+                var resource = rod.Blueprint.GetComponent<ActivatableAbilityResourceLogic>()?.RequiredResource;
+                if (resource != null)
+                {
+                    max = Math.Max(1, resource.GetMaxAmount(unit.Descriptor));
+                    left = Math.Max(0, unit.Descriptor.Resources.GetResourceAmount(resource));
+                    return;
+                }
+                var item = rod.SourceItem;
+                if (!(item?.Blueprint is Kingmaker.Blueprints.Items.Equipment.BlueprintItemEquipment equipment)) return;
+                if (!equipment.SpendCharges) { max = 0; return; }
+                max = Math.Max(1, equipment.Charges);
+                left = Math.Max(0, item.Charges);
+                restores = equipment.RestoreChargesOnRest;
+            }
+            catch
+            {
+                left = 1;
+                max = 1;
+                restores = true;
+            }
+        }
+
+        /// <summary>★ v1.0.0: a boss the game marks is among the enemies (ThreatAssessment.IsBoss).</summary>
+        private static bool BossFight(TacticalContext ctx)
+        {
+            foreach (var enemy in ctx.Enemies)
+                if (ThreatAssessment.IsBoss(enemy)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// ★ v1.0.0: the share of what <paramref name="rod"/> adds to <paramref name="spell"/> that a charge spent now keeps
+        /// (MetamagicRodRules.ChargeKeep). A summoned creature's rod ends with it: nothing to keep it for.
+        /// </summary>
+        private static float RodChargeKeep(TacticalContext ctx, bool boss, ActivatableAbility rod, MetamagicRodMechanics mechanics,
+                                           AbilityData spell)
+        {
+            if (ResourcesEndWithUnit(ctx.Unit)) return 1f;
+            RodCharges(ctx.Unit, rod, out int left, out int max, out bool restores);
+            int top = mechanics?.MaxSpellLevel ?? 9;
+            try
+            {
+                int book = spell.Spellbook?.MaxSpellLevel ?? top;
+                if (book >= 0 && book < top) top = book;
+            }
+            catch
+            {
+            }
+            int level;
+            try { level = spell.SpellLevel; }
+            catch { level = top; }
+            return MetamagicRodRules.ChargeKeep(ctx.Difficulty, boss, left, max, level, top, restores);
+        }
+
         private static List<KeyValuePair<ActivatableAbility, MetamagicRodMechanics>> SwitchableRods(UnitEntityData unit)
         {
             if (!(Settings.ModSettings.Instance?.AiManagesToggles ?? true) || unit?.ActivatableAbilities == null) return null;
@@ -118,6 +188,7 @@ namespace CompanionAI_Pathfinder.Tactics
             List<Candidate> seconds = null;
             SpellCostReader costs = null;
             List<(Candidate cast, ActivatableAbility rod, float worth, string note)> picks = null;
+            bool boss = BossFight(ctx);
             int tried = 0;
             foreach (var c in usable)
             {
@@ -146,8 +217,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     var parts = new List<string>();
                     float gain = c.Value * (MetamagicFlagsGain(ctx, flags, c, profile, parts) + IntensifiedGain(c, flags, profile, parts)) +
                                  QuickenFlagGain(ctx, flags, c, Second, parts);
-                    float worth = MetamagicRodRules.Worth(gain, ctx.Difficulty);
+                    if (!(gain > 0f)) continue;
+                    float keep = RodChargeKeep(ctx, boss, pair.Key, pair.Value, c.Ability);
+                    float worth = MetamagicRodRules.Worth(gain, keep);
                     if (worth <= bestWorth || !MetamagicRodRules.Pays(worth, c.Value)) continue;
+                    if (keep < 1f) parts.Add($"charge kept for harder fights: {keep:P0} of +{gain:F1}");
                     best = pair.Key;
                     bestWorth = worth;
                     bestNote = string.Join(", ", parts);

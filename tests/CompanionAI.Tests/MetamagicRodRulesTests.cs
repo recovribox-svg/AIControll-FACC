@@ -7,12 +7,13 @@ namespace CompanionAI.Tests
     public sealed class MetamagicRodRulesTests
     {
         [Fact]
-        public void Worth_TakesTheEasyFightRestraintOfADailyResource()
+        public void Worth_IsTheShareOfTheGainTheChargeKeeps()
         {
-            // A hard fight spends the charge at full worth; an easy one at the floor share of a daily resource.
             Assert.Equal(10f, MetamagicRodRules.Worth(10f, 1f), 4);
-            Assert.Equal(10f * ValueModel.MinLimitedUseShare, MetamagicRodRules.Worth(10f, 0f), 4);
-            Assert.True(MetamagicRodRules.Worth(10f, 0.5f) > MetamagicRodRules.Worth(10f, 0f));
+            Assert.Equal(5f, MetamagicRodRules.Worth(10f, 0.5f), 4);
+            Assert.Equal(10f, MetamagicRodRules.Worth(10f, 2f), 4);
+            Assert.Equal(0f, MetamagicRodRules.Worth(10f, 0f));
+            Assert.Equal(0f, MetamagicRodRules.Worth(10f, float.NaN));
         }
 
         [Fact]
@@ -21,6 +22,36 @@ namespace CompanionAI.Tests
             Assert.Equal(0f, MetamagicRodRules.Worth(0f, 1f));
             Assert.Equal(0f, MetamagicRodRules.Worth(-3f, 1f));
             Assert.Equal(0f, MetamagicRodRules.Worth(float.NaN, 1f));
+        }
+
+        // ★ v1.0.0 (author question): rod charges kept for hard fights and big spells.
+        [Theory]
+        [InlineData(2.00f, false, 3, 3, 5, 6, 1f)]        // vlad's quickened Controlled Fireball, 36 enemies: full
+        [InlineData(0.40f, true, 1, 3, 1, 6, 1f)]         // a boss: full, whatever the charges or the spell
+        [InlineData(1.00f, false, 1, 3, 1, 6, 1f)]        // as dangerous as the party: full
+        [InlineData(0.13f, false, 3, 3, 2, 6, 0f)]        // Orvath's Maximize on Cure Moderate Wounds, two enemies: kept
+        [InlineData(0.29f, false, 3, 3, 1, 6, 0f)]        // his Quicken on Magic Missile, three enemies: kept
+        [InlineData(0.625f, false, 3, 3, 6, 6, 0.5f)]     // full rod, top spell: half way from 0.25 to 1
+        [InlineData(0.50f, false, 3, 0, 1, 6, 1f)]        // a rod that spends no charges: nothing to keep
+        [InlineData(float.NaN, false, 3, 3, 6, 6, 0f)]
+        public void ChargeKeep_FullInHardFightsKeptInEasyOnes(float difficulty, bool boss, int left, int max, int level, int top,
+                                                               float expected) =>
+            Assert.Equal(expected, MetamagicRodRules.ChargeKeep(difficulty, boss, left, max, level, top), 3);
+
+        [Fact]
+        public void ChargeKeep_LaterAsChargesRunOutAndForLowerSpells()
+        {
+            float full = MetamagicRodRules.ChargeKeep(0.6f, false, 3, 3, 6, 6);
+            float lastCharge = MetamagicRodRules.ChargeKeep(0.6f, false, 1, 3, 6, 6);
+            float lowSpell = MetamagicRodRules.ChargeKeep(0.6f, false, 3, 3, 1, 6);
+            Assert.True(full > lastCharge && lastCharge > 0f);
+            Assert.True(full > lowSpell && lowSpell > 0f);
+            Assert.True(MetamagicRodRules.ChargeKeep(0.8f, false, 1, 3, 1, 6) > MetamagicRodRules.ChargeKeep(0.6f, false, 1, 3, 1, 6));
+            // A charge that never comes back (Sithhud's rod) is priced as the last one, whatever the rod holds.
+            Assert.Equal(MetamagicRodRules.ChargeKeep(0.6f, false, 0, 3, 6, 6),
+                         MetamagicRodRules.ChargeKeep(0.6f, false, 5, 5, 6, 6, restoresOnRest: false), 4);
+            // A low-level caster's best spell is the top: a lesser rod's level 3 for a level-3 caster.
+            Assert.Equal(MetamagicRodRules.ChargeKeep(0.6f, false, 3, 3, 3, 3), full, 4);
         }
 
         [Theory]
@@ -60,9 +91,10 @@ namespace CompanionAI.Tests
         [Fact]
         public void WithRodValue_TakesTheChargesRestraintOnTheGainOnly()
         {
-            float value = MetamagicRodRules.WithRodValue(20f, 30f, 0f, out float worth);
-            Assert.Equal(10f * ValueModel.MinLimitedUseShare, worth, 3);
-            Assert.Equal(20f + worth, value, 3);
+            float value = MetamagicRodRules.WithRodValue(20f, 30f, 0.5f, out float worth);
+            Assert.Equal(5f, worth, 3);
+            Assert.Equal(25f, value, 3);
+            Assert.Equal(-1f, MetamagicRodRules.WithRodValue(20f, 30f, 0f, out worth));   // a charge kept: no rod
         }
 
         [Theory]
