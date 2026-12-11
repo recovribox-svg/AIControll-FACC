@@ -695,11 +695,15 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, v100Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v100Failures;
 
-            // ★ v1.0.0 RC (Milestone 5.1): the release gate over the whole report.
-            string gate = V100RcCheck.Gate(File.ReadAllText(output), blocklistFailures, failed, options.AllowFailures);
+            // ★ v1.0.0 RC (Milestone 5.1): the release gate over the whole report. It needs the full audit (the Fusion
+            // coverage matrix among it); the native harnesses run the audit without it and are not release gates.
+            string gate = options.FusionCoverageOutput != null
+                ? V100RcCheck.Gate(File.ReadAllText(output), blocklistFailures, failed, options.AllowFailures)
+                : "RELEASE-GATE not run: it needs the full audit with --fusion-coverage";
             Console.WriteLine(gate);
             File.WriteAllText(output, gate + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
-            if (!gate.StartsWith("RELEASE-GATE passed", StringComparison.Ordinal)) blocklistFailures++;
+            if (options.FusionCoverageOutput != null && !gate.StartsWith("RELEASE-GATE passed", StringComparison.Ordinal))
+                blocklistFailures++;
             if (failed > 0)
             {
                 string partial = $"PARTIAL: loaded {loaded.Count}, failed {failed}, allowed {options.AllowFailures}. Failed blueprints:";
