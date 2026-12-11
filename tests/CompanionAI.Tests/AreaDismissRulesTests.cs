@@ -131,17 +131,19 @@ namespace CompanionAI.Tests
         {
             public bool AutoDismissPartyHazardsAfterCombat { get; set; } = true;
             public bool AfterCombatDismissDefaultApplied { get; set; } = true;
-            public bool DismissPartyHazardsInCombat { get; set; } = false;
+            public bool DismissPartyHazardsInCombat { get; set; } = true;
+            public bool InCombatDismissDefaultApplied { get; set; } = true;
         }
 
-        /// <summary>★ v0.8.0 review2 (author request): after-combat dismissal on by default, in-combat dismissal off.
-        /// A file saved before the marker existed is switched on once (ModSettings.Load); a later choice is kept.</summary>
+        /// <summary>★ v0.8.0 review2 (author request): after-combat dismissal on by default. ★ v1.0.0 (author request):
+        /// in-combat dismissal on by default too. A file saved before a marker existed is switched on once
+        /// (ModSettings.FromJson); a later choice is kept.</summary>
         [Fact]
         public void DismissSettings_DefaultsAndOneTimeSwitch()
         {
             var fresh = new AutoDismissSettingsShape();
             Assert.True(fresh.AutoDismissPartyHazardsAfterCombat);
-            Assert.False(fresh.DismissPartyHazardsInCombat);
+            Assert.True(fresh.DismissPartyHazardsInCombat);
 
             // A v0.8.0 file saved the old default (false) and no marker: switched on once.
             const string old = "{\"AiRecastsSelfBuffs\":true,\"AutoDismissPartyHazardsAfterCombat\":false}";
@@ -151,11 +153,17 @@ namespace CompanionAI.Tests
             Assert.False(CompanionAI_Pathfinder.Settings.SettingsSanitizer.SavedBefore(chosen, "AfterCombatDismissDefaultApplied"));
             var kept = JsonConvert.DeserializeObject<AutoDismissSettingsShape>(chosen);
             Assert.False(kept.AutoDismissPartyHazardsAfterCombat);
-            Assert.False(kept.DismissPartyHazardsInCombat);
 
-            fresh.DismissPartyHazardsInCombat = true;
+            // ★ v1.0.0: a v0.9.0 file saved in-combat dismissal off (the old default) without its marker: switched on once.
+            const string v090 = "{\"AfterCombatDismissDefaultApplied\":true,\"DismissPartyHazardsInCombat\":false}";
+            Assert.True(CompanionAI_Pathfinder.Settings.SettingsSanitizer.SavedBefore(v090, "InCombatDismissDefaultApplied"));
+            const string offChosen = "{\"DismissPartyHazardsInCombat\":false,\"InCombatDismissDefaultApplied\":true}";
+            Assert.False(CompanionAI_Pathfinder.Settings.SettingsSanitizer.SavedBefore(offChosen, "InCombatDismissDefaultApplied"));
+            Assert.False(JsonConvert.DeserializeObject<AutoDismissSettingsShape>(offChosen).DismissPartyHazardsInCombat);
+
+            fresh.DismissPartyHazardsInCombat = false;
             var roundTrip = JsonConvert.DeserializeObject<AutoDismissSettingsShape>(JsonConvert.SerializeObject(fresh));
-            Assert.True(roundTrip.DismissPartyHazardsInCombat);
+            Assert.False(roundTrip.DismissPartyHazardsInCombat);
             Assert.True(roundTrip.AutoDismissPartyHazardsAfterCombat);
         }
 

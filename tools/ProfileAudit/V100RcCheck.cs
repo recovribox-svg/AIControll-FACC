@@ -59,6 +59,14 @@ namespace ProfileAudit
             "\"CharacterSettings\":{\"camellia\":{\"CharacterId\":\"camellia\",\"CharacterName\":\"Camellia\",\"RangePreference\":1," +
             "\"Role\":2,\"SpellPolicy\":2,\"HealAtHPPercent\":45}}}";
 
+        // v0.9.0: both dismissal switches and the after-combat marker saved, in-combat dismissal off (its default then),
+        // after-combat dismissal switched off by the player, the Controller role; no in-combat dismissal marker.
+        internal const string V090 =
+            "{\"UILanguage\":0,\"ControlSummons\":true,\"SummonControlDefaultApplied\":true,\"AiManagesToggles\":true," +
+            "\"AutoDismissPartyHazardsAfterCombat\":false,\"AfterCombatDismissDefaultApplied\":true," +
+            "\"DismissPartyHazardsInCombat\":false,\"UseResurrectionItems\":false,\"CharacterSettings\":{\"nenio\":{" +
+            "\"CharacterId\":\"nenio\",\"CharacterName\":\"Nenio\",\"RangePreference\":2,\"Role\":4,\"MagicFusionOnly\":false}}}";
+
         internal static List<string> Run(IEnumerable<SimpleBlueprint> blueprints, out int failures)
         {
             var lines = new List<string>();
@@ -106,11 +114,12 @@ namespace ProfileAudit
                 var broken = a?.PeekSettings("broken");
                 CheckAll("v0.3.19 settings: the player's choices kept (Korean panel, main character controlled, real time off, no " +
                          "potions, pets without items), the two old toggle switches read as one (one was off: the AI manages none), " +
-                         "summon control and after-combat dismissal switched on once, the old real-time engine ignored",
+                         "summon control and after-combat and in-combat dismissal switched on once, the old real-time engine ignored",
                     a != null, a?.UILanguage == Language.Korean, a?.ControlMainCharacter == true, a?.EnableInRealTime == false,
                     a?.UsePotions == false, a?.PetsUseItems == false, a?.AiManagesToggles == false,
                     a?.ControlSummons == true, a?.SummonControlDefaultApplied == true,
-                    a?.AutoDismissPartyHazardsAfterCombat == true, a?.AfterCombatDismissDefaultApplied == true);
+                    a?.AutoDismissPartyHazardsAfterCombat == true, a?.AfterCombatDismissDefaultApplied == true,
+                    a?.DismissPartyHazardsInCombat == true, a?.InCombatDismissDefaultApplied == true);
                 CheckAll("v0.3.19 characters: roles 0/1/2 stay DPS/Tank/Support with their ranges, spell policies and friendly-fire " +
                          "choice; a heal threshold of 200 is clamped to 80, a decision interval of -1 to 0.2 s, a potion threshold of 5 to " +
                          "10; a role number never defined becomes DPS, a row without an id takes its key, a null row is dropped",
@@ -127,10 +136,11 @@ namespace ProfileAudit
                 var arueshalae = b?.PeekSettings("arueshalae");
                 var nenio = b?.PeekSettings("nenio");
                 CheckAll("v0.5.50 settings: summon control saved off after its default changed stays off, the unified toggle switch " +
-                         "is kept, after-combat dismissal is switched on once, Pure Mage, a pending suggestion, ranges, roles and " +
+                         "is kept, after-combat and in-combat dismissal are switched on once, Pure Mage, a pending suggestion, ranges, roles and " +
                          "the trap and Wrath Tactics switches are kept; a blocklist entry without a blueprint GUID is dropped, the " +
                          "valid ones kept",
                     b != null, b?.ControlSummons == false, b?.AiManagesToggles == true, b?.AutoDismissPartyHazardsAfterCombat == true,
+                    b?.DismissPartyHazardsInCombat == true,
                     b?.SteerPlayerWalksAroundTraps == false, b?.WrathTacticsFirst == false, b?.EnableDebugLogging == true,
                     Math.Abs((b?.RealTimeDecisionInterval ?? 0f) - 0.8f) < 1e-4f, b?.PotionHealThresholdPercent == 40,
                     arueshalae?.Role == AIRole.DPS, arueshalae?.RangePreference == RangePreference.Ranged,
@@ -140,26 +150,34 @@ namespace ProfileAudit
                 var c = ModSettings.FromJson(V0670);
                 var camellia = c?.PeekSettings("camellia");
                 CheckAll("v0.6.70 settings: Korean panel, toggles left to the player, a Support in melee with the Aggressive " +
-                         "spell policy and a 45 % heal threshold kept; after-combat dismissal switched on once",
+                         "spell policy and a 45 % heal threshold kept; after-combat and in-combat dismissal switched on once",
                     c != null, c?.UILanguage == Language.Korean, c?.AiManagesToggles == false, camellia?.Role == AIRole.Support,
                     camellia?.RangePreference == RangePreference.Melee, camellia?.SpellPolicy == SpellResourcePolicy.Aggressive,
-                    camellia?.HealAtHPPercent == 45, c?.AutoDismissPartyHazardsAfterCombat == true);
+                    camellia?.HealAtHPPercent == 45, c?.AutoDismissPartyHazardsAfterCombat == true,
+                    c?.DismissPartyHazardsInCombat == true);
 
-                // v0.9.0, written by this version: every choice survives a save and a load, the new roles included; a
+                // ★ v1.0.0: a v0.9.0 file saved in-combat dismissal off (then the default) without the marker: switched on once.
+                var d = ModSettings.FromJson(V090);
+                CheckAll("v0.9.0 settings: in-combat dismissal saved off under the old default is switched on once (it is on by " +
+                         "default from v1.0.0); after-combat dismissal left off by the player stays off; the Controller role kept",
+                    d != null, d?.DismissPartyHazardsInCombat == true, d?.InCombatDismissDefaultApplied == true,
+                    d?.AutoDismissPartyHazardsAfterCombat == false, d?.PeekSettings("nenio")?.Role == AIRole.Controller);
+
+                // v1.0.0, written by this version: every choice survives a save and a load, the new roles included; a
                 // language or role number from a newer file falls back.
                 var fresh = new ModSettings { UILanguage = Language.Japanese, AutoDismissPartyHazardsAfterCombat = false,
-                                              DismissPartyHazardsInCombat = true, UseResurrectionItems = true };
+                                              DismissPartyHazardsInCombat = false, UseResurrectionItems = true };
                 fresh.GetOrCreateSettings("woljif", "Woljif").Role = AIRole.Balanced;
                 var nenioNow = fresh.GetOrCreateSettings("nenio", "Nenio");
                 nenioNow.Role = AIRole.Controller;
                 nenioNow.MagicFusionOnly = true;
                 var round = ModSettings.FromJson(Newtonsoft.Json.JsonConvert.SerializeObject(fresh));
                 var newer = ModSettings.FromJson("{\"UILanguage\":42,\"CharacterSettings\":{\"x\":{\"CharacterId\":\"x\",\"Role\":9}}}");
-                CheckAll("v0.9.0 settings saved and loaded by this version: Japanese panel, after-combat dismissal left off by the " +
-                         "player, in-combat dismissal and resurrection items on, Balanced and Controller roles and Magic Fusion only " +
+                CheckAll("v1.0.0 settings saved and loaded by this version: Japanese panel, after-combat and in-combat dismissal left " +
+                         "off by the player, resurrection items on, Balanced and Controller roles and Magic Fusion only " +
                          "kept; a newer file's unknown language falls back to English and its unknown role to DPS",
                     round != null, round?.UILanguage == Language.Japanese, round?.AutoDismissPartyHazardsAfterCombat == false,
-                    round?.DismissPartyHazardsInCombat == true, round?.UseResurrectionItems == true,
+                    round?.DismissPartyHazardsInCombat == false, round?.UseResurrectionItems == true,
                     round?.PeekSettings("woljif")?.Role == AIRole.Balanced, round?.PeekSettings("nenio")?.Role == AIRole.Controller,
                     round?.PeekSettings("nenio")?.MagicFusionOnly == true,
                     newer?.UILanguage == Language.English, newer?.PeekSettings("x")?.Role == AIRole.DPS);

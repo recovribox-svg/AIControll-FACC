@@ -73,11 +73,12 @@ namespace ProfileAudit
                     "Stock blueprints: DismissAreaEffect and DismissInfusionAbility detected as IsAreaDismiss with HasDetectableEffect while Fireball/DispelMagicPoint/Grease/MageArmor remain false");
 
                 // ★ v0.8.0 review2 (author request): after-combat dismissal on by default, in-combat dismissal its own
-                // setting, off by default; an older file is switched on once (SettingsSanitizer.SavedBefore).
+                // setting; an older file is switched on once (SettingsSanitizer.SavedBefore). ★ v1.0.0 (author request):
+                // in-combat dismissal on by default too, older files switched on once.
                 var fresh = new ModSettings();
                 var legacy = JsonConvert.DeserializeObject<ModSettings>("{}");
                 fresh.AutoDismissPartyHazardsAfterCombat = false;
-                fresh.DismissPartyHazardsInCombat = true;
+                fresh.DismissPartyHazardsInCombat = false;
                 var roundTrip = JsonConvert.DeserializeObject<ModSettings>(JsonConvert.SerializeObject(fresh));
 
                 var savedLang = Localization.CurrentLanguage;
@@ -102,13 +103,19 @@ namespace ProfileAudit
                     Localization.CurrentLanguage = savedLang;
                 }
 
-                Check(new ModSettings().AutoDismissPartyHazardsAfterCombat && !new ModSettings().DismissPartyHazardsInCombat &&
-                      legacy != null && legacy.AutoDismissPartyHazardsAfterCombat && !legacy.DismissPartyHazardsInCombat &&
-                      roundTrip != null && !roundTrip.AutoDismissPartyHazardsAfterCombat && roundTrip.DismissPartyHazardsInCombat &&
+                var oldOff = ModSettings.FromJson("{\"AutoDismissPartyHazardsAfterCombat\":false,\"DismissPartyHazardsInCombat\":false}");
+                var chosenOff = ModSettings.FromJson("{\"AfterCombatDismissDefaultApplied\":true,\"InCombatDismissDefaultApplied\":true," +
+                                                     "\"AutoDismissPartyHazardsAfterCombat\":false,\"DismissPartyHazardsInCombat\":false}");
+                Check(new ModSettings().AutoDismissPartyHazardsAfterCombat && new ModSettings().DismissPartyHazardsInCombat &&
+                      legacy != null && legacy.AutoDismissPartyHazardsAfterCombat && legacy.DismissPartyHazardsInCombat &&
+                      roundTrip != null && !roundTrip.AutoDismissPartyHazardsAfterCombat && !roundTrip.DismissPartyHazardsInCombat &&
+                      oldOff != null && oldOff.AutoDismissPartyHazardsAfterCombat && oldOff.DismissPartyHazardsInCombat &&
+                      chosenOff != null && !chosenOff.AutoDismissPartyHazardsAfterCombat && !chosenOff.DismissPartyHazardsInCombat &&
                       SettingsSanitizer.SavedBefore("{\"AutoDismissPartyHazardsAfterCombat\":false}", nameof(ModSettings.AfterCombatDismissDefaultApplied)) &&
                       !SettingsSanitizer.SavedBefore("{\"AfterCombatDismissDefaultApplied\":true}", nameof(ModSettings.AfterCombatDismissDefaultApplied)) &&
+                      SettingsSanitizer.SavedBefore("{\"DismissPartyHazardsInCombat\":false}", nameof(ModSettings.InCombatDismissDefaultApplied)) &&
                       stringsOk,
-                    "Settings & UI strings (review2): after-combat dismissal defaults on (older files switched on once), in-combat dismissal defaults off, both round-trip a player's choice and have strings in every language");
+                    "Settings & UI strings (review2, v1.0.0): after-combat and in-combat dismissal default on (older files switched on once, a file with the markers keeps the player's off), both round-trip a player's choice and have strings in every language");
 
                 var engine = typeof(TacticalEngine);
                 var rt = typeof(RealTimeController);

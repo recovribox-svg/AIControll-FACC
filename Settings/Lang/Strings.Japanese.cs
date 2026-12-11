@@ -51,7 +51,7 @@ namespace CompanionAI_Pathfinder.Settings
             ["AutoDismissPartyHazardsAfterCombat"] = "戦闘後、AIの仲間が残った有害な範囲を解除する",
             ["AutoDismissPartyHazardsAfterCombatDesc"] = "初期設定はオン。戦闘終了時に、範囲を解除する能力か注入の解除を持つAI制御のパーティーメンバーが、自分の残った有害な範囲や移動困難な範囲（グリース、ウェブ、クラウドキル、アシッド・フォッグ、クリエイト・ピットなど）を終わらせ、戦闘後にパーティーがそこを通らないようにします。戦闘中の解除は下の別の設定に従います。",
             ["DismissPartyHazardsInCombat"] = "戦闘中、パーティーの役に立つときはAIの仲間が自分の範囲を解除できる",
-            ["DismissPartyHazardsInCombatDesc"] = "初期設定はオフ。解除には行動が必要なため、そのターンの他の行動より有利なときだけ選びます：範囲が捕らえている敵よりも中にいる味方を多く傷つけるとき、または敵に近づくために通る必要のある味方をふさぎ、中にもう敵がいないときです。",
+            ["DismissPartyHazardsInCombatDesc"] = "初期設定はオン。解除には行動が必要なため、そのターンの他の行動より有利なときだけ選びます：範囲が捕らえている敵よりも中にいる味方を多く傷つけるとき、または敵に近づくために通る必要のある味方をふさぎ、中にもう敵がいないときです。",
             ["SteerPlayerWalksAroundTraps"] = "自分の移動命令で、発見済みの罠を避けて歩く",
             ["SteerPlayerWalksAroundTrapsDesc"] = "パーティーメンバーに歩くよう命じたとき（リアルタイムまたは戦闘外）、道がパーティーの発見した罠を通るなら、回り道をするか手前で止まります。未発見の罠とターン制の移動は変わりません。クリックした場所へそのまま歩くにはオフにしてください。",
             ["WrathTacticsFirst"] = "リアルタイム：Wrath Tactics を先に動かし、AI Control が隙間を埋める",
