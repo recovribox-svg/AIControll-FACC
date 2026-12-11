@@ -108,7 +108,9 @@ namespace ProfileAudit
             // --- author decision: summon control on by default ---
             bool summonsOn = false;
             try { summonsOn = (bool)settingsType.GetProperty("ControlSummons").GetValue(Activator.CreateInstance(settingsType, true)); } catch { }
-            Check(summonsOn && Calls(settingsType, "Load", "set_SummonControlDefaultApplied") && Calls(settingsType, "Load", "set_ControlSummons"),
+            // ★ v1.0.0 RC: the file's text is read by FromJson, which Load calls (and the release audit calls on older files).
+            Check(summonsOn && Calls(settingsType, "Load", "FromJson") && Calls(settingsType, "FromJson", "set_SummonControlDefaultApplied") &&
+                  Calls(settingsType, "FromJson", "set_ControlSummons"),
                   "summon control is on by default; an older settings file is switched on once, and stays as the player sets it afterwards");
 
             failures = failed;

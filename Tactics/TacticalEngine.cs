@@ -133,6 +133,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public Metamagic RodMetamagic;
         public AbilityData RodProbe;
+        /// <summary>★ m4c playtest: the rod is a Quicken rod - the cast takes the swift action, not the standard one.</summary>
+        public bool RodQuickens;
         /// <summary>★ v0.3.18 (AA-3): attack modes to switch (on / off) just before this weapon attack.</summary>
         public List<KeyValuePair<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility, bool>> Modes;
         /// <summary>★ v0.3.18 (AA-3): how much of a change in the attack's damage value reaches this option's value (its
@@ -713,6 +715,17 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ shifter-forms (§174): Shifter's Fury in a human body waits only while a new major form is this turn's main
             // action; otherwise it is taken now (a positive form that loses to the main action no longer keeps it off).
             if (quick != null && quick.ShifterFury) quick = HoldFuryForForm(ctx, usable, quick, main, preview);
+
+            // ★ m4c playtest: a spell a Quicken rod makes swift needs the swift action a quick action would take first.
+            if (quick != null && quick.Slot == ActionSlot.Swift)
+            {
+                var quickened = QuickenedOverSwift(ctx, usable, quick, preview);
+                if (quickened != null)
+                {
+                    quick = null;
+                    main = quickened;
+                }
+            }
 
             Candidate chosen = null;
             if (quick != null) chosen = quick;

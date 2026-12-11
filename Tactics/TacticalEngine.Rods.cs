@@ -159,6 +159,10 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 cast.Rod = rod;
                 cast.RodGain = worth;
+                // ★ m4c playtest: with a Quicken rod on, the game casts it as a swift action (AbilityData.RuntimeActionType).
+                var rodFlags = RodMechanicsOf(rod.Blueprint)?.Metamagic ?? 0;
+                cast.RodQuickens = (rodFlags & Kingmaker.UnitLogic.Abilities.Metamagic.Quicken) != 0 &&
+                                   !cast.Ability.HasMetamagic(Kingmaker.UnitLogic.Abilities.Metamagic.Quicken);
                 cast.Value += worth;
                 cast.Label += $" [{rod.Name} +{worth:F1}]";
                 if (explain)
@@ -202,6 +206,38 @@ namespace CompanionAI_Pathfinder.Tactics
             if (best <= 0f) return 0f;
             parts.Add($"intensified: +{best:P0} damage dice");
             return 0.7f * best;   // the damage part of a damage spell's value
+        }
+
+        /// <summary>
+        /// ★ m4c playtest: the decision takes a quick action that clears its bar first, since it leaves the main action free.
+        /// A swift action does not leave a Quicken rod's cast free: that cast takes the swift action too. The best quickened
+        /// cast is taken over <paramref name="swift"/> when its turn (the cast with the standard action it leaves, in its
+        /// value) beats the swift action with the best main action left without it (MetamagicRodRules.QuickenedTurnWins);
+        /// null otherwise. A free action never competes: the quickened cast still follows it.
+        /// </summary>
+        private static Candidate QuickenedOverSwift(TacticalContext ctx, List<Candidate> usable, Candidate swift, bool preview)
+        {
+            Candidate quickened = null;
+            foreach (var c in usable)
+                if (c.RodQuickens && c.Rod != null && c.Slot != ActionSlot.Free && c.Slot != ActionSlot.Swift &&
+                    c.Value >= MinMainValue && (quickened == null || c.Value > quickened.Value))
+                    quickened = c;
+            if (quickened == null) return null;
+            // Without the swift action: the best other main action, a quickened cast counting as the same spell cast plain.
+            float without = quickened.Value - quickened.RodGain;
+            foreach (var c in usable)
+            {
+                if (c == quickened || c.Slot == ActionSlot.Free || c.Slot == ActionSlot.Swift) continue;
+                float v = c.RodQuickens ? c.Value - c.RodGain : c.Value;
+                if (v > without) without = v;
+            }
+            if (without < MinMainValue) without = 0f;
+            if (!MetamagicRodRules.QuickenedTurnWins(quickened.Value, swift.Value, without)) return null;
+            if (!preview)
+                ReportOnce(Core.DiagnosticLogPolicy.RoundNoteKey("quickswift", CombatMemory.Fight, ctx.Unit.UniqueId, ctx.Round, quickened.Key),
+                           () => $"[Rod] {ctx.Unit.CharacterName}: {quickened.Label} ({quickened.Value:0.#}, swift with the rod and the " +
+                                 $"standard action it leaves) over {swift.Label} ({swift.Value:0.#}, swift) and {without:0.#} for the standard action");
+            return quickened;
         }
 
         /// <summary>Switch <paramref name="c"/>'s rod on just before its cast; false when it cannot go on any more.</summary>

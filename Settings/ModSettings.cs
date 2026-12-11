@@ -730,6 +730,51 @@ namespace CompanionAI_Pathfinder.Settings
             return Path.Combine(_modEntry.Path, "settings.json");
         }
 
+        /// <summary>
+        /// ★ v1.0.0 RC (M5.1): a settings file's text as this version reads it - the file's own choices, the one-time
+        /// changes of defaults for a file saved before them, then the bounds (Sanitize). Null for text that holds no
+        /// settings. <see cref="Load"/> reads the file through this, and the release audit reads files of older versions.
+        /// </summary>
+        public static ModSettings FromJson(string json)
+        {
+            var settings = JsonConvert.DeserializeObject<ModSettings>(json);
+            if (settings == null) return null;
+            // ★ v0.3.19: the toggle settings became one. A file from before keeps the user's choice: the AI
+            // manages toggles only if both old switches were on (one switched off = the user wanted control).
+            try
+            {
+                if (json.IndexOf("\"" + nameof(AiManagesToggles) + "\"", StringComparison.Ordinal) < 0)
+                    settings.AiManagesToggles = settings.AiStartsToggles && settings.AiSwitchesCombatModes;
+            }
+            catch { }
+            // ★ v0.3.70 features review (author decision): summon control is on by default now. It was an
+            // experimental opt-in, saved off in every older file; such a file is switched on once.
+            try
+            {
+                if (SettingsSanitizer.SavedBefore(json, nameof(SummonControlDefaultApplied)))
+                {
+                    settings.ControlSummons = true;
+                    settings.SummonControlDefaultApplied = true;
+                    Main.Log("Settings: summon control is on by default from this version (it can be switched off in the panel)");
+                }
+            }
+            catch { }
+            // ★ v0.8.0 review2 (author request): after-combat dismissal is on by default now. A file from
+            // before saved it off (the old default); such a file is switched on once.
+            try
+            {
+                if (SettingsSanitizer.SavedBefore(json, nameof(AfterCombatDismissDefaultApplied)))
+                {
+                    settings.AutoDismissPartyHazardsAfterCombat = true;
+                    settings.AfterCombatDismissDefaultApplied = true;
+                    Main.Log("Settings: after-combat dismissal of the party's lingering areas is on by default from this version (it can be switched off in the panel)");
+                }
+            }
+            catch { }
+            settings.Sanitize();   // ★ v0.5.0 audit (UI-01): bounds + null rows + blocklists
+            return settings;
+        }
+
         public static void Load(UnityModManager.ModEntry modEntry)
         {
             _modEntry = modEntry;
@@ -739,42 +784,9 @@ namespace CompanionAI_Pathfinder.Settings
                 if (File.Exists(path))
                 {
                     string json = File.ReadAllText(path);
-                    var settings = JsonConvert.DeserializeObject<ModSettings>(json);
+                    var settings = FromJson(json);
                     if (settings != null)
                     {
-                        // ★ v0.3.19: the toggle settings became one. A file from before keeps the user's choice: the AI
-                        // manages toggles only if both old switches were on (one switched off = the user wanted control).
-                        try
-                        {
-                            if (json.IndexOf("\"" + nameof(AiManagesToggles) + "\"", StringComparison.Ordinal) < 0)
-                                settings.AiManagesToggles = settings.AiStartsToggles && settings.AiSwitchesCombatModes;
-                        }
-                        catch { }
-                        // ★ v0.3.70 features review (author decision): summon control is on by default now. It was an
-                        // experimental opt-in, saved off in every older file; such a file is switched on once.
-                        try
-                        {
-                            if (SettingsSanitizer.SavedBefore(json, nameof(SummonControlDefaultApplied)))
-                            {
-                                settings.ControlSummons = true;
-                                settings.SummonControlDefaultApplied = true;
-                                Main.Log("Settings: summon control is on by default from this version (it can be switched off in the panel)");
-                            }
-                        }
-                        catch { }
-                        // ★ v0.8.0 review2 (author request): after-combat dismissal is on by default now. A file from
-                        // before saved it off (the old default); such a file is switched on once.
-                        try
-                        {
-                            if (SettingsSanitizer.SavedBefore(json, nameof(AfterCombatDismissDefaultApplied)))
-                            {
-                                settings.AutoDismissPartyHazardsAfterCombat = true;
-                                settings.AfterCombatDismissDefaultApplied = true;
-                                Main.Log("Settings: after-combat dismissal of the party's lingering areas is on by default from this version (it can be switched off in the panel)");
-                            }
-                        }
-                        catch { }
-                        settings.Sanitize();   // ★ v0.5.0 audit (UI-01): bounds + null rows + blocklists
                         Instance = settings;
                         Main.Log("Settings loaded successfully");
                     }

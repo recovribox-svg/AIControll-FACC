@@ -123,6 +123,22 @@ namespace CompanionAI_Pathfinder.Tactics
             public float Expected(bool perProjectile) => !Any ? 0f : perProjectile ? PerProjectileSum : BestBonus * Chance;
         }
 
+        /// <summary>
+        /// ★ m4c playtest: a cast a Quicken rod is on for takes the swift action (the game reads the cast's action type with
+        /// the rod on), so it and the turn's other swift action exclude each other. Its turn (<paramref name="quickenedTurn"/>:
+        /// the quickened cast with the standard action it leaves) against the swift action's turn: that action and the
+        /// best standard action without the quickened cast (<paramref name="bestStandardWithout"/>: another standard action,
+        /// or the same spell cast plain). vlad cast Cold Ice Strike (236, swift) over a quickened Chain Lightning with
+        /// Stormbolts after it (2,404), and the swift action spent took the Quicken with it.
+        /// </summary>
+        public static bool QuickenedTurnWins(float quickenedTurn, float swiftValue, float bestStandardWithout)
+        {
+            if (float.IsNaN(quickenedTurn) || quickenedTurn <= 0f) return false;
+            float other = (float.IsNaN(swiftValue) ? 0f : Math.Max(0f, swiftValue)) +
+                          (float.IsNaN(bestStandardWithout) ? 0f : Math.Max(0f, bestStandardWithout));
+            return quickenedTurn > other;
+        }
+
         /// <summary>AbilityRange.Touch, Close and Medium (0-2, consecutive in the game's enum).</summary>
         public const int ReachTouch = 0, ReachMedium = 2;
     }

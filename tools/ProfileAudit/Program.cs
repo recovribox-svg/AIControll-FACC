@@ -689,6 +689,17 @@ namespace ProfileAudit
             foreach (var line in v090cLines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, v090cLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v090cFailures;
+
+            var v100Lines = V100RcCheck.Run(loaded.Values, out int v100Failures);
+            foreach (var line in v100Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, v100Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += v100Failures;
+
+            // ★ v1.0.0 RC (Milestone 5.1): the release gate over the whole report.
+            string gate = V100RcCheck.Gate(File.ReadAllText(output), blocklistFailures, failed, options.AllowFailures);
+            Console.WriteLine(gate);
+            File.WriteAllText(output, gate + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            if (!gate.StartsWith("RELEASE-GATE passed", StringComparison.Ordinal)) blocklistFailures++;
             if (failed > 0)
             {
                 string partial = $"PARTIAL: loaded {loaded.Count}, failed {failed}, allowed {options.AllowFailures}. Failed blueprints:";

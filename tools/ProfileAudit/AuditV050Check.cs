@@ -291,7 +291,7 @@ namespace ProfileAudit
                   recoveredDict != null && recoveredDict.CharacterId == "fresh_id" &&
                   !reserialized.Contains("AiStartsToggles") && !reserialized.Contains("AiSwitchesCombatModes") &&
                   Calls(typeof(ModSettings), "Save", "WriteAtomicText") &&
-                  Calls(typeof(ModSettings), "Load", "Sanitize"),
+                  Calls(typeof(ModSettings), "Load", "FromJson") && Calls(typeof(ModSettings), "FromJson", "Sanitize"),   // ★ v1.0.0 RC
                   "UI-01 settings safety: Sanitize clamps bounds & removes null rows, GetOrCreateSettings guards nulls, Save uses WriteAtomicText, retired toggle keys stop re-serializing");
 
             // --- UI-02: Debounced slider flush, debug-log save, PureMage checkbox, Author Decisions #2 & #4, EN/KR parity ---

@@ -128,5 +128,19 @@ namespace CompanionAI.Tests
             Assert.Equal(0f, none.Expected(true));
             Assert.Equal(0f, none.Chance);
         }
+
+        [Theory]
+        // m4c, vlad: quickened Chain Lightning with Stormbolts after it, against Cold Ice Strike and the best standard left.
+        [InlineData(2403.9f, 235.9f, 1315.0f, true)]
+        // m4c, Orvath: swift Grease and then Eruption beat a quickened Blindness with Eruption after it.
+        [InlineData(557.0f, 411.7f, 488.2f, false)]
+        // Equal turns: the swift action stays (it takes nothing from the rod's charges).
+        [InlineData(500f, 200f, 300f, false)]
+        // Nothing to compare against: the quickened turn wins when it is worth anything.
+        [InlineData(10f, float.NaN, float.NaN, true)]
+        [InlineData(0f, 0f, 0f, false)]
+        [InlineData(float.NaN, 0f, 0f, false)]
+        public void QuickenedTurnWins_ComparesBothTurns(float quickened, float swift, float standard, bool wins) =>
+            Assert.Equal(wins, MetamagicRodRules.QuickenedTurnWins(quickened, swift, standard));
 }
 }
