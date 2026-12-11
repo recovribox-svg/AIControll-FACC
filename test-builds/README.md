@@ -1,6 +1,27 @@
 # Test builds
 
+## v0.9.0 m4c: m4b playtest fixes and the follow-up's limits, on top of m4b (11 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.sha256)
+ · [Design log §274](../docs/TACTICAL_AI.md#274-v090-m4b-playtest-review-and-the-follow-ups-limits-m4c-11-december-2026-claude) · [Checks](../docs/competence/V090_M4C_CHECKS.json).
+
+UMM **0.9.0**, checked source `c9e0acd` on development, startup module `26805bc8-3368-4351-b74f-c2565c87bac0`, DLL SHA-256
+`ba61969d3697265658546fdd44a8be59079f0be0f509ae549eda6c88c907224b`, **unplayed**. It contains m4b (below), which is kept
+because it was played. Release 0 warnings; 1,689 unit + 27/21/3 script tests; ProfileAudit exit 0, new `V090-M4C` 8/8
+(the packaged DLL gives a byte-identical report); harnesses 98/14/10; SigDump 2,269. Both modes unless noted:
+- **Rods were used in m4b:** vlad switched his Empower rod on 18 times and his Quicken rod 11 times.
+- **Turn-based:** the next decision waits while the unit's own chain, projectile or delayed spell is still landing, so it
+  no longer aims at enemies that spell is about to kill.
+- **Enslave Soul:** not cast on an enemy another Kalavakus already holds; moving the bond to another enemy costs what the
+  current bond still gives; the release's cleanse is valued, and the -6 counts for every Kalavakus the enemy attacks.
+- **Quickened casts:** the follow-up can be an item or a kinetic blast.
+- **Rods:** options that walk first are kept; a Reach cast walks and casts in one command with the rod on.
+- **Bolstered splash:** rays and missiles add up per projectile; bursts, cones, lines and chains count once.
+- **Partner caster:** metamagic copies prepared in higher slots count, a Persistent copy by its two saves.
+
 ## v0.9.0 Milestone 4b: partner caster DC, Selective/Reach/Bolstered rods, Enslave Soul, on top of Milestone 4 (10 December 2026, Claude)
+
+**Played** (11 December 2026; findings in [design log §274](../docs/TACTICAL_AI.md#274-v090-m4b-playtest-review-and-the-follow-ups-limits-m4c-11-december-2026-claude)).
 
 [UMM ZIP](AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v0.9.0-dev-m4b-3d11138-UMM-test.sha256)
  · [Design log §273](../docs/TACTICAL_AI.md#273-v090-milestone-4-follow-up-partner-caster-dc-selective-reach-and-bolstered-rods-enslave-soul-10-december-2026-claude) · [Checks](../docs/competence/V090_M4B_CHECKS.json).

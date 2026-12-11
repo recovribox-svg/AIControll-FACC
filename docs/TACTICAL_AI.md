@@ -9321,3 +9321,108 @@ history at `d0cce14`).
 4. A Kalavakus summon: Enslave Soul on an enemy attacking it, not on one already bound; after a resisted save, not again
    on that enemy.
 5. A partner caster with no save spell left: no "save setup" for the debuffer.
+
+## 274. v0.9.0 m4b playtest review and the follow-up's limits (m4c) (11 December 2026, Claude)
+
+The author played m4b (module `62679fd9`) and asked whether any metamagic rod was used. They then asked for the limits of
+§273 to be covered where worthwhile. Code commit `c9e0acd`. Both combat modes unless a change says otherwise. Not played.
+
+**Log** (`Log.txt` and `combatLog.txt`; fingerprints in the [receipt](competence/V090_M4C_CHECKS.json)):
+- 6 fights, with "Rest All" between some of them. 350 commands issued, each with an end row: TB 177, RT 173.
+  - 253 acted with success.
+  - 14 failed after acting (concentration checks while entangled).
+  - 26 were interrupted after acting, 57 before acting.
+- No AI Control exception. The 4 `OwnerBlueprint` errors come from WrathPatches and Isekai.
+
+**Rods were used.** vlad switched a rod on 29 times, and the combat log shows the "Empowered" casts.
+- The Empower rod went on 18 times (Chain Lightning, Cone of Cold, Fire Snake and others).
+- The Quicken rod went on 11 times: Chain Lightning twice (+444, +1,054), Controlled Fireball twice (+802, +1,037), Fire
+  Snake three times, Hellfire Ray twice, Dragon's Breath (Brass) and Dispel Magic (+3.2).
+- Orvath valued his Reach, Quicken and Maximize rods but never switched one on (defect 3 below).
+
+**Defects found and fixed:**
+1. Turn-based: a decision made while the unit's own cast was still landing (`CastOutcome.Delivery.cs`,
+   `TurnBasedController`).
+   - A quickened Chain Lightning's command ended after 0.0 s while its chain was still jumping. `AbilityDeliverChain`
+     launches each later jump from the creature it struck last.
+   - vlad's next decision aimed an empowered Chain Lightning at enemies the jumps were about to kill. The game
+     interrupted it when its target died before the cast (`UnitUseAbility.ShouldBeInterrupted`). This happened three
+     times in fight 1 and twice in fight 2; a Hellfire Ray had the same fate.
+   - The unit's own projectile, chain or delayed cast is now tracked from the game's execution start to its end
+     (`IAbilityExecutionProcessHandler`), and a turn-based decision waits for it, at most 3 s of game time.
+2. Enslave Soul (`TacticalEngine.SoulBond.cs`).
+   - The second summoned Kalavakus bound a Babau the first one held. The bond buff is `Stacking Ignore`, so the game kept
+     the first bond (`BuffCollection.PrepareFactForAttach`) and the cast did nothing.
+   - A bond another caster holds now counts as already bound unless the bond stacks or replaces.
+   - Binding another enemy ends the caster's current bond (`UnitPartUniqueBuffs.NewBuff`), so the guard and save setup
+     that bond still gives are now a cost.
+3. A quickened cast's follow-up (`TacticalEngine.JointCosts.cs`). Items and kinetic blasts had no joint cost quote, so
+   Orvath's best follow-up was Dimension Door (73), not Eruption (266.5) or his Dragon's Breath items (208).
+   - An item pays from itself: one use, and a second use of the same item in the plan is refused.
+   - A kinetic blast pays burn this round against `LeftBurnThisRound` and `MaxBurnPerRound`, as the game's
+     `AbilityKineticist` restriction does.
+
+**Seen, not changed:**
+- Quicken on Dispel Magic (+3.2) at the end of a fight: its follow-up buff was worth nothing once the fight ended. This is
+  the general end-of-fight forecast.
+- The slowest decisions (955, 811, 618, 572 ms) are cone-heavy scoring (Burning Hands, breath weapons, Dragon's Breath).
+  They are not a regression from m4b.
+- Concentration while entangled is already priced.
+
+**Limits of §273 covered:**
+1. Rod options that walk first (`TacticalEngine.RodProbes.cs`, `ApproachValidation.cs`).
+   - Options that walk to a spot or into touch range before the cast are now kept. The walk is made without the rod, and
+     the next decision pairs the rod again from there.
+   - A Reach cast that needs a walk is made in one command with the rod on. The game's approach distance and its
+     touch-to-ray rule read a rod that is on (`AbilityData.HasMetamagic`, `GetApproachDistance`, `IsRay`). The
+     pre-issue path check reads the probe that carries Reach (`Candidate.RodProbe`), and a Reach touch is no longer
+     walked into touch range first.
+2. Bolstered splash (`MetamagicRodRules.BolsteredSplash`).
+   - The game keeps the first damage per projectile key next to each neighbour and deals their sum
+     (`UnitPartBolsteredAoE.AddDamage`).
+   - Rays and missiles carry one key each, so their splashes add up.
+   - A burst, cone, line or chain shares one key (`AbilityDeliverChain` yields its jumps without a projectile). It counts
+     once, with the best bonus, when any of its hits beside the neighbour lands.
+3. Enslave Soul's release and aim.
+   - The release's cleanse is read from the release buff's end: 7 named effects, effects by spell descriptor, and all
+     stat damage. Each harmful effect on the caster is priced as a cleanse (`HarmWorth` over the horizon, at most the
+     caster's output) together with the heal: now when it ends the caster's current bond, half later.
+   - The -6 is against every creature with the caster's fact, which both summoned Kalavakus bear. Each one counts for
+     the share of the bound enemy's attacks the drop model gives it: its reach first, else its zone.
+   - When the bound enemy has no one in its reach or zone, the caster's own share is used, as before.
+4. Partner DC (`TacticalEngine.TeamCombo.cs`, `TeamComboRules.cs`).
+   - The partner's save spells now include its metamagic copies (`Spellbook.GetAllCustomSpells`). Each is read at its
+     raised level and DC and must have one of its own slots left.
+   - A Persistent copy counts the enemy's two saves.
+
+**Checks** on `c9e0acd`:
+- Release 0 warnings; 1,689 unit + 27/21/3 script tests.
+- ProfileAudit exit 0 on 45,244 blueprints, new `V090-M4C` 8/8. Against m4b the report changes only by the new section
+  and one rewritten `V090-M4B` line (its rod route no longer says options that walk first are dropped). The Fusion matrix
+  and the summon detail are byte-identical. The packaged DLL gives a byte-identical report.
+- Harnesses 98/14/10. SigDump 2,269: +3 (`UnitPartUniqueBuffs.Buffs`, `ContextActionRemoveBuff.OnlyFromCaster`,
+  `MetamagicData.Has`), all in the supplied game assembly.
+
+**Package:** `test-builds/AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.zip`, MVID
+`26805bc8-3368-4351-b74f-c2565c87bac0`, UMM 0.9.0. It contains m4b; the played m4b package is kept.
+
+**Limits:**
+- The delivery wait is turn-based only. In real time a decision can still be made while a chain is landing.
+- An item is quoted as one use; a stack of potions or scrolls can be used again in the same plan only through a new
+  decision.
+- A rod option that walks to a spot is credited with the rod's gain before the walk; the next decision may pair another
+  rod or none.
+- Bolstered: pre-rolled damage gets no bonus, and the precision damage it removes is not counted.
+- Enslave Soul: the save penalty counts only for the caster's own control abilities; the cleanse at a later release is
+  half of what it would cleanse now.
+- Unholy Nimbus: as in §272.
+
+**Replay (both modes):**
+1. Turn-based, a caster with a chain or a projectile and a quick second cast (a Quicken rod): the next decision waits
+   for the chain to land ("waits for its ... to land" in the verbose log) and does not aim at an enemy the chain
+   killed.
+2. Two Kalavakus summons: the second does not bind an enemy the first holds; a Kalavakus with a bond does not move it
+   to another enemy unless the gain is clear.
+3. A kineticist or an item user with a Quicken rod: the follow-up can be a blast or an item.
+4. A Reach rod and a touch spell on an enemy beyond the rod's range: one walk-and-cast command with the rod on.
+5. A Bolstered ray spell (Scorching Ray) on an enemy beside others: "bolstered splash" in the reasons.

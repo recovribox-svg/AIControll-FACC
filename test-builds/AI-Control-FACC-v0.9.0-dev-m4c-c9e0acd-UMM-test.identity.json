@@ -1,0 +1,28 @@
+{
+  "build_label": "v0.9.0-dev-m4c",
+  "kind": "development-test",
+  "version": "0.9.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "c9e0acd",
+  "source_commit_full": "c9e0acd4cf66b191f6c1be239d1b04d91ceedaf0",
+  "base_commit": "49a52fc",
+  "dll": {
+    "assembly": "CompanionAI_Pathfinder, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+    "mvid": "26805bc8-3368-4351-b74f-c2565c87bac0",
+    "sha256": "ba61969d3697265658546fdd44a8be59079f0be0f509ae549eda6c88c907224b",
+    "size": 1925632
+  },
+  "archive": "AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.zip",
+  "zip_sha256": "0c35f618227f260ba78f98da2564139e98ae172095ad4c5e98ec2f73e427ae27",
+  "zip_size": 764634,
+  "manifest_sha256": "cfdbc4d43d2de9136add1f2753315e6aa3784a29c95f94491bbeec7e9c99e5fc",
+  "checks_receipt": "docs/competence/V090_M4C_CHECKS.json",
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "gameplay_status": "unplayed",
+  "release": false,
+  "contains": "v0.9.0 m4b (3d11138) and the m4b playtest review with the follow-up's limits (c9e0acd): turn-based wait for the unit's own landing cast, Enslave Soul bond rules and release cleanse, item and burn joint quotes, rod options that walk first, Bolstered splash by projectile key, partner metamagic copies",
+  "replaces": "nothing: the played v0.9.0-dev-m4b package is kept"
+}

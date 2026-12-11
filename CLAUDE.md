@@ -13,8 +13,46 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (10 December 2026, Claude): v0.9.0 Milestone 4 follow-up on development (author request): the partner
-caster's DC with feats and a slot check, Selective/Reach/Bolstered rods, Kalavakus' Enslave Soul. Not played.** Read
+**Current handover (11 December 2026, Claude): m4b playtest reviewed; fixes and the follow-up's limits (author request) on
+development as v0.9.0-dev-m4c. Not played.** Read `docs/TACTICAL_AI.md` §274 and the
+[receipt](docs/competence/V090_M4C_CHECKS.json). Both modes unless noted.
+- **Commit range for review:** `c9e0acd` (code), then the docs and package commit after it.
+- **Log** (m4b, module `62679fd9`): 6 fights, 350 commands issued and ended (TB 177, RT 173), no AI Control exception.
+  Rods were used: vlad's Empower rod 18 times, his Quicken rod 11 times.
+- **Fixes:**
+  1. Turn-based: a decision waits while the unit's own projectile, chain or delayed cast is still landing, at most 3 s
+     (`CastOutcome.Delivery.cs`). vlad's empowered Chain Lightnings had gone to enemies his quickened chain was killing,
+     and the game interrupted them.
+  2. Enslave Soul: a bond another caster holds is kept by the game (Stacking Ignore), so it counts as already bound.
+     Binding another enemy costs the current bond.
+  3. Joint cost quote: items (one use of themselves) and kinetic blasts (burn this round), so a quickened cast's
+     follow-up can be one of them.
+- **Limits covered:**
+  1. Rod options that walk first are kept; a Reach cast walks and casts in one command with the rod on.
+  2. Bolstered splash by the game's projectile key: rays and missiles add up, bursts, cones, lines and chains count once.
+  3. Enslave Soul: the release cleanse is valued, and the guard counts every creature with the caster's fact by the drop
+     model.
+  4. Partner DC: metamagic copies are read at their own level; a Persistent copy counts by two saves.
+- **Checks** on `c9e0acd`:
+  - Release 0 warnings; 1,689 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, new `V090-M4C` 8/8. Against m4b the report changes only by the new section and one rewritten
+    `V090-M4B` line; Fusion matrix and summon detail byte-identical. The packaged DLL gives a byte-identical report.
+  - Harnesses 98/14/10; SigDump 2,269 (+3, all in the supplied game assembly).
+- **Package:** `test-builds/AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.zip`, MVID
+  `26805bc8-3368-4351-b74f-c2565c87bac0`, UMM 0.9.0. It contains m4b; the played m4b package is kept.
+- **Limits:**
+  - The delivery wait is turn-based only.
+  - An item counts as one use in a joint plan.
+  - A rod option that walks to a spot is credited with the rod's gain before the walk.
+  - Enslave Soul's save penalty counts only for the caster's own control abilities.
+  - Unholy Nimbus: as before.
+- **Next:**
+  - The author plays m4c (replay in §274).
+  - No `main`, tag or release.
+
+**Earlier handover (10 December 2026, Claude): v0.9.0 Milestone 4 follow-up on development (author request): the partner
+caster's DC with feats and a slot check, Selective/Reach/Bolstered rods, Kalavakus' Enslave Soul. Played (findings in
+§274); contained in m4c.** Read
 `docs/TACTICAL_AI.md` §273 and the [receipt](docs/competence/V090_M4B_CHECKS.json). Both modes.
 - **Commit range for review:** `3d11138` (code), then the docs and package commit after it.
 - **Changes:**
@@ -41,9 +79,7 @@ caster's DC with feats and a slot check, Selective/Reach/Bolstered rods, Kalavak
   - Enslave Soul's cleanses are not priced, and the aimed share of the bound enemy's attacks is approximate.
   - Partner DC: metamagic copies in higher slots are not counted.
   - Unholy Nimbus: a summon appearing inside the area during the delay and teleporting allies are not foreseen.
-- **Next:**
-  - The author plays v0.9.0 (replay in §273, then §272's, then review2's in §271).
-  - No `main`, tag or release.
+- **Next:** done (m4c, above).
 
 **Earlier handover (10 December 2026, Claude): v0.9.0 Milestone 4 on development: metamagic rods, Lingering Performance,
 damage from missed attacks, Unholy Nimbus under strict party-safety rules (author request), team plays. Not played;

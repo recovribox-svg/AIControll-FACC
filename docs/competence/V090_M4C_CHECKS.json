@@ -1,0 +1,90 @@
+{
+  "review": "v0.9.0 m4b playtest review (rods used, defects fixed) and the Milestone 4 follow-up's limits covered (author request)",
+  "date": "2026-12-11",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "49a52fc (development after the m4b package)",
+  "commits": {
+    "c9e0acd": "m4b playtest fixes (turn-based delivery wait, Enslave Soul bond rules, item and burn joint quotes) and the follow-up's limits (rod walks, Bolstered splash by projectile key, release cleanse and guard by the drop model, partner metamagic copies); ProfileAudit V090-M4C"
+  },
+  "checked_source": "c9e0acd",
+  "checked_source_full": "c9e0acd4cf66b191f6c1be239d1b04d91ceedaf0",
+  "playtest_inputs": {
+    "build": "v0.9.0-dev-m4b, module 62679fd9-d032-412a-8e9a-fa784feee243 (the [Build] line of Log.txt)",
+    "Log.txt": {"sha256": "66c1df69e9f6651c3a635ae5925d0e9a8ec420e4538771a15be084992131d2b3", "lines": 5828},
+    "combatLog.txt": {"sha256": "435cbd272ff734eece4f45e27f8b66d2438abf41e88ee2fc50b1be924a2ba497", "lines": 22154},
+    "committed": false
+  },
+  "playtest_findings": {
+    "fights": 6,
+    "commands": "350 issued, 350 ended (TB 177, RT 173): 253 Success acted, 14 Fail acted (concentration while entangled), 26 Interrupt acted, 57 Interrupt not acted",
+    "errors": "no AI Control exception; 4 OwnerBlueprint errors from WrathPatches/Isekai",
+    "rods": "vlad: Empower rod on 18 times, Quicken rod 11 times (Chain Lightning +444.2 and +1054, Controlled Fireball +802.3 and +1036.7, Fire Snake x3, Hellfire Ray x2, Dragon's Breath (Brass), Dispel Magic +3.2); combatLog shows the Empowered casts; Orvath valued Reach, Quicken and Maximize rods but never switched one on",
+    "defects": [
+      "Turn-based: the quickened Chain Lightning's command ended after 0.0 s while its chain was still jumping; vlad's next empowered Chain Lightnings went to enemies the jumps were about to kill and were interrupted when their target died (UnitUseAbility.ShouldBeInterrupted): fight 1 three times, fight 2 twice; a Hellfire Ray likewise.",
+      "Enslave Soul: the second summoned Kalavakus bound a Babau the first one held (30% bound); Kalavakus_Buff_EnslaveSoul is Stacking Ignore, so the game kept the first bond and the cast did nothing.",
+      "Quicken follow-up: items ('item/material payment has no joint quote') and kinetic blasts ('uninspected resource provider') had no joint cost quote, so Orvath's follow-up was Dimension Door (73) instead of Eruption (266.5) or his Dragon's Breath items (208)."
+    ],
+    "not_changed": [
+      "Quicken on Dispel Magic (+3.2) at fight end: the follow-up buff was worth nothing once the fight ended (general end-of-fight forecast).",
+      "Slow decisions (vlad 19, Orvath 10; largest 955, 811, 618, 572 ms): cone-heavy ability scoring, not an m4b regression.",
+      "Concentration while entangled is already priced (CombatMath.CastingConcentrationChance)."
+    ]
+  },
+  "native_rules_read": [
+    "AbilityExecutionProcess.ProcessRoutine raises IAbilityExecutionProcessHandler.HandleExecutionProcessEnd after the delivery and approaching effects; AbilityDeliverChain.DeliverInternal launches each jump's projectile from the last struck target (ProjectileController.Launch) and waits for it to hit.",
+    "BuffCollection.PrepareFactForAttach: for a non-Stack buff already present, Replace removes the old one, Prolong, Ignore, Poison, Summ and Rank return it; UniqueBuff.OnActivate calls the caster's UnitPartUniqueBuffs.NewBuff, which removes the caster's previous buff of the same blueprint.",
+    "Kalavakus_Buff_EnslaveSoulActive (940c67bf) Deactivated: ContextActionHealTarget 120, ContextActionRemoveBuff of 7 buffs, ContextActionRemoveBuffsByDescriptor (NotSelf), ContextActionHealStatDamage HealAllDamage Any (not drain); ContextActionRemoveBuffsByDescriptor removes each buff whose context SpellDescriptor intersects the mask.",
+    "UnitPartBolsteredAoE.AddDamage keeps the first damage per projectile key (ContextAttackData.Projectile, or one 'no projectile' key) for each neighbour and deals their sum at the cast's end; AbilityDeliverProjectile's simple projectiles carry their own Projectile on the delivery target, AbilityDeliverChain's jumps carry none.",
+    "AbilityData.HasMetamagic reads the MetamagicData and the caster's UnitPartSpecialMetamagic (a rod that is on); GetApproachDistance and IsRay read HasMetamagic(Reach).",
+    "AbilityKineticist.IsAbilityRestrictionPassed: MaxBurnPerRound >= cost and LeftBurnThisRound >= cost (CalculateCost: burn less the quiver).",
+    "Spellbook.GetAllCustomSpells lists metamagic copies; GetSpellLevel of a copy includes its metamagic cost; GetAvailableForCastSpellCount counts memorized slots of that level with the same blueprint, or the spontaneous slots of that level."
+  ],
+  "changes": [
+    "Tactics/CastOutcome.Delivery.cs, CastOutcome.cs, CombatMemory.cs, Core/TurnBased/TurnBasedController.cs: a party unit's projectile, chain or delayed cast is tracked from execution start to end; a turn-based decision waits for it (at most 3 s of game time).",
+    "Tactics/TacticalEngine.JointCosts.cs: an item pays one use of itself; a kinetic blast pays its burn this round against LeftBurnThisRound and MaxBurnPerRound; material components stay unknown.",
+    "Tactics/SoulBondRules.cs, TacticalEngine.SoulBond.cs: a bond another caster holds counts as already bound unless the bond stacks or replaces; binding another enemy costs the current bond's guard and save setup (UnitPartUniqueBuffs); the release cleanse (named buffs, descriptors, stat damage) is read and valued with the heal (HarmWorth, ScoreStatDamageHeal); the guard counts every creature with the caster's fact by the drop model's target chance (the caster's own share as before when the enemy has no one in reach or zone).",
+    "Tactics/TacticalEngine.RodProbes.cs, TacticalEngine.ApproachValidation.cs, TacticalEngine.cs: rod probe options that walk first are kept (Candidate.RodMetamagic, RodProbe); a Reach rod cast is not walked into touch range first and its approach is checked on the probe.",
+    "Tactics/MetamagicRodRules.cs, TacticalEngine.RodProbes.cs, CombatMath.Projectiles.cs: Bolstered splash per neighbour by projectile key (BolsteredSplash): summed per ray or missile, once for a burst, cone, line or chain when any lands.",
+    "Tactics/TacticalEngine.TeamCombo.cs, TeamComboRules.cs: the partner's metamagic copies are read at their level and DC; the best castable Persistent copy is priced by the enemy's two saves.",
+    "tools/ProfileAudit: V090M4cCheck (V090-M4C, 8 checks); V090M4FollowupCheck's rod route and soul-bond route updated for the moved code.",
+    "tests: SoulBondRulesTests, MetamagicRodRulesTests, TeamComboRulesTests (+8)."
+  ],
+  "checks": {
+    "build": "Release, 0 warnings, 0 errors",
+    "unit_tests": 1689,
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": {
+      "exit": 0,
+      "blueprints": "45244 loaded, 1 allowed failure",
+      "sections": {
+        "V090-M4C": "8/0",
+        "V090-M4B": "11/0",
+        "V090-M4": "12/0"
+      },
+      "against_m4b_3d11138": "Changes only by the new V090-M4C section and one rewritten V090-M4B line (the rod route no longer says options that walk first are dropped). Fusion matrix and summon detail byte-identical.",
+      "packaged_dll": "the extracted DLL and Info.json are byte-identical to the build of c9e0acd; the packaged DLL gives a byte-identical ProfileAudit report, Fusion matrix and summon detail"
+    },
+    "native_harnesses": "TOGGLE-COST 98/0, TOME-BURN 14/0, TOYBOX-SPEND 10/0 (on the packaged DLL)",
+    "sigdump": "2269 references: +3 since m4b (UnitPartUniqueBuffs::Buffs, ContextActionRemoveBuff::OnlyFromCaster, MetamagicData::Has), all in the supplied game assembly; 0 removed"
+  },
+  "package": {
+    "archive": "test-builds/AI-Control-FACC-v0.9.0-dev-m4c-c9e0acd-UMM-test.zip",
+    "zip_sha256": "0c35f618227f260ba78f98da2564139e98ae172095ad4c5e98ec2f73e427ae27",
+    "dll_mvid": "26805bc8-3368-4351-b74f-c2565c87bac0",
+    "dll_sha256": "ba61969d3697265658546fdd44a8be59079f0be0f509ae549eda6c88c907224b",
+    "manifest_sha256": "cfdbc4d43d2de9136add1f2753315e6aa3784a29c95f94491bbeec7e9c99e5fc",
+    "umm_version": "0.9.0",
+    "gameplay_status": "unplayed",
+    "replaces": "nothing: the played v0.9.0-dev-m4b package is kept"
+  },
+  "limits": [
+    "Not played.",
+    "The delivery wait is turn-based only; in real time a decision can still be made while a chain is landing.",
+    "An item is quoted as one use in a joint plan, whatever its stack.",
+    "A rod option that walks to a spot is credited with the rod's gain before the walk; the next decision may pair another rod or none.",
+    "Bolstered: pre-rolled damage gets no bonus; the precision damage it removes is not counted.",
+    "Enslave Soul: the save penalty counts only for the caster's own control abilities; a later release's cleanse is half of what it would cleanse now.",
+    "Unholy Nimbus: a summon appearing inside the area during the delay, and allies that teleport, are not foreseen (unchanged)."
+  ]
+}
