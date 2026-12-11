@@ -9,7 +9,7 @@ replaces your companions' combat AI with a tactical one. Each companion estimate
 supported attacks, spells, abilities, items and movement, then chooses among them. It works in **turn-based** and
 **real-time** combat.
 
-**Current repository package: v1.0.0** —
+**Current repository package: v1.0.1** —
 [download ZIP](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v1.0.0.zip) ·
 [identity](release/CompanionAI_Pathfinder_v1.0.0.identity.json) ·
 [checksums](release/CompanionAI_Pathfinder_v1.0.0.sha256) ·
