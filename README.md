@@ -107,7 +107,7 @@ supported mechanic has been exercised in game.
 ## Install
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) for the game (the mod requires version 0.27.0 or newer).
-2. Download [CompanionAI_Pathfinder_v1.0.0.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v1.0.0.zip).
+2. Download [AIControll-FACC-1.0.1.zip](https://github.com/recovribox-svg/AIControll-FACC/raw/refs/heads/main/release/CompanionAI_Pathfinder_v1.0.0.zip).
 3. **Fully exit the game.** In Unity Mod Manager, open the *Mods* tab and drag the ZIP onto the window.
    - Or extract it to `<game>\Mods\CompanionAI_Pathfinder\`.
 4. Start the game and press **Ctrl+F10** to open the settings.
