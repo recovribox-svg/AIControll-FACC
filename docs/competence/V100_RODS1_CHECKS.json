@@ -5,10 +5,11 @@
  "branch": "claude/dreamy-pasteur-b9h3rn",
  "base": "311a9ad (the v1.0.0 release revision)",
  "commits": {
-  "da2332a": "MetamagicRodRules.ChargeKeep and its reading of the rod's charges (TacticalEngine.RodCharges, RodChargeKeep, BossFight); paired and probed rods; tests; ProfileAudit V100-RC 12 checks"
+  "da2332a": "MetamagicRodRules.ChargeKeep and its reading of the rod's charges (TacticalEngine.RodCharges, RodChargeKeep, BossFight); paired and probed rods; tests; ProfileAudit V100-RC 12 checks",
+  "d23965d": "Info.json 1.0.1 (author request: the rod build is v1.0.1); the package is built from it"
  },
- "checked_source": "da2332a",
- "checked_source_full": "da2332ab7f05b951cfc828afb7b606aae9e6a1ef",
+ "checked_source": "d23965d",
+ "checked_source_full": "d23965d436bc4b2543272b279a70d2ef7c06a385",
  "evidence": {
   "source": "the rc1 playtest Log.txt (fingerprint in V100_RELEASE_CHECKS.json), 15 rod casts",
   "careless": [
@@ -49,19 +50,21 @@
    "release_gate": "passed",
    "V100-RC": "12/0 (2 new)",
    "against_v100": "only the two new V100-RC lines and the count; Fusion matrix and summon detail byte-identical",
-   "packaged_dll": "same report, Fusion matrix and summon detail"
+   "packaged_dll": "the packaged v1.0.1 DLL gives the same report (timings aside), Fusion matrix and summon detail as the build of da2332a, and the gate passes"
   },
-  "harnesses": "on the packaged DLL: ToggleCosts.Native 98/0, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0 (its first run stopped on the V080-PERF-MEMO allocation counter, 2,688 bytes in 10,000 warm calls of an unchanged rule; the rerun passed)",
+  "harnesses": "on the packaged v1.0.1 DLL: ToggleCosts.Native 98/0, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0 (exit 0 each). On the earlier v1.0.0-numbered build of da2332a the ToyBox run first stopped on the V080-PERF-MEMO allocation counter of an unchanged rule (2,688 bytes in 10,000 warm calls); its rerun passed.",
   "sigdump": "2273 (+4, all in the supplied game assembly: BlueprintItemEquipment.Charges, MetamagicRodMechanics.MaxSpellLevel, BlueprintAbilityResource.GetMaxAmount(UnitDescriptor), ItemEntity.get_Charges)"
  },
  "package": {
-  "archive": "test-builds/AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.zip",
-  "zip_sha256": "7e2e8d911cb02eaada09823a6203edd2d290d2981b3f1ae8bacc728ed8b5ae11",
-  "dll_mvid": "45a1cad1-e15d-4a14-b634-ded757bcc521",
-  "dll_sha256": "4f04b99f0e8c31762c801155883731a6154af60789185d299bb5bcf088b7dcfd",
-  "umm_version": "1.0.0",
+  "archive": "test-builds/AI-Control-FACC-v1.0.1-dev-rods1-d23965d-UMM-test.zip",
+  "zip_sha256": "bef044c7970248afd5b4509268c8e3b123efa9744f1dbb400c0a913e01c551d5",
+  "dll_mvid": "1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2",
+  "dll_sha256": "02d10825547c117b5c1e93ed49655f05bba9eb158eb4319a61895a3d0f236c2b",
+  "manifest_sha256": "dc685fc3a6ba332c4f5a85009b61e30779150bdde20ba2186cb394fe9af51394",
+  "umm_version": "1.0.1",
   "gameplay_status": "unplayed",
-  "release": false
+  "release": false,
+  "replaces": "test-builds/AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.zip (same code, numbered 1.0.0, unplayed; in git history at 57f53e1)"
  },
  "limits": [
   "Not played.",

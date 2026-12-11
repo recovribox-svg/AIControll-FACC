@@ -9642,11 +9642,12 @@ On the rc1 cases:
   `RELEASE-GATE passed`.
   - Against v1.0.0 nothing else changes; the Fusion matrix and the summon detail are byte-identical.
   - The packaged DLL gives the same report.
-- Harnesses 98/14/10. The ToyBox run first stopped on the `V080-PERF-MEMO` allocation counter of an unchanged rule; the
-  rerun passed.
+- Harnesses 98/14/10. On the first build (numbered 1.0.0) the ToyBox run first stopped on the `V080-PERF-MEMO` allocation
+  counter of an unchanged rule; the rerun passed, and the v1.0.1 package passed first time.
 - SigDump 2,273 (+4, all in the supplied game assembly).
 
-**Package:** `test-builds/AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.zip`, MVID `45a1cad1-e15d-4a14-b634-ded757bcc521`.
+**Package (v1.0.1, author request):** `test-builds/AI-Control-FACC-v1.0.1-dev-rods1-d23965d-UMM-test.zip`, MVID `1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2`, UMM 1.0.1
+(`Info.json` commit `d23965d`). The packaged DLL gives the same audit report; harnesses 98/14/10 on it.
 
 **Limits:**
 - The constants are an AI policy, not game rules.
