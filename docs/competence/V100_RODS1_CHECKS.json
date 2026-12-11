@@ -1,0 +1,73 @@
+{
+ "review": "Author question: are metamagic rods used carefully? Rod charges kept for hard fights and big spells.",
+ "date": "2026-12-11",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "311a9ad (the v1.0.0 release revision)",
+ "commits": {
+  "da2332a": "MetamagicRodRules.ChargeKeep and its reading of the rod's charges (TacticalEngine.RodCharges, RodChargeKeep, BossFight); paired and probed rods; tests; ProfileAudit V100-RC 12 checks"
+ },
+ "checked_source": "da2332a",
+ "checked_source_full": "da2332ab7f05b951cfc828afb7b606aae9e6a1ef",
+ "evidence": {
+  "source": "the rc1 playtest Log.txt (fingerprint in V100_RELEASE_CHECKS.json), 15 rod casts",
+  "careless": [
+   "Orvath: Maximize on Cure Moderate Wounds +8.9, two enemies, difficulty 0.13",
+   "Orvath: Quicken on Magic Missile +73, three enemies, difficulty 0.29",
+   "vlad: Empower on Fire Snake +25.3, four enemies, difficulty 0.32",
+   "Orvath: Maximize on Snowball (level 1) +16.6, difficulty 0.54",
+   "Orvath: Quicken on Blindness +41.5, difficulty 0.40"
+  ],
+  "sound": [
+   "vlad: Quicken on Controlled Fireball +1,740, 36 enemies, difficulty 2.0",
+   "Orvath: Quicken on Cure Moderate Wounds +289, difficulty 1.72",
+   "Orvath: Quicken on Grease +184, difficulty 1.36"
+  ],
+  "cause": "rod gains took the spell slots' easy-fight restraint, 0.55 + 0.45 x difficulty of the gain (55 % at the easiest fight), then needed only 1 point and 8 % of the cast's value; a rod holds three charges a day against a caster's dozens of slots, and nothing read the charges left or the spell's level"
+ },
+ "native_rules_read": [
+  "MetamagicRodMechanics.OnEventDidTrigger(RuleCastSpell) calls the rod toggle's ManualSpendResource for every suitable cast while the rod is on",
+  "ActivatableAbilityResourceLogic.SpendResource: the named ability resource, else the source item's charges (ItemEntity.SpendCharges), the toggle switched off when none is left",
+  "Base-game rod items: BlueprintItemEquipmentUsable SpendCharges true, Charges 3, RestoreChargesOnRest true; 50 rod items in the data: 46 item charges restored on rest (1 to 20 charges), 2 that never come back, 1 ability resource, 1 none spent",
+  "Experience.Encounter == Boss is the game's boss marker (ThreatAssessment.IsBoss)"
+ ],
+ "rule": "ChargeKeep = 1 against a boss, at difficulty >= 1, for a rod that spends no charges and for a summon's rod; else clamp((d - from) / (1 - from), 0, 1) with from = 0.25 + 0.3 x (1 - charges left / max) + 0.3 x (1 - (spell level + 1) / (top + 1)), top = the lower of the rod's level and the caster's highest spell level; a charge that never comes back counts as the last one. Worth = gain x keep; Pays unchanged.",
+ "replayed_on_rc1_cases": {
+  "Maximize CMW 0.13": "kept",
+  "Quicken Magic Missile 0.29": "kept",
+  "Empower Fire Snake 0.32": "kept (0.97 < 1 point)",
+  "Quicken Controlled Fireball 2.0": "full",
+  "Quicken CMW 1.72": "full",
+  "Quicken Grease 1.36": "full"
+ },
+ "checks": {
+  "build": "Release, 0 warnings, 0 errors",
+  "unit_tests": 1705,
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": {
+   "exit": 0,
+   "release_gate": "passed",
+   "V100-RC": "12/0 (2 new)",
+   "against_v100": "only the two new V100-RC lines and the count; Fusion matrix and summon detail byte-identical",
+   "packaged_dll": "same report, Fusion matrix and summon detail"
+  },
+  "harnesses": "on the packaged DLL: ToggleCosts.Native 98/0, TomeBurn.Native 14/0, ToyBoxSpend.Native 10/0 (its first run stopped on the V080-PERF-MEMO allocation counter, 2,688 bytes in 10,000 warm calls of an unchanged rule; the rerun passed)",
+  "sigdump": "2273 (+4, all in the supplied game assembly: BlueprintItemEquipment.Charges, MetamagicRodMechanics.MaxSpellLevel, BlueprintAbilityResource.GetMaxAmount(UnitDescriptor), ItemEntity.get_Charges)"
+ },
+ "package": {
+  "archive": "test-builds/AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.zip",
+  "zip_sha256": "7e2e8d911cb02eaada09823a6203edd2d290d2981b3f1ae8bacc728ed8b5ae11",
+  "dll_mvid": "45a1cad1-e15d-4a14-b634-ded757bcc521",
+  "dll_sha256": "4f04b99f0e8c31762c801155883731a6154af60789185d299bb5bcf088b7dcfd",
+  "umm_version": "1.0.0",
+  "gameplay_status": "unplayed",
+  "release": false
+ },
+ "limits": [
+  "Not played.",
+  "The constants (0.25, 0.3, 0.3) are an AI policy, not game rules.",
+  "A rod charge is not saved for a later, bigger spell in the same fight; the decision picks the best spell among its top six for each rod.",
+  "Mini-bosses have no game marker; they count through the fight's difficulty.",
+  "Whether the caster will rest before the next fight is not known; charges left are read as they are."
+ ]
+}

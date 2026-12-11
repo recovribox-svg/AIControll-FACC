@@ -1,0 +1,23 @@
+{
+  "build_label": "v1.0.0-rods1",
+  "kind": "development-test-package",
+  "version": "1.0.0",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "da2332ab7f05b951cfc828afb7b606aae9e6a1ef",
+  "note": "v1.0.0 plus careful rod charges (MetamagicRodRules.ChargeKeep), author question 11 December 2026. Not played.",
+  "dll": {
+    "mvid": "45a1cad1-e15d-4a14-b634-ded757bcc521",
+    "sha256": "4f04b99f0e8c31762c801155883731a6154af60789185d299bb5bcf088b7dcfd",
+    "size": 1929216
+  },
+  "manifest_sha256": "dfda09e8c2b0d4f8c1e307ad4fa7063767c4aa1a801772151c2a4c811e18aadb",
+  "zip_sha256": "7e2e8d911cb02eaada09823a6203edd2d290d2981b3f1ae8bacc728ed8b5ae11",
+  "zip_size": 766238,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V100_RODS1_CHECKS.json",
+  "gameplay_status": "unplayed",
+  "release": false
+}

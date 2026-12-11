@@ -9594,3 +9594,62 @@ Rods were used 15 times: Quicken 9, Empower 3, Maximize 2, Reach 1.
   passed the automated checks.
 - Very large real-time fights can still have a decision of about two seconds now and then.
 - The limits of §274 and §275 still hold.
+
+## 277. Metamagic rod charges kept for hard fights and big spells (11 December 2026, Claude)
+
+The author asked whether metamagic rods are used carefully: on high-level spells, and saved for tough fights rather than
+trash. Code commit `da2332a`, on development after the v1.0.0 release revision. Both combat modes. Not played. Receipt:
+[V100_RODS1_CHECKS.json](competence/V100_RODS1_CHECKS.json).
+
+**Evidence** (the rc1 log, 15 rod casts):
+- Sound: vlad's quickened Controlled Fireball (+1,740, 36 enemies, difficulty 2.0); Orvath's quickened Cure Moderate Wounds
+  (+289, 1.72) and Grease (+184, 1.36).
+- Careless:
+  - Orvath's Maximize on Cure Moderate Wounds (+8.9) against two enemies at difficulty 0.13;
+  - his Quicken on Magic Missile (+73) with three enemies left (0.29);
+  - vlad's Empower on Fire Snake (+25.3) against four enemies (0.32).
+- **Cause:** a rod's gain took the spell slots' easy-fight restraint (`ValueModel.LimitedUseDiscount`), which keeps 55 % or
+  more of it.
+  - It then needed only 1 point and 8 % of the cast's value.
+  - A rod holds three charges a day, a caster dozens of slots.
+  - Nothing read the charges left or the spell's level.
+
+**Game rules read:**
+- While a rod is on, every suitable cast spends one of its charges (`MetamagicRodMechanics.OnEventDidTrigger(RuleCastSpell)`,
+  `ManualSpendResource`).
+- `ActivatableAbilityResourceLogic` spends the ability resource the toggle names, else its item's charges.
+- The 50 rod items in the data: 46 spend item charges that come back on rest (1 to 20; the base-game rods 3), 2 spend
+  charges that never come back (Sithhud's rod, the Rod of Magical Affinity), 1 an ability resource, 1 nothing.
+
+**Change** (`MetamagicRodRules.ChargeKeep`, `TacticalEngine.RodCharges` / `RodChargeKeep` / `BossFight`). The share of a
+rod's gain a charge spent now keeps:
+- 1 against a boss (the game's marker, `ThreatAssessment.IsBoss`) or at difficulty 1 or more;
+- 1 for a rod that spends no charges and for a summoned creature's rod (its charges end with it);
+- otherwise `clamp((d - from) / (1 - from), 0, 1)`, where `from` is 0.25, plus 0.3 x the share of charges spent, plus 0.3 x
+  how far the spell sits below the top level (the lower of the rod's level and the caster's highest spell level);
+- a charge that never comes back counts as the last one.
+
+The worth is the gain times that share, and it still has to pay (1 point, 8 % of the cast). The paired rods and the probed
+ones (Selective, Reach, Bolstered) both use it; a probe whose charge is kept is not scored at all.
+
+On the rc1 cases:
+- kept: the Maximize on Cure Moderate Wounds, the Quicken on Magic Missile and the Empower on Fire Snake (under a point);
+- spent at full value: the quickened Controlled Fireball, Cure Moderate Wounds and Grease.
+
+**Checks** on `da2332a`:
+- Release 0 warnings; 1,705 unit + 27/21/3 script tests.
+- ProfileAudit exit 0, `V100-RC` 12/12 (2 new: the rod items' charge kinds and the engine's reading; the rc1 cases),
+  `RELEASE-GATE passed`.
+  - Against v1.0.0 nothing else changes; the Fusion matrix and the summon detail are byte-identical.
+  - The packaged DLL gives the same report.
+- Harnesses 98/14/10. The ToyBox run first stopped on the `V080-PERF-MEMO` allocation counter of an unchanged rule; the
+  rerun passed.
+- SigDump 2,273 (+4, all in the supplied game assembly).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.zip`, MVID `45a1cad1-e15d-4a14-b634-ded757bcc521`.
+
+**Limits:**
+- The constants are an AI policy, not game rules.
+- A charge is not held back for a bigger spell later in the same fight.
+- Mini-bosses have no game marker and count through the fight's difficulty.
+- Whether the party rests before the next fight is unknown; the charges left are read as they are.

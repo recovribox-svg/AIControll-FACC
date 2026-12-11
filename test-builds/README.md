@@ -1,5 +1,20 @@
 # Test builds
 
+## v1.0.0 rods1: rod charges kept for hard fights and big spells, on top of v1.0.0 (11 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.sha256)
+ · [Design log §277](../docs/TACTICAL_AI.md#277-metamagic-rod-charges-kept-for-hard-fights-and-big-spells-11-december-2026-claude) · [Checks](../docs/competence/V100_RODS1_CHECKS.json).
+
+UMM **1.0.0**, checked source `da2332a` on development, startup module `45a1cad1-e15d-4a14-b634-ded757bcc521`, DLL SHA-256
+`4f04b99f0e8c31762c801155883731a6154af60789185d299bb5bcf088b7dcfd`, **unplayed**. It is the v1.0.0 release plus one change
+(author question: are rods used carefully?). Release 0 warnings; 1,705 unit + 27/21/3 script tests; ProfileAudit exit 0,
+`V100-RC` 12/12 and `RELEASE-GATE passed` (the packaged DLL gives the same report); harnesses 98/14/10; SigDump 2,273. Both
+modes:
+- A rod charge counts in full against a boss or in a fight at least as dangerous as the party. In easier fights it is kept,
+  later the fewer charges are left and the lower the spell sits below the rod's top level.
+- A charge that never comes back on rest is priced as the last one; a summon's rod and a rod that spends no charges are
+  used freely.
+
 ## v1.0.0 release candidate 1: m4c playtest fix and Milestone 5.1 (release gate), on top of m4c (11 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.sha256)

@@ -13,7 +13,24 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (11 December 2026, Claude): rc1 playtest reviewed (no defect found); in-combat area dismissal on by
+**Current handover (11 December 2026, Claude): metamagic rod charges kept for hard fights and big spells (author
+question), on development after the v1.0.0 release revision. Not played; not in the v1.0.0 release ZIP.** Read
+`docs/TACTICAL_AI.md` §277 and the [receipt](docs/competence/V100_RODS1_CHECKS.json). Both modes.
+- **Commit range for review:** `da2332a` (code), then the docs and package commit after it.
+- **Evidence (rc1 log):** Maximize on Cure Moderate Wounds at difficulty 0.13 and Quicken on Magic Missile at 0.29. Rod gains
+  took the spell slots' easy-fight restraint (55 % kept); nothing read charges left or spell level.
+- **Change:** `MetamagicRodRules.ChargeKeep`:
+  - full against a boss or at difficulty 1 or more;
+  - below that, kept later the fewer charges are left and the lower the spell is below the rod's top level;
+  - a charge that never comes back on rest counts as the last one; summons' rods and uncharged rods are used freely.
+  - Charges are read as the game spends them (item charges or the ability resource).
+- **Checks** on `da2332a`: Release 0 warnings; 1,705 unit + 27/21/3 script tests; ProfileAudit exit 0, `V100-RC` 12/12,
+  `RELEASE-GATE passed`, nothing else changed; harnesses 98/14/10; SigDump 2,273 (+4).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.0-rods1-da2332a-UMM-test.zip`, MVID `45a1cad1-e15d-4a14-b634-ded757bcc521`.
+- **Next:** the author decides whether this goes into v1.0.0 (rebuild the release ZIP and bring `main` to it before the tag)
+  or into a later version. `main` and `release/` still hold v1.0.0 without it.
+
+**Earlier handover (11 December 2026, Claude): rc1 playtest reviewed (no defect found); in-combat area dismissal on by
 default; stable v1.0.0 released to the repository, all at the author's request. `main` brought to the release revision.**
 Read `docs/TACTICAL_AI.md` §276, the [receipt](docs/competence/V100_RELEASE_CHECKS.json) and the
 [release notes](release/CHANGELOG_v1.0.0.md). Both modes.
