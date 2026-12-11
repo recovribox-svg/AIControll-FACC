@@ -282,7 +282,7 @@ namespace ProfileAudit
         internal static string Gate(string report, int sectionFailures, int loadFailures, int allowedLoadFailures)
         {
             var required = new[] { "ITEM-READING", "FUSION-COVERAGE", "SUMMON-KITS", "V070-ROLES", "V080-DISMISS-AREA",
-                                   "V090-M4 ", "V090-M4B", "V090-M4C", "V100-RC" };
+                                   "V090-M4 ", "V090-M4B", "V090-M4C", "V100-RC", "V101-REVIEW" };
             var absent = required.Where(r => report.IndexOf(Environment.NewLine + r, StringComparison.Ordinal) < 0 &&
                                              !report.StartsWith(r, StringComparison.Ordinal)).ToList();
             int failedLines = report.Split('\n').Count(l => l.Contains(" FAILED") || l.Contains("FAILED:"));

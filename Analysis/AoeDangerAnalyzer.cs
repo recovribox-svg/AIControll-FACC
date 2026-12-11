@@ -764,6 +764,13 @@ namespace CompanionAI_Pathfinder.Analysis
                 // enemy's area that targets only its enemies (Eyes of the Bodak, Frightful Presence, Repulsion, Death Knell,
                 // the Sithhud seals - 76 stock areas) read as safe for the party, while an enemy's ally-only aura read as
                 // harmful. The same reading made the party's enemy-only areas count as harming no enemy inside them.
+                // ★ v1.0.2 (v1.0.1 playtest): an area that acts on those inside only through the buffs it gives does nothing to
+                // a unit the game will not let those buffs on (RuleCanApplyBuff: BuffDescriptorImmunity, SpecificBuffImmunity).
+                // The party was immune to Seelah's Cloudkill (Poison; the combat log: "immune to Cloudkill"), and allies still
+                // walked out of it 23 times and were held back by it 18 times.
+                if (ImmuneToAreaBuffs(unit, aoe))
+                    return false;
+
                 if (caster != null && blueprint != null)
                 {
                     bool foe = caster.IsEnemy(unit) || (unit.Faction?.Neutral ?? false);
@@ -784,6 +791,80 @@ namespace CompanionAI_Pathfinder.Analysis
                 // 시전자 없음 (환경 효과 등) - SpellDescriptor로 판단
                 var descriptor = context.SpellDescriptor;
                 return IsDamagingDescriptor(descriptor) || IsMovementImpairingDescriptor(descriptor);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// ★ v1.0.2: per area blueprint, the buffs it gives when that is all it does to units (AbilityAreaEffectBuff, besides
+        /// movement, effects, descriptor, rank and empty action lists); null when it does anything else or something unread.
+        /// </summary>
+        private static readonly Dictionary<BlueprintAbilityAreaEffect, Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[]> AreaBuffsOnly =
+            new Dictionary<BlueprintAbilityAreaEffect, Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[]>();
+
+        private static Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[] BuffsOnlyOf(BlueprintAbilityAreaEffect blueprint)
+        {
+            if (blueprint == null) return null;
+            if (AreaBuffsOnly.TryGetValue(blueprint, out var cached)) return cached;
+            Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[] result = null;
+            try
+            {
+                var buffs = new List<Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff>();
+                bool only = true;
+                foreach (var component in blueprint.ComponentsArray)
+                {
+                    if (component == null) continue;
+                    var type = component.GetType();
+                    if (type == typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectBuff))
+                    {
+                        var buff = ((Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectBuff)component).Buff;
+                        if (buff == null) { only = false; break; }
+                        buffs.Add(buff);
+                    }
+                    else if (type == typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectRunAction))
+                    {
+                        var run = (Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectRunAction)component;
+                        if ((run.UnitEnter?.HasActions ?? false) || (run.UnitExit?.HasActions ?? false) ||
+                            (run.UnitMove?.HasActions ?? false) || (run.Round?.HasActions ?? false))
+                        { only = false; break; }
+                    }
+                    else if (type != typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectMovement) &&
+                             type != typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbillityAreaEffectRoundFX) &&
+                             type != typeof(SpellDescriptorComponent) &&
+                             type != typeof(Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig))
+                    { only = false; break; }
+                }
+                if (only && buffs.Count > 0) result = buffs.ToArray();
+            }
+            catch
+            {
+                result = null;
+            }
+            AreaBuffsOnly[blueprint] = result;
+            return result;
+        }
+
+        /// <summary>
+        /// ★ v1.0.2: the unit is immune to every buff an area that acts only through buffs gives, under the area's context
+        /// (AbilityAreaEffectBuff.TryApplyBuff: the buff's context is a child of the area's, so its descriptor is the area
+        /// context's and the buff's own; RuleCanApplyBuff asks BuffDescriptorImmunity and SpecificBuffImmunity with it).
+        /// </summary>
+        internal static bool ImmuneToAreaBuffs(UnitEntityData unit, AreaEffectEntityData aoe)
+        {
+            if (unit == null || aoe == null) return false;
+            var buffs = BuffsOnlyOf(aoe.Blueprint);
+            if (buffs == null) return false;
+            try
+            {
+                var context = aoe.Context;
+                var caster = context?.MaybeCaster;
+                var descriptor = context?.SpellDescriptor ?? SpellDescriptor.None;
+                for (int i = 0; i < buffs.Length; i++)
+                    if (!CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, buffs[i], caster, descriptor)) return false;
+                return true;
             }
             catch
             {

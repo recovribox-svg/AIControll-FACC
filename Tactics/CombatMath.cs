@@ -2512,14 +2512,28 @@ namespace CompanionAI_Pathfinder.Tactics
         public static bool BuffImmune(UnitEntityData target, Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff buff, AbilityData ability)
         {
             if (target == null || buff == null || ability == null) return false;
+            Kingmaker.Blueprints.Classes.Spells.SpellDescriptor parent;
+            try { parent = ability.SpellDescriptor; }
+            catch { return false; }
+            return BuffImmune(target, buff, ability.Caster?.Unit, parent);
+        }
+
+        /// <summary>
+        /// ★ v1.0.2 (v1.0.1 playtest): the same game rule (RuleCanApplyBuff: BuffDescriptorImmunity, SpecificBuffImmunity) for a
+        /// buff applied under a context whose descriptor is <paramref name="parentDescriptor"/> - a live area's context for the
+        /// buff it gives those inside (AbilityAreaEffectBuff.TryApplyBuff: the buff's context is a child of the area's).
+        /// </summary>
+        public static bool BuffImmune(UnitEntityData target, Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff buff, UnitEntityData caster,
+                                      Kingmaker.Blueprints.Classes.Spells.SpellDescriptor parentDescriptor)
+        {
+            if (target == null || buff == null) return false;
             try
             {
-                var caster = ability.Caster?.Unit;
                 if (caster != null && (bool)caster.State.Features.MythicReduceResistances) return false;
                 // ★ v0.3.18 (review): the buff's own descriptor too - the game asks with the buff's context, whose
                 // descriptor is its parent's (the ability's) and the buff's SpellDescriptorComponent (MechanicsContext):
                 // Demoralize's Shaken carries Fear only on the buff.
-                var descriptor = ability.SpellDescriptor |
+                var descriptor = parentDescriptor |
                                  (Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.Blueprints.Classes.Spells.SpellDescriptorComponent>(buff)?.Descriptor.Value
                                   ?? Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None);
                 foreach (var component in BuffImmunities(target))
