@@ -152,6 +152,15 @@ namespace ProfileAudit
                     immune.Any(m => m.DeclaringType == typeof(CombatMath) && m.Name == "BuffImmune" && m is MethodInfo mi && mi.GetParameters().Length == 4),
                     immune.Any(m => m.Name == "get_SpellDescriptor"), immune.Any(m => m.Name == "get_MaybeCaster"),
                     Calls(immune, typeof(CombatMath), "ImmuneToDamagePacket"));
+                var change = Body(analyzer, "DamageMayChange");
+                var elemental = typeof(Kingmaker.UnitLogic.Mechanics.Components.ChangeSpellElementalDamage);
+                CheckAll("a damage packet counts only when nothing can change its type: no metamagic beyond the game's flags (a " +
+                         "mod's Elemental Spell), no caster damage handler (the Elemental bloodline's ChangeSpellElementalDamage, " +
+                         "its half-untyped variant, Deskari's aspect, a mod's)",
+                    Calls(immune, analyzer, "DamageMayChange"), change.Any(m => m.Name == "get_Params"),
+                    change.Any(m => m.Name == "Facts" || m.Name == "get_Facts"), Body(elemental, "OnEventAboutToTrigger").Any(m => m.Name == "ReplaceEnergy"),
+                    typeof(Kingmaker.PubSubSystem.IInitiatorRulebookHandler<Kingmaker.RuleSystem.Rules.Damage.RulePrepareDamage>).IsAssignableFrom(elemental),
+                    Enum.GetValues(typeof(Kingmaker.UnitLogic.Abilities.Metamagic)).Cast<int>().All(v => (v & ~0xFFF) == 0));
                 var packet = Body(typeof(CombatMath), "ImmuneToDamagePacket");
                 CheckAll("a damage packet counts as immune by the energy immunities the cast valuation reads (component, damage-" +
                          "reduction part, TTT's part)",

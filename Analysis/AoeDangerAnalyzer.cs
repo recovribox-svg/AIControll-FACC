@@ -919,6 +919,62 @@ namespace CompanionAI_Pathfinder.Analysis
         private static readonly Dictionary<(UnitEntityData, AreaEffectEntityData), bool> s_ImmuneThisFrame =
             new Dictionary<(UnitEntityData, AreaEffectEntityData), bool>();
 
+        private static int s_ChangeFrame = -1;
+        private static readonly Dictionary<UnitEntityData, bool> s_ChangesDamage = new Dictionary<UnitEntityData, bool>();
+
+        /// <summary>
+        /// ★ v1.0.2: the area's damage may land as another type than its blueprint's. Two sources can change it:
+        /// - a metamagic beyond the game's own flags on the spell (a mod's, such as TabletopTweaks' Elemental Spell, whose
+        ///   global RulePrepareDamage handler changes the energy by those flags);
+        /// - the caster's own damage handlers: the game's ChangeSpellElementalDamage (the Elemental bloodline's arcana,
+        ///   through UnitPartChangeSpellElementalDamage), ChangeSpellElementalDamageHalfUntyped, DeskariAspect, or any mod
+        ///   component on the caster that handles RulePrepareDamage.
+        /// The caster is read once per frame.
+        /// </summary>
+        private static bool DamageMayChange(Kingmaker.UnitLogic.Mechanics.MechanicsContext context, UnitEntityData caster)
+        {
+            try
+            {
+                if (((int)context.Params.Metamagic & ~0xFFF) != 0) return true;
+            }
+            catch
+            {
+                return true;
+            }
+            if (caster == null) return false;
+            int frame = Time.frameCount;
+            if (frame != s_ChangeFrame) { s_ChangesDamage.Clear(); s_ChangeFrame = frame; }
+            if (s_ChangesDamage.TryGetValue(caster, out bool known)) return known;
+            bool changes;
+            try
+            {
+                changes = caster.Get<Kingmaker.UnitLogic.Parts.UnitPartChangeSpellElementalDamage>() != null;
+                var game = typeof(Kingmaker.Blueprints.BlueprintComponent).Assembly;
+                foreach (var fact in caster.Facts.List)
+                {
+                    if (changes) break;
+                    var components = fact?.Blueprint?.ComponentsArray;
+                    if (components == null || !fact.Active) continue;
+                    foreach (var component in components)
+                    {
+                        if (!(component is Kingmaker.PubSubSystem.IInitiatorRulebookHandler<Kingmaker.RuleSystem.Rules.Damage.RulePrepareDamage>)) continue;
+                        if (component is Kingmaker.UnitLogic.Mechanics.Components.ChangeSpellElementalDamage ||
+                            component is Kingmaker.UnitLogic.Mechanics.Components.ChangeSpellElementalDamageHalfUntyped ||
+                            component is Kingmaker.UnitLogic.Mechanics.Components.DeskariAspect ||
+                            component.GetType().Assembly != game)
+                        { changes = true; break; }
+                    }
+                }
+            }
+            catch
+            {
+                changes = true;
+            }
+            if (s_ChangesDamage.Count > 256) s_ChangesDamage.Clear();
+            s_ChangesDamage[caster] = changes;
+            return changes;
+        }
+
         /// <summary>
         /// ★ v1.0.2 (v1.0.1 playtest): the unit is immune to everything an area does to it (AreaEffectsOf): every buff it gives,
         /// asked under the area's context (AbilityAreaEffectBuff.TryApplyBuff and ContextActionApplyBuff put it on with that
@@ -942,6 +998,8 @@ namespace CompanionAI_Pathfinder.Analysis
                 immune = true;
                 for (int i = 0; immune && i < effects.Buffs.Length; i++)
                     immune = CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, effects.Buffs[i], caster, descriptor);
+                // The blueprint's damage type counts only when nothing can change it before it lands.
+                if (immune && effects.Damage.Length > 0 && DamageMayChange(context, caster)) immune = false;
                 for (int i = 0; immune && i < effects.Damage.Length; i++)
                     immune = CompanionAI_Pathfinder.Tactics.CombatMath.ImmuneToDamagePacket(unit, effects.Damage[i]);
             }
