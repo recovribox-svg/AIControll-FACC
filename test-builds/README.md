@@ -1,17 +1,22 @@
 # Test builds
 
-## v1.0.2-dev review1: v1.0.1 playtest fix, on top of v1.0.1 (11 December 2026, Claude)
+## v1.0.2-dev review2: v1.0.1 playtest fix and the author's follow-ups, on top of v1.0.1 (12 December 2026, Claude)
 
-[UMM ZIP](AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.sha256)
- · [Design log §278](../docs/TACTICAL_AI.md#278-v101-playtest-review-areas-whose-buffs-the-unit-is-immune-to-11-december-2026-claude) · [Checks](../docs/competence/V101_REVIEW_CHECKS.json).
+[UMM ZIP](AI-Control-FACC-v1.0.2-dev-review2-5d24829-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.2-dev-review2-5d24829-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.2-dev-review2-5d24829-UMM-test.sha256)
+ · Design log [§278](../docs/TACTICAL_AI.md#278-v101-playtest-review-areas-whose-buffs-the-unit-is-immune-to-11-december-2026-claude) and
+[§279](../docs/TACTICAL_AI.md#279-rod-charges-to-bigger-spells-in-hard-fights-areas-read-through-their-own-actions-the-mods-buff-immunities-12-december-2026-claude) · [Checks](../docs/competence/V101_REVIEW2_CHECKS.json).
 
-UMM **1.0.2**, checked source `889607e` on development (code `af547d8`), startup module
-`48d5aa80-dcc9-45a8-b953-0dd8f5284e33`, DLL SHA-256 `27c708b840343693708772ee70f61a64fc7f1cd93c9f1e6d5dda6689a6c7e364`, **unplayed**. It is v1.0.1 plus one fix
-from the v1.0.1 playtest. Release 0 warnings; 1,705 unit + 27/21/3 script tests; ProfileAudit exit 0, new `V101-REVIEW`
-10/10 and `RELEASE-GATE passed` (the packaged DLL gives the same report); harnesses 98/14/10; SigDump 2,274. Both modes:
-- An area that acts on units only through the buffs it gives (Cloudkill, Grease) is no danger to a unit immune to all of
-  those buffs. The party was immune to Seelah's Cloudkill, yet allies walked out of it 23 times and were held back by it 18
-  times.
+UMM **1.0.2**, checked source `5d24829` on development (code `af547d8`, `7baf07c`, `64885c3`, `5d24829`), startup module
+`b77d1fa3-f8e5-4ce7-aa51-13e219aac129`, DLL SHA-256 `8bf2a545ad82824e1afcdc06639f29e0e0b918c94e9cd3da29167bcdcd923446`, **unplayed**. It
+replaces the unplayed review1 package (removed in `5d24829`; in git history at `2d4b49b`) and contains it. Release 0 warnings; 1,731 unit + 27/21/3 script
+tests; ProfileAudit exit 0, `V101-REVIEW` 31/31 and `RELEASE-GATE passed` (the packaged DLL gives the same report); harnesses
+98/14/10; SigDump 2,277. Both modes:
+- An area is no danger to a unit immune to everything it does: the buffs it gives and the damage it deals, through its own
+  actions too (Cloudkill, Grease, Stinking Cloud, Acid Fog, Incendiary Cloud; 495 of 601 area blueprints read). Its damage
+  counts only when no caster feature or mod metamagic can change the damage type.
+- The buff immunities of TabletopTweaks-Core and IsekaiMod are read, in casts and areas alike.
+- Against a boss or in a hard fight, rod charges go to the caster's bigger spells first, while it has enough of them left
+  for every charge.
 
 ## v1.0.1-dev rods1: rod charges kept for hard fights and big spells, on top of v1.0.0 (11 December 2026, Claude)
 

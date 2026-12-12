@@ -46,7 +46,7 @@
     "dll_sha256": "27c708b840343693708772ee70f61a64fc7f1cd93c9f1e6d5dda6689a6c7e364",
     "zip_sha256": "f683f2fbc98f4f8f39f65415a74642e77f72e52da2cc9c828f57585c8f71757c",
     "umm": "1.0.2",
-    "gameplay_status": "unplayed"
+    "gameplay_status": "unplayed; removed when review2 replaced it (docs/competence/V101_REVIEW2_CHECKS.json), in git history at 2d4b49b"
   },
   "not_changed": [
     "Boss fights spend a rod charge in full whatever the spell level (Orvath's quickened Grease on Kerdrin at difficulty 0.32 and 0.57): author's call",
@@ -55,5 +55,6 @@
   "limits": [
     "An area with any action of its own keeps the old reading",
     "An immunity a mod adds through another component is not read, here or in the cast valuation"
-  ]
+  ],
+  "follow_up": "Both limits and the boss-rod judgment were covered in V101_REVIEW2_CHECKS.json (design log section 279)"
 }

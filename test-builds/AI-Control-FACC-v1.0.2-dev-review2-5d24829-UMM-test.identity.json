@@ -1,0 +1,23 @@
+{
+  "build_label": "v1.0.2-dev-review2",
+  "kind": "development-test-package",
+  "version": "1.0.2",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "5d24829d054a4d4eb5d4d3efde691ad7c9654f5f",
+  "note": "v1.0.1 plus the v1.0.1 playtest fix (af547d8) and the author's follow-ups: rod charges go to bigger spells first in hard and boss fights (7baf07c); areas read through their own actions and the mods' buff immunities read (64885c3); area damage counts as immune only when nothing can change its type (5d24829). Replaces the unplayed review1 package. Not played.",
+  "dll": {
+    "mvid": "b77d1fa3-f8e5-4ce7-aa51-13e219aac129",
+    "sha256": "8bf2a545ad82824e1afcdc06639f29e0e0b918c94e9cd3da29167bcdcd923446",
+    "size": 1939456
+  },
+  "manifest_sha256": "92651d8223462e44b5fef6ed31d05a9f03846faf4e500b483d360e6684b14fcc",
+  "zip_sha256": "ecb9f310d922f63d12de51d76f0cdd3712782a8d2ab2f05756587545d678015d",
+  "zip_size": 770837,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V101_REVIEW2_CHECKS.json",
+  "gameplay_status": "unplayed",
+  "release": false
+}

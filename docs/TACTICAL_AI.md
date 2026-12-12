@@ -9715,15 +9715,122 @@ tag at `5e8f0fe`). The same ZIP is `release/CompanionAI_Pathfinder_v1.0.1.zip` (
 - SigDump 2,274 (+1: `ActionList.get_HasActions`, in the supplied game assembly).
 
 **Package:** `test-builds/AI-Control-FACC-v1.0.2-dev-review1-889607e-UMM-test.zip`, MVID
-`48d5aa80-dcc9-45a8-b953-0dd8f5284e33`, UMM 1.0.2.
+`48d5aa80-dcc9-45a8-b953-0dd8f5284e33`, UMM 1.0.2. Removed unplayed when review2 replaced it (§279); in git history at
+`2d4b49b`.
 
 **Not changed (judgment):**
 - Rods against a boss: a charge counts in full whatever the fight's difficulty or the spell's level. In the two Kerdrin
   fights Orvath quickened Grease, a 1st-level spell, at difficulty 0.32 (turn-based, two enemies left) and 0.57 (real time).
-  That follows §277's rule; whether a boss fight should also weigh the spell's level is the author's call.
+  That follows §277's rule; whether a boss fight should also weigh the spell's level is the author's call. The author asked for
+  bigger spells first: done in §279.
 - The area scans (point dispel, in-combat and after-combat dismissal, the walk quote) stop at 64 areas. A crowded fight
   could leave a new area unseen. Nothing in this log shows it: the "budget exceeded" note never appears.
 
 **Limits:**
 - An area with any action of its own keeps the old reading, even for a unit immune to all of it.
 - An immunity a mod adds through another component is not read, here or in the cast valuation.
+
+Both limits are covered in §279.
+
+## 279. Rod charges to bigger spells in hard fights; areas read through their own actions; the mods' buff immunities (12 December 2026, Claude)
+
+The author's answers to §278:
+- Against a boss and in harder fights, charges should go to the tactical AI's bigger spells.
+- The 64-area scan limit stays.
+- The two limits should be covered.
+
+**Rods** (both modes):
+- Before, a charge counted in full against a boss or at difficulty 1 or more, whatever the spell. In the v1.0.1 log
+  Orvath quickened Grease, a 1st-level spell, on Kerdrin.
+- `MetamagicRodRules.HardFightKeep` now prices a charge in such a fight. The spell's level share is (level + 1) over
+  (top + 1):
+  - the top spell keeps the whole gain;
+  - a lower spell keeps (share - 0.3) / 0.7;
+  - a spell under 0.3 of the top keeps nothing.
+- "Top" is the highest level the caster can still cast with this rod this fight, not the rod's maximum.
+- The rule holds only while charges are short. Everything is kept (as before) in two cases:
+  - the bigger casts left cannot take all the charges left;
+  - the fight is not expected to last more rounds than there are charges.
+  In both cases each charge left has a turn for it, so holding one back would waste it.
+- `TacticalEngine.RodCastLevels` reads, once per decision, the casts left per level of the caster's own spellbook spells
+  that the rod takes (its metamagic and level). The count is the game's: `Spellbook.GetAvailableForCastSpellCount`, which
+  gives the memorized copies of a prepared book and the slots of a spontaneous one.
+- The easy-fight rule of §277 is unchanged. The note reads "charge kept for bigger spells" in a hard fight and "charge kept
+  for harder fights" otherwise.
+
+**Areas read through their own actions** (limit 1 of §278, both modes):
+- `AoeDangerAnalyzer.AreaEffectsOf` replaces `BuffsOnlyOf`. It reads once per area blueprint:
+  - the buffs it gives: `AbilityAreaEffectBuff`, and `ContextActionApplyBuff` in its enter, exit, move and round lists;
+  - the damage it deals (`ContextActionDealDamage`).
+- The reader walks conditions (both branches), saves and saved branches, up to depth 8. It ignores removals, the area
+  ending itself and visual effects. It also allows setup components that do nothing to units: shared values, ability
+  params, rank configs, `UniqueAreaEffect`.
+- The native rule: `AbilityAreaEffectRunAction` runs its lists in the area's context, and `ContextActionApplyBuff` puts
+  its buff on with that context as parent.
+- An area stays on the old reading if it does anything else:
+  - a buff given to the caster or without the area's context (`IgnoreParentContext`);
+  - any other action or component.
+- `ImmuneToAreaEffects` requires two things, memoized per frame for a unit and an area:
+  - immunity to every buff, by `CombatMath.BuffImmune` under the area context's caster and descriptor;
+  - immunity to every damage packet, by the energy immunities the cast valuation reads (`CombatMath.ImmuneToDamagePacket`:
+    the `AddEnergyDamageImmunity` component, the damage-reduction part, TTT's part).
+  Physical, untyped and direct damage, and ability damage or drain, never count as immune.
+- A damage packet counts only when nothing can change its type before it lands (`DamageMayChange`, the caster read once per
+  frame). Two sources can change it:
+  - a metamagic beyond the game's own flags on the spell: a mod's, such as TabletopTweaks' Elemental Spell, whose global
+    `RulePrepareDamage` handler changes the energy by those flags;
+  - a damage handler on the caster: the game's `ChangeSpellElementalDamage` (the Elemental bloodline's arcana), its
+    half-untyped variant, Deskari's aspect, or any mod component that handles `RulePrepareDamage`.
+- 495 of 601 area blueprints are read (review1: 122), 371 of them through their own action lists. The rest stay on the old
+  reading.
+- Examples:
+  - Stinking Cloud is now no danger to a unit immune to poison.
+  - Incendiary Cloud is none to a unit immune to fire.
+  - Acid Fog is none to a unit immune to acid and to its buff.
+
+**The mods' buff immunities** (limit 2 of §278, casts and areas alike):
+- `CombatMath.BuffImmune` also reads three components the installed mods add to `RuleCanApplyBuff`
+  (`Tactics/ModdedBuffImmunity.cs`):
+  - TabletopTweaks-Core's `BuffDescriptorImmunityAgainstAlignment`;
+  - TabletopTweaks-Core's `SpellImmunityToSpellDescriptorAgainstAlignment`;
+  - IsekaiMod's `HostileBuffDescriptorImmunity`.
+- They are matched by exact type name and field layout, and their fields are read; their methods are never run. Their logic
+  is mirrored in `ModdedImmunityRules`, unit-tested, from the mods' own code:
+  - TTT's: the descriptor meets, the ignore feature and fact check pass, and the caster's alignment has the component or
+    the effect carries its alignment descriptor;
+  - Isekai's: only a hostile caster's effect (or one with no caster).
+- TTT's `UnitPartIgnoreBuffDescriptorImmunity` is read too. TTT's patch of `BuffDescriptorImmunity.IsImmune` leaves out
+  the descriptors it lists.
+- A component with another layout is reported once (`[Interop]`) and not read.
+- Correction: a caster's Mythic "reduce resistances" now bypasses only the descriptor immunities, as in the game.
+  `SpecificBuffImmunity` has no such bypass; before, it was skipped as well.
+
+**Checks** on `5d24829` (code `7baf07c`, `64885c3` and `5d24829`; `Info.json` was already 1.0.2):
+- Release 0 warnings; 1,731 unit tests (26 new: the hard-fight rod rule, the mods' immunity rules) + 27/21/3 script tests.
+- ProfileAudit exit 0, `RELEASE-GATE passed`. `V101-REVIEW` has 31 checks (was 10), all passing. They cover:
+  - the native hooks;
+  - the area readings on the real blueprints and on synthetic ones;
+  - the compiled routes, including the damage-type guard, and the rod rule;
+  - the three modded component layouts and TTT's ignore part, against the installed TabletopTweaks-Core and IsekaiMod
+    assemblies (new `--mod-assembly` option; they load after every other section).
+- `V100-RC`'s rod line now looks for the caster's top through `RodCastLevels`.
+- Against review1, only `V101-REVIEW` changes. The Fusion matrix and the summon detail are byte-identical.
+- The packaged DLL gives the same report. On an intermediate build (`64885c3`, not packaged) the packaged audit once
+  failed one allocation line: `AUDIT-V050` PERF-02, where `PoisonDoses` allocated 7,704 bytes over 10,000 warm calls. That
+  code is unchanged and the identical DLL passed the line in the source run and on a re-run, so it was the offline host's
+  noise.
+- Harnesses 98/14/10.
+- SigDump 2,277: +4 (`BlueprintAbility.AvailableMetamagic`, `MetamagicHelper.HasMetamagic`,
+  `SpellDescriptorOperations.GetAlignmentDescriptor`, `AbilityParams.get_Metamagic`) and -1 (`ActionList.get_HasActions`).
+  All are in the supplied game assembly.
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.2-dev-review2-5d24829-UMM-test.zip`, MVID
+`b77d1fa3-f8e5-4ce7-aa51-13e219aac129`, UMM 1.0.2. It replaces the unplayed review1 package (in git history at `2d4b49b`) and
+contains it.
+
+**Limits:**
+- A rod's bigger casts are counted for that rod alone. Two rods share the caster's spells, and each may hold a charge for
+  the same bigger cast.
+- Mod immunities beyond the three components are still unread.
+- The cast valuation does not yet read a caster's damage-type change (the Elemental bloodline's arcana, Elemental Spell).
+  The area reading above refuses immunity credit in those cases; a cast's estimate does not.

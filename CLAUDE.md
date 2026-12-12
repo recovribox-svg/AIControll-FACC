@@ -13,8 +13,39 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (11 December 2026, Claude): v1.0.1 playtest reviewed; one defect fixed on development as v1.0.2-dev
-review1. Not played.** Read `docs/TACTICAL_AI.md` §278 and the [receipt](docs/competence/V101_REVIEW_CHECKS.json). Both modes.
+**Current handover (12 December 2026, Claude): the author's follow-ups to the v1.0.1 review, on development as v1.0.2-dev
+review2. Not played.** Read `docs/TACTICAL_AI.md` §279 and the [receipt](docs/competence/V101_REVIEW2_CHECKS.json). Both
+modes.
+- **Author's answers to §278:**
+  - Against a boss and in harder fights, rod charges should go to bigger spells.
+  - The 64-area scan limit stays.
+  - Cover the two limits.
+- **Commit range for review:** `7baf07c` (rods), `64885c3` (areas, the mods' immunities, audit), `5d24829` (area damage
+  type guard; it also removed the unplayed review1 package), then the docs and package commit.
+- **Rods:** in a hard or boss fight, a spell below the caster's top castable level keeps only part of the rod's gain:
+  (share - 0.3) / 0.7, where share = (level + 1) / (top + 1). This applies only while the bigger casts left (the game's
+  count) can take every charge left and the fight should outlast the charges (`MetamagicRodRules.HardFightKeep`,
+  `TacticalEngine.RodCastLevels`).
+- **Areas:** `AoeDangerAnalyzer.AreaEffectsOf` reads the buffs and damage an area gives through its own action lists too.
+  - 495 of 601 area blueprints are read; review1 read 122.
+  - An area is no danger to a unit immune to all of them.
+  - Damage counts as immune only when nothing can change its type (`DamageMayChange`).
+- **The mods' immunities:** `CombatMath.BuffImmune` also reads TTT's two alignment immunities, Isekai's hostile immunity and
+  TTT's ignore part. Mythic "reduce resistances" now bypasses the descriptor immunities only.
+- **Checks** on `5d24829`:
+  - Release 0 warnings; 1,731 unit + 27/21/3 script tests.
+  - ProfileAudit exit 0, `V101-REVIEW` 31/31, `RELEASE-GATE passed`. Against review1 only that section changes; Fusion
+    matrix and summon detail byte-identical. The packaged DLL gives the same report.
+  - The modded layouts are checked against the installed TTT-Core and IsekaiMod DLLs (`--mod-assembly`).
+  - Harnesses 98/14/10; SigDump 2,277 (+4, -1).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.2-dev-review2-5d24829-UMM-test.zip`, MVID
+  `b77d1fa3-f8e5-4ce7-aa51-13e219aac129`, UMM 1.0.2. It replaces the unplayed review1 package (in git history at `2d4b49b`).
+- **Found, not changed:** the cast valuation does not read a caster's damage-type change (the Elemental bloodline's arcana,
+  TTT's Elemental Spell).
+- **Next:** the author plays v1.0.2-dev review2.
+
+**Earlier handover (11 December 2026, Claude): v1.0.1 playtest reviewed; one defect fixed on development as v1.0.2-dev
+review1. Not played; contained in review2 (above), which replaced its package.** Read `docs/TACTICAL_AI.md` §278 and the [receipt](docs/competence/V101_REVIEW_CHECKS.json). Both modes.
 - **Commit range for review:** `af547d8` (code), `889607e` (`Info.json` 1.0.2), then the docs and package commit.
 - **Log** (v1.0.1, module `1ab7ba5f`):
   - 15 fights (5 TB, 10 RT, up to 21 enemies); 1,673 `[Cmd]` lines; no AI Control exception.
@@ -41,7 +72,7 @@ review1. Not played.** Read `docs/TACTICAL_AI.md` §278 and the [receipt](docs/c
   - Against a boss a rod charge counts in full whatever the spell level: Orvath quickened Grease on Kerdrin at
     difficulty 0.32 and 0.57.
   - The area scans stop at 64 areas; nothing in this log shows it mattering.
-- **Next:** the author plays v1.0.2-dev review1.
+- **Next:** done (review2, above).
 
 **Earlier handover (11 December 2026, Claude): v1.0.1 released. The author published v1.0.0 (tag at `311a9ad`) and v1.0.1
 (tag at `5e8f0fe`, asset `AIControll-FACC-1.0.1.zip`) on GitHub; Claude added the v1.0.1 package to `release/`, updated

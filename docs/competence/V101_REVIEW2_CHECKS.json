@@ -1,0 +1,58 @@
+{
+  "review": "v1.0.2-dev review2: rod charges to bigger spells in hard fights; areas read through their own actions; the mods' buff immunities",
+  "date": "2026-12-12",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "2d4b49b",
+  "request": "Author, after the v1.0.1 review: in boss and harder fights rod charges should go to bigger spells; the 64-area scan limit stays; cover the two remaining limits (areas with their own actions; immunities a mod adds).",
+  "commits": {
+    "rods": "7baf07c",
+    "areas_and_modded_immunities": "64885c3",
+    "damage_type_guard": "5d24829"
+  },
+  "checked_source": "5d24829",
+  "checked_source_full": "5d24829d054a4d4eb5d4d3efde691ad7c9654f5f",
+  "native_rules_read": [
+    "AbilityAreaEffectRunAction.OnUnitEnter/OnRound/...: the lists run under context.GetDataScope(unit), the area's context",
+    "ContextActionApplyBuff.RunAction: AddBuff(Buff, IgnoreParentContext ? null : running context, duration)",
+    "BuffDescriptorImmunity.IsImmune: a caster's MythicReduceResistances returns false first; SpecificBuffImmunity has no such bypass",
+    "Spellbook.GetAvailableForCastSpellCount: memorized copies of the blueprint in a prepared book (halved by opposition), the level's slots in a spontaneous one, -1 for cantrips",
+    "ChangeSpellElementalDamage (RulePrepareDamage on the caster) replaces the energy of a spell's damage; ChangeSpellElementalDamageHalfUntyped halves it into untyped; DeskariAspect turns energy unholy",
+    "Metamagic enum: game flags up to 0x800 (Intensified); TabletopTweaks' Elemental Spell uses 0x400000-0x2000000 and a global RulePrepareDamage handler"
+  ],
+  "mod_rules_read": [
+    "TabletopTweaks-Core BuffDescriptorImmunityAgainstAlignment / SpellImmunityToSpellDescriptorAgainstAlignment: no pierce, descriptors meet (the buff variant less UnitPartIgnoreBuffDescriptorImmunity's), ignore feature, fact check, caster alignment has the component or the effect carries its alignment descriptor",
+    "IsekaiMod HostileBuffDescriptorImmunity.ShouldRefuse: descriptors meet, and no caster or a hostile caster that does not pierce",
+    "TabletopTweaks-Core UnitPartIgnoreBuffDescriptorImmunity: its patch of BuffDescriptorImmunity.IsImmune subtracts the listed descriptors"
+  ],
+  "rules": {
+    "rods": "MetamagicRodRules.HardFightKeep: against a boss or at difficulty 1+, a spell keeps (share - 0.3) / 0.7 of the rod's gain, share = (level+1)/(top+1), top = highest level the caster can still cast with the rod (TacticalEngine.RodCastLevels); everything is kept when the bigger casts left are fewer than the charges left or the expected rounds do not exceed them",
+    "areas": "AoeDangerAnalyzer.AreaEffectsOf: buffs (AbilityAreaEffectBuff, ContextActionApplyBuff) and damage (ContextActionDealDamage) through conditions, saves and saved branches; anything else, a buff to the caster or without the area's context leaves the old reading. ImmuneToAreaEffects: immune to every buff (CombatMath.BuffImmune under the area context) and every damage packet (CombatMath.ImmuneToDamagePacket), unless DamageMayChange",
+    "modded_immunities": "CombatMath.BuffImmune reads the three components (ModdedBuffImmunity, ModdedImmunityRules) and TTT's ignore part; Mythic reduce-resistances bypasses descriptor immunities only"
+  },
+  "checks": {
+    "release_build": "0 warnings, 0 errors (clean rebuild from 5d24829; deterministic, byte-identical to the incremental build)",
+    "unit_tests": "1,731 passed (26 new: MetamagicRodRulesTests hard-fight rows, ModdedImmunityRulesTests)",
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": "exit 0; V101-REVIEW 31/31 (was 10); V100-RC 12/12 (its rod line now checks RodCastLevels); RELEASE-GATE passed; 495 of 601 area blueprints read, 371 through their own actions (review1: 122); modded layouts checked against TabletopTweaks-Core.dll and IsekaiMod.dll (--mod-assembly, loaded after every other section): 3 of 3 components and the ignore part",
+    "report_vs_review1": "only V101-REVIEW differs; Fusion matrix and summon detail byte-identical",
+    "packaged_dll": "same report, Fusion matrix and summon detail; passed on its first run",
+    "allocation_noise": "on the intermediate build 64885c3 (not packaged) the packaged audit once failed AUDIT-V050 PERF-02 (ValueModel.PoisonDoses 7,704 bytes over 10,000 warm calls); unchanged code, the identical DLL passed it in the source run and on a re-run",
+    "harnesses": "98/14/10",
+    "sigdump": "2277 (+4: BlueprintAbility.AvailableMetamagic, MetamagicHelper.HasMetamagic, SpellDescriptorOperations.GetAlignmentDescriptor, AbilityParams.get_Metamagic; -1: ActionList.get_HasActions; all in the supplied game assembly)"
+  },
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v1.0.2-dev-review2-5d24829-UMM-test.zip",
+    "mvid": "b77d1fa3-f8e5-4ce7-aa51-13e219aac129",
+    "dll_sha256": "8bf2a545ad82824e1afcdc06639f29e0e0b918c94e9cd3da29167bcdcd923446",
+    "zip_sha256": "ecb9f310d922f63d12de51d76f0cdd3712782a8d2ab2f05756587545d678015d",
+    "umm": "1.0.2",
+    "gameplay_status": "unplayed",
+    "replaces": "v1.0.2-dev-review1 (unplayed; in git history at 2d4b49b)"
+  },
+  "limits": [
+    "A rod's bigger casts are counted for that rod alone; two rods may each hold a charge for the same bigger cast",
+    "Mod immunities beyond the three components are unread",
+    "The cast valuation does not read a caster's damage-type change (Elemental bloodline arcana, Elemental Spell); the area reading refuses immunity credit in those cases"
+  ]
+}
