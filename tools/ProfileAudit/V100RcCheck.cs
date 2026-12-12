@@ -133,7 +133,8 @@ namespace ProfileAudit
                     charges.Any(m => m.Name == "get_Charges") && charges.Any(m => m.Name == "get_RequiredResource") &&
                     charges.Any(m => m.Name == "GetResourceAmount") && charges.Any(m => m.Name == "RestoreChargesOnRest") &&
                     charges.Any(m => m.Name == "SpendCharges"),
-                    Calls(keepBody, rodRules, nameof(MetamagicRodRules.ChargeKeep)) && keepBody.Any(m => m.Name == "get_MaxSpellLevel") &&
+                    // ★ v1.0.2: the caster's top is the highest level it can still cast with the rod (RodCastLevels, V101-REVIEW).
+                    Calls(keepBody, rodRules, nameof(MetamagicRodRules.ChargeKeep)) && Calls(keepBody, engine, "RodCastLevels") &&
                     Calls(keepBody, engine, "ResourcesEndWithUnit"),
                     Calls(couple, engine, "RodChargeKeep") && Calls(couple, engine, "BossFight"),
                     Calls(probes, engine, "RodChargeKeep") && Calls(probes, rodRules, nameof(MetamagicRodRules.WithRodValue)));

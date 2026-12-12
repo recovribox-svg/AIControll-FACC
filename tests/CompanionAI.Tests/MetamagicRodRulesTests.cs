@@ -54,6 +54,38 @@ namespace CompanionAI.Tests
             Assert.Equal(MetamagicRodRules.ChargeKeep(0.6f, false, 3, 3, 3, 3), full, 4);
         }
 
+        // ★ v1.0.2 (author decision): in a hard fight or against a boss, charges go to bigger spells first.
+        [Theory]
+        [InlineData(0.57f, true, 3, 3, 1, 6, 4, 5f, 0f)]         // Grease on a boss, five rounds and sixth-level casts left: kept
+        [InlineData(0.57f, true, 3, 3, 1, 6, 4, 1.4f, 1f)]       // Orvath's quickened Grease on Kerdrin: three charges, ~two turns
+        [InlineData(0.32f, true, 3, 3, 1, 6, 4, 1.1f, 1f)]       // the fight ending this round: spent
+        [InlineData(0.57f, true, 3, 3, 1, 6, 2, 5f, 1f)]         // two bigger casts for three charges: one to spare
+        [InlineData(0.57f, true, 3, 3, 1, 1, 0, 5f, 1f)]         // nothing bigger left: the small spell is the top
+        [InlineData(1.20f, false, 3, 3, 6, 6, 9, 5f, 1f)]        // the top level itself: full
+        [InlineData(1.20f, false, 2, 3, 3, 6, 5, 5f, 0.3878f)]   // level 3 of 6: (4/7 - 0.3) / 0.7
+        [InlineData(1.20f, false, 3, 3, 2, 3, 3, 5f, 0.6429f)]   // a lesser rod, level 2 of 3: (3/4 - 0.3) / 0.7
+        [InlineData(1.20f, false, 1, 3, 1, 6, 4, 2f, 0f)]        // the last charge, two rounds left: kept for the bigger spell
+        [InlineData(0.40f, true, 1, 3, 1, 6, 4, float.NaN, 1f)]  // fight length unknown: spent
+        public void HardFight_ChargesGoToBiggerSpellsFirst(float difficulty, bool boss, int left, int max, int level, int top,
+                                                           int bigger, float rounds, float expected) =>
+            Assert.Equal(expected, MetamagicRodRules.ChargeKeep(difficulty, boss, left, max, level, top, true, bigger, rounds), 3);
+
+        [Fact]
+        public void HardFight_KeepRisesWithTheSpellLevel()
+        {
+            float prev = -1f;
+            for (int level = 1; level <= 6; level++)
+            {
+                float keep = MetamagicRodRules.ChargeKeep(1.5f, false, 3, 3, level, 6, true, 6, 5f);
+                Assert.True(keep >= prev);
+                prev = keep;
+            }
+            Assert.Equal(1f, prev, 4);
+            // An easy fight keeps its own rule: the hard-fight floor never makes an easy fight spend more.
+            Assert.True(MetamagicRodRules.ChargeKeep(0.6f, false, 3, 3, 1, 6, true, 6, 5f) <=
+                        MetamagicRodRules.ChargeKeep(1.5f, false, 3, 3, 1, 6, true, 0, 5f));
+        }
+
         [Theory]
         [InlineData(0.9f, 5f, false)]     // under a point: never worth a charge
         [InlineData(1.2f, 10f, true)]     // a point, and over 8 % of a small cast

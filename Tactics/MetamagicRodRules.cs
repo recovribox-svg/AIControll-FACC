@@ -54,16 +54,44 @@ namespace CompanionAI_Pathfinder.Tactics
         /// whose charges are not limited (<paramref name="maxCharges"/> 0 or less) keeps everything; a charge that never comes
         /// back (<paramref name="restoresOnRest"/> false: Sithhud's rod, the Rod of Magical Affinity) is priced as the last one.
         /// </summary>
+        /// <remarks>
+        /// ★ v1.0.2 (author decision after the v1.0.1 playtest: in hard fights and against bosses, charges go to bigger
+        /// spells first). <paramref name="topLevel"/> is the highest level of a spell the caster can still cast this fight that
+        /// the rod takes, and <paramref name="biggerCasts"/> how many casts above <paramref name="spellLevel"/> it still has.
+        /// A hard fight no longer counts every charge in full: see <see cref="HardFightKeep"/>.
+        /// </remarks>
         public static float ChargeKeep(float difficulty, bool boss, int chargesLeft, int maxCharges, int spellLevel, int topLevel,
-                                       bool restoresOnRest = true)
+                                       bool restoresOnRest = true, int biggerCasts = 0, float roundsLeft = float.PositiveInfinity)
         {
-            if (boss || maxCharges <= 0) return 1f;
-            if (float.IsNaN(difficulty)) return 0f;
-            if (difficulty >= 1f) return 1f;
-            float full = restoresOnRest ? Clamp01(chargesLeft / (float)maxCharges) : 0f;
+            if (maxCharges <= 0) return 1f;
             float level = topLevel > 0 ? Clamp01((Math.Max(0, spellLevel) + 1f) / (topLevel + 1f)) : 1f;
+            if (boss) return HardFightKeep(level, chargesLeft, biggerCasts, roundsLeft);
+            if (float.IsNaN(difficulty)) return 0f;
+            if (difficulty >= 1f) return HardFightKeep(level, chargesLeft, biggerCasts, roundsLeft);
+            float full = restoresOnRest ? Clamp01(chargesLeft / (float)maxCharges) : 0f;
             float from = ChargeFrom + SpentChargesShift * (1f - full) + LowLevelShift * (1f - level);
             return Clamp01((difficulty - from) / (1f - from));
+        }
+
+        /// <summary>★ v1.0.2: in a hard fight, a spell below this share of the top level (spell level + 1 over top level + 1)
+        /// gets no charge while bigger spells can still take them all.</summary>
+        public const float BigSpellFloor = 0.3f;
+
+        /// <summary>
+        /// ★ v1.0.2: the share of a rod's gain a charge keeps in a fight with a boss or at least as dangerous as the party. Such
+        /// a fight is worth the charges, so nothing is kept for later fights; within it, a charge goes to the caster's biggest
+        /// spells first. A spell at the top level (<paramref name="level"/> 1) keeps everything; one below it keeps
+        /// (level - <see cref="BigSpellFloor"/>) / (1 - floor), and nothing under the floor. That holds only while the charges
+        /// are short: everything is kept when the bigger casts left (<paramref name="biggerCasts"/>) cannot take all the
+        /// charges left (a charge to spare), or when the fight is not expected to last more rounds than there are charges
+        /// (<paramref name="roundsLeft"/>, unknown included): then every turn left can have its charge, and holding one back
+        /// would only waste it.
+        /// </summary>
+        public static float HardFightKeep(float level, int chargesLeft, int biggerCasts, float roundsLeft)
+        {
+            int charges = Math.Max(1, chargesLeft);
+            if (float.IsNaN(level) || level >= 1f || biggerCasts < charges || !(roundsLeft > charges)) return 1f;
+            return Clamp01((level - BigSpellFloor) / (1f - BigSpellFloor));
         }
 
         private static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;

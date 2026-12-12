@@ -27,6 +27,7 @@ using System.Linq;
 using Kingmaker.Blueprints;
 using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.ActivatableAbilities;
@@ -140,19 +141,67 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (ResourcesEndWithUnit(ctx.Unit)) return 1f;
             RodCharges(ctx.Unit, rod, out int left, out int max, out bool restores);
-            int top = mechanics?.MaxSpellLevel ?? 9;
-            try
-            {
-                int book = spell.Spellbook?.MaxSpellLevel ?? top;
-                if (book >= 0 && book < top) top = book;
-            }
-            catch
-            {
-            }
             int level;
             try { level = spell.SpellLevel; }
-            catch { level = top; }
-            return MetamagicRodRules.ChargeKeep(ctx.Difficulty, boss, left, max, level, top, restores);
+            catch { level = mechanics?.MaxSpellLevel ?? 9; }
+            // ★ v1.0.2: the top level is the highest the caster can still cast this fight with the rod, not the rod's or the
+            // book's maximum; the casts above this spell say whether bigger spells could take every charge left.
+            var casts = RodCastLevels(ctx, mechanics);
+            int top = level, bigger = 0;
+            for (int l = 0; l < casts.Length; l++)
+            {
+                if (casts[l] <= 0) continue;
+                if (l > top) top = l;
+                if (l > level) bigger += casts[l];
+            }
+            return MetamagicRodRules.ChargeKeep(ctx.Difficulty, boss, left, max, level, top, restores, bigger, ctx.ExpectedRounds);
+        }
+
+        /// <summary>
+        /// ★ v1.0.2: per spell level, the casts the unit still has of its own spellbook spells that <paramref name="mechanics"/>
+        /// takes (the rod's metamagic allowed, up to its level), once per decision. A prepared book counts each memorized copy
+        /// left; a spontaneous book its slots at that level once (Spellbook.GetAvailableForCastSpellCount). The swift-action
+        /// condition of a Quicken rod is left out: it is about this turn, not the casts to come.
+        /// </summary>
+        private static int[] RodCastLevels(TacticalContext ctx, MetamagicRodMechanics mechanics)
+        {
+            var key = mechanics;
+            if (key == null) return new int[0];
+            if (ctx.RodCastLevels != null && ctx.RodCastLevels.TryGetValue(key, out var cached)) return cached;
+            var casts = new int[10];
+            var spells = ctx.AllowedAbilities ?? ctx.DiscoveredAbilities;
+            if (spells != null)
+            {
+                Dictionary<(Spellbook, int), int> spontaneous = null;
+                HashSet<(Spellbook, BlueprintAbility)> counted = null;
+                foreach (var a in spells)
+                {
+                    try
+                    {
+                        var book = a?.Spellbook;
+                        if (book == null || a.SourceItem != null || a.MagicHackData != null || a.StickyTouch != null ||
+                            a.Blueprint.Type != AbilityType.Spell || !a.IsAvailableForCast) continue;
+                        int l = a.SpellLevel;
+                        if (l < 0 || l >= casts.Length || l > mechanics.MaxSpellLevel ||
+                            !a.Blueprint.AvailableMetamagic.HasMetamagic(mechanics.Metamagic)) continue;
+                        int n = l == 0 ? 1 : book.GetAvailableForCastSpellCount(a);
+                        if (n <= 0) continue;
+                        if (book.Blueprint.Spontaneous)
+                        {
+                            spontaneous ??= new Dictionary<(Spellbook, int), int>();
+                            spontaneous.TryGetValue((book, l), out int seen);
+                            if (n > seen) { casts[l] += n - seen; spontaneous[(book, l)] = n; }
+                        }
+                        else if ((counted ??= new HashSet<(Spellbook, BlueprintAbility)>()).Add((book, a.Blueprint)))
+                            casts[l] += n;
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            (ctx.RodCastLevels ??= new Dictionary<MetamagicRodMechanics, int[]>())[key] = casts;
+            return casts;
         }
 
         private static List<KeyValuePair<ActivatableAbility, MetamagicRodMechanics>> SwitchableRods(UnitEntityData unit)
@@ -221,7 +270,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     float keep = RodChargeKeep(ctx, boss, pair.Key, pair.Value, c.Ability);
                     float worth = MetamagicRodRules.Worth(gain, keep);
                     if (worth <= bestWorth || !MetamagicRodRules.Pays(worth, c.Value)) continue;
-                    if (keep < 1f) parts.Add($"charge kept for harder fights: {keep:P0} of +{gain:F1}");
+                    if (keep < 1f) parts.Add((boss || ctx.Difficulty >= 1f ? "charge kept for bigger spells: " : "charge kept for harder fights: ") +
+                                             $"{keep:P0} of +{gain:F1}");
                     best = pair.Key;
                     bestWorth = worth;
                     bestNote = string.Join(", ", parts);

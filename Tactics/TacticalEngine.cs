@@ -191,6 +191,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ M4 follow-up: the rods a probe prices (Selective, Reach, Bolstered) that may go on now, read once.</summary>
         internal List<KeyValuePair<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility, Kingmaker.Designers.Mechanics.Facts.MetamagicRodMechanics>> ProbeRods;
         internal bool ProbeRodsRead;
+        internal Dictionary<Kingmaker.Designers.Mechanics.Facts.MetamagicRodMechanics, int[]> RodCastLevels; // ★ v1.0.2
         /// <summary>★ user-ability-blacklist: the "Abilities AI must not use" lists for this unit (taken once per decision),
         /// and <see cref="DiscoveredAbilities"/> without what they block (the same list when nothing is blocked).
         /// Discovery itself stays unfiltered; every choice and prediction of the unit's own actions reads this view.</summary>
