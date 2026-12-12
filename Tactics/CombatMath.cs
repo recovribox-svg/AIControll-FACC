@@ -1537,6 +1537,30 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        /// <summary>
+        /// ★ v1.0.2: the target takes nothing from this hit-point damage packet by the game's own energy immunities: the
+        /// AddEnergyDamageImmunity component, the damage-reduction part's immunity (AddEnergyImmunity), or TTT's replacement
+        /// part. Physical, untyped and direct damage, ability damage and drain never count as immune; nor does a reduction
+        /// only seen in the fight (it may be one caster's or one shield's).
+        /// </summary>
+        internal static bool ImmuneToDamagePacket(UnitEntityData target, ContextActionDealDamage dmg)
+        {
+            if (target == null || dmg?.DamageType == null || KindOf(dmg) != DealKind.HitPoints) return false;
+            try
+            {
+                var type = dmg.DamageType;
+                if (type.Type != Kingmaker.RuleSystem.Rules.Damage.DamageType.Energy) return false;
+                if (HasEnergyDamageImmunity(target, type.Energy)) return true;
+                var part = target.Get<Kingmaker.UnitLogic.Parts.UnitPartDamageReduction>();
+                if (part != null) return part.IsImmune(type.Energy);
+                return ModdedDamageReduction.TryEstimate(target, type, 1f, out _, out bool immune) && immune;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static bool HasEnergyDamageImmunity(UnitEntityData target, Kingmaker.Enums.Damage.DamageEnergyType energy)
         {
             bool immune = false;
@@ -2529,18 +2553,29 @@ namespace CompanionAI_Pathfinder.Tactics
             if (target == null || buff == null) return false;
             try
             {
-                if (caster != null && (bool)caster.State.Features.MythicReduceResistances) return false;
+                // ★ v1.0.2: Mythic "reduce resistances" bypasses the descriptor immunities only (BuffDescriptorImmunity.IsImmune),
+                // not SpecificBuffImmunity.
+                bool pierces = caster != null && (bool)caster.State.Features.MythicReduceResistances;
                 // ★ v0.3.18 (review): the buff's own descriptor too - the game asks with the buff's context, whose
                 // descriptor is its parent's (the ability's) and the buff's SpellDescriptorComponent (MechanicsContext):
                 // Demoralize's Shaken carries Fear only on the buff.
                 var descriptor = parentDescriptor |
                                  (Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.Blueprints.Classes.Spells.SpellDescriptorComponent>(buff)?.Descriptor.Value
                                   ?? Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None);
+                // ★ v1.0.2: TTT's patch of BuffDescriptorImmunity.IsImmune leaves out the descriptors its ignore part lists.
+                var ignored = ModdedBuffImmunity.IgnoredDescriptors(target);
                 foreach (var component in BuffImmunities(target))
                 {
+                    int modded = ModdedBuffImmunity.KindOf(component);
+                    if (modded != 0)
+                    {
+                        if (ModdedBuffImmunity.Refuses(component, modded, target, caster, descriptor, ignored)) return true;
+                        continue;
+                    }
                     if (component is Kingmaker.UnitLogic.FactLogic.BuffDescriptorImmunity byDescriptor)
                     {
-                        if (!byDescriptor.Descriptor.HasAnyFlag(descriptor)) continue;
+                        if (pierces) continue;
+                        if (((byDescriptor.Descriptor.Value & ~ignored) & descriptor) == 0) continue;
                         if (byDescriptor.IgnoreFeature != null && caster != null && caster.Descriptor.HasFact(byDescriptor.IgnoreFeature)) continue;
                         if (byDescriptor.CheckFact && (caster == null || !caster.Descriptor.HasFact(byDescriptor.FactToCheck))) continue;
                         return true;
@@ -2578,7 +2613,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (components == null || !fact.Active) continue;
                 foreach (var component in components)
                     if (component is Kingmaker.UnitLogic.FactLogic.BuffDescriptorImmunity ||
-                        component is Kingmaker.UnitLogic.FactLogic.SpecificBuffImmunity)
+                        component is Kingmaker.UnitLogic.FactLogic.SpecificBuffImmunity ||
+                        ModdedBuffImmunity.KindOf(component) != 0)
                         list.Add(component);
             }
             if (ImmunityComponents.Count > 256) ImmunityComponents.Clear();

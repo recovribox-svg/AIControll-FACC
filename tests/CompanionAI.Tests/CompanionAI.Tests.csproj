@@ -82,6 +82,7 @@
     <Compile Include="..\..\Tactics\AreaDeliveryRules.cs" Link="AreaDeliveryRules.cs" />
     <Compile Include="..\..\Tactics\DelayedBurstRules.cs" Link="DelayedBurstRules.cs" />
     <Compile Include="..\..\Tactics\MetamagicRodRules.cs" Link="MetamagicRodRules.cs" />
+    <Compile Include="..\..\Tactics\ModdedImmunityRules.cs" Link="ModdedImmunityRules.cs" />
     <Compile Include="..\..\Tactics\LingeringPerformanceRules.cs" Link="LingeringPerformanceRules.cs" />
     <Compile Include="..\..\Tactics\TeamComboRules.cs" Link="TeamComboRules.cs" />
     <Compile Include="..\..\Tactics\SoulBondRules.cs" Link="SoulBondRules.cs" />

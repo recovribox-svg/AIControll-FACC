@@ -764,11 +764,11 @@ namespace CompanionAI_Pathfinder.Analysis
                 // enemy's area that targets only its enemies (Eyes of the Bodak, Frightful Presence, Repulsion, Death Knell,
                 // the Sithhud seals - 76 stock areas) read as safe for the party, while an enemy's ally-only aura read as
                 // harmful. The same reading made the party's enemy-only areas count as harming no enemy inside them.
-                // ★ v1.0.2 (v1.0.1 playtest): an area that acts on those inside only through the buffs it gives does nothing to
-                // a unit the game will not let those buffs on (RuleCanApplyBuff: BuffDescriptorImmunity, SpecificBuffImmunity).
+                // ★ v1.0.2 (v1.0.1 playtest): an area does nothing to a unit immune to every buff it gives and every damage it
+                // deals (RuleCanApplyBuff: BuffDescriptorImmunity, SpecificBuffImmunity and the mods' read ones; energy immunity).
                 // The party was immune to Seelah's Cloudkill (Poison; the combat log: "immune to Cloudkill"), and allies still
                 // walked out of it 23 times and were held back by it 18 times.
-                if (ImmuneToAreaBuffs(unit, aoe))
+                if (ImmuneToAreaEffects(unit, aoe))
                     return false;
 
                 if (caster != null && blueprint != null)
@@ -799,21 +799,29 @@ namespace CompanionAI_Pathfinder.Analysis
         }
 
         /// <summary>
-        /// ★ v1.0.2: per area blueprint, the buffs it gives when that is all it does to units (AbilityAreaEffectBuff, besides
-        /// movement, effects, descriptor, rank and empty action lists); null when it does anything else or something unread.
+        /// ★ v1.0.2: what an area does to the units in it, read once per blueprint: the buffs it gives (AbilityAreaEffectBuff,
+        /// ContextActionApplyBuff) and the damage it deals (ContextActionDealDamage), through its own action lists, conditions,
+        /// saves and saved branches. Null when it does anything else or something unread: then its danger is read as before.
         /// </summary>
-        private static readonly Dictionary<BlueprintAbilityAreaEffect, Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[]> AreaBuffsOnly =
-            new Dictionary<BlueprintAbilityAreaEffect, Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[]>();
+        public sealed class AreaEffects
+        {
+            public Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[] Buffs;
+            public Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage[] Damage;
+        }
 
-        private static Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[] BuffsOnlyOf(BlueprintAbilityAreaEffect blueprint)
+        private static readonly Dictionary<BlueprintAbilityAreaEffect, AreaEffects> AreaEffectsRead =
+            new Dictionary<BlueprintAbilityAreaEffect, AreaEffects>();
+
+        public static AreaEffects AreaEffectsOf(BlueprintAbilityAreaEffect blueprint)
         {
             if (blueprint == null) return null;
-            if (AreaBuffsOnly.TryGetValue(blueprint, out var cached)) return cached;
-            Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff[] result = null;
+            if (AreaEffectsRead.TryGetValue(blueprint, out var cached)) return cached;
+            AreaEffects result = null;
             try
             {
                 var buffs = new List<Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff>();
-                bool only = true;
+                var damage = new List<Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage>();
+                bool read = true;
                 foreach (var component in blueprint.ComponentsArray)
                 {
                     if (component == null) continue;
@@ -821,55 +829,129 @@ namespace CompanionAI_Pathfinder.Analysis
                     if (type == typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectBuff))
                     {
                         var buff = ((Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectBuff)component).Buff;
-                        if (buff == null) { only = false; break; }
+                        if (buff == null) { read = false; break; }
                         buffs.Add(buff);
                     }
                     else if (type == typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectRunAction))
                     {
                         var run = (Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectRunAction)component;
-                        if ((run.UnitEnter?.HasActions ?? false) || (run.UnitExit?.HasActions ?? false) ||
-                            (run.UnitMove?.HasActions ?? false) || (run.Round?.HasActions ?? false))
-                        { only = false; break; }
+                        if (!ReadAreaActions(run.UnitEnter, buffs, damage, 0) || !ReadAreaActions(run.UnitExit, buffs, damage, 0) ||
+                            !ReadAreaActions(run.UnitMove, buffs, damage, 0) || !ReadAreaActions(run.Round, buffs, damage, 0))
+                        { read = false; break; }
                     }
-                    else if (type != typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectMovement) &&
-                             type != typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbillityAreaEffectRoundFX) &&
-                             type != typeof(SpellDescriptorComponent) &&
-                             type != typeof(Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig))
-                    { only = false; break; }
+                    else if (!IsAreaSetupComponent(type)) { read = false; break; }
                 }
-                if (only && buffs.Count > 0) result = buffs.ToArray();
+                if (read && buffs.Count + damage.Count > 0)
+                    result = new AreaEffects { Buffs = buffs.ToArray(), Damage = damage.ToArray() };
             }
             catch
             {
                 result = null;
             }
-            AreaBuffsOnly[blueprint] = result;
+            AreaEffectsRead[blueprint] = result;
             return result;
         }
 
+        /// <summary>Components that set an area up without acting on the units in it.</summary>
+        private static bool IsAreaSetupComponent(Type type) =>
+            type == typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectMovement) ||
+            type == typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbillityAreaEffectRoundFX) ||
+            type == typeof(SpellDescriptorComponent) ||
+            type == typeof(Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig) ||
+            type == typeof(Kingmaker.UnitLogic.Mechanics.Components.ContextCalculateSharedValue) ||
+            type == typeof(Kingmaker.UnitLogic.Mechanics.Components.ContextCalculateAbilityParams) ||
+            type == typeof(Kingmaker.UnitLogic.Mechanics.Components.ContextCalculateAbilityParamsBasedOnClass) ||
+            type == typeof(Kingmaker.UnitLogic.Mechanics.Components.ContextSetAbilityParams) ||
+            type == typeof(Kingmaker.UnitLogic.FactLogic.UniqueAreaEffect);
+
         /// <summary>
-        /// ★ v1.0.2: the unit is immune to every buff an area that acts only through buffs gives, under the area's context
-        /// (AbilityAreaEffectBuff.TryApplyBuff: the buff's context is a child of the area's, so its descriptor is the area
-        /// context's and the buff's own; RuleCanApplyBuff asks BuffDescriptorImmunity and SpecificBuffImmunity with it).
+        /// The buffs and damage in an action list, through conditions (both branches), saves and saved branches. Removing a
+        /// buff, the area ending itself and effects do nothing to the unit. Anything else, a buff given to the caster or one put
+        /// on without the area's context, is unread (false).
         /// </summary>
-        internal static bool ImmuneToAreaBuffs(UnitEntityData unit, AreaEffectEntityData aoe)
+        private static bool ReadAreaActions(Kingmaker.ElementsSystem.ActionList list,
+            List<Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff> buffs,
+            List<Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage> damage, int depth)
+        {
+            if (list?.Actions == null) return true;
+            if (depth > 8) return false;
+            foreach (var action in list.Actions)
+            {
+                if (action == null) continue;
+                var type = action.GetType();
+                if (type == typeof(Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional))
+                {
+                    var conditional = (Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional)action;
+                    if (!ReadAreaActions(conditional.IfTrue, buffs, damage, depth + 1) ||
+                        !ReadAreaActions(conditional.IfFalse, buffs, damage, depth + 1)) return false;
+                }
+                else if (type == typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSavingThrow))
+                {
+                    if (!ReadAreaActions(((Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSavingThrow)action).Actions, buffs, damage, depth + 1))
+                        return false;
+                }
+                else if (type == typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionConditionalSaved))
+                {
+                    var saved = (Kingmaker.UnitLogic.Mechanics.Actions.ContextActionConditionalSaved)action;
+                    if (!ReadAreaActions(saved.Succeed, buffs, damage, depth + 1) || !ReadAreaActions(saved.Failed, buffs, damage, depth + 1))
+                        return false;
+                }
+                else if (type == typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff))
+                {
+                    var apply = (Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff)action;
+                    // A buff put on without the area's context (IgnoreParentContext) carries neither its caster nor its
+                    // descriptor: the immunity question would be another one, so it stays unread.
+                    if (apply.ToCaster || apply.IgnoreParentContext || apply.Buff == null) return false;
+                    buffs.Add(apply.Buff);
+                }
+                else if (type == typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage))
+                    damage.Add((Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage)action);
+                else if (type != typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRemoveBuff) &&
+                         type != typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRemoveBuffSingleStack) &&
+                         type != typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRemoveSelf) &&
+                         type != typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSpawnFx))
+                    return false;
+            }
+            return true;
+        }
+
+        private static int s_ImmuneFrame = -1;
+        private static readonly Dictionary<(UnitEntityData, AreaEffectEntityData), bool> s_ImmuneThisFrame =
+            new Dictionary<(UnitEntityData, AreaEffectEntityData), bool>();
+
+        /// <summary>
+        /// ★ v1.0.2 (v1.0.1 playtest): the unit is immune to everything an area does to it (AreaEffectsOf): every buff it gives,
+        /// asked under the area's context (AbilityAreaEffectBuff.TryApplyBuff and ContextActionApplyBuff put it on with that
+        /// context, so its descriptor is the area context's and the buff's own; RuleCanApplyBuff asks the immunities with it),
+        /// and every damage packet it deals (energy the unit is immune to). Once per frame for a unit and an area.
+        /// </summary>
+        internal static bool ImmuneToAreaEffects(UnitEntityData unit, AreaEffectEntityData aoe)
         {
             if (unit == null || aoe == null) return false;
-            var buffs = BuffsOnlyOf(aoe.Blueprint);
-            if (buffs == null) return false;
+            var effects = AreaEffectsOf(aoe.Blueprint);
+            if (effects == null) return false;
+            int frame = Time.frameCount;
+            if (frame != s_ImmuneFrame) { s_ImmuneThisFrame.Clear(); s_ImmuneFrame = frame; }
+            if (s_ImmuneThisFrame.TryGetValue((unit, aoe), out bool known)) return known;
+            bool immune;
             try
             {
                 var context = aoe.Context;
                 var caster = context?.MaybeCaster;
                 var descriptor = context?.SpellDescriptor ?? SpellDescriptor.None;
-                for (int i = 0; i < buffs.Length; i++)
-                    if (!CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, buffs[i], caster, descriptor)) return false;
-                return true;
+                immune = true;
+                for (int i = 0; immune && i < effects.Buffs.Length; i++)
+                    immune = CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, effects.Buffs[i], caster, descriptor);
+                for (int i = 0; immune && i < effects.Damage.Length; i++)
+                    immune = CompanionAI_Pathfinder.Tactics.CombatMath.ImmuneToDamagePacket(unit, effects.Damage[i]);
             }
             catch
             {
-                return false;
+                immune = false;
             }
+            if (s_ImmuneThisFrame.Count > 512) s_ImmuneThisFrame.Clear();
+            s_ImmuneThisFrame[(unit, aoe)] = immune;
+            return immune;
         }
 
         /// <summary>

@@ -73,7 +73,7 @@ namespace ProfileAudit
             {
                 Console.Error.WriteLine(optionError);
                 Console.Error.WriteLine("Usage: ProfileAudit [--allow-failures N] [--optional-provider TabletopTweaks-Core.dll] [--blocklist-checks] " +
-                                        "[--fusion-coverage report.json] [--supplement <folder>]... [--summon-kit-report <file>] [--summon-unit-list <file>]... <dump folders...> <report.txt>");
+                                        "[--fusion-coverage report.json] [--supplement <folder>]... [--summon-kit-report <file>] [--summon-unit-list <file>]... [--mod-assembly <dll>]... <dump folders...> <report.txt>");
                 return 2;
             }
             var output = options.Output;
@@ -695,7 +695,7 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, v100Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v100Failures;
 
-            var v101Lines = V101ReviewCheck.Run(loaded.Values, out int v101Failures);
+            var v101Lines = V101ReviewCheck.Run(loaded.Values, options.ModAssemblies, out int v101Failures);
             foreach (var line in v101Lines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, v101Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v101Failures;

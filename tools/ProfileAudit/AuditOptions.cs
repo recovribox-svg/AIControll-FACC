@@ -25,6 +25,11 @@ namespace ProfileAudit
         /// a source outside the loaded graphs summons - a mod that builds its summoning abilities in code.
         /// </summary>
         public readonly List<string> SummonUnitLists = new List<string>();
+        /// <summary>
+        /// ★ v1.0.2: installed mod assemblies (TabletopTweaks-Core, IsekaiMod) whose buff immunity components the mod reads by
+        /// type name and field layout; V101-REVIEW checks that reading against them, loaded after every other section.
+        /// </summary>
+        public readonly List<string> ModAssemblies = new List<string>();
         public static bool TryParse(string[] args, out AuditOptions options, out string error)
         {
             options = new AuditOptions(); error = null;
@@ -65,6 +70,11 @@ namespace ProfileAudit
                 {
                     if (++i >= args.Length - 1) { error = "--summon-unit-list requires one file"; return false; }
                     options.SummonUnitLists.Add(args[i]);
+                }
+                else if (args[i] == "--mod-assembly")
+                {
+                    if (++i >= args.Length - 1) { error = "--mod-assembly requires one DLL path"; return false; }
+                    options.ModAssemblies.Add(args[i]);
                 }
                 else if (args[i] == "--summon-kit-report")
                 {
