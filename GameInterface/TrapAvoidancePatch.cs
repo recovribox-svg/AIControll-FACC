@@ -123,40 +123,5 @@ namespace CompanionAI_Pathfinder.GameInterface
             return true;  // 원래 명령 (또는 교체된 명령) 실행
         }
 
-        /// <summary>
-        /// 가장 가까운 안전한 위치 찾기 (위험한 위치 주변 탐색)
-        /// </summary>
-        public static Vector3 FindNearestSafePosition(Vector3 dangerousPosition)
-        {
-            // 8방향으로 안전한 위치 탐색
-            float[] distances = { 2f, 3f, 4f, 5f };
-            Vector3[] directions = {
-                Vector3.forward, Vector3.back, Vector3.left, Vector3.right,
-                (Vector3.forward + Vector3.right).normalized,
-                (Vector3.forward + Vector3.left).normalized,
-                (Vector3.back + Vector3.right).normalized,
-                (Vector3.back + Vector3.left).normalized
-            };
-
-            foreach (float dist in distances)
-            {
-                foreach (var dir in directions)
-                {
-                    Vector3 candidate = dangerousPosition + dir * dist;
-
-                    if (!TrapAwarenessController.IsPositionDangerous(candidate))
-                    {
-                        // NavMesh 위인지 확인
-                        if (UnityEngine.AI.NavMesh.SamplePosition(candidate, out var hit, 1f, UnityEngine.AI.NavMesh.AllAreas))
-                        {
-                            return hit.position;
-                        }
-                    }
-                }
-            }
-
-            // 안전한 위치를 찾지 못함
-            return dangerousPosition;
-        }
     }
 }

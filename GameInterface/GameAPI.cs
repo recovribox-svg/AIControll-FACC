@@ -8,14 +8,6 @@ namespace CompanionAI_Pathfinder.GameInterface
     /// </summary>
     public static class GameAPI
     {
-        /// <summary>True when the unit has neither a running/active command nor a queued follow-up command.</summary>
-        public static bool IsCommandQueueEmpty(UnitEntityData unit)
-        {
-            if (unit?.Commands == null) return true;
-            try { return !HasPendingCommands(unit); }
-            catch { return true; }
-        }
-
         /// <summary>
         /// ★ v0.3.19 (test5): a command in a slot, or one the game queued behind a command it put first. Gather Power and
         /// the Kinetic Blade's activation are put before a blast or an attack this way (UnitCommands.TryUseCustomHandler:

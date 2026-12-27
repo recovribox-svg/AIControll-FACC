@@ -926,8 +926,6 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         // ★ v0.3.28 (codex review): shared by the combat-end path and the independent exploration updater.
         // Default mode excludes dialogue, cutscenes, rest and UI modes; loading and fake pause have separate flags.
-        private static bool QuiverPreparationMode() => QuiverModeBlock() == null;
-
         /// <summary>
         /// ★ v0.5.0 audit (SAFE-03): mode/pause/loading/combat gate shared by out-of-combat pre-buffing and quiver prep.
         /// </summary>

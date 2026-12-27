@@ -51,8 +51,6 @@ namespace CompanionAI_Pathfinder.Tactics
             return s_CanTarget != null;
         }
 
-        public static bool IsCone(BlueprintAbility blueprint) => Component(blueprint) != null;
-
         // F1: native slots own the cast; the selected delivery owns its footprint. Cache components, never actors.
         internal static AbilityDeliverProjectile DeliveryComponent(AbilityData ability, out BlueprintAbility blueprint)
         {

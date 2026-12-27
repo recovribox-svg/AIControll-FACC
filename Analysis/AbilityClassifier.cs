@@ -565,7 +565,6 @@ namespace CompanionAI_Pathfinder.Analysis
         {
             _abilityBuffCache.Clear();
             _classificationCache.Clear();
-            _ccRemovalCache.Clear();
             Main.Log("[AbilityClassifier] All caches cleared");
         }
 
@@ -1477,21 +1476,6 @@ namespace CompanionAI_Pathfinder.Analysis
         }
 
         /// <summary>
-        /// v0.2.5: 특정 타겟에게 모든 버프가 적용되었는지 확인
-        /// </summary>
-        public static bool AreAllBuffsApplied(AbilityData ability, UnitEntityData target)
-        {
-            if (target == null || ability?.Blueprint == null)
-                return false;
-
-            var buffEffects = GetBuffEffects(ability);
-            if (buffEffects.IsEmpty)
-                return false;
-
-            return buffEffects.AreAllBuffsPresent(target);
-        }
-
-        /// <summary>
         /// v0.2.5: 스냅샷 기반 버프 체크 (여러 유닛 체크 시 효율적)
         /// </summary>
         public static bool IsBuffAlreadyApplied(AbilityData ability, UnitBuffSnapshot targetSnapshot)
@@ -1589,20 +1573,6 @@ namespace CompanionAI_Pathfinder.Analysis
                             c.CCType != CCType.None)
                 .OrderByDescending(c => c.IsHardCC ? 2 : (c.IsSoftCC ? 1 : 0)) // Hard CC > Soft CC
                 .ThenByDescending(c => c.IsAoE ? 1 : 0) // AoE CC 우선
-                .ThenByDescending(c => c.ResourceScore)
-                .ToList();
-        }
-
-        /// <summary>
-        /// 디버프 능력 가져오기
-        /// </summary>
-        public static List<AbilityClassification> GetDebuffAbilities(UnitEntityData unit)
-        {
-            return ClassifyAllAbilities(unit)
-                .Where(c => c.Timing == AbilityTiming.Debuff ||
-                            c.DebuffType != DebuffType.None)
-                .Where(c => c.CCType == CCType.None) // CC는 제외 (별도 카테고리)
-                .OrderByDescending(c => c.IsAoE ? 1 : 0)
                 .ThenByDescending(c => c.ResourceScore)
                 .ToList();
         }
@@ -1881,71 +1851,9 @@ namespace CompanionAI_Pathfinder.Analysis
             return ranked?.Ability;
         }
 
-        /// <summary>
-        /// 상황에 맞는 최적의 능력 추천
-        /// </summary>
-        public static AbilityClassification RecommendAbility(
-            UnitEntityData caster,
-            UnitEntityData primaryTarget,
-            int enemyCount,
-            float casterHPPercent,
-            bool needsHealing)
-        {
-            // 1. 자신이 위험하면 자가 힐 우선
-            if (needsHealing && casterHPPercent < 50)
-            {
-                var heals = GetHealingAbilities(caster);
-                if (heals.Count > 0)
-                    return heals.First();
-            }
-
-            // 2. 적이 많으면 AoE CC 고려
-            if (enemyCount >= 3)
-            {
-                var aoeCC = GetCCAbilities(caster)
-                    .FirstOrDefault(c => c.IsAoE && c.IsHardCC);
-                if (aoeCC != null && EvaluateEffectiveness(aoeCC, primaryTarget) > 0)
-                    return aoeCC;
-            }
-
-            // 3. 강력한 적에게 CC
-            if (primaryTarget != null)
-            {
-                var cc = GetBestCCAbilityForTarget(caster, primaryTarget);
-                if (cc != null && cc.IsHardCC)
-                    return cc;
-            }
-
-            // 4. 기본 공격
-            if (primaryTarget != null)
-            {
-                var attack = GetBestAttackAbilityForTarget(caster, primaryTarget, enemyCount >= 2);
-                if (attack != null)
-                    return attack;
-            }
-
-            // 5. 버프
-            var buffs = GetBuffAbilities(caster);
-            if (buffs.Count > 0)
-                return buffs.First();
-
-            return null;
-        }
-
         #endregion
 
         #region v0.2.62 String-free Detection APIs
-
-        /// <summary>
-        /// ★ v0.2.62: 스닉 어택 보유 여부 (게임 API 사용, 문자열 검색 제거)
-        /// </summary>
-        public static bool HasSneakAttack(UnitEntityData unit)
-        {
-            if (unit?.Stats?.SneakAttack == null)
-                return false;
-
-            return unit.Stats.SneakAttack.BaseValue > 0;
-        }
 
         /// <summary>
         /// ★ v0.2.62: Charge 능력 여부 (컴포넌트 타입 체크, 문자열 검색 제거)
@@ -1956,189 +1864,6 @@ namespace CompanionAI_Pathfinder.Analysis
                 return false;
 
             return ability.Blueprint.GetComponent<AbilityCustomCharge>() != null;
-        }
-
-        /// <summary>
-        /// ★ v0.2.62: CC 해제 능력 정보
-        /// </summary>
-        public class CCRemovalInfo
-        {
-            public bool RemovesFear { get; set; }        // SpellDescriptor.Fear 해제
-            public bool RemovesParalysis { get; set; }   // SpellDescriptor.Paralysis 해제
-            public bool RemovesMovement { get; set; }    // MovementImpairing 해제
-            public bool RemovesDisease { get; set; }     // SpellDescriptor.Disease 해제
-            public bool RemovesCurse { get; set; }       // SpellDescriptor.Curse 해제
-            public bool RemovesPoison { get; set; }      // SpellDescriptor.Poison 해제
-            public bool RemovesAny { get; set; }         // DispelMagic, BreakEnchantment
-            public bool IsRestoration { get; set; }      // Restoration 계열
-            public bool IsHeal { get; set; }             // Heal 계열 (모든 상태이상 해제)
-
-            /// <summary>특정 조건 해제 가능 여부</summary>
-            public bool CanRemove(UnitCondition condition)
-            {
-                if (RemovesAny || IsHeal) return true;
-
-                switch (condition)
-                {
-                    case UnitCondition.Frightened:
-                    case UnitCondition.Shaken:
-                        return RemovesFear;
-
-                    case UnitCondition.Paralyzed:
-                        return RemovesParalysis;
-
-                    case UnitCondition.Entangled:
-                    case UnitCondition.CantMove:
-                    case UnitCondition.MovementBan:
-                        return RemovesMovement;
-
-                    case UnitCondition.Nauseated:
-                    case UnitCondition.Sickened:
-                        return RemovesDisease || IsRestoration;
-
-                    case UnitCondition.Confusion:
-                        return RemovesAny;
-
-                    default:
-                        return false;
-                }
-            }
-        }
-
-        /// <summary>
-        /// ★ v0.2.62: CC 해제 능력 캐시 (GUID 기반)
-        /// </summary>
-        private static readonly Dictionary<string, CCRemovalInfo> _ccRemovalCache
-            = new Dictionary<string, CCRemovalInfo>();
-
-        /// <summary>
-        /// ★ v0.2.62: CC 해제 능력 정보 가져오기 (캐싱)
-        /// </summary>
-        public static CCRemovalInfo GetCCRemovalInfo(BlueprintAbility blueprint)
-        {
-            if (blueprint == null) return null;
-
-            string key = blueprint.AssetGuid.ToString();
-            if (_ccRemovalCache.TryGetValue(key, out var cached))
-                return cached;
-
-            var info = AnalyzeCCRemoval(blueprint);
-            _ccRemovalCache[key] = info;
-            return info;
-        }
-
-        /// <summary>
-        /// ★ v0.2.62: CC 해제 능력 분석 (SpellDescriptor 기반)
-        /// </summary>
-        private static CCRemovalInfo AnalyzeCCRemoval(BlueprintAbility blueprint)
-        {
-            var info = new CCRemovalInfo();
-
-            try
-            {
-                // 1. SpellDescriptor 분석
-                var descriptor = blueprint.SpellDescriptor;
-
-                // Heal 계열 감지 (SpellDescriptor.RestoreHP + 상태이상 해제 효과 확인)
-                // Heal 주문은 RestoreHP와 함께 상태이상 해제 효과가 있음
-                if ((descriptor & SpellDescriptor.RestoreHP) != 0)
-                {
-                    // Heal 주문인지 확인 (Heal은 보통 많은 HP 회복 + 상태이상 해제)
-                    // ContextActionHealStatDamage나 ContextActionRemoveBuffsByDescriptor가 있으면 Heal 계열
-                    info.IsHeal = false;  // 나중에 컴포넌트 분석에서 설정
-                }
-
-                // 2. 컴포넌트 분석 (ContextActionRemoveBuff, ContextActionDispelMagic 등)
-                var runAction = blueprint.GetComponent<AbilityEffectRunAction>();
-                if (runAction?.Actions?.Actions != null)
-                {
-                    foreach (var action in runAction.Actions.Actions)
-                    {
-                        if (action == null) continue;
-
-                        // ContextActionDispelMagic - 마법 해제
-                        if (action is ContextActionDispelMagic)
-                        {
-                            info.RemovesAny = true;
-                        }
-
-                        // ContextActionRemoveBuff - 특정 버프 제거
-                        if (action is ContextActionRemoveBuff removeBuff && removeBuff.Buff != null)
-                        {
-                            var buffDesc = removeBuff.Buff.SpellDescriptor;
-                            if ((buffDesc & SpellDescriptor.Fear) != 0 ||
-                                (buffDesc & SpellDescriptor.Shaken) != 0 ||
-                                (buffDesc & SpellDescriptor.Frightened) != 0)
-                                info.RemovesFear = true;
-
-                            if ((buffDesc & SpellDescriptor.Paralysis) != 0)
-                                info.RemovesParalysis = true;
-
-                            if ((buffDesc & SpellDescriptor.MovementImpairing) != 0)
-                                info.RemovesMovement = true;
-
-                            if ((buffDesc & SpellDescriptor.Disease) != 0)
-                                info.RemovesDisease = true;
-
-                            if ((buffDesc & SpellDescriptor.Curse) != 0)
-                                info.RemovesCurse = true;
-
-                            if ((buffDesc & SpellDescriptor.Poison) != 0)
-                                info.RemovesPoison = true;
-                        }
-
-                        // ContextActionRemoveBuffsByDescriptor - 타입별 버프 제거
-                        if (action is ContextActionRemoveBuffsByDescriptor removeByDesc)
-                        {
-                            var targetDesc = removeByDesc.SpellDescriptor;
-                            if ((targetDesc & SpellDescriptor.Fear) != 0)
-                                info.RemovesFear = true;
-                            if ((targetDesc & SpellDescriptor.Paralysis) != 0)
-                                info.RemovesParalysis = true;
-                            if ((targetDesc & SpellDescriptor.MovementImpairing) != 0)
-                                info.RemovesMovement = true;
-                            if ((targetDesc & SpellDescriptor.Disease) != 0)
-                                info.RemovesDisease = true;
-                            if ((targetDesc & SpellDescriptor.Curse) != 0)
-                                info.RemovesCurse = true;
-                            if ((targetDesc & SpellDescriptor.Poison) != 0)
-                                info.RemovesPoison = true;
-                        }
-
-                        // Restoration 계열 (HealStatDamage, RestoreResource 등)
-                        if (action is ContextActionHealStatDamage)
-                        {
-                            info.IsRestoration = true;
-                        }
-                    }
-                }
-
-                // 3. AbilityExecuteActionOnCast 등 다른 컴포넌트도 체크
-                var executeOnCast = blueprint.GetComponent<AbilityExecuteActionOnCast>();
-                if (executeOnCast?.Actions?.Actions != null)
-                {
-                    foreach (var action in executeOnCast.Actions.Actions)
-                    {
-                        if (action is ContextActionDispelMagic)
-                            info.RemovesAny = true;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Main.Error($"[AbilityClassifier] AnalyzeCCRemoval error for {blueprint?.name}: {ex.Message}");
-            }
-
-            return info;
-        }
-
-        /// <summary>
-        /// ★ v0.2.62: CC 해제 캐시 초기화
-        /// </summary>
-        public static void ClearCCRemovalCache()
-        {
-            _ccRemovalCache.Clear();
-            Main.Log("[AbilityClassifier] CC Removal cache cleared");
         }
 
         #endregion

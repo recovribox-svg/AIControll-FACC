@@ -618,30 +618,6 @@ namespace CompanionAI_Pathfinder.GameInterface
     }
 
     /// <summary>
-    /// 전투 모드 전환 감지 패치
-    /// </summary>
-    public static class CombatModePatches
-    {
-        private static CombatMode _lastMode = CombatMode.None;
-
-        /// <summary>
-        /// 모드 변경 감지 및 이벤트 발생
-        /// </summary>
-        public static void CheckModeChange()
-        {
-            var currentMode = PathfinderCombatStateAdapter.Instance.CurrentMode;
-            if (currentMode != _lastMode)
-            {
-                Main.Log($"전투 모드 변경: {_lastMode} → {currentMode}");
-                _lastMode = currentMode;
-                OnModeChanged?.Invoke(currentMode);
-            }
-        }
-
-        public static event Action<CombatMode> OnModeChanged;
-    }
-
-    /// <summary>
     /// v0.2.2: 전투 이벤트 핸들러
     /// 유닛이 전투에서 빠져나올 때 영구 버프 적용
     /// </summary>

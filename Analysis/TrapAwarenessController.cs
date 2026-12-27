@@ -69,15 +69,6 @@ namespace CompanionAI_Pathfinder.Analysis
         #region Public API
 
         /// <summary>
-        /// 현재 영역의 모든 활성 함정 정보 가져오기
-        /// </summary>
-        public static List<CachedTrapInfo> GetActiveTraps()
-        {
-            UpdateTrapCache();
-            return _trapCache.Values.ToList();
-        }
-
-        /// <summary>
         /// 위치가 함정 위험 영역 내인지 체크
         /// </summary>
         public static bool IsPositionDangerous(Vector3 position)

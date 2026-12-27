@@ -1459,7 +1459,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// and they dealt 0-13.
         /// </summary>
         /// <remarks>★ v0.3.19 (test8): where the unit stands, at least what it really took in its worst recent round
-        /// (FightStats.RecentWorstTaken) - the party-wide calibration (DangerScale) must not shrink the danger of the one
+        /// (FightStats.RecentWorstAttackTaken) - the party-wide calibration (DangerScale) must not shrink the danger of the one
         /// the enemies are hitting. Capped by the uncalibrated prediction there, so a hit from an enemy now dead or gone
         /// does not count.</remarks>
         private static float IncomingDamage(TacticalContext ctx, UnitEntityData ally, Vector3 at)

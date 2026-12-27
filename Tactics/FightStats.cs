@@ -140,20 +140,6 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
         }
 
-        /// <summary>
-        /// ★ v0.3.19 (test8): the most damage <paramref name="unit"/> took in one round of the last three (this one
-        /// included) - what is actually hitting it. The enemies focus the front line: Seelah went from 100 % to 45 % and
-        /// from 64 % to 14 % in single rounds while the party-wide calibration had cut every prediction to 40 %.
-        /// </summary>
-        public static float RecentWorstTaken(UnitEntityData unit, int round)
-        {
-            if (unit == null || !TakenByRound.TryGetValue(unit.UniqueId, out var taken)) return 0f;
-            float worst = 0f;
-            foreach (var pair in taken)
-                if (pair.Key <= round && pair.Key > round - 3) worst = Math.Max(worst, pair.Value);
-            return worst;
-        }
-
         // Keep total damage available to diagnostics, while the incoming model adds its independently read attached
         // stream once. Removing the buff must not leave its old packet as a floor on present enemy attacks.
         internal static float RecentWorstAttackTaken(UnitEntityData unit, int round)

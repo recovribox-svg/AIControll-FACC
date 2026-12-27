@@ -763,14 +763,6 @@ namespace CompanionAI_Pathfinder.Analysis
             _cache[key] = result;
         }
 
-        /// <summary>
-        /// 캐시 무효화 (전투 상태 변경 시)
-        /// </summary>
-        public static void InvalidateCache()
-        {
-            _cache.Clear();
-        }
-
         #endregion
     }
 }

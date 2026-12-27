@@ -700,6 +700,11 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, v101Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v101Failures;
 
+            var v103Lines = V103FeedbackCheck.Run(loaded.Values, out int v103Failures);
+            foreach (var line in v103Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, v103Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += v103Failures;
+
             // ★ v1.0.0 RC (Milestone 5.1): the release gate over the whole report. It needs the full audit (the Fusion
             // coverage matrix among it); the native harnesses run the audit without it and are not release gates.
             string gate = options.FusionCoverageOutput != null

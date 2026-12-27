@@ -10,9 +10,6 @@ namespace CompanionAI_Pathfinder.Tactics
 {
     public static class ConsumablePolicy
     {
-        /// <summary>True for abilities granted by a usable item (potion, scroll, wand, alchemical/thrown item).</summary>
-        public static bool IsConsumable(AbilityData ability) => ability?.SourceItem is ItemEntityUsable;
-
         /// <summary>
         /// ★ v0.3.23 (bombs task): the usable item the game takes from the inventory each time this ability is used
         /// (AbilityData.Spend → SpendMaterialComponent, while RequireMaterialComponent: a material component and no source

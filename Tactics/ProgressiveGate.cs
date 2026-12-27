@@ -34,13 +34,6 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Last logged outcome per unit and mode, so a repeated identical decision is not logged again.</summary>
         private static readonly Dictionary<string, string> LastLog = new Dictionary<string, string>();
 
-        public static bool IsEnabledFor(UnitEntityData unit)
-        {
-            // ★ summon control: a summon reads its summoner's policy through a temporary view (no stored row).
-            var settings = GameInterface.SummonControl.SettingsFor(unit);
-            return settings != null && settings.SpellPolicy == SpellResourcePolicy.Progressive;
-        }
-
         /// <summary>
         /// Slot level the cast will spend, from the game: Spellbook.GetSpellLevel (base level + metamagic; Completely Normal
         /// Spell can make it 0). A variant (Command, Bestow Curse...) is cast from its parent's slot

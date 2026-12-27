@@ -383,48 +383,6 @@ namespace CompanionAI_Pathfinder.Analysis
 
         #region Special Cases
 
-        /// <summary>
-        /// ★ v0.2.69: 버프가 Armor 보너스를 제공하는지 확인
-        /// Mage Armor, Bracers of Armor 등
-        /// </summary>
-        public static bool ProvidesArmorBonus(BlueprintBuff buff)
-        {
-            if (buff == null) return false;
-
-            try
-            {
-                var bonuses = GetBuffBonuses(buff);
-                return bonuses.Any(b =>
-                    b.Stat == StatType.AC &&
-                    b.Descriptor == ModifierDescriptor.Armor);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// ★ v0.2.69: 버프가 Shield 보너스를 제공하는지 확인
-        /// Shield 스펠 등
-        /// </summary>
-        public static bool ProvidesShieldBonus(BlueprintBuff buff)
-        {
-            if (buff == null) return false;
-
-            try
-            {
-                var bonuses = GetBuffBonuses(buff);
-                return bonuses.Any(b =>
-                    b.Stat == StatType.AC &&
-                    b.Descriptor == ModifierDescriptor.Shield);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
         #endregion
     }
 }

@@ -218,23 +218,6 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
-        /// <summary>The line's dimensions for this ability (half its width, its travel), without an aim; false when unread.</summary>
-        internal static bool TryShape(AbilityData ability, out float halfWidth, out float travel)
-        {
-            halfWidth = travel = 0f;
-            try
-            {
-                var component = DeliveryComponent(ability, out _);
-                if (component == null || ability.Caster?.Unit == null || !BindQueries()) return false;
-                var context = CombatMath.CreateContext(ability, new TargetWrapper(ability.Caster.Unit));
-                if (context == null) return false;
-                halfWidth = component.LineWidth.Meters * 0.5f;
-                travel = Travel(component.Length.Meters, s_Range(component, context, context.HasMetamagic(Metamagic.Reach)));
-                return halfWidth > 0f && travel > 0f && !float.IsInfinity(travel);
-            }
-            catch { return false; }
-        }
-
         private static bool Finite(Vector3 point) =>
             !float.IsNaN(point.x) && !float.IsInfinity(point.x) &&
             !float.IsNaN(point.y) && !float.IsInfinity(point.y) &&

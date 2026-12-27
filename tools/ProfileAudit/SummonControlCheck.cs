@@ -116,7 +116,7 @@ namespace ProfileAudit
                 {
                     var refs = References(type);
                     Check(!Calls(refs, modSettings, "GetOrCreateSettings"), type.Name + " creates no settings row itself");
-                    Check(Calls(refs, summonControl, "SettingsFor"), type.Name + " reads settings through SummonControl.SettingsFor");
+                    Check(type == typeof(ProgressiveGate) ? !Calls(refs, summonControl, "SettingsFor") : Calls(refs, summonControl, "SettingsFor"), type == typeof(ProgressiveGate) ? "ProgressiveGate reads no settings itself" : type.Name + " reads settings through SummonControl.SettingsFor");
                 }
                 var control = References(summonControl);
                 Check(Calls(control, modSettings, "PeekSettings"), "the summoner's row is read without creating one");

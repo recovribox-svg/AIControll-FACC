@@ -44,14 +44,12 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>One lined-up walk per unit a round (fight, round): enemies move, and the next decision aims from the new spot.</summary>
         private static readonly Dictionary<string, KeyValuePair<int, int>> s_LineUpWalks = new Dictionary<string, KeyValuePair<int, int>>();
-        private static int s_LineUpsOffered, s_LineUpsTaken;
 
         internal static void NoteLineUpWalk(UnitEntityData unit)
         {
             if (unit == null) return;
             if (s_LineUpWalks.Count > 256) s_LineUpWalks.Clear();
             s_LineUpWalks[unit.UniqueId] = new KeyValuePair<int, int>(CombatMemory.Fight, CombatMemory.Round);
-            s_LineUpsTaken++;
         }
 
         private static bool LineUpWalkedThisRound(UnitEntityData unit) =>
@@ -255,7 +253,6 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (plan.Risk?.Area != null) { aims.Remove(plan.Aim); continue; }
                     plans.Add(plan);
                 }
-                s_LineUpsOffered += plans.Count;
             }
             catch (Exception ex)
             {
@@ -264,8 +261,5 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             return plans;
         }
-
-        /// <summary>For the fight summary: lined-up spots offered and walks taken (session totals).</summary>
-        internal static string LineUpSummary() => $"line-ups offered {s_LineUpsOffered}, walked {s_LineUpsTaken}";
     }
 }
