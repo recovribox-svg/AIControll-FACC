@@ -126,6 +126,7 @@ namespace CompanionAI_Pathfinder.Tactics
             s_AppraisalFrame = frame;
             s_Offence.Clear();
             s_Defence.Clear();
+            s_AlignmentCover.Clear();
             if (s_LastAppraisal.Count > 512) s_LastAppraisal.Clear();
         }
 
@@ -334,6 +335,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     ? EnemyFactShare(ctx, p) : 1f;
                 if (factShare <= 0f) continue;
                 float amount = PartAmount(p, caster, abilityCtx, ally, casterLevel, out float? amountPool);
+                float whole = amount;   // before the share of the enemies it works against
                 // ★ v0.3.20 (test5): a bonus against one kind of effect or creature counts for the share of the enemies it
                 // works against; any other condition (a weapon kind) at half. Remove Fear's +4 against fear counted as +2
                 // to every save for each ally in its burst - up to 8.6 in a fight with no fear (0.3.20-test4 log).
@@ -376,11 +378,11 @@ namespace CompanionAI_Pathfinder.Tactics
                         else damage += Increment(ally, StatType.AdditionalDamage, p, amount) * factShare;
                         break;
                     case BuffPartKind.ArmorClass: armor += Increment(ally, StatType.AC, p, amount) * factShare; break;
-                    case BuffPartKind.ConditionalAC: armor += amount; break;
+                    case BuffPartKind.ConditionalAC: armor += ConditionalGain(ctx, ally, StatType.AC, p, whole, amount); break;
                     case BuffPartKind.Saves:
                         saves += p.SaveShare * (p.SaveShare < 1f ? Increment(ally, p.Stat, p, amount) : Increment(ally, StatType.SaveWill, p, amount)) * factShare;
                         break;
-                    case BuffPartKind.ConditionalSaves: saves += amount; break;
+                    case BuffPartKind.ConditionalSaves: saves += ConditionalGain(ctx, ally, StatType.SaveWill, p, whole, amount); break;
                     // ★ v0.3.30 test 2: every ability score by what it feeds on this recipient, from the game's own links
                     // (TacticalEngine.StatLinks.cs): its weapon's attack and damage stat, the saves', armour class's and hit
                     // points' base stats, facts that follow the score (Divine Grace, a monk's Wisdom to AC), its casting

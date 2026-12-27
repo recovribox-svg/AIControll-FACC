@@ -120,6 +120,19 @@ namespace ProfileAudit
                 Check(Uses(typeof(CommandDispatcher), "RunMountWalk", "Run") && Uses(typeof(CommandDispatcher), "MountCanAttack", "get_CanAct"),
                     "12: a rider's attack walks the mount (CommandDispatcher.MountedWalks)");
 
+                // Alignment and descriptor bonuses against what the recipient has.
+                bool Typed(string buff, BuffPartKind kind, Kingmaker.Enums.ModifierDescriptor descriptor) => Named<BlueprintBuff>(buff) is BlueprintBuff b &&
+                    BuffPartsReader.Read(b).Parts.Any(p => p.Kind == kind && p.Descriptor == descriptor);
+                Each("the descriptors that decide what a protection adds are read",
+                    ("ProtectionFromEvilBuff armour", Typed("ProtectionFromEvilBuff", BuffPartKind.ConditionalAC, Kingmaker.Enums.ModifierDescriptor.Deflection)),
+                    ("ProtectionFromEvilBuff saves", Typed("ProtectionFromEvilBuff", BuffPartKind.ConditionalSaves, Kingmaker.Enums.ModifierDescriptor.Resistance)),
+                    ("ProtectionFromChaosBuff armour", Typed("ProtectionFromChaosBuff", BuffPartKind.ConditionalAC, Kingmaker.Enums.ModifierDescriptor.Deflection)),
+                    ("MindBlankBuff saves", Typed("MindBlankBuff", BuffPartKind.ConditionalSaves, Kingmaker.Enums.ModifierDescriptor.Resistance)),
+                    ("UnbreakableHeartBuff saves", Typed("UnbreakableHeartBuff", BuffPartKind.ConditionalSaves, Kingmaker.Enums.ModifierDescriptor.Morale)));
+                Check(Uses(engine, "AppraiseParts", "ConditionalGain") && Uses(engine, "ConditionalGain", "Increment", "CoverAgainst") &&
+                      Uses(engine, "CoverAgainst", "AlignmentCoversOf") && Uses(engine, "AppraisalFrame", "s_AlignmentCover"),
+                    "a bonus against one alignment or effect counts only what it adds to the recipient's own of that descriptor");
+
                 // Idle advances.
                 Check(Uses(engine, "IdleAdvanceCandidates", "IdleSummonRelief") &&
                       Body(engine, "PreflightMainCandidates").Any(m => m.Name == "PlainMoveRecoveryKey") &&
