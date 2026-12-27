@@ -38,7 +38,8 @@ namespace CompanionAI_Pathfinder.Tactics
             var bodies = new List<Body>(ctx.Allies.Count + ctx.Enemies.Count);
             foreach (var ally in ctx.Allies)
             {
-                if (ally == null || ally == ctx.Unit) continue;
+                // ★ v1.0.3: nor its own mount, which moves with it ("Horse stands where it would" sent riders round their target).
+                if (ally == null || ally == ctx.Unit || ally == ctx.Mount) continue;
                 var claim = CombatMemory.IsRealTime ? WalkClaim(ally) : null;
                 bodies.Add(new Body { Unit = ally, At = claim ?? ally.Position, Radius = ally.Corpulence, Walking = claim.HasValue });
             }
@@ -98,7 +99,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static Body? TakenAt(TacticalContext ctx, Vector3 spot, UnitEntityData target)
         {
-            float own = ctx.Unit.Corpulence;
+            float own = (ctx.Mount ?? ctx.Unit).Corpulence;
             foreach (var body in BodiesFor(ctx))
             {
                 if (body.Unit == target || Math.Abs(body.At.y - spot.y) > SpotRules.SameFloor) continue;
@@ -176,7 +177,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// follows on the next decision of the same turn (CommandDispatcher: the one-move rule of a walk-then-act command).
         /// </summary>
         private static bool OneMoveWalk(Candidate c) =>
-            SpotRules.OneMoveWalk(c.MoveFirst, c.FreeSideWalk, CombatMemory.IsRealTime, c.Slot == ActionSlot.Standard);
+            SpotRules.OneMoveWalk(c.MoveFirst, c.FreeSideWalk, CombatMemory.IsRealTime,
+                                  c.Slot == ActionSlot.Standard || c.FullAttack && c.NeedsMove);   // ★ v1.0.3: a rider's full attack follows too
 
         /// <summary>For the decision log: who takes the straight approach's spot.</summary>
         private static string TakerNote(Body body) =>

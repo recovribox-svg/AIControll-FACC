@@ -98,7 +98,11 @@ namespace CompanionAI_Pathfinder.Tactics
             // up this turn is the competing candidate itself.
             var slot = SlotOf(ability);
             bool takesTurnAttack = ally == ctx.Unit && (slot == ActionSlot.Standard || slot == ActionSlot.FullRound);
-            float attackRounds = ValueModel.FormAttackRounds(rounds, takesTurnAttack);
+            // ★ v1.0.3 (user report 8): with Master Shapeshifter the form is free and permanent (ResourceCostDecreasingFacts and
+            // the Permanent branch of every Shifter shape). In a short fight the lost first round outweighed the few that
+            // were left, so a Shifter who could stay in his form for good never took it.
+            bool lasting = ally == ctx.Unit && form.AllowDamageTransfer && ally.State.Features.MasterShapeshifter && ability.ResourceCost <= 0;
+            float attackRounds = ValueModel.LastingFormRounds(ValueModel.FormAttackRounds(rounds, takesTurnAttack), lasting);
             var firstWeapon = ShifterFormProjection.FirstNaturalWeapon(form);
             bool ranged = firstWeapon?.IsRanged ?? false;
             float damageGain = quote.Damage.Value * PreferenceWeight(allySettings, ranged) - baseline.ExpectedDamage * PreferenceWeight(allySettings, baseline.IsRanged);
@@ -123,7 +127,7 @@ namespace CompanionAI_Pathfinder.Tactics
             result.Value = (damageGain * attackRounds + pounceGain + protection - hpCost) *
                            RoleWeight(ctx, ally == ctx.Unit ? RoleCategory.SelfBuff : RoleCategory.AllyBuff);
             result.Detail = $"form attacks {baseline.ExpectedDamage:0.#}->{quote.Damage.Value:0.#} dmg/rd vs {enemy.CharacterName} for " +
-                $"{attackRounds:0.#} rd{(takesTurnAttack ? " from next round" : "")}, AC {ac:+0;-0;0} for {rounds:0.#} rd" +
+                $"{attackRounds:0.#} rd{(takesTurnAttack ? " from next round" : "")}{(lasting ? ", kept after the fight" : "")}, AC {ac:+0;-0;0} for {rounds:0.#} rd" +
                 (pounceGain > 0f ? $", +Pounce {pounceGain:0.#}" : "") +
                 "; core natural attacks only; extra form facts uncredited";
             return FinishFormAppraisal(ctx, ability, ally, result);

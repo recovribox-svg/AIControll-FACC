@@ -459,6 +459,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool RestoresStatsOrLevels => StatDamageHeals.Count > 0 || EnergyDrainHeals.Count > 0;
 
         public ContextActionResurrect ResurrectAction { get; private set; }
+        /// <summary>★ v1.0.3: Breath of Life's own action on a companion that has just died (TacticalEngine.LastBreath.cs).</summary>
+        public ContextActionBreathOfLife LastBreath { get; private set; }
         /// <summary>True for pure resurrection abilities targeting dead companions (never BreakEnchantment/StoneToFlesh/TrueForm).</summary>
         public bool IsResurrection { get; private set; }
         public bool ResurrectionFullRestore => ResurrectAction?.FullRestore == true;
@@ -1666,6 +1668,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     case ContextActionHealEnergyDrain drainHeal when subject == EffectSubject.Target:
                         m_Guards[drainHeal] = guards;
                         if (!EnergyDrainHeals.Contains(drainHeal)) EnergyDrainHeals.Add(drainHeal);
+                        break;
+                    case ContextActionBreathOfLife breath when subject == EffectSubject.Target && Blueprint.GetComponent<
+                        Kingmaker.UnitLogic.Abilities.Components.TargetCheckers.AbilityTargetBreathOfLife>() != null:
+                        if (LastBreath == null) LastBreath = breath;
+                        m_Guards[breath] = guards;
                         break;
                     case ContextActionResurrect resurrect when subject == EffectSubject.Target:
                         if (ResurrectAction == null) ResurrectAction = resurrect;
@@ -2903,11 +2910,48 @@ namespace CompanionAI_Pathfinder.Tactics
             float share = 0f;
             foreach (var buff in BuffsRemovedFrom(ability, target))
             {
-                if (!IsHarmfulFor(buff, target)) continue;
+                if (!IsHarmfulFor(buff, target) || ActsOnlyBetweenFights(buff.Blueprint)) continue;
                 share = Math.Max(share, BuffSuppression.ActiveShare(buff, horizon));
                 if (share >= 1f) return 1f;
             }
             return share;
+        }
+
+        private static readonly Dictionary<BlueprintBuff, bool> s_BetweenFights = new Dictionary<BlueprintBuff, bool>();
+
+        /// <summary>
+        /// ★ v1.0.3 (user report 14): an affliction whose only effect is a tick every ten minutes, hour or day (Demon Plague,
+        /// Filth Fever: a save each day or lose Constitution). It does nothing before the fight is over, so curing it is for
+        /// after it: Seelah spent her turns trying to dispel Demon Plague off Bismuth beside her enemies. One that carries
+        /// anything else (a penalty, a condition) still counts.
+        /// </summary>
+        internal static bool ActsOnlyBetweenFights(BlueprintBuff buff)
+        {
+            if (buff == null) return false;
+            if (s_BetweenFights.TryGetValue(buff, out bool slow)) return slow;
+            slow = false;
+            try
+            {
+                if (buff.TickTime.TotalMinutes >= 10d && buff.TickTime < TimeSpan.MaxValue)
+                {
+                    bool ticks = false, other = false;
+                    foreach (var component in buff.ComponentsArray)
+                    {
+                        if (component is Kingmaker.UnitLogic.Mechanics.Components.AddFactContextActions actions)
+                            ticks |= actions.NewRound?.Actions?.Length > 0;
+                        else if (!(component is SpellDescriptorComponent) &&
+                                 !(component is Kingmaker.UnitLogic.Mechanics.Components.ContextCalculateSharedValue) &&
+                                 !(component is Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig) &&
+                                 !(component is Kingmaker.UnitLogic.Mechanics.Components.ContextCalculateAbilityParams) &&
+                                 !(component is Kingmaker.UnitLogic.Mechanics.Components.ContextSetAbilityParams)) other = true;
+                    }
+                    slow = ticks && !other;
+                }
+            }
+            catch { slow = false; }
+            if (s_BetweenFights.Count > 4096) s_BetweenFights.Clear();
+            s_BetweenFights[buff] = slow;
+            return slow;
         }
 
         /// <summary>Good buffs on the target this ability would remove (a mode switch such as Overlord ↔ Mortal Guise).</summary>
@@ -3086,7 +3130,10 @@ namespace CompanionAI_Pathfinder.Tactics
                                      .Concat(buff.GetComponents<Kingmaker.Designers.Mechanics.Buffs.DamageBonusAgainstTarget>()
                                                  .Select(c => c.CheckCaster && !c.CheckCasterFriend))
                                      .ToList();
-                return casterOnly.Count > 0 && casterOnly.All(x => x);
+                // ★ v1.0.3 (issue 2): Quarry - the caster's critical threats on it confirm by themselves, and the caster's own
+                // feature adds an attack bonus against it (CasterAttackBonusAgainst).
+                if (casterOnly.Count == 0) return buff.GetComponent<TargetCritAutoconfirmFromCaster>() != null;
+                return casterOnly.All(x => x);
             }
             catch
             {

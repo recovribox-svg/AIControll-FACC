@@ -24,12 +24,13 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         internal static float AttackMarkGain(UnitEntityData unit, UnitEntityData target, bool full, int attackBonus,
-                                             float damageBonus, bool bypassReduction, Kingmaker.Enums.WeaponRangeType? onlyRange)
+                                             float damageBonus, bool bypassReduction, Kingmaker.Enums.WeaponRangeType? onlyRange,
+                                             bool confirmsCriticals = false)
         {
             string key = $"{unit.UniqueId}|{target.UniqueId}|{full}";
             if (!Routines.TryGetValue(key, out var routine) || routine.Frame != Time.frameCount || routine.Lines.Count == 0)
             {
-                if (full) return AttackMarkGain(unit, target, false, attackBonus, damageBonus, bypassReduction, onlyRange);
+                if (full) return AttackMarkGain(unit, target, false, attackBonus, damageBonus, bypassReduction, onlyRange, confirmsCriticals);
                 return 0f;
             }
             // The native weapon routes already read this frame supply the baseline. Reuse their reach,
@@ -46,7 +47,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 float before = ExpectedWeaponLine(line, 0, 0f, lands, out _, out _);
                 // Giving back this line's known DR before the normal subtraction cancels that subtraction only.
                 float recoverable = bypassReduction ? line.DamageReduction : 0f;
-                float after = ExpectedWeaponLine(line, lineBonus, damageBonus + recoverable, lands, out _, out _);
+                float after = ExpectedWeaponLine(line, lineBonus, damageBonus + recoverable, lands, out float hit, out float perHit);
+                // ★ v1.0.3 (issue 2): every threat is a critical - the ones the confirmation roll would have lost.
+                if (confirmsCriticals)
+                    after += Math.Max(0f, hit * perHit * (ValueModel.CritFactor(line.ThreatChance, 1f, line.CritMultiplier) -
+                                                          ValueModel.CritFactor(line.ThreatChance, hit, line.CritMultiplier)) * line.Keep);
                 gain += Math.Max(0f, after - before);
             }
             return gain;

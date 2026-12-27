@@ -167,6 +167,32 @@ namespace CompanionAI_Pathfinder.Tactics
             catch (Exception ex) { Main.Verbose($"[Shifter] form estimate: {ex.Message}"); return null; }
         }
 
+        private static readonly List<EntityFact> NoTransfers = new List<EntityFact>();
+
+        /// <summary>
+        /// ★ v1.0.3 (user report 9): what claws for empty hands add to a full attack: the routine the game gives them (one
+        /// attack at full bonus with each hand, iteratives only with the feature for them: RuleCalculateAttacksCount) less
+        /// the empty-hand attacks they replace. Null when either cannot be read.
+        /// </summary>
+        internal static float? EmptyHandWeaponGain(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon now, BlueprintItemWeapon claws)
+        {
+            if (unit?.View == null || target?.View == null || now == null || claws == null) return null;
+            try { return Routine(Made(claws)) - Routine(now); }
+            catch (Exception ex) { Main.Verbose($"[Shifter] claws estimate: {ex.Message}"); return null; }
+
+            float Routine(ItemEntityWeapon weapon)
+            {
+                bool natural = !weapon.Blueprint.IsUnarmed;
+                float total = (natural ? 2f : 1f) * ShifterHit(unit, target, weapon, 0, null, false, NoTransfers);
+                if (natural && !unit.State.Features.IterativeNaturalAttacks) return total;
+                int more = Math.Min(8, ShifterRules.Iteratives(unit.Stats.BaseAttackBonus,
+                    unit.Get<Kingmaker.UnitLogic.Parts.UnitPartCompanion>() != null));
+                for (int n = 1; n <= more; n++)
+                    total += ShifterHit(unit, target, weapon, unit.State.Features.FlawlessAttacks ? 0 : -5 * n, null, false, NoTransfers);
+                return total;
+            }
+        }
+
         private sealed class FuryCount : RuleCalculateAttacksCount
         {
             private readonly ItemEntityWeapon selected;

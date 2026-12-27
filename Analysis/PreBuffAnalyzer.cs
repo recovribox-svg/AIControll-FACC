@@ -513,6 +513,10 @@ namespace CompanionAI_Pathfinder.Analysis
                 if (primaryBuff != null && !WouldBuffBeEffective(target, primaryBuff))
                     continue;
 
+                // ★ v1.0.3 (issue 10): a size or form that would throw a rider off its mount.
+                if (primaryBuff != null && CompanionAI_Pathfinder.Tactics.RideSafety.EndsRide(primaryBuff, target))
+                    continue;
+
                 // 점수 계산
                 float score = CalculateTargetScore(target, affinity, primaryBuff);
                 string reason = GetTargetScoreReason(target, affinity);

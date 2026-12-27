@@ -16,6 +16,13 @@ namespace CompanionAI_Pathfinder.Tactics
             Math.Max(0f, takesTurnAttack ? usefulRounds - 1f : usefulRounds);
 
         /// <summary>
+        /// ★ v1.0.3 (user report 8): a form that costs nothing and never ends (Master Shapeshifter) is taken once and kept
+        /// for every later fight, so the action it takes is weighed against more than this fight's few rounds.
+        /// </summary>
+        public static float LastingFormRounds(float attackRounds, bool lasting) =>
+            lasting ? Math.Max(attackRounds, 6f) : attackRounds;
+
+        /// <summary>
         /// Shifter's Fury chosen in a human body withholds a new major form for the rest of the fight, while a form cast
         /// first still lets the Fury pick one of the form's weapons from the next turn. So the Fury waits only when the form
         /// beats, by the buff margin, what the turn gives without it: the best immediate main action plus the Fury's own

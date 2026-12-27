@@ -57,6 +57,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public bool ForbidsSpells, ForbidsItems;
             public BlueprintUnitFactRefs ForbidIgnore;
             public string Excluded;
+            /// <summary>★ v1.0.3: started at once, without a command (TacticalEngine.InstantToggles.cs).</summary>
+            public InstantKind Instant;
         }
 
         /// <summary>A buff an area gives and the conditions (checker, required result) on the way to it.</summary>
@@ -92,9 +94,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 var buff = bp.Buff;
                 // ★ v0.3.19 (class audit): Rage and Bloodrage are such toggles (Immediately, DeactivateIfCombatEnded): while
                 // on - the default, or the player's choice - the game itself starts them when a fight begins.
+                // ★ v1.0.3 (user reports 5 and 6): one that is off never starts; the AI may switch it on (InstantToggles.cs).
                 if (!bp.ActivateWithUnitCommand)
-                    p.Excluded = bp.ActivateOnCombatStarts ? "the game starts it when a fight begins while it is on (player's choice)"
-                                                           : "not activated by a command";
+                    p.Instant = InstantKindOf(bp, out p.Excluded);
                 // ★ v0.3.18 (review): ActivatableAbilityUnitCommand spends that action every round, and the game switches
                 // the toggle off when the unit runs another command of that type: the AI's next attack or swift ability
                 // would end it, and it would start it again next round.
@@ -254,6 +256,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static ActionSlot ToggleSlot(ActivatableAbility toggle)
         {
+            if (!toggle.Blueprint.ActivateWithUnitCommand) return ActionSlot.Free;   // ★ v1.0.3: started at once
             switch (UnitActivateAbility.GetCommandType(toggle))
             {
                 case UnitCommand.CommandType.Free: return ActionSlot.Free;
@@ -749,6 +752,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 helped++;
                 if (details.Count < 3) details.Add($"{ally.CharacterName}: effect not read (quality {best:0.##})");
             }
+            // ★ v1.0.3: a toggle started without a command is switched for what was read, never for a guess.
+            if (p.Instant != InstantKind.None) legacy = 0f;
             // The appraisal and recipient loop already carry SelfBuff/AllyBuff role weights; main actions keep 0.6x restraint.
             legacy *= (mainSlot ? 0.6f : 1f);
             float value = modelled + legacy;
@@ -827,21 +832,27 @@ namespace CompanionAI_Pathfinder.Tactics
                     continue;
                 }
                 if (!toggle.IsAvailable) continue;
+                if (p.Instant == InstantKind.Metakinesis || p.Instant != InstantKind.None && !ToggleItemAllowed(toggle)) continue;
                 // ★ v0.5.0 audit (MOD-02): reject CodexLib manual-on-locked toggles and sum group weights in Int64 so
                 // multiple sentinel weights (~7.88e8) cannot overflow Int32 negative and falsely pass.
                 if (!ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup)) continue;
                 // The game's group rule (ActivatableAbility.TryStart): the weights of the group's toggles that are on,
                 // this one included, may not exceed the group's size. Otherwise it would not start, or replace another.
-                if (toggle.Blueprint.Group != ActivatableAbilityGroup.None)
+                if (toggle.Blueprint.Group != ActivatableAbilityGroup.None && p.Instant != InstantKind.Injury)
                 {
                     long activeWeight = 0L;
                     foreach (var t in toggles)
-                        if (t != toggle && t.Blueprint.Group == toggle.Blueprint.Group && (t.IsOn || t.IsStarted))
+                        if (t != toggle && t.Blueprint.Group == toggle.Blueprint.Group && (t.IsOn || t.IsStarted) &&
+                            !(p.Instant == InstantKind.Effect && GivesWay(unit, t)))
                             activeWeight += t.Blueprint.WeightInGroup;
                     int size = unit.Descriptor.Get<Kingmaker.UnitLogic.Parts.UnitPartActivatableAbility>()?.GetGroupSize(toggle.Blueprint.Group) ?? 1;
                     if (!ToggleLockRules.FitsGroupWeight(activeWeight, toggle.Blueprint.WeightInGroup, size)) continue;
                 }
-                float value = ToggleValue(ctx, toggle, p, others, out string note, out bool helpfulOnly);
+                string note;
+                bool helpfulOnly = false;
+                float value = p.Instant == InstantKind.Metamagic || p.Instant == InstantKind.Injury
+                    ? InstantValue(ctx, toggle, p, others, toggles, out note)
+                    : ToggleValue(ctx, toggle, p, others, out note, out helpfulOnly);
                 if (value <= 0f) continue;
                 list.Add(new Candidate
                 {
@@ -929,7 +940,11 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (!GameInterface.CommandDispatcher.Run(unit, null, new[] { toggle }, c.Label, out command, out failure)) return false;
                         CombatMath.InfusionStateChanged();
                     }
-                    else toggle.IsOn = false;
+                    else
+                    {
+                        toggle.IsOn = false;
+                        if (IsMetakinesis(toggle.Blueprint, out _)) CombatMath.InfusionStateChanged();
+                    }
                     if (toggle.IsOn) { failure = "the game did not switch it off"; return false; }
                     if (magusKind != MagusMechanics.Mode.None)
                     {
@@ -956,12 +971,19 @@ namespace CompanionAI_Pathfinder.Tactics
             { failure = "toggle is locked against manual activation"; return false; }
             try
             {
+                // ★ v1.0.3: the game may switch another toggle of the group off for it (OnDidTurnOn): kept for the fight's end.
+                var group = toggle.Blueprint.Group == ActivatableAbilityGroup.None ? null
+                    : unit.ActivatableAbilities.Enumerable.Where(t => t != toggle && t?.Blueprint?.Group == toggle.Blueprint.Group && t.IsOn).ToList();
                 toggle.IsOn = true;
+                if (group != null)
+                    foreach (var other in group)
+                        if (!other.IsOn) CombatMemory.RecordToggle(unit, other, false, true);
                 if (!toggle.IsOn) { failure = "the game did not switch it on"; return false; }
                 command = unit.Commands.Raw.FirstOrDefault(x => x is UnitActivateAbility a && a.Ability == toggle);
                 CombatMemory.RecordToggle(unit, toggle, true, false);
                 CastOutcome.Forget(unit);
                 if (magusKind != MagusMechanics.Mode.None) MagusStateChanged();
+                if (IsMetakinesis(toggle.Blueprint, out _)) CombatMath.InfusionStateChanged();
                 Main.Log($"[Toggle] {unit.CharacterName}: {toggle.Name} on - {c.Label} = {c.Value:F1}" +
                          (command == null ? " (started without a command)" : ""));
                 return true;

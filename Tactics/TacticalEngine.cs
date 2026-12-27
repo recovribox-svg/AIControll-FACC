@@ -224,6 +224,11 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public bool HasStandard, HasMove, HasSwift, HasFullRound, CanFullAttack, CanFiveFoot;
         public float MoveRange;
+        /// <summary>★ v1.0.3: the creature the unit rides (null on foot). Every walk is the mount's, on the mount's movement.</summary>
+        public UnitEntityData Mount;
+        /// <summary>★ v1.0.3: turn-based, metres the mount can still walk this turn with both of its moves; the rider's own
+        /// actions, its full attack among them, are not spent by it. 0 on foot and in real time (TacticalEngine.Mounted.cs).</summary>
+        public float RideRange;
         /// <summary>★ v0.3.8: the game allows no more movement this turn (e.g. after a 5-foot step).</summary>
         public bool NoMovementLeft;
         /// <summary>★ v0.3.8: acting in a surprise round: one move OR one standard action, never both.</summary>
@@ -318,6 +323,10 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.7.0 playtest review: clear-sight spots searched in this decision (TacticalEngine.CachedSightSpot), by target and range.</summary>
         internal readonly Dictionary<string, Vector3?> SightSpots = new Dictionary<string, Vector3?>();
         /// <summary>★ Fusion coverage C4: lined-up spots per line ability, once per decision (TacticalEngine.LineAim.cs).</summary>
+        /// <summary>★ v1.0.3: spots that take more allies into a self-centred party area, per radius (TacticalEngine.GatherCast.cs).</summary>
+        internal readonly Dictionary<int, List<TacticalEngine.GatherSpot>> GatherSpots = new Dictionary<int, List<TacticalEngine.GatherSpot>>();
+        /// <summary>★ v1.0.3: a self-aimed party area is being scored as if its caster stood here.</summary>
+        internal Vector3? CastCentre;
         internal readonly Dictionary<AbilityData, List<TacticalEngine.LineUp>> LineUps =
             new Dictionary<AbilityData, List<TacticalEngine.LineUp>>(SameCast.Instance);   // ★ v0.6.0 review4: fusions apart
         /// <summary>★ v0.3.29 test 4: the other units' bodies - or, walking, where their walks end - read once (TacticalEngine.Spots.cs).</summary>
@@ -673,6 +682,9 @@ namespace CompanionAI_Pathfinder.Tactics
             try { AddInfusionChoice(ctx, usable, preview); }
             catch (Exception ex) { ReportOnce($"infusion-search-error|{unit.UniqueId}|{ex.GetType().Name}",
                 $"[Kinetic] {unit.CharacterName}: substance search unavailable ({ex.GetType().Name}); retaining ordinary actions"); }
+            try { AddMetakinesisChoice(ctx, usable, preview); }
+            catch (Exception ex) { ReportOnce($"metakinesis-error|{unit.UniqueId}|{ex.GetType().Name}",
+                $"[Kinetic] {unit.CharacterName}: metakinesis comparison unavailable ({ex.GetType().Name})"); }
             timings?.Mark(DecisionStage.Infusions);
 
             // ★ v0.3.19 (test9): the best quick action that clears its own bar (a free action that spends nothing has a
@@ -1165,22 +1177,28 @@ namespace CompanionAI_Pathfinder.Tactics
             ctx.Permissions = UnitStatus.Permissions(unit, turnBased: !CombatMemory.IsRealTime);
             ctx.Status = UnitStatus.Describe(unit);
 
+            ctx.Mount = MountOf(unit);
+            // ★ v1.0.3: whose movement a walk spends (TurnController keeps the mount's apart from its rider's).
+            var walker = ctx.Mount ?? unit;
+            if (ctx.Mount != null) ctx.Permissions = MountedPermissions(ctx.Permissions, ctx.Mount);
             if (ctx.Turn != null && ctx.Turn.Rider == unit)
             {
-                ctx.CanFiveFoot = ctx.Turn.HasFiveFootStep(unit);
-                ctx.FiveFootRange = ctx.CanFiveFoot ? Math.Max(0f, ctx.Turn.GetRemainingFiveFootStepRange(unit)) : 0f;
+                ctx.CanFiveFoot = ctx.Turn.HasFiveFootStep(walker);
+                ctx.FiveFootRange = ctx.CanFiveFoot ? Math.Max(0f, ctx.Turn.GetRemainingFiveFootStepRange(walker)) : 0f;
                 ctx.MoveRange = ApplyPendingMobilityMoveRange(unit,
-                    ctx.HasMove ? ctx.Turn.GetRemainingMovementTime(unit, false, true) * unit.CurrentSpeedMps : 0f);
+                    ctx.HasMove ? ctx.Turn.GetRemainingMovementTime(walker, false, true) * walker.CurrentSpeedMps : 0f);
+                if (ctx.Mount != null && ctx.Turn.HasNormalMovement(walker))
+                    ctx.RideRange = ctx.Turn.GetRemainingTime(walker) * walker.CurrentSpeedMps;
                 // ★ v0.3.8: the same test the dispatcher (and native AiAction.ScorePath) applies. A 5-foot step forbids
                 // any other movement this turn, yet "Advance" was still offered and then rejected (Seelah, twice).
-                ctx.NoMovementLeft = ctx.Turn.GetRemainingMovementRange(unit, true, false) <= 0f;
+                ctx.NoMovementLeft = ctx.Turn.GetRemainingMovementRange(walker, true, false) <= 0f;
                 // ★ v0.3.8: in a surprise round a move uses the standard action's budget (ActionsState.UpdateMoveDistance),
                 // so "move + attack" cannot happen: Albedo walked 8 m in round 0 and could not attack.
                 try { ctx.SurpriseRound = unit.IsSurprising(); } catch { }
                 // ★ v0.3.10: after a 5-foot step the game forbids any other movement this turn
                 // (TurnController.ShouldRestrictNormalMovement); GetRemainingMovementRange only says so outside
                 // five-foot-step mode. Lann stepped out of melee and lost the rest of his turn to moves the game refused.
-                if (ctx.Turn.GetMetersMovedByFiveFootStep(unit) > 0f)
+                if (ctx.Turn.GetMetersMovedByFiveFootStep(walker) > 0f)
                 {
                     ctx.StepTaken = true;
                     ctx.MoveRange = Math.Min(ctx.MoveRange, ctx.FiveFootRange);
@@ -1192,7 +1210,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v0.3.14: real time. Walking is free there (UnitMoveTo ignores cooldowns; an attack or spell walks to its
                 // target by itself), so moving is limited only by being able to move; the horizon is one round of it.
                 // The game's move cooldown after a standard action would otherwise forbid Move+Attack for 3 seconds.
-                ctx.HasMove = unit.Descriptor.State.CanMove;
+                ctx.HasMove = walker.Descriptor.State.CanMove;
                 ctx.MoveRange = ApplyPendingMobilityMoveRange(unit, ctx.HasMove ? unit.CurrentSpeedMps * 6f : 0f);
             }
             else
@@ -3329,6 +3347,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         fullValue += WeaponDisruptBonus(ctx, enemy, full, true, fullWalkSec, out string fullDisruptTag);
                         // ★ sneak attack (slice D2): as the target's second engager it is flanked for the other one too.
                         fullValue += FlankPartnerBonus(enemy, full, out string fullFlankTag) * weight;
+                        fullValue += MountAttackWorth(ctx, enemy, full.IsRanged, fiveFootReach ? fullStepDist : 0f, out string fullMountTag);   // ★ v1.0.3
                         // After a 5-foot step the unit shoots from about 1.5 m nearer its target; priced where it stands (or at sight step).
                         Vector3 fullOrigin = lateralSightStep ?? unit.Position;
                         var provoke = shotProvokes ? AttackRollProvokeRisk(ctx, fullOrigin, full.Attacks) : null;
@@ -3358,7 +3377,7 @@ namespace CompanionAI_Pathfinder.Tactics
                             ModeFactor = fullModeFactor,
                             DisruptWalkSeconds = fullWalkSec,
                             DisruptFactor = (1f - (provoke?.StopChance ?? 0f)) * (1f - (stepRisk?.StopChance ?? 0f)),
-                            Label = $"FullAttack({full.Attacks})->{enemy.CharacterName}{(lateralSightStep.HasValue ? "+5ft(sight)" : fiveFootReach ? "+5ft" : "")}{ProvokeTag(provoke)}{stepRisk?.Tag}{fullCarnageTag}{fullDisruptTag}{fullFlankTag}",
+                            Label = $"FullAttack({full.Attacks})->{enemy.CharacterName}{(lateralSightStep.HasValue ? "+5ft(sight)" : fiveFootReach ? "+5ft" : "")}{ProvokeTag(provoke)}{stepRisk?.Tag}{fullCarnageTag}{fullDisruptTag}{fullFlankTag}{fullMountTag}",
                             Key = $"full:{enemy.UniqueId}",
                             CheckPath = fiveFootReach && stepRisk?.Area == null
                         });
@@ -3377,6 +3396,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     float singleValue = (singleDmg + singleCarnage) * weight * WakeFactor(enemy, single.ExpectedDamage);
                     singleValue += WeaponDisruptBonus(ctx, enemy, single, false, 0f, out string singleDisruptTag);   // ★ cast disruption
                     singleValue += FlankPartnerBonus(enemy, single, out string singleFlankTag) * weight;               // ★ slice D2
+                    singleValue += MountAttackWorth(ctx, enemy, single.IsRanged, 0f, out string singleMountTag);        // ★ v1.0.3
                     if (provoke != null) singleValue = singleValue * (1f - provoke.StopChance) - provoke.Cost;
                     float singleModeFactor = weight * WakeFactor(enemy, single.ExpectedDamage) * (1f - (provoke?.StopChance ?? 0f));
                     float singleDeathScaled = singleDeathHarm * singleModeFactor;
@@ -3391,12 +3411,18 @@ namespace CompanionAI_Pathfinder.Tactics
                         PreDeathValue = singleDeathScaled > 0f ? singleValue + singleDeathScaled : 0f,
                         ModeFactor = singleModeFactor,
                         DisruptFactor = 1f - (provoke?.StopChance ?? 0f),
-                        Label = $"Attack->{enemy.CharacterName}{ProvokeTag(provoke)}{singleCarnageTag}{singleDisruptTag}{singleFlankTag}",
+                        Label = $"Attack->{enemy.CharacterName}{ProvokeTag(provoke)}{singleCarnageTag}{singleDisruptTag}{singleFlankTag}{singleMountTag}",
                         Key = $"atk:{enemy.UniqueId}"
                     });
                 }
-                else if (ctx.HasMove && dist - reach <= ctx.MoveRange * 0.95f)
+                else if (ctx.HasMove && dist - reach <= ctx.MoveRange * 0.95f ||
+                         ctx.RideRange > 0f && !ctx.SurpriseRound && dist - reach <= ctx.RideRange * 0.95f)
                 {
+                    // ★ v1.0.3: the mount's walk leaves its rider the full attack (TacticalEngine.Mounted.cs).
+                    var ridden = ctx.RideRange > 0f && ctx.CanFullAttack && !PureMagePolicy.IsActive(ctx.Settings)
+                        ? CombatMath.EstimateWeaponAttack(unit, enemy, full: true) : null;
+                    bool rideFull = ridden != null && ridden.Attacks > 1;
+                    var strike = rideFull ? ridden : single;
                     // ★ v0.5.80 review: estimate full-attack payoff for Swift/Free teleports before single attack resets s_LastDeathHarm.
                     // ★ v0.5.80 review2: only for a unit holding such a teleport (the full routine is read per enemy).
                     float fullPayoff = 0f;
@@ -3407,16 +3433,17 @@ namespace CompanionAI_Pathfinder.Tactics
                             fullPayoff = DamageValue(enemy, moveFull) * weight * WakeFactor(enemy, moveFull.ExpectedDamage);
                     }
                     s_LastDeathHarm = 0f;
-                    float attackWorth = DamageValue(enemy, single) * weight;
+                    float attackWorth = DamageValue(enemy, strike) * weight;
                     float moveDeathHarm = s_LastDeathHarm;
-                    float wake = WakeFactor(enemy, single.ExpectedDamage);
+                    float wake = WakeFactor(enemy, strike.ExpectedDamage);
                     float value = attackWorth * 0.9f * wake;
+                    value += MountAttackWorth(ctx, enemy, strike.IsRanged, Math.Max(0.1f, dist - reach), out string moveMountTag) * 0.9f;   // ★ v1.0.3
                     // ★ cast disruption (real time): a walk and one attack can still break a long cast.
-                    value += WeaponDisruptBonus(ctx, enemy, single, false, BurstRules.WalkSeconds(dist, reach, unit.CurrentSpeedMps),
+                    value += WeaponDisruptBonus(ctx, enemy, strike, rideFull, BurstRules.WalkSeconds(dist, reach, unit.CurrentSpeedMps),
                                                 out string moveDisruptTag);
-                    value += FlankPartnerBonus(enemy, single, out string moveFlankTag) * weight * 0.9f;   // ★ slice D2
+                    value += FlankPartnerBonus(enemy, strike, out string moveFlankTag) * weight * 0.9f;   // ★ slice D2
                     float preRisk = value;
-                    string label = $"Move+Attack->{enemy.CharacterName}{moveDisruptTag}{moveFlankTag}";
+                    string label = $"{(rideFull ? $"Ride+FullAttack({strike.Attacks})" : "Move+Attack")}->{enemy.CharacterName}{moveDisruptTag}{moveFlankTag}{moveMountTag}";
                     // ★ v0.3.13: walking out of an enemy's reach provokes (melee and ranged alike).
                     // ★ v0.3.17: around a harmful area when the straight approach walks into it (PlanApproach).
                     // ★ v0.5.0 roadmap (Batch 7C): when already in range yet blocked by cover, step to lateralSightStep
@@ -3433,10 +3460,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.3.29 test 4 (author-approved): real time, no free side of it to stand on - another enemy or action.
                     if (SkipNoFreeSide(ctx, enemy, approach)) continue;
                     // ★ v0.3.23 (Carnage task): a kill there fires the Display around the spot the attack is made from.
-                    float moveCarnage = KillDisplayCredit(killDisplay, enemy, single, approach.Point, out string moveCarnageTag);
+                    float moveCarnage = KillDisplayCredit(killDisplay, enemy, strike, approach.Point, out string moveCarnageTag);
                     if (moveCarnage > 0f)
                     {
-                        float add = moveCarnage * weight * 0.9f * WakeFactor(enemy, single.ExpectedDamage);
+                        float add = moveCarnage * weight * 0.9f * WakeFactor(enemy, strike.ExpectedDamage);
                         value += add;
                         preRisk += add;
                         label += moveCarnageTag;
@@ -3451,7 +3478,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         label += risk.Tag;
                     }
                     // ★ v0.3.18 (B10): shooting from where the move ends, next to an enemy, provokes.
-                    var provoke = shotProvokes ? AttackRollProvokeRisk(ctx, approach.Point, 1) : null;
+                    var provoke = shotProvokes ? AttackRollProvokeRisk(ctx, approach.Point, strike.Attacks) : null;
                     if (provoke != null)
                     {
                         value = value * (1f - provoke.StopChance) - provoke.Cost;
@@ -3459,14 +3486,15 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     if (approach.Detours) label += $" ({approach.Detour})";
                     else if (approach.Crowded != null) label += " (crowded, no free side found)";
-                    float moveModeFactor = weight * 0.9f * walkFactor * WakeFactor(enemy, single.ExpectedDamage) *
+                    float moveModeFactor = weight * 0.9f * walkFactor * WakeFactor(enemy, strike.ExpectedDamage) *
                                            (1f - (risk?.StopChance ?? 0f)) * (1f - (provoke?.StopChance ?? 0f));
                     float moveDeathScaled = moveDeathHarm * moveModeFactor;
                     list.Add(new Candidate
                     {
                         Kind = CandidateKind.WeaponAttack,
                         Offensive = true,
-                        Slot = ActionSlot.Standard,
+                        Slot = rideFull ? ActionSlot.FullRound : ActionSlot.Standard,
+                        FullAttack = rideFull,
                         NeedsMove = true,
                         FreeSideWalk = approach.Beside != null,
                         Target = enemy,
@@ -3520,6 +3548,16 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>An offensive option worth taking from where the unit stands (AddMovementCandidates' anyAttackNow).</summary>
         private static bool AttacksFromHere(Candidate c) =>
             c.Offensive && !c.NeedsMove && c.Value >= MinMainValue && c.Slot != ActionSlot.Free && c.Slot != ActionSlot.Swift;
+
+        /// <summary>★ v1.0.3: such an option that does damage or takes the enemy out (a weapon attack, a blast, a hard control),
+        /// not one that only weakens it.</summary>
+        private static bool HurtsFromHere(Candidate c)
+        {
+            if (c.Kind != CandidateKind.Ability || c.Ability == null) return true;
+            var profile = AbilityProfile.Get(c.Ability);
+            return profile == null || profile.DealsDamage || profile.Maneuvers.Count > 0 || profile.ControlStrength == ControlStrength.Hard ||
+                   profile.Pit != null || profile.IsWeaponAttack;
+        }
 
         /// <summary>
         /// ★ v0.3.25: <see cref="AttacksFromHere"/> settled before the kineticist's burn pricing (PriceBurn, which runs
@@ -3650,7 +3688,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.3.12: an ability that throws drops out of the decision; say so once without debug mode.
                     // ★ v0.5.50 review: the message names where it threw (the v0.5.50 log's Dispel Magic (Point) report did
                     // not), built only the first time.
-                    ReportOnce($"eval|{ability?.Blueprint?.AssetGuid}", () => $"[Tactics] {ability?.Name} ({ability?.Blueprint?.AssetGuid}): " +
+                    ReportOnce($"eval|{ability?.Blueprint?.AssetGuid}", () => $"[Tactics] {ctx.Unit.CharacterName}: {ability?.Name}" +
+                               $"{(ability?.PotionForOther == true ? " (potion for an ally)" : ability?.SourceItem != null ? " (item)" : "")} ({ability?.Blueprint?.AssetGuid}): " +
                                $"not evaluated - {ex.GetType().Name}: {ex.Message}{ThrownAt(ex)}");
                 }
                 finally { if (checksStarted != 0) ctx.Timings.NotePreScoreChecks(checksStarted); }
@@ -4008,9 +4047,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var method = frame?.GetMethod();
                     var type = method?.DeclaringType;
-                    if (type == null) continue;
+                    // ★ v1.0.3: a method another mod patches runs as a generated one without a type: its name says which.
+                    if (type == null) { if (method != null && game == null) game = method.Name; continue; }
                     if (type.Namespace != null && type.Namespace.StartsWith("CompanionAI_Pathfinder", StringComparison.Ordinal))
-                        return $" at {type.Name}.{method.Name}" + (game != null ? $" (in {game})" : "");
+                        return $" at {type.Name}.{method.Name} IL_{frame.GetILOffset():X4}" + (game != null ? $" (in {game})" : "");
                     if (game == null) game = $"{type.Name}.{method.Name}";
                 }
                 return game != null ? $" at {game}" : "";
@@ -4211,6 +4251,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!(BuffSuppression.ActiveShare(buff, horizon) > 0f)) continue;
                     bool harmful = buff.Blueprint.Harmful ||
                                    (buff.MaybeContext?.MaybeCaster != null && buff.MaybeContext.MaybeCaster.IsEnemy(target));
+                    if (harmful && !enemy && AbilityProfile.ActsOnlyBetweenFights(buff.Blueprint)) continue;   // ★ v1.0.3: cured after the fight
                     // ★ v0.3.24 (v0.3.23 logs): only what this ability can take off. Any harmful buff counted, so Treat
                     // Affliction (a dispel limited to afflictions) was valued 2.0 on everyone entangled or slowed, and
                     // Aeiluvetar spent a turn on it on Orvath (turn-based fight 13, R4).
@@ -4633,6 +4674,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         targets.AddRange(ctx.Allies);
                     if (profile.Heals.Count > 0 && targetingBlueprint.CanTargetFriends)
                         targets.AddRange(ctx.DownedAllies);
+                    // ★ v1.0.3 (user report 14): Breath of Life on a companion that died this round or the last.
+                    if (profile.LastBreath != null)
+                        foreach (var dead in ctx.DeadAllies)
+                            if (CanTakeLastBreath(ability, ctx.Unit, dead)) targets.Add(dead);
                     // ★ v0.3.21 (verification audit): a harmful area that can only be centred on the caster without being
                     // "personal" (Rolling Thunder, Explosive Fervor, Crushing Presence, Rousing Retort): aimed at the caster like
                     // a personal area; it reaches the enemies around. It was never offered.
@@ -5096,6 +5141,24 @@ namespace CompanionAI_Pathfinder.Tactics
                         }
                     }
                 }
+                // ★ v1.0.3 (user report 11): a party area walks to where it reaches more allies first (TacticalEngine.GatherCast.cs).
+                if (!needsMove && value > 0f && !summonPoint.HasValue && burst == null && GathersParty(ctx, profile, slot, target))
+                {
+                    var gatherAt = GatherFor(ctx, ability, profile, slot, value, valueActiveInfusions, pricedItem != null,
+                        out float gatherValue, out float gatherWalk, out var gatherRisk, out string gatherWhy);
+                    if (gatherAt != null)
+                    {
+                        needsMove = true;
+                        approach = new Approach { Point = gatherAt.Spot, Risk = gatherAt.Risk };
+                        risk = gatherRisk;
+                        walkFactor = gatherWalk;
+                        lineUpNote = $"reaches {gatherAt.Allies} allies instead of {gatherAt.AlliesHere}, " +
+                                     $"{HorizontalDistance(ctx.Unit.Position, gatherAt.Spot):F1} m away";
+                        value = gatherValue;
+                        why = gatherWhy;
+                        lineUpWalk = true;
+                    }
+                }
                 if ((turned != null || lineUpWalk) && !ignorePolicy &&
                     MagicFusionPolicy.WithholdScoredTarget(ctx.Settings, ctx.Unit, ability, profile, target, ctx.TurnedAllies.Contains(target), why))
                 {
@@ -5108,7 +5171,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // behind its tip in the appraisal and inside it for real (test 11: Seelah and Camellia).
                 bool coneWalk = needsMove && approach != null && profile.IsProjectileArea;   // ★ C4: and a line
                 float approachArrival = approach?.Arrival ?? 0f;
-                bool moveFirst = approach?.Detours == true || coneWalk;
+                bool moveFirst = approach?.Detours == true || coneWalk || lineUpWalk;
                 if (moveFirst && approach != null)
                 {
                     float moveDist = HorizontalDistance(ctx.Unit.Position, approach.Point);
@@ -5571,6 +5634,9 @@ namespace CompanionAI_Pathfinder.Tactics
             return candidate.AimAffected && !than.AimAffected;
         }
 
+        /// <summary>A charge's +2 to hit, as a share of the attack's worth (EvaluateCharge, the griffon's leap).</summary>
+        private const float ChargeCredit = 1.1f;
+
         private static Candidate EvaluateCharge(TacticalContext ctx, AbilityData charge)
         {
             if (!ctx.CanFullAttack) return null;
@@ -5596,8 +5662,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 // when the unit has Pounce and is not staggered).
                 var hit = pounce ? CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, full: true) ?? single : single;
                 // ★ v0.3.22 (fixes2 review, author-approved): a charge into a sleeping enemy wakes it like any hit.
-                float value = DamageValue(enemy, hit, 1.1f) * RoleWeight(ctx, RoleCategory.Damage) *
-                              PreferenceWeight(ctx, false) * 0.95f * WakeFactor(enemy, hit.ExpectedDamage * 1.1f);
+                float value = DamageValue(enemy, hit, ChargeCredit) * RoleWeight(ctx, RoleCategory.Damage) *
+                              PreferenceWeight(ctx, false) * 0.95f * WakeFactor(enemy, hit.ExpectedDamage * ChargeCredit);
                 string label = $"Charge->{enemy.CharacterName}{(pounce && hit.Attacks > 1 ? $" (pounce, {hit.Attacks} attacks)" : "")}";
                 // ★ v0.3.13: a charge out of melee provokes like any other move.
                 var chargePoint = ApproachPoint(ctx.Unit, enemy, single.Reach);
@@ -5677,6 +5743,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 float weaponValue = WeaponAbilityValue(ctx, ability, profile, target, out why);
                 return consumable ? ValueModel.ConsumableWorth(weaponValue, 0f, ctx.Difficulty) : weaponValue;
             }
+            if (profile.LastBreath != null && ctx.DeadAllies.Contains(target)) return ScoreLastBreath(ctx, ability, profile, target, out why);
             if (profile.IsResurrection)
                 return ScoreResurrectionAbility(ctx, ability, profile, target, out why);
 
@@ -5685,7 +5752,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.29 test 5: allies counted because their walk takes them into the area while it is cast (AlliesWalkingInto).
             List<UnitEntityData> walkingIn = null;
             var burst = BurstFor(ctx, ability);    // ★ burst aim: a ground-aimed burst's plan, or null
-            Vector3 areaCenter = target.Position;
+            Vector3 areaCenter = target == ctx.Unit && ctx.CastCentre.HasValue ? ctx.CastCentre.Value : target.Position;
             SharedHdControl.TryForAim(ability, profile, actualAim, out var sharedHd);
             ctx.FusionSharedHd = profile.Fusion != null ? sharedHd : null; // ★ Fusion F7: read by TryFusionControlRounds
             bool poolDamage = sharedHd?.PoolsDamage == true;   // ★ Fusion coverage C8: the pool spends on a kill or damage
@@ -5753,6 +5820,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 affectedAllies = targetsType == Kingmaker.UnitLogic.Abilities.Components.TargetType.Enemy
                     ? new List<UnitEntityData>()
                     : UnitsAround(burst != null ? ctx.Allies.Where(a => a != unit).ToList() : ctx.Allies, areaCenter, profile.AoERadius);
+                // ★ v1.0.3: scored from another spot, the caster is still in the middle of its own area.
+                if (ctx.CastCentre.HasValue && target == unit && !affectedAllies.Contains(unit)) affectedAllies.Insert(0, unit);
                 // ★ v0.3.8: who the area can affect at all (Sleep: creatures with few hit dice).
                 affectedEnemies = UseCurrentPoolRecipients(profile, sharedHd?.Supported == true, burst != null)
                     ? ctx.Enemies.Where(u => sharedHd.Selects(u) && (burstInside == null || burstInside.Contains(u)) &&
@@ -6232,6 +6301,8 @@ namespace CompanionAI_Pathfinder.Tactics
 
                     float gain = HealGain(ctx, ability, ally, heal, out float restores, pending);
                     if (gain < 0f) continue;   // at or above its heal threshold
+                    float reserve = LastBreathReserve(ctx, ability, profile);
+                    gain *= reserve; restores *= reserve;
                     healValue += gain;
                     restoring += restores;
                 }
@@ -6284,6 +6355,17 @@ namespace CompanionAI_Pathfinder.Tactics
                         }
                         affectedEnemies = new List<UnitEntityData>();   // not also a generic mark
                     }
+                }
+                // ★ v1.0.3 (issue 2): a unique mark this caster still has on another able enemy stays there.
+                if (isMark && !profile.IsAoE && affectedEnemies.Count > 0 && target != null && profile.AttackMark == null &&
+                    !UnreadMarkMayMove(ctx, ability, profile, target, out string stays))
+                {
+                    if (!profile.DealsDamage && profile.Heals.Count == 0 && profile.Maneuvers.Count == 0)
+                    {
+                        why = stays;
+                        return 0f;
+                    }
+                    affectedEnemies = new List<UnitEntityData>();   // the rest of what it does still counts
                 }
                 // ★ v0.3.19 (test2): one mark at a time from one caster and ability, while it lasts. Camellia's Ring of the
                 // Mad Duelist (a free action) marked a new enemy at every decision - two or three a round, the same
@@ -6530,6 +6612,13 @@ namespace CompanionAI_Pathfinder.Tactics
                         rounds = tickRounds;
                         ticked = true;
                     }
+                    // ★ v1.0.3 (issue 1): a control its bearer re-saves against each round holds for the rounds it fails (Hold Person,
+                    // Command Undead), and an enemy taken over helps only while there are others to fight.
+                    if (!ticked && buffs.Count > 0 && profile.Pit == null && profile.RandomizedOutcomes.Count == 0)
+                    {
+                        rounds = ExpectedHold(ctx, ability, buffs, enemy, rounds);
+                        if (!(rounds > 0f)) continue;
+                    }
                     bool revealOnly = buffs.Count > 0 && buffs.All(OnlyRevealUtility);
                     bool antiHealOnly = !ticked && !revealOnly && buffs.Count > 0 &&
                                         buffs.All(b => CombatMath.CarrierPlanOf(b).Kind == CombatMath.CarrierKind.AntiHeal);
@@ -6711,7 +6800,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 float buffScale = (ctx.Round <= 2 ? 1f : 0.6f) * Math.Min(1.2f, 0.4f + ctx.Difficulty);
                 var recipients = profile.TargetBuffs.Count > 0 && !targetIsEnemy ? affectedAllies : new List<UnitEntityData> { unit };
                 var allBuffs = profile.TargetBuffs.Count > 0 && !targetIsEnemy ? profile.TargetBuffs : profile.CasterBuffs;
-                foreach (var ally in recipients.Take(5))
+                // ★ v1.0.3: five recipients are valued; a buff that stops spells is asked of everyone it reaches.
+                bool stopsSpells = recipients.Count > 5 && allBuffs.Any(b => b != null &&
+                    Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.FactLogic.ForbidSpellCasting>(b) != null);
+                foreach (var ally in stopsSpells ? recipients : recipients.Take(5))
                 {
                     // ★ v0.3.21 (gaps): a buff that only carries a read aura is valued by the aura (below), not on its bearer.
                     var buffs = allBuffs.Where(b => profile.BuffAppliesTo(b, ability, ally) != EffectApplies.No &&
@@ -6719,6 +6811,16 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.3.25 (Psionics): a held state the caster gets back is worth what depends on it (RegainValue, below).
                     if (ally == unit && ability.SourceItem == null && AppliesMarkerState(profile, buffs)) buffs = buffs.Where(b => !RegainsHeldState(unit, profile, b)).ToList();
                     if (buffs.Count == 0) continue;
+                    // ★ v1.0.3 (issue 10): a size or form that would throw a rider off its mount (Enlarge Person on mounted Seelah).
+                    // An area that reaches the pair as well costs what the ride is worth.
+                    var throws = RideSafety.EndingRide(buffs, ally);
+                    if (throws != null)
+                    {
+                        ReportOnce($"ride|{CombatMemory.Fight}|{ability.Blueprint.AssetGuid}|{ally.UniqueId}",
+                            () => $"[Mounted] {unit.CharacterName}: {ability.Name} on {ally.CharacterName} withheld: {throws.name} would end the ride");
+                        if (ally != target && !ally.Buffs.HasFact(throws)) buffValue -= AllyWorth(ctx, ally) * RideSafetyRules.RideShare;
+                        continue;
+                    }
                     // ★ suppressed buffs (slice C1): a buff the recipient's form or another effect suppresses the moment it
                     // arrives does nothing (Buff.OnAttach asks UnitPartBuffSuppress): Enlarge Person or Haste on a wild-shaped
                     // or Shifter-formed ally, Mirror Image under Elemental Body.
@@ -6775,7 +6877,18 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         if (ReferenceEquals(allBuffs, profile.CasterBuffs) && ally == unit) casterBuffsAppraised = true;
                         float modelledWorth = appraisal.Value * shadowBuff;
-                        if (modelledWorth <= 0f) continue;
+                        if (modelledWorth <= 0f)
+                        {
+                            // ★ v1.0.3 (user report 13): an area buff that harms this ally costs what it takes. The Rage spell
+                            // reaches every ally within 30 feet and has no acceptance switch (only a skald's Inspired Rage and
+                            // Incite Rage have): Ember's lost spells counted 0 beside the fighters' gain.
+                            if (modelledWorth < 0f)
+                            {
+                                buffValue += modelledWorth;
+                                reasons.Add($"{ally.CharacterName} loses {-modelledWorth:0.#}");
+                            }
+                            continue;
+                        }
                         worth = modelledWorth;
                         if (shadowBuff < 0.999f)
                             s_LastAppraisal[AppraisalKey(unit, ability, ally)] = $"{worth:0.#}: shadow {shadowBuff:P0}, {appraisal.Detail}";
@@ -7399,7 +7512,12 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.14 (test5): not while only movement is possible (nauseated): arriving, the unit could not attack and
             // would only stand there being hit (Camellia walked up to a Dretch and a Cambion, nauseated, in real time).
             var advanced = new HashSet<string>();
-            if (!anyAttackNow && !ctx.Permissions.MovementOnly && ctx.PureMageWeapon)
+            // ★ v1.0.3 (issue 3): a melee fighter whose only options in place are debuffs (Demoralize, Aid Another) closes too: both
+            // compete by value, and what is left of the turn or of the cooldown is then spent walking. Until now one such option
+            // kept every advance off the list - Seelah spent whole rounds demoralizing enemies she could have walked up to.
+            bool onlyDebuffsHere = anyAttackNow && !rangedStyle && !list.Any(c => AttacksFromHere(c) && HurtsFromHere(c) &&
+                                                                                 (CombatMemory.IsRealTime || Affordable(ctx, c)));
+            if ((!anyAttackNow || onlyDebuffsHere) && !ctx.Permissions.MovementOnly && ctx.PureMageWeapon)
             {
                 if (AddClosingCandidates(ctx, list, rangedStyle, advanced)) return;
             }

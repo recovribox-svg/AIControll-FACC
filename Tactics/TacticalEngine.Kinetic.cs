@@ -381,7 +381,8 @@ namespace CompanionAI_Pathfinder.Tactics
             Candidate bestOff = null;
             foreach (var toggle in unit.ActivatableAbilities?.Enumerable ?? Enumerable.Empty<ActivatableAbility>())
             {
-                if (toggle?.Blueprint == null || !(toggle.IsOn || toggle.IsStarted) || !IsBlastModifier(toggle.Blueprint)) continue;
+                if (toggle?.Blueprint == null || !(toggle.IsOn || toggle.IsStarted) ||
+                    !IsBlastModifier(toggle.Blueprint) && !IsMetakinesis(toggle.Blueprint, out _)) continue;
                 if (CombatMemory.PlayerOwnsToggle(unit, toggle) || CombatMemory.ToggleSwitchedThisRound(unit, toggle)) continue;
                 var modifiers = toggle.Blueprint.Buff == null ? null
                     : Kingmaker.Blueprints.BlueprintExtenstions.GetComponents<AddKineticistBurnModifier>(toggle.Blueprint.Buff).Where(m => m.Value > 0).ToList();

@@ -206,27 +206,15 @@ namespace CompanionAI_Pathfinder.Tactics
             catch { return 0f; }
         }
 
-        private static readonly Dictionary<BlueprintBuff, ContextActionSavingThrow> RoundSaves = new Dictionary<BlueprintBuff, ContextActionSavingThrow>();
-
         /// <summary>
-        /// The chance <paramref name="bearer"/> ends <paramref name="hold"/> itself at its next round: a NewRound saving throw whose
-        /// pass removes the buff (Dominate Person: Will, ContextActionRemoveSelf). 0 without one.
+        /// The chance <paramref name="bearer"/> ends <paramref name="hold"/> itself at its next round (RoundSaveOf: Dominate
+        /// Person's Will save, Hold Person's). 0 without a re-save.
         /// </summary>
         private static float RoundSavePass(Buff hold, UnitEntityData bearer)
         {
-            var blueprint = hold.Blueprint;
-            if (!RoundSaves.TryGetValue(blueprint, out var save))
-            {
-                save = null;
-                foreach (var component in blueprint.GetComponents<Kingmaker.UnitLogic.Mechanics.Components.AddFactContextActions>())
-                    foreach (var action in component.NewRound?.Actions ?? Array.Empty<Kingmaker.ElementsSystem.GameAction>())
-                        if (action is ContextActionSavingThrow throwing && throwing.Type != SavingThrowType.Unknown && EndsOnPass(throwing))
-                            save = throwing;
-                if (RoundSaves.Count > 256) RoundSaves.Clear();
-                RoundSaves[blueprint] = save;
-            }
+            var save = RoundSaveOf(hold.Blueprint);
             if (save == null) return 0f;
-            int? dc = save.HasCustomDC ? save.CustomDC.Calculate(hold.Context) : (int?)null;
+            int? dc = save.Action != null && save.Action.HasCustomDC ? save.Action.CustomDC.Calculate(hold.Context) : (int?)null;
             return 1f - CombatMath.SaveFailChance(hold.Context, save.Type, bearer, dc);
         }
 

@@ -37,6 +37,9 @@ namespace CompanionAI_Pathfinder.Tactics
             internal AttackBonusAgainstTarget Attack;
             internal DamageBonusAgainstTarget Damage;
             internal bool BypassesReduction;
+            /// <summary>★ v1.0.3 (issue 2): its caster's critical threats on the marked enemy confirm by themselves
+            /// (TargetCritAutoconfirmFromCaster: the Slayer's and Ranger's Quarry).</summary>
+            internal bool AutoConfirms;
             internal bool Unique;
             internal ContextCalculateSharedValue[] SharedValues;
         }
@@ -51,7 +54,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (Fusion != null) return;
             StatDamageCarrier = TargetBuffs.Count > 0 && TargetBuffs.Any(CombatMath.HasPoisonStatDamage);
-            if (TargetBuffs.Count == 0 || RemovesAnything || Summons || Enchants || CasterBuffs.Count != 0 || DealsDamage || Heals.Count != 0 ||
+            if (TargetBuffs.Count == 0 || RemovesAnything || Summons || Enchants || !CasterBuffs.All(IsBareMarker) || DealsDamage || Heals.Count != 0 ||
                 Maneuvers.Count != 0) return;
             var buff = TargetBuffs[0];
             // ★ v0.9.0 M4.3: one buff, possibly from several branches - Smite Evil applies SmiteEvilBuff from its Holy
@@ -139,13 +142,23 @@ namespace CompanionAI_Pathfinder.Tactics
             return true;
         }
 
+        /// <summary>A buff without an effect of its own, that only marks its bearer for something else (Quarry's note that the
+        /// quarry is an evil outsider).</summary>
+        private static bool IsBareMarker(BlueprintBuff buff)
+        {
+            if (buff?.ComponentsArray == null) return true;
+            foreach (var component in buff.ComponentsArray)
+                if (component != null && !(component is RemoveWhenCombatEnded) && !(component is UniqueBuff)) return false;
+            return true;
+        }
+
         private bool TryReadOwnAttackMark(BlueprintBuff buff, out OwnAttackMark mark)
         {
             mark = null;
             if (IsAoE || !Blueprint.CanTargetEnemies) return false;
             AttackBonusAgainstTarget attack = null;
             DamageBonusAgainstTarget damage = null;
-            bool bypass = false;
+            bool bypass = false, confirms = false;
             foreach (var component in buff.ComponentsArray)
             {
                 if (component is AttackBonusAgainstTarget a)
@@ -164,11 +177,12 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!dr.CheckCaster || dr.CheckCasterFriend) return false;
                     bypass = true;
                 }
+                else if (component is TargetCritAutoconfirmFromCaster) confirms = true;
             }
-            if (attack == null && damage == null) return false;
+            if (attack == null && damage == null && !confirms) return false;
             mark = new OwnAttackMark
             {
-                Buff = buff, Attack = attack, Damage = damage, BypassesReduction = bypass,
+                Buff = buff, Attack = attack, Damage = damage, BypassesReduction = bypass, AutoConfirms = confirms,
                 Unique = buff.GetComponent<UniqueBuff>() != null,
                 SharedValues = buff.GetComponents<ContextCalculateSharedValue>().ToArray()
             };

@@ -247,6 +247,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 float horizon = Math.Min(Math.Min(ctx.ExpectedRounds, 3f), duration);
                 if (sleeping && s_ActiveEnemies != null && s_ActiveEnemies.All(e => e == recipient) && ctx.Allies.Any(a => a != ctx.Unit))
                     horizon = Math.Min(horizon, 1f);
+                // ★ v1.0.3 (issue 1): the buff's own re-save each round, as for an ordinary cast (ExpectedHold). An ally caught keeps
+                // the whole time as its cost.
+                if (!friendly) horizon = ExpectedHold(ctx, ability, buff, recipient, horizon);
+                if (!(horizon > 0f)) continue;
                 if (pooled)
                 {
                     // A periodic damage carrier from the same cast (burning) wakes the sleeper at its next tick.

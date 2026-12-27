@@ -156,6 +156,11 @@ namespace CompanionAI_Pathfinder.Analysis
         public Kingmaker.Enums.Damage.DamageAlignment DamageAlignment;
         /// <summary>★ v0.3.25: the enemy alignment a <see cref="BuffPartKind.CritAutoconfirm"/> part works against.</summary>
         public AlignmentComponent CritAgainst;
+        /// <summary>★ v1.0.3: the enemies the part works against, as the game tests them (a bane's creature type): counted for
+        /// their share where the recipient's own attacks are valued (TacticalEngine.EnemyChecks.cs), at half elsewhere.</summary>
+        public Kingmaker.ElementsSystem.ConditionsChecker EnemyCheck;
+        /// <summary>★ v1.0.3: an enhancement added on top of the weapon's own (WeaponConditionalEnhancementBonus).</summary>
+        public bool AddsToWeapon;
         public bool ScaleByBaseAttack;
         /// <summary>★ v0.3.19 (class audit B2): the amount is per character level of the recipient (TemporaryHitPointsPerLevel).</summary>
         public bool PerRecipientLevel;
@@ -273,11 +278,34 @@ namespace CompanionAI_Pathfinder.Analysis
             EnchantmentCache.Clear();
         }
 
+        /// <summary>★ v1.0.3: the weapon effect has a condition at all (the Inquisitor's Bane, BaneEverything, has none: the
+        /// game applies it to every target).</summary>
+        internal static bool HasLimit(Kingmaker.ElementsSystem.ConditionsChecker check)
+        {
+            var conditions = check?.Conditions;
+            if (conditions != null)
+                foreach (var c in conditions) if (c != null) return true;
+            return false;
+        }
+
+        /// <summary>★ v1.0.3: every condition reads the creature hit and nothing else: its facts (type, subtype) or its alignment.</summary>
+        internal static bool ReadsEnemy(Kingmaker.ElementsSystem.ConditionsChecker check, bool onWielder)
+        {
+            if (onWielder || !HasLimit(check)) return false;
+            foreach (var c in check.Conditions)
+            {
+                if (c == null || c is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionHasFact) continue;
+                if (c is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionAlignment a && !a.CheckCaster) continue;
+                return false;
+            }
+            return true;
+        }
+
         /// <summary>
         /// ★ v0.3.21: what a weapon enchantment does to the weapon it is on, as buff parts for its wielder: enhancement
         /// (WeaponEnhancementBonus), keen (WeaponCriticalEdgeIncrease), energy dice on each hit (WeaponEnergyDamageDice),
         /// dice against an alignment (WeaponDamageAgainstAlignment: Holy, Unholy, Axiomatic, Anarchic), bane
-        /// (WeaponConditionalDamageDice / WeaponConditionalEnhancementBonus against a creature type: at half).
+        /// (WeaponConditionalDamageDice / WeaponConditionalEnhancementBonus: ★ v1.0.3 for the enemies its condition holds for).
         /// </summary>
         public static BuffPartList ReadEnchantment(Kingmaker.Blueprints.Items.Ecnchantments.BlueprintItemEnchantment enchantment)
         {
@@ -322,14 +350,17 @@ namespace CompanionAI_Pathfinder.Analysis
                         case WeaponConditionalDamageDice bane when bane.Damage?.Dice.Rolls > 0 || bane.Damage?.Bonus > 0:
                             list.Parts.Add(new BuffPart
                             {
-                                Kind = BuffPartKind.Damage, Formula = bane.Damage.Dice, Fixed = bane.Damage.Bonus, Conditional = true,
+                                Kind = BuffPartKind.Damage, Formula = bane.Damage.Dice, Fixed = bane.Damage.Bonus,
+                                Conditional = HasLimit(bane.Conditions), EnemyCheck = ReadsEnemy(bane.Conditions, bane.CheckWielder) ? bane.Conditions : null,
                                 Energy = bane.Damage.TypeDescription?.Type != Kingmaker.RuleSystem.Rules.Damage.DamageType.Physical
                             });
                             break;
                         case WeaponConditionalEnhancementBonus baneEnhancement when baneEnhancement.EnhancementBonus > 0:
                             list.Parts.Add(new BuffPart
                             {
-                                Kind = BuffPartKind.WeaponEnhancement, Fixed = baneEnhancement.EnhancementBonus, Conditional = true,
+                                Kind = BuffPartKind.WeaponEnhancement, Fixed = baneEnhancement.EnhancementBonus, AddsToWeapon = true,
+                                Conditional = HasLimit(baneEnhancement.Conditions),
+                                EnemyCheck = ReadsEnemy(baneEnhancement.Conditions, baneEnhancement.CheckWielder) ? baneEnhancement.Conditions : null,
                                 Descriptor = ModifierDescriptor.Enhancement
                             });
                             break;

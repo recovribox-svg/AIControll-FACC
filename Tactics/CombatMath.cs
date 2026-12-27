@@ -1595,6 +1595,22 @@ namespace CompanionAI_Pathfinder.Tactics
             return SumAlternatives(profile, parts);
         }
 
+        /// <summary>★ v1.0.3: what one of <paramref name="ability"/>'s own dice values rolls, and how far it strays.</summary>
+        internal static float RolledValue(AbilityData ability, UnitEntityData target, ContextDiceValue value, out float spread)
+        {
+            spread = 0f;
+            var ctx = CreateContext(ability, new TargetWrapper(target));
+            if (ctx == null || value == null) return 0f;
+            int cl = Math.Max(1, ParamsOf(ability)?.CasterLevel ?? 1);
+            DamageMetamagic(ability, out bool maximize, out bool empower);
+            if (!maximize)
+            {
+                int sides = value.DiceType.Sides(), count = EvaluateValue(value.DiceCountValue, ctx, Math.Min(cl, 5));
+                spread = Mathf.Sqrt(Math.Max(0, count) * Math.Max(0, sides * sides - 1) / 12f) * (empower ? 1.5f : 1f);
+            }
+            return EvaluateDice(value, ctx, Math.Min(cl, 5), maximize, empower);
+        }
+
         private static float SaveFactorFor(AbilityData ability, ContextActionSavingThrow save,
             AbilityProfile.FusionSavePath path, UnitEntityData target)
         {

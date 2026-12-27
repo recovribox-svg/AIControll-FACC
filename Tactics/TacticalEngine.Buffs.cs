@@ -306,6 +306,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // --- what each part adds, with this caster's numbers ---
             float attack = 0f, damage = 0f, extraAttacks = 0f, armor = 0f, concealment = 0f, miss = 0f, saves = 0f;
             float tempHp = 0f, images = 0f, physicalDr = 0f, conHp = 0f, blastDamage = 0f, speedBonus = 0f;
+            float clawGain = 0f;   // ★ v1.0.3: a round's gain of the claw routine
             float energyDamage = 0f, diceUp = 0f, critExtra = 0f, damagePercent = 0f, fastHealing = 0f, sight = 0f;
             int flatCritEdge = 0, maxCritMult = 0;
             float retalDamage = 0f, retalMeleeDamage = 0f, nimbusShare = 0f, nextAttackPenalty = 0f;
@@ -339,6 +340,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (p.Against != Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None &&
                     p.Kind != BuffPartKind.MovementDescriptorImmunity) amount *= EnemyThreat.ShareUsing(p.Against);
                 else if (p.AgainstAlignment.HasValue) amount *= EnemyAlignmentShare(ctx, p.AgainstAlignment.Value);
+                else if (p.EnemyCheck != null)   // ★ v1.0.3: a bane counts for the enemies of its creature type
+                {
+                    amount *= EnemyCheckShare(ctx, p.EnemyCheck);
+                    if (amount <= 0f) continue;
+                }
                 else if (p.Conditional) amount *= 0.5f;
                 // ★ v0.3.21 (gaps): an on-hit effect counts on the share of hits it fires on.
                 amount *= p.Chance;
@@ -427,7 +433,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     case BuffPartKind.WeaponEnhancement:
                     {
                         // Enhancement bonuses do not stack: only what it adds over the weapon's own (EnhancementValue).
-                        float gain = ModifierDescriptorHelper.IsStackable(p.Descriptor) ? amount : Math.Max(0f, amount - off.Enhancement);
+                        // ★ v1.0.3: a conditional enhancement (bane) is added to the weapon's own by the game
+                        // (WeaponConditionalEnhancementBonus: EnhancementTotal += bonus), so nothing of it is lost to a +3 weapon.
+                        float gain = p.AddsToWeapon || ModifierDescriptorHelper.IsStackable(p.Descriptor)
+                            ? amount : Math.Max(0f, amount - off.Enhancement);
                         attack += gain;
                         damage += gain;
                         break;
@@ -476,7 +485,17 @@ namespace CompanionAI_Pathfinder.Tactics
                         {
                             float claw = DiceAverage(p.Natural.BaseDamage);
                             float now = off.Weapon != null ? DiceAverage(off.Weapon.Blueprint.BaseDamage) : 1.5f;
-                            if (claw > now) { damage += claw - now; notes.Add($"{p.Natural.name}"); }
+                            // ★ v1.0.3 (user report 9): with an enemy to measure on, the whole routine: two claws at full
+                            // bonus for one unarmed strike. The die alone (+1 or +2) never passed the bar for a swift action,
+                            // so Shifters fought bare-handed.
+                            float? routine = off.WeaponTarget != null && off.WeaponFull && !p.OneAttack
+                                ? CombatMath.EmptyHandWeaponGain(ally, off.WeaponTarget, off.Weapon ?? ally.Body?.PrimaryHand?.MaybeWeapon, p.Natural)
+                                : null;
+                            if (routine.HasValue)
+                            {
+                                if (routine.Value > 0f) { clawGain = Math.Max(clawGain, routine.Value); notes.Add($"{p.Natural.name}: full attack {routine.Value:+0.#}"); }
+                            }
+                            else if (claw > now) { damage += claw - now; notes.Add($"{p.Natural.name}"); }
                         }
                         break;
                     case BuffPartKind.DamagePercent:
@@ -656,6 +675,7 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             else if (attack > 0f || damage > 0f || extraAttacks > 0f || energyDamage > 0f || damagePercent > 0f)
                 notes.Add("no weapon attack to improve");
+            offencePerRound += clawGain * (off.Caster ? 0.5f : 1f);   // ★ v1.0.3: also when bare hands do nothing (damage reduction)
             // ★ v0.3.28 test 10: a kineticist's blast damage bonus from its main stat: one blast a round at its weapon's hit
             // chance (or an even chance with no weapon estimate), at half while it also has a weapon attack it often uses.
             if (blastDamage > 0f)
@@ -1347,7 +1367,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 damagePenalty = damage + Math.Max(0f, strength) * 0.5f;
                 armorPenalty = armor + Math.Max(0f, dexterity) * 0.5f;
                 savesPenalty = saves + Math.Max(0f, dexterity) * 0.16f;
-                return ValueModel.DebuffShare(attack, damage, armor, saves, strength, dexterity);
+                // ★ v1.0.3 (issue 3): a penalty to attack and damage takes only what the enemy does with a weapon: Demoralize on a
+                // wizard who casts every round was worth as much as on a fighter.
+                float armed = EnemyThreat.AttackThreatShare(enemy);
+                return ValueModel.DebuffShare(attack * armed, damage * armed, armor, saves, strength * armed, dexterity);
             }
             catch
             {

@@ -8,6 +8,22 @@ namespace CompanionAI_Pathfinder.Tactics
     /// </summary>
     public static class ResurrectionRules
     {
+        /// <summary>★ v1.0.3: Breath of Life on the living, while it is the caster's last way to undo a death.</summary>
+        public const float LastBreathReserve = 0.75f;
+
+        /// <summary>
+        /// ★ v1.0.3: the chance a heal of about <paramref name="mean"/> (standard deviation <paramref name="spread"/>) lifts a
+        /// body at <paramref name="hpLeft"/> hit points above -<paramref name="constitution"/> (ContextActionBreathOfLife).
+        /// </summary>
+        public static float LastBreathChance(float hpLeft, float constitution, float mean, float spread)
+        {
+            if (float.IsNaN(hpLeft) || float.IsNaN(mean) || !(mean > 0f)) return 0f;
+            float margin = hpLeft + mean + constitution - 0.5f;
+            if (!(spread > 0f)) return margin > 0f ? 1f : 0f;
+            double x = margin / spread;
+            return (float)(1d / (1d + Math.Exp(-1.7d * x)));   // the normal curve, near enough
+        }
+
         public static bool CanConsiderResurrection(
             bool useResurrectionItems,
             bool killsAfter,

@@ -29,7 +29,7 @@ using UnityEngine;
 
 namespace CompanionAI_Pathfinder.GameInterface
 {
-    public static class CommandDispatcher
+    public static partial class CommandDispatcher
     {
         /// <summary>
         /// Native infusion transition, execution only. IsOn creates its own activation command; adopt that exact
@@ -166,6 +166,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 if (hasPath) ApplyTurnBasedMovementLimit(unit, pathLength);
 
                 unit.Commands.Run(command);
+                RunMountWalk(unit, command);   // ★ v1.0.3: the walk prepared for its mount (turn-based)
 
                 // UnitCommands.Run() returns silently when CanRunCommand() fails (unconscious, CantUseStandardActions)
                 // or when a special handler consumed the command; in both cases our instance is not in a slot.
@@ -274,26 +275,37 @@ namespace CompanionAI_Pathfinder.GameInterface
 
             if (!Tactics.CoupDeGraceDelivery.TryPrepare(unit, command, out failure)) return false;
 
-            if (NeedsPrecomputedPath(unit, command) || (preflight && NeedsTemporaryApproachPath(unit, command)))
+            // ★ v1.0.3 (user feedback: mounted characters): in turn-based combat a rider's walk is its mount's, on the
+            // mount's own movement and path (MountedWalks.cs). `walker` and `walk` are who walks and with which command.
+            UnitEntityData walker = unit;
+            UnitCommand walk = command;
+            if (NeedsMountWalk(unit, command))
+            {
+                walk = CreateMountWalk(unit, command, out walker, out failure);
+                if (walk == null) return false;
+            }
+
+            if (NeedsPrecomputedPath(walker, walk) || (preflight && NeedsTemporaryApproachPath(walker, walk)))
             {
                 // Native AiAction.ScorePath rejects actions that need movement when none is left
                 // (GetRemainingMovementRange(total: true) <= 0). Without this the command is accepted, cannot
                 // move, and UnitCommandController force-finishes it as "Success" without acting.
                 TurnController turn = CombatController.IsInTurnBasedCombat()
                     ? Game.Instance?.TurnBasedCombatController?.CurrentTurn : null;
-                if (turn != null && turn.Rider == unit && turn.GetRemainingMovementRange(unit, true, false) <= 0f)
+                if (turn != null && turn.Rider == unit && turn.GetRemainingMovementRange(walker, true, false) <= 0f)
                 {
-                    failure = "target out of reach and no movement left this turn";
+                    failure = walker == unit ? "target out of reach and no movement left this turn"
+                                             : "target out of reach and its mount has no movement left this turn";
                     return false;
                 }
 
-                if (!TryAttachPath(unit, command, out pathLength, out failure, out int trimmed))
+                if (!TryAttachPath(walker, walk, out pathLength, out failure, out int trimmed))
                 {
                     return false;
                 }
-                if (pathConstraint != null && (failure = PathConstraintFailure(pathConstraint, command.ForcedPath?.vectorPath)) != null)
+                if (pathConstraint != null && (failure = PathConstraintFailure(pathConstraint, walk.ForcedPath?.vectorPath)) != null)
                 {
-                    command.ForcedPath = null;
+                    walk.ForcedPath = null;
                     return false;
                 }
 
@@ -307,15 +319,15 @@ namespace CompanionAI_Pathfinder.GameInterface
                 if (turn != null && command is UnitMoveTo && pathLength < NowhereWalk &&
                     FlatDistance(unit.Position, command.ApproachPoint) - command.ApproachRadius > NowhereWalk + 0.3f)
                 {
-                    command.ForcedPath = null;
+                    walk.ForcedPath = null;
                     failure = $"{OutOfReachFailure} (the walk goes nowhere: {pathLength:F1}m, held where it stands)";
                     return false;
                 }
 
                 if (fiveFootOnly && turn != null && turn.Rider == unit &&
-                    (!turn.HasFiveFootStep(unit) || pathLength > turn.GetRemainingFiveFootStepRange(unit) + 0.05f))
+                    (!turn.HasFiveFootStep(walker) || pathLength > turn.GetRemainingFiveFootStepRange(walker) + 0.05f))
                 {
-                    command.ForcedPath = null;
+                    walk.ForcedPath = null;
                     failure = $"the 5-foot step's path is {pathLength:F1}m - longer than the step";
                     return false;
                 }
@@ -323,10 +335,10 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // ★ v0.3.10: once a 5-foot step was taken, the game allows no other movement this turn
                 // (TurnController.ShouldRestrictNormalMovement). Lann stepped out of melee and then had three commands
                 // force-finished without acting; Albedo issued the same Advance fifteen times.
-                if (turn != null && turn.Rider == unit && turn.GetMetersMovedByFiveFootStep(unit) > 0f &&
-                    pathLength > turn.GetRemainingFiveFootStepRange(unit) + 0.05f)
+                if (turn != null && turn.Rider == unit && turn.GetMetersMovedByFiveFootStep(walker) > 0f &&
+                    pathLength > turn.GetRemainingFiveFootStepRange(walker) + 0.05f)
                 {
-                    command.ForcedPath = null;
+                    walk.ForcedPath = null;
                     failure = $"a 5-foot step was taken this turn: {pathLength:F1}m of movement is not allowed";
                     return false;
                 }
@@ -344,13 +356,16 @@ namespace CompanionAI_Pathfinder.GameInterface
                     !(command is UnitUseAbility walkThenCast && (walkThenCast.Ability.RequireFullRoundAction ||
                                                                   Analysis.AbilityClassifier.IsChargeAbility(walkThenCast.Ability)));
                 if (turn != null && turn.Rider == unit && (actsAfterWalk || oneMoveWalk && command is UnitMoveTo) &&
-                    !(turn.HasFiveFootStep(unit) && pathLength <= turn.GetRemainingFiveFootStepRange(unit) + 0.05f))
+                    !(turn.HasFiveFootStep(walker) && pathLength <= turn.GetRemainingFiveFootStepRange(walker) + 0.05f))
                 {
+                    // ★ v1.0.3: the mount's walk leaves the rider's actions alone (both of its moves, then the rider's attack
+                    // or spell - the game's own "two actions, rider only" full attack).
                     float oneMove = Tactics.TacticalEngine.ApplyPendingMobilityMoveRange(
-                        unit, turn.GetRemainingMovementTime(unit, false, true) * unit.CurrentSpeedMps);
+                        unit, (walker != unit ? turn.GetRemainingTime(walker)
+                                                              : turn.GetRemainingMovementTime(walker, false, true)) * walker.CurrentSpeedMps);
                     if (pathLength > oneMove + 0.3f)
                     {
-                        command.ForcedPath = null;
+                        walk.ForcedPath = null;
                         failure = $"the path ({pathLength:F1}m) is {LongerThanOneMoveFailure} ({oneMove:F1}m)";
                         return false;
                     }
@@ -363,10 +378,10 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // to that cell ends on another, and the action priced from the spot would not follow.
                 if (!(command is UnitMoveTo) || oneMoveWalk || fiveFootOnly)
                 {
-                    var end = PathEndVerdict(unit, command, out float shortBy, out var witness);
+                    var end = PathEndVerdict(walker, walk, out float shortBy, out var witness);
                     if (end != Tactics.SpotRules.PathEnd.InReach)
                     {
-                        command.ForcedPath = null;
+                        walk.ForcedPath = null;
                         // ★ v0.3.20: within range at the end but no line of sight read "0.0m short".
                         // ★ S2: by the game's own distance (flat while the height differs little): the straight distance
                         // read a sight failure on a slope as a shortfall.
@@ -379,19 +394,30 @@ namespace CompanionAI_Pathfinder.GameInterface
                     }
                 }
 
-                if (avoidAreas && PathEntersArea(unit, command, out string area))
+                if (avoidAreas && (PathEntersArea(walker, walk, out string area) ||
+                                   walker != unit && PathEntersArea(unit, walker, walk.ForcedPath?.vectorPath, walk, walk.ApproachRadius,
+                                                                    out area, out _, out _, out _)))
                 {
-                    command.ForcedPath = null;
+                    walk.ForcedPath = null;
                     failure = $"the path walks into {area}";
                     return false;
                 }
 
                 // ★ v0.3.0: a full attack is only legal after at most a 5-foot step; ForceFullAttack bypasses the
                 // game's own check, so enforce it here before anything moves.
-                if (command is UnitAttack forcedFull && forcedFull.ForceFullAttack && turn != null &&
-                    (!turn.HasFiveFootStep(unit) || pathLength > turn.GetRemainingFiveFootStepRange(unit) + 0.05f))
+                // ★ v1.0.3: a rider's full attack survives its mount's walk (UnitAttack reads the rider's own move action; the
+                // smart cursor's full attack after two actions of movement is offered to riders only): two moves at most.
+                if (walker != unit && command is UnitAttack && turn != null &&
+                    pathLength > turn.GetRemainingTime(walker) * walker.CurrentSpeedMps + 0.3f)
                 {
-                    command.ForcedPath = null;
+                    walk.ForcedPath = null;
+                    failure = $"the mount's path ({pathLength:F1}m) is longer than its movement this turn";
+                    return false;
+                }
+                if (walker == unit && command is UnitAttack forcedFull && forcedFull.ForceFullAttack && turn != null &&
+                    (!turn.HasFiveFootStep(walker) || pathLength > turn.GetRemainingFiveFootStepRange(walker) + 0.05f))
+                {
+                    walk.ForcedPath = null;
                     failure = $"full attack needs {pathLength:F1}m of movement (more than a 5-foot step)";
                     return false;
                 }
@@ -401,14 +427,15 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // that answers the 5-foot step's range while the limit set for the last command is still the step.
                 bool ownTurn = turn != null && turn.Rider == unit;
                 if (pathAttackers != null &&
-                    !(ownTurn && turn.HasFiveFootStep(unit) && pathLength <= turn.GetRemainingFiveFootStepRange(unit)) &&
-                    WalkProvokesMore(unit, command.ForcedPath?.vectorPath, command, pathAttackers, pricedAttacks, out failure,
-                                     ownTurn ? turn.GetRemainingTime(unit) * unit.CurrentSpeedMps : float.MaxValue))
+                    !(ownTurn && turn.HasFiveFootStep(walker) && pathLength <= turn.GetRemainingFiveFootStepRange(walker)) &&
+                    WalkProvokesMore(walker, walk.ForcedPath?.vectorPath, walk, pathAttackers, pricedAttacks, out failure,
+                                     ownTurn ? turn.GetRemainingTime(walker) * walker.CurrentSpeedMps : float.MaxValue))
                 {
-                    command.ForcedPath = null;
+                    walk.ForcedPath = null;
                     return false;
                 }
                 hasPath = true;
+                if (walker != unit && !preflight) KeepMountWalk(unit, command, walker, walk, pathLength, turn);
             }
             // ★ v0.3.18 (test10): real time checks the walk against harmful areas too. The game's real-time approach
             // follows its own navmesh path, which bends around obstacles where the straight line the move was priced
@@ -1071,10 +1098,13 @@ namespace CompanionAI_Pathfinder.GameInterface
         private static void ApplyTurnBasedMovementLimit(UnitEntityData unit, float pathLength)
         {
             TurnController turn = Game.Instance?.TurnBasedCombatController?.CurrentTurn;
-            if (turn == null || turn.Rider != unit || turn.IsMoving) return;
+            if (turn == null || turn.IsMoving || turn.Rider != unit && turn.Mount != unit) return;
+            // ★ v1.0.3: a mounted unit's walk is its mount's: the limit is chosen on the mount's step and movement. It was
+            // left as the mouse cursor had set it, so a mount could stop after a 5-foot step.
+            var walker = turn.Mount ?? unit;
 
             TurnController.MovementLimit limit =
-                (turn.HasFiveFootStep(unit) && pathLength <= turn.GetRemainingFiveFootStepRange(unit))
+                (turn.HasFiveFootStep(walker) && pathLength <= turn.GetRemainingFiveFootStepRange(walker))
                     ? TurnController.MovementLimit.FiveFootStep
                     : TurnController.MovementLimit.TwoActions;
 

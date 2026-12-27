@@ -71,6 +71,18 @@ namespace CompanionAI_Pathfinder.Tactics
             return total >= 0;
         }
 
+        /// <summary>★ v1.0.3: the blast's burn with a Metakinesis of <paramref name="change"/> burn switched on, or off when it is
+        /// negative; -1 when the cost now does not contain it.</summary>
+        internal static int WithMetakinesis(KineticistAbilityBurnCost actual, int change, int quiver)
+        {
+            if (actual.MetakinesisIncrease + change < 0) return -1;
+            var changed = Rebuild(actual, 0, 0, quiver);
+            // A struct copy: only this detached value changes.
+            if (change > 0) changed.Increase(change, KineticistBurnType.Metakinesis);
+            else if (change < 0) changed.Decrease(-change, KineticistBurnType.Metakinesis);
+            return changed.Total;
+        }
+
         internal static KineticistAbilityBurnCost Rebuild(KineticistAbilityBurnCost actual, int subtract, int increase, int quiver)
         {
             // Base fields are readonly. Reconstruct through native constructors/methods, retaining every category,

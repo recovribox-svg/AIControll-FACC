@@ -117,6 +117,9 @@
     <Compile Include="..\..\Tactics\ResurrectionRules.cs" Link="ResurrectionRules.cs" />
     <Compile Include="..\..\Tactics\AreaDismissRules.cs" Link="AreaDismissRules.cs" />
     <Compile Include="..\..\Tactics\DecisionMemoRules.cs" Link="DecisionMemoRules.cs" />
+    <Compile Include="..\..\Tactics\InstantToggleRules.cs" Link="InstantToggleRules.cs" />
+    <Compile Include="..\..\Tactics\RideSafetyRules.cs" Link="RideSafetyRules.cs" />
+    <Compile Include="..\..\Tactics\ControlHoldRules.cs" Link="ControlHoldRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

@@ -27,14 +27,17 @@ namespace CompanionAI_Pathfinder.Tactics
             if (target == null || CombatMath.IsDisabled(target)) return 0f;
             try
             {
-                // A unique mark can remove another copy that still pays off. Keep its current appraisal until that
-                // fight target drops, including marks placed by hand. An oversized fight is outside this quote.
+                // A unique mark can remove another copy that still pays off, including marks placed by hand.
                 // ★ v0.9.0 M4.3: the holder is found once per decision (OwnMarkHolder), so a large fight is no longer
                 // outside the quote - Smite Evil was worth 0 with more than eight enemies.
+                // ★ v1.0.3 (issue 2): a mark that spends something stays until its holder is out of the fight; a free one (Quarry
+                // as a free action, Studied Target) may follow the caster to another enemy, clearly better and settled.
+                UnitEntityData holder = null;
                 if (mark.Unique)
                 {
-                    var holder = OwnMarkHolder(ctx, mark.Buff);
-                    if (holder != null && holder != target) return 0f;
+                    holder = OwnMarkHolder(ctx, mark.Buff);
+                    if (holder == target) return 0f;
+                    if (holder != null && !CostsNothing(ability)) return 0f;
                 }
 
                 var wrapper = new Kingmaker.Utility.TargetWrapper(target);
@@ -62,13 +65,44 @@ namespace CompanionAI_Pathfinder.Tactics
                 Kingmaker.Enums.WeaponRangeType? onlyRange = mark.Attack?.CheckRangeType == true
                     ? mark.Attack.RangeType : (Kingmaker.Enums.WeaponRangeType?)null;
                 bool full = ctx.CanFullAttack;
-                float gain = CombatMath.AttackMarkGain(ctx.Unit, target, full, attack, damage, mark.BypassesReduction, onlyRange);
+                attack += CasterAttackBonusAgainst(ctx.Unit, mark.Buff);
+                float GainOn(UnitEntityData enemy) => CombatMath.AttackMarkGain(ctx.Unit, enemy, full, attack, damage,
+                    mark.BypassesReduction, onlyRange, mark.AutoConfirms);
+                float gain = GainOn(target);
+                if (holder != null)
+                    gain = ControlHoldRules.MarkMoveGain(true, gain, GainOn(holder), RoundsSinceMarked(ctx, ability, holder));
                 // Standard marks spend this turn's attack. The engine still compares the remaining value with the
                 // main action, and uses its existing same-target coupling for all own-attack marks.
                 if (SlotOf(ability) == ActionSlot.Standard) rounds -= 1f;
                 return gain * Math.Max(0f, rounds);
             }
             catch { return 0f; }
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 (issue 2): the attack bonus the caster's own facts give it against an enemy carrying its <paramref name="mark"/>
+        /// (AttackBonusConditional on ContextConditionHasBuffFromCaster: the Quarry features' +2 and more).
+        /// </summary>
+        private static int CasterAttackBonusAgainst(UnitEntityData caster, BlueprintBuff mark)
+        {
+            int best = 0;
+            try
+            {
+                foreach (var fact in caster.Facts.List)
+                {
+                    if (fact?.Blueprint?.ComponentsArray == null || !fact.Active) continue;
+                    foreach (var component in fact.Blueprint.ComponentsArray)
+                    {
+                        if (!(component is Kingmaker.Designers.Mechanics.Facts.AttackBonusConditional bonus) || bonus.Conditions?.Conditions == null ||
+                            bonus.Conditions.Conditions.Length != 1 ||
+                            !(bonus.Conditions.Conditions[0] is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionHasBuffFromCaster has) ||
+                            has.Not || has.Buff != mark || fact.MaybeContext == null) continue;
+                        best = Math.Max(best, bonus.Bonus?.Calculate(fact.MaybeContext) ?? 0);   // one Insight bonus: the best
+                    }
+                }
+            }
+            catch { }
+            return Math.Max(0, best);
         }
 
         /// <summary>

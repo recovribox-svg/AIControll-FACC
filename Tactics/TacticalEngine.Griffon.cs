@@ -81,12 +81,22 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!CombatMath.GriffonLandingReaches(unit, enemy, landing, attack.Reach))
                 { Refused(GriffonRefusal.WeaponReach, enemy, plan); continue; }
                 plan.Reach = attack.Reach;
-                float factor = AttackWeight(ctx, enemy, false) * WakeFactor(enemy, attack.ExpectedDamage);
+                // ★ v1.0.3 (user report 7): the leap is a charge (its +2 to hit, the game's ChargeBuff) and is credited as one,
+                // as EvaluateCharge does. Without it a leap always lost to "Charge" on the same enemy, and to a walk and
+                // attack of the same worth because only the leap paid for where it lands.
+                float factor = AttackWeight(ctx, enemy, false) * WakeFactor(enemy, attack.ExpectedDamage) * ChargeCredit;
                 float value = DamageValue(enemy, attack) * factor;
                 // The native flight suppresses traversal AoOs. Its landing still risks the same exposure and loss
                 // of cover for allies as other relocations; the real charge child's temporary AC penalty is a cost.
-                float exposure = ExposureCost(ctx, landing);
-                float leaves = ValueModel.LeavesAlliesCost(PartyShift(ctx, landing), OwnFall(ctx, landing));
+                // ★ v1.0.3: by the rule of every other walk into melee (MoveRisk): in full when badly hurt, else less what the
+                // leap takes off the allies.
+                float leaves, exposure;
+                if (BadlyHurt(ctx))
+                {
+                    exposure = ExposureCost(ctx, landing);
+                    leaves = ValueModel.LeavesAlliesCost(PartyShift(ctx, landing), OwnFall(ctx, landing));
+                }
+                else exposure = HealthyExposure(ctx, landing, false, out _, out leaves);
                 float armor = Math.Min(0f, DefenseValue(ctx, landing, charge.Armor));
                 value = value - exposure - leaves + armor;
                 var candidate = new Candidate { Kind = CandidateKind.Ability, Slot = slot, Ability = ability, Target = enemy,

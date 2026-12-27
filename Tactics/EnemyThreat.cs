@@ -530,6 +530,15 @@ namespace CompanionAI_Pathfinder.Tactics
             area = profile.IsAoE
                 ? 1f + 0.5f * party.Count(p => p != victim && Vector3.Distance(p.Position, victim.Position) <= profile.AoERadius)
                 : 1f;
+            // ★ v1.0.3 (user report 14): and the jumps of a chain. Chain Lightning counted as one bolt on one ally, so its
+            // electricity was a sliver of each ally's danger and Resist Energy, Communal never paid.
+            if (!profile.IsAoE && profile.Chain != null)
+            {
+                float radius = profile.Chain.Radius.Meters;
+                int jumps = Math.Min(Math.Max(0, CombatMath.ChainCount(ability, profile, victim) - 1),
+                    party.Count(p => p != victim && Vector3.Distance(p.Position, victim.Position) <= radius + p.Corpulence));
+                area = 1f + 0.5f * jumps;
+            }
             return value * area;
         }
 
