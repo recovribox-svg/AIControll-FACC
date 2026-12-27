@@ -88,8 +88,26 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 rounds = ControlHoldRules.TurnedRounds(rounds, ctx.ExpectedRounds, own, all);
             }
-            return ControlHoldRules.Held(rounds, RoundSavePass(ability, buff, enemy));
+            float ends = RoundSavePass(ability, buff, enemy), wakes = WakesPerRound(buff, enemy);
+            return ControlHoldRules.Held(rounds, wakes > 0f ? 1f - (1f - ends) * (1f - wakes) : ends);
         }
+
+        /// <summary>
+        /// ★ v1.0.3 (mods): the chance a round that the game's plain sleep ends by itself: a Perception check against its low DC
+        /// (BuffSleeping.OnNewRound), so it seldom holds more than a round.
+        /// </summary>
+        private static float WakesPerRound(BlueprintBuff buff, UnitEntityData enemy)
+        {
+            if (!s_WakeDC.TryGetValue(buff, out int dc))
+            {
+                if (s_WakeDC.Count > 1024) s_WakeDC.Clear();
+                try { dc = buff.GetComponent<Kingmaker.Designers.Mechanics.Buffs.BuffSleeping>()?.WakeupPerceptionDC ?? 0; } catch { dc = 0; }
+                s_WakeDC[buff] = dc;
+            }
+            return dc > 0 ? ValueModel.SkillCheckChance(enemy?.Stats?.SkillPerception?.ModifiedValue ?? 0, dc) : 0f;
+        }
+
+        private static readonly Dictionary<BlueprintBuff, int> s_WakeDC = new Dictionary<BlueprintBuff, int>();
 
         /// <summary>The rounds the longest-holding of a cast's <paramref name="buffs"/> is expected to last.</summary>
         private static float ExpectedHold(TacticalContext ctx, AbilityData ability, List<BlueprintBuff> buffs, UnitEntityData enemy, float rounds)

@@ -91,7 +91,9 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (pureMage || hasRangedWeapon || rangePref == RangePreference.Ranged) return true;
             if (rangePref == RangePreference.Melee) return false;
-            return role == AIRole.Support && !hasMeleeOrShield;
+            // ★ v1.0.3: Mixed with nothing to fight with in melee (an empty-handed caster, a kineticist's blasts) keeps its distance
+            // whatever its role; only a Support did, so a Controller or a blaster walked into melee. A tank holds the front.
+            return role != AIRole.Tank && !hasMeleeOrShield;
         }
 
         public static float RiskTolerance(AIRole role) => role == AIRole.Tank ? 0.6f : 1f;

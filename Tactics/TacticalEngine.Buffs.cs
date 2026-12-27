@@ -322,6 +322,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var castingStat = CastingStat(ally);
             bool sizeUp = false, forbidsSpells = false, completeDamageImmunity = false;
             BuffPart invisible = null;
+            List<BuffPart> extras = null;   // ★ v1.0.3: TacticalEngine.BuffExtras.cs
             foreach (var p in parts)
             {
                 // ★ v0.3.21: a part for some weapons only counts when the recipient's weapon in hand is one of them.
@@ -331,6 +332,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v0.3.21 (log review): nor one of the caster's own that this caster does not have.
                 if (p.CasterFact != null && !(caster?.Descriptor?.HasFact(p.CasterFact) ?? false)) continue;
                 if (p.RequiresMasterShapeshifter && !(ally?.Descriptor?.State?.Features?.MasterShapeshifter ?? false)) continue;
+                if (p.Bearer != null && !p.Bearer(ally)) continue;
+                if (IsBuffExtra(p)) { (extras ?? (extras = new List<BuffPart>())).Add(p); continue; }
                 float factShare = (p.FactConditions != null || p.FactAlignment != AlignmentComponent.None)
                     ? EnemyFactShare(ctx, p) : 1f;
                 if (factShare <= 0f) continue;
@@ -592,6 +595,18 @@ namespace CompanionAI_Pathfinder.Tactics
                 damage += off.SizeUpDice;
             }
             damage += diceUp;
+            var extra = default(BuffExtras);
+            if (extras != null)
+            {
+                extra = ReadBuffExtras(ctx, caster, abilityCtx, casterLevel, ally, rounds, off, def, extras);
+                attack += extra.Attack;
+                damage += extra.Damage;
+                energyDamage += extra.PureDamage;
+                armor += extra.Armor;
+                extraAttacks = Math.Max(extraAttacks, extra.Attacks);
+                damagePercent += extra.DamageShare;
+                if (extra.Notes != null) notes.AddRange(extra.Notes);
+            }
             if (critExtra > 0f) { energyDamage += critExtra; notes.Add("keen"); }   // not a damage bonus: no swarm halving twice
             // ★ v0.3.21: invisible (BuffInvisibility; UnitPartConcealment.Calculate, RuleCalculateAttackBonus,
             // RuleCheckTargetFlatFooted): enemies that cannot see invisible miss it half the time, and it attacks them at +2
@@ -743,6 +758,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 float imageHits = def.AttackPerHit > 0f ? def.AttackIncoming / def.AttackPerHit : (def.AttackIncoming > 0f ? 1f : 0f);
                 // ★ v0.3.21: fast healing gives back what it loses, up to its rate, each round.
                 if (fastHealing > 0f) keptPerRound += Math.Min(def.Incoming, fastHealing);
+                keptPerRound += extra.Kept;
                 if (physicalDr > 0f) keptPerRound += Math.Min(def.Incoming * 0.8f, physicalDr * hitsOnIt);
                 // ★ test1 fixes: compare each native energy separately against matching offence evidence. Same-type
                 // layers are alternatives, not added pools/rates; this conservatively avoids double-crediting overlap.
@@ -860,7 +876,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 else notes.Add("no melee speed gain");
             }
 
-            float offenceValue = offencePerRound * rounds + invisibleOnce + onHitOnce + retalGain + speedGain - SpellEdgeMemory.Loss(spellEdge, rounds);
+            float offenceValue = offencePerRound * rounds + invisibleOnce + onHitOnce + retalGain + speedGain + extra.Once - SpellEdgeMemory.Loss(spellEdge, rounds);
             float currentIncoming = def.Incoming + CombatMath.AttachedDamageOf(ctx, ally).NextRisk;
             if (completeDamageImmunity)
             {
@@ -987,6 +1003,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 float critImmGain = ItemReadingRules.CritImmunityValue(def.AttackIncoming, 0.10f, rounds, critImmunityOneAttack, avgHits);
                 if (critImmGain > 0f) { defenceValue += critImmGain; notes.Add(critImmunityOneAttack ? "crit immune (1 attack)" : "crit immune"); }
             }
+            if (extra.Fortified > 0f && !critImmunity && def.AttackIncoming > 0f)
+                defenceValue += extra.Fortified * ItemReadingRules.CritImmunityValue(def.AttackIncoming, 0.10f, rounds, false,
+                    def.AttackPerHit > 0f ? def.AttackIncoming / def.AttackPerHit : 2f);
             // A summon is temporary and replaceable: half (as everywhere, ValueModel.SummonFactor).
             string endNote = null;
             float endDrawback = s_AppraiseWithout == null
@@ -1504,6 +1523,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             poolAmount = null;
             float amount = p.Fixed;
+            if (p.BearerAmount != null) amount += p.BearerAmount(ally);
             if (p.ScaleByBaseAttack) amount *= 1 + (ally.Stats.BaseAttackBonus.ModifiedValue / 4);
             MechanicsContext buffCtx = null;
             if (p.Value != null && p.Value.ValueType != ContextValueType.Simple || p.Dice != null || p.Pool != null)

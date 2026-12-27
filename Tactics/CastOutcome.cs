@@ -496,6 +496,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (bp == p.Blueprint || context.Ability?.ConvertedFrom?.Blueprint == p.Blueprint)
                 {
                     p.ExecutionEnded = true;
+                    // ★ mod compatibility: a forged spell's blow falls after its execution ended; Settle judges it later.
+                    if (!p.Evidence && (ForgedEffects.SpecOf(p.Blueprint)?.LastImpact ?? 0f) > 0f) return;
                     // ★ v0.3.18: in real time an area can find nobody left in it: its targets walked out while it was being
                     // cast (Sleep on Neophyte Fighter, 0.3.18-test2). That is not the game refusing the ability; logged only.
                     if (!p.Evidence && p.Area && CombatMemory.IsRealTime)

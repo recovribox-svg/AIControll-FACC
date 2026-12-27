@@ -58,11 +58,13 @@ namespace CompanionAI_Pathfinder.Tactics
             return Component(blueprint);
         }
 
+        internal static void Forget(BlueprintAbility blueprint) => Components.Remove(blueprint);
+
         private static AbilityDeliverProjectile Component(BlueprintAbility blueprint)
         {
             if (blueprint == null) return null;
             if (Components.TryGetValue(blueprint, out var component)) return component;
-            component = blueprint.GetComponent<AbilityDeliverProjectile>();
+            component = ForgedEffects.EffectOf(blueprint).GetComponent<AbilityDeliverProjectile>();
             if (component?.Type != AbilityProjectileType.Cone) component = null;
             Components[blueprint] = component;
             return component;
@@ -125,11 +127,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 var context = CombatMath.CreateContext(ability, actualAim);
                 if (context == null) throw new InvalidOperationException("Native cone context could not be created");
                 float distance = s_Range(component, context, context.HasMetamagic(Metamagic.Reach));
+                // ★ mod compatibility: a forged cone has its own reach and may be narrower than the game's 90 degrees.
+                var forged = ForgedEffects.SpecOf(blueprint);
+                if (forged != null) distance = forged.ConeReach;
                 if (!(distance > 0f) || float.IsInfinity(distance) || !Finite(launch))
                     throw new InvalidOperationException("Native cone range/origin is invalid");
                 bool sparesAllies = ProjectileArea.SparesAllies(component, context);
                 query = new Query(component, context, caster, plannedGroundOrigin, launch,
-                    new Vector2(direction.x, direction.z), distance, blueprint.AssetGuid.ToString(), sparesAllies);
+                    new Vector2(direction.x, direction.z), distance, blueprint.AssetGuid.ToString(), sparesAllies,
+                    forged?.ConeHalfAngle ?? 0f);
                 return true;
             }
             catch (Exception ex)
@@ -161,6 +167,8 @@ namespace CompanionAI_Pathfinder.Tactics
             private readonly Vector2 m_Direction;
             private readonly string m_BlueprintKey;
             private readonly bool m_SparesAllies;
+            /// <summary>★ mod compatibility: a cone narrower than the native one (degrees to each side); 0 = the native cone.</summary>
+            private readonly float m_HalfAngle;
 
             /// <summary>The planned ground casting position, before the native eye/body launch offset.</summary>
             public Vector3 Origin { get; }
@@ -169,7 +177,7 @@ namespace CompanionAI_Pathfinder.Tactics
             public bool IsValid { get; private set; } = true;
 
             internal Query(AbilityDeliverProjectile projectile, AbilityExecutionContext context, UnitEntityData caster,
-                Vector3 origin, Vector3 launch, Vector2 direction, float range, string blueprintKey, bool sparesAllies)
+                Vector3 origin, Vector3 launch, Vector2 direction, float range, string blueprintKey, bool sparesAllies, float halfAngle = 0f)
             {
                 m_Projectile = projectile;
                 m_Context = context;
@@ -180,8 +188,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 Range = range;
                 m_BlueprintKey = blueprintKey;
                 m_SparesAllies = sparesAllies;
+                m_HalfAngle = halfAngle > 0f && halfAngle < 45f ? halfAngle : 0f;
                 FootprintKey = new ProjectileFootprintKey(isLine: false, sparesAllies, launch.x, launch.y, launch.z,
-                    direction.x, direction.y, range, 0f);
+                    direction.x, direction.y, range, m_HalfAngle);
             }
 
             public bool WithAim(Vector3 aimPoint, out IProjectileArea area)
@@ -205,7 +214,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     Vector3 launch = eye + direction * m_Caster.Corpulence;
                     if (!Finite(launch)) return false;
                     query = new Query(m_Projectile, m_Context, m_Caster, Origin, launch,
-                        new Vector2(direction.x, direction.z), Range, m_BlueprintKey, m_SparesAllies);
+                        new Vector2(direction.x, direction.z), Range, m_BlueprintKey, m_SparesAllies, m_HalfAngle);
                     return true;
                 }
                 catch (Exception ex)
@@ -233,6 +242,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (recipient.View != null &&
                         TacticalEngine.HorizontalDistance(recipient.EyePosition, m_Launch) > Range + recipient.View.Corpulence + 0.5f)
                         return false;
+                    if (m_HalfAngle > 0f && !WithinAngle(recipient.Position)) return false;
                     return s_Target(m_Projectile, m_Context, m_Caster, recipient, m_Launch, m_Direction, Range);
                 }
                 catch (Exception ex)
@@ -259,6 +269,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     Vector3 eye = at + (recipient.EyePosition - recipient.Position);
                     // Beyond the cone's range from its launch point no edge reaches it: no sight ray is cast for it.
                     if (TacticalEngine.HorizontalDistance(eye, m_Launch) > Range + body + 0.5f) return false;
+                    if (m_HalfAngle > 0f && !WithinAngle(at)) return false;
                     return s_CanTarget(m_Projectile, m_Context, recipient) &&
                            m_Projectile.WouldTargetPointCone(m_Launch, eye, body, m_Direction, Range);
                 }
@@ -266,6 +277,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     return false;
                 }
+            }
+
+            /// <summary>The forged cone's own test: the angle from the caster to the unit's middle (SpellForge.Targets).</summary>
+            private bool WithinAngle(Vector3 at)
+            {
+                var to = new Vector2(at.x - Origin.x, at.z - Origin.z);
+                return to.sqrMagnitude <= 0.01f || Vector2.Angle(m_Direction, to) <= m_HalfAngle;
             }
 
             /// <summary>All-or-none selection; a failed ally/geometry query cannot silently disappear from the result.</summary>

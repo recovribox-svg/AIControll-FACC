@@ -120,6 +120,8 @@
     <Compile Include="..\..\Tactics\InstantToggleRules.cs" Link="InstantToggleRules.cs" />
     <Compile Include="..\..\Tactics\RideSafetyRules.cs" Link="RideSafetyRules.cs" />
     <Compile Include="..\..\Tactics\ControlHoldRules.cs" Link="ControlHoldRules.cs" />
+    <Compile Include="..\..\Tactics\ForgedRules.cs" Link="ForgedRules.cs" />
+    <Compile Include="..\..\Tactics\BuffExtraRules.cs" Link="BuffExtraRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

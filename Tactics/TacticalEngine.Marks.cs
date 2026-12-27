@@ -68,8 +68,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 attack += CasterAttackBonusAgainst(ctx.Unit, mark.Buff);
                 float GainOn(UnitEntityData enemy) => CombatMath.AttackMarkGain(ctx.Unit, enemy, full, attack, damage,
                     mark.BypassesReduction, onlyRange, mark.AutoConfirms);
-                float gain = GainOn(target);
-                if (holder != null)
+                float gain = mark.ForParty ? PartyMarkGain(ctx, mark, target, attack, damage, onlyRange, Read(mark.Guard?.Value)) : GainOn(target);
+                if (holder != null && mark.ForParty)
+                    gain = 0f;   // one at a time: it stays until its holder is out of the fight
+                else if (holder != null)
                     gain = ControlHoldRules.MarkMoveGain(true, gain, GainOn(holder), RoundsSinceMarked(ctx, ability, holder));
                 // Standard marks spend this turn's attack. The engine still compares the remaining value with the
                 // main action, and uses its existing same-target coupling for all own-attack marks.
@@ -77,6 +79,35 @@ namespace CompanionAI_Pathfinder.Tactics
                 return gain * Math.Max(0f, rounds);
             }
             catch { return 0f; }
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 (mods): a round of a mark the party shares. An ally that attacks the marked enemy gains in full; one busy
+        /// with another enemy counts a third, for the chance that it turns to this one. The guard is the enemy's weapon attacks
+        /// turned away: 5 % of the d20 a point, against the share of its attacks that hit now.
+        /// </summary>
+        private static float PartyMarkGain(TacticalContext ctx, AbilityProfile.OwnAttackMark mark, UnitEntityData target, int attack, int damage,
+                                           Kingmaker.Enums.WeaponRangeType? onlyRange, int guard)
+        {
+            float gain = 0f;
+            if (attack > 0 || damage > 0 || mark.BypassesReduction)
+                foreach (var ally in ctx.Allies)
+                {
+                    if (ally == null || ally.GroupId != ctx.Unit.GroupId || CombatMath.IsDisabled(ally) || ally == ctx.Unit && !mark.ForCaster) continue;
+                    var off = OffenceOf(ctx, ally);
+                    if (off?.Enemy == null || !(off.DamagePerRound > 0f)) continue;
+                    float share = off.Enemy == target ? 1f : 0.33f;
+                    if (off.Caster) share *= 0.5f;
+                    gain += share * CombatMath.AttackMarkGain(ally, off.Enemy, true, attack, damage, mark.BypassesReduction, onlyRange);
+                }
+            if (guard > 0 && mark.Guard?.CheckCasterFriend != true)
+                gain += GuardPerRound(ctx, target, new CasterSideMark { ArmorClass = guard });
+            else if (guard > 0)
+            {
+                float threat = EnemyThreat.WeaponThreatOnParty(target, out float pass);
+                if (threat > 0f && pass > 0f) gain += threat * Math.Min(1f, guard * 0.05f / Math.Max(0.05f, pass));
+            }
+            return gain;
         }
 
         /// <summary>

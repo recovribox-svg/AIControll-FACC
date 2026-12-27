@@ -35,6 +35,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var deliver = context?.Ability?.GetDeliverBlueprint();
             if (deliver == null) return false;
+            if ((ForgedEffects.SpecOf(deliver)?.LastImpact ?? 0f) > 0f) return true;   // ★ mod compatibility
             return deliver.GetComponent<AbilityDeliverProjectile>() != null || deliver.GetComponent<AbilityDeliverChain>() != null ||
                    deliver.GetComponent<AbilityDeliverDelay>() != null;
         }
@@ -52,8 +53,19 @@ namespace CompanionAI_Pathfinder.Tactics
         private static void NoteDeliveryEnd(AbilityExecutionContext context)
         {
             if (context == null || s_Deliveries.Count == 0) return;
+            // ★ mod compatibility: a forged spell's execution ends at once and its blow falls later, by the mod's own timer.
+            float late = ForgedEffects.SpecOf(context.Ability?.Blueprint)?.LastImpact ?? 0f;
             for (int i = s_Deliveries.Count - 1; i >= 0; i--)
-                if (ReferenceEquals(s_Deliveries[i].Context, context)) s_Deliveries.RemoveAt(i);
+            {
+                if (!ReferenceEquals(s_Deliveries[i].Context, context)) continue;
+                if (late > 0f)
+                {
+                    var waiting = s_Deliveries[i];
+                    waiting.StartedAt = Now - DeliveryWaitSeconds + System.Math.Min(late + 0.3d, DeliveryWaitSeconds);
+                    s_Deliveries[i] = waiting;
+                }
+                else s_Deliveries.RemoveAt(i);
+            }
         }
 
         /// <summary>

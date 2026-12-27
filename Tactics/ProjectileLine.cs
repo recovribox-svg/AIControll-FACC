@@ -121,11 +121,13 @@ namespace CompanionAI_Pathfinder.Tactics
             return Component(blueprint);
         }
 
+        internal static void Forget(BlueprintAbility blueprint) => Components.Remove(blueprint);
+
         private static AbilityDeliverProjectile Component(BlueprintAbility blueprint)
         {
             if (blueprint == null) return null;
             if (Components.TryGetValue(blueprint, out var component)) return component;
-            component = blueprint.GetComponent<AbilityDeliverProjectile>();
+            component = ForgedEffects.EffectOf(blueprint).GetComponent<AbilityDeliverProjectile>();
             if (!Supported(component, out _)) component = null;
             Components[blueprint] = component;
             return component;

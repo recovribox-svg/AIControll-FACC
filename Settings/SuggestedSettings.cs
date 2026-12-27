@@ -16,6 +16,8 @@ namespace CompanionAI_Pathfinder.Settings
     /// </summary>
     internal static class SuggestedSettings
     {
+        private const string PowerAttack = "9972f33f977fc724c838e59641b2fca5";
+
         private static bool IsControlSchool(SpellSchool school) =>
             school == SpellSchool.Conjuration ||
             school == SpellSchool.Enchantment ||
@@ -67,6 +69,9 @@ namespace CompanionAI_Pathfinder.Settings
                     {
                         var bp = feature?.Blueprint;
                         if (bp == null) continue;
+                        // ★ v1.0.3: Power Attack with a melee weapon in hand. Of AutoLevelUpPro's twelve full-caster builds only the two
+                        // that fight in melee take it (the greataxe Angel Oracle and the Eldritch Knight Lich).
+                        if (!f.RangedWeapon && bp.AssetGuidThreadSafe == PowerAttack) f.WeaponFeats = true;
                         if (!f.WeaponFeats &&
                             (bp.GetComponent<AttackStatReplacement>() != null ||
                              category.HasValue && bp.GetComponent<WeaponFocusParametrized>() != null &&

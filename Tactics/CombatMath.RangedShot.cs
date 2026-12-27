@@ -23,6 +23,17 @@ namespace CompanionAI_Pathfinder.Tactics
             return shot.Bonus.HasMinimal ? Math.Max(value, shot.Bonus.Minimal) : value;
         }
 
+        /// <summary>★ v1.0.3 (mods): one shot against touch armour class (Pinpoint Targeting): what armour, natural armour and
+        /// shield add to the target's armour class counts for the shooter.</summary>
+        internal static WeaponAttackEstimate EstimateTouchShot(UnitEntityData unit, UnitEntityData target)
+        {
+            var hand = unit?.GetThreatHandRanged();
+            if (hand == null || target?.Stats?.AC == null) return null;
+            int ignored = System.Math.Max(0, target.Stats.AC.ModifiedValue - target.Stats.AC.Touch);
+            var estimate = EstimateWeaponAttack(unit, target, false, (w, i) => new KeyValuePair<int, float>(ignored, 0f));
+            return RangedShotMatches(estimate, hand.Weapon) ? estimate : null;
+        }
+
         internal static WeaponAttackEstimate EstimateRangedShot(AbilityData ability, AbilityProfile profile, UnitEntityData target)
         {
             var shot = profile.RangedShot;

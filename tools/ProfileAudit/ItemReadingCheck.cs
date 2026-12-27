@@ -318,7 +318,7 @@ namespace ProfileAudit
 
         private static bool IsOutOfCombatSkillBuff(BlueprintBuff buff)
         {
-            if (buff == null || BuffPartsReader.Read(buff).Parts.Count > 0) return false;
+            if (buff == null || BuffPartsReader.Read(buff).Parts.Any(p => p.Kind != BuffPartKind.NoCombatValue)) return false;
             bool hasSkillBonus = false;
             foreach (var c in buff.ComponentsArray ?? Array.Empty<BlueprintComponent>())
             {

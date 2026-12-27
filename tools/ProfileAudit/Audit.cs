@@ -252,7 +252,9 @@ namespace ProfileAudit
             var unread = buffs.SelectMany(b => AllUnread(BuffPartsReader.Read(b))).Distinct().ToList();
             row.Detail = "parts: " + string.Join("; ", parts.Select(x => x.ToString()).Distinct().Take(8)) +
                          (unread.Count > 0 ? " | unread: " + string.Join(",", unread.Take(5)) : "");
-            if (parts.Any(x => x.Kind != BuffPartKind.ForbidsSpells)) row.Verdict = "toggle valued: buff parts";
+            // ★ v1.0.3 (mods): read, and worth nothing in a fight (skill checks).
+            if (parts.Count > 0 && parts.All(x => x.Kind == BuffPartKind.NoCombatValue)) row.Verdict = "toggle nothing: only helps outside a fight";
+            else if (parts.Any(x => x.Kind != BuffPartKind.ForbidsSpells)) row.Verdict = "toggle valued: buff parts";
             else if (Field(toggle, "AreaEnemies") is bool onEnemies && onEnemies && buffs.Any(b => (bool)IsHarmfulBuff.Invoke(null, new object[] { b })))
                 row.Verdict = "toggle GUESSED: harmful area (0.25 of each enemy's worth)";
             else
@@ -461,6 +463,10 @@ namespace ProfileAudit
                          $"sides: {(enemies ? "enemy " : "")}{(allies ? "ally " : "")}{(self ? "self" : "")}";
             if (p.ReleasesGrapple)   // ★ G2: valued in combat by the hold it ends (TacticalEngine.GrappleReleaseValue)
                 row.Verdict = "valued: lets go of a grapple (by the hold it ends)";
+            else if (modelled.Count == 0 && SummonEffectsCheck.Property(p, "RefundsActions") is true)   // ★ v1.0.3 (mods)
+                row.Verdict = "valued: a new turn's actions";
+            else if (modelled.Count == 0 && SummonEffectsCheck.Property(p, "PlainBurnHeal") is int healed && healed > 0)
+                row.Verdict = "valued: heals burn";
             else if (modelled.Count > 0)
                 row.Verdict = "valued: " + string.Join(", ", modelled.Distinct()) + (guessed.Count > 0 ? " (+ guessed " + string.Join(", ", guessed) + ")" : "");
             else if (guessed.Count > 0)
@@ -540,6 +546,11 @@ namespace ProfileAudit
             all.AddRange(EnchantmentPartObjects(p));
             bool hasParts = all.Any(x => x.Kind != BuffPartKind.ForbidsSpells);
             bool armorEnchant = buffs.Any(b => b.GetComponent<Kingmaker.UnitLogic.FactLogic.BuffEnchantArmor>() != null);
+            if (!armorEnchant && all.Count > 0 && all.All(x => x.Kind == BuffPartKind.NoCombatValue))   // ★ v1.0.3 (mods)
+            {
+                zeroBuff = "only helps outside a fight (worth 0)";
+                return;
+            }
             if (hasParts || armorEnchant)
             {
                 if (hasParts) modelled.Add("buff parts");

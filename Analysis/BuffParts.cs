@@ -122,8 +122,46 @@ namespace CompanionAI_Pathfinder.Analysis
         DeathSaveNet,
         MissStackAttack,
         SummonInfusion,
-        ConsumableMetamagic
+        ConsumableMetamagic,
+        // ★ v1.0.3 mod compatibility (TacticalEngine.BuffExtras.cs values these).
+        /// <summary>Evasion / Improved Evasion (<see cref="BuffPart.Improved"/>) for the save in <see cref="BuffPart.HitSave"/>.</summary>
+        Evasion,
+        /// <summary>A percent chance to negate criticals and sneak attacks (AddFortification).</summary>
+        Fortification,
+        /// <summary>Longer melee reach, in feet (a bonus to Reach), or a multiple of it (ReachMultiplicator: <see cref="BuffPart.Multiplier"/>).</summary>
+        Reach,
+        Pounce,
+        /// <summary>Attacks ignore every kind of concealment (IgnoreConcealment).</summary>
+        IgnoreConcealment,
+        /// <summary>Weapon hits ignore the target's damage reduction.</summary>
+        IgnoreReduction,
+        GhostTouch,
+        /// <summary>Attacks ignore armour and shield, and always miss some creatures (<see cref="BuffPart.FactConditions"/>).</summary>
+        BrilliantEnergy,
+        /// <summary>Another ability score for weapon damage (Agile: Dexterity).</summary>
+        DamageStatSwap,
+        /// <summary>A wound a hit leaves that deals damage each round (<see cref="BuffPart.HitBuff"/>).</summary>
+        OnHitWound,
+        /// <summary>An ability modifier added to attack, damage or armour class (DerivativeStatBonus).</summary>
+        DerivativeOffence,
+        /// <summary>Psionics' psychic strike: dice of the bearer's own class level on its next weapon hit.</summary>
+        PsychicStrike,
+        /// <summary>The bearer cannot act while it lasts (Chronomancy's Elude Time): its own turns are the price.</summary>
+        TimeOut,
+        /// <summary>Read, and nothing of it matters in a fight (a skill bonus): worth 0, not a guess.</summary>
+        NoCombatValue,
+        /// <summary>Its bearer's attacks catch their targets flat-footed (Isekai's Unreactable).</summary>
+        FlatFootsTargets,
+        /// <summary>A share of the damage an enemy deals to its bearer goes back (Isekai's Reflect).</summary>
+        ReflectsDamage,
+        /// <summary>Fixed: the smallest die of its bearer's spells; those already that big gain a point a die.</summary>
+        SpellDice,
+        /// <summary>Its bearer's summoning spells bring more creatures.</summary>
+        MoreSummons
     }
+
+    /// <summary>★ v1.0.3: which of the wielder's weapons a weapon-enchantment part is on.</summary>
+    public enum EnchantedHand { Main, Off, Limbs }
 
     public sealed class BuffPart
     {
@@ -217,6 +255,14 @@ namespace CompanionAI_Pathfinder.Analysis
         public bool OneAttack;
         public bool MetamagicEmpower, MetamagicMaximize;
         public BlueprintBuff InfusedBuff;
+        /// <summary>★ v1.0.3: Improved Evasion.</summary>
+        public bool Improved;
+        /// <summary>★ v1.0.3: the hand whose weapon a weapon-enchantment part is on; its value is that hand's share of the attacks.</summary>
+        public EnchantedHand Hand;
+        /// <summary>★ v1.0.3: a test of the recipient the component makes itself (a trance that needs two weapons).</summary>
+        public Func<Kingmaker.EntitySystem.Entities.UnitEntityData, bool> Bearer;
+        /// <summary>★ v1.0.3: the amount, read from the recipient by the component itself (a trance's class level).</summary>
+        public Func<Kingmaker.EntitySystem.Entities.UnitEntityData, int> BearerAmount;
 
         /// <summary>★ v0.3.21: a copy for some weapons only.</summary>
         public BuffPart ForWeapons(Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool> weapon, BlueprintBuff owner)
@@ -224,6 +270,15 @@ namespace CompanionAI_Pathfinder.Analysis
             var copy = (BuffPart)MemberwiseClone();
             var own = Weapon;
             copy.Weapon = own == null ? weapon : w => own(w) && weapon(w);
+            copy.Owner = Owner ?? owner;
+            return copy;
+        }
+
+        /// <summary>★ v1.0.3: a copy for the weapon in <paramref name="hand"/>.</summary>
+        public BuffPart OnHand(EnchantedHand hand, BlueprintBuff owner)
+        {
+            var copy = (BuffPart)MemberwiseClone();
+            copy.Hand = hand;
             copy.Owner = Owner ?? owner;
             return copy;
         }
@@ -244,6 +299,8 @@ namespace CompanionAI_Pathfinder.Analysis
         public readonly List<KeyValuePair<Kingmaker.Blueprints.Facts.BlueprintUnitFact, string>> CasterUnread =
             new List<KeyValuePair<Kingmaker.Blueprints.Facts.BlueprintUnitFact, string>>();
         public bool Any => Parts.Count > 0;
+        /// <summary>★ v1.0.3: something was read that has no value in a fight (skills, initiative).</summary>
+        internal bool NonCombat;
 
         /// <summary>★ v0.3.21 (log review): what is not read of this buff as <paramref name="caster"/> gives it.</summary>
         public IEnumerable<string> UnreadFor(Kingmaker.EntitySystem.Entities.UnitEntityData caster) =>
@@ -261,7 +318,7 @@ namespace CompanionAI_Pathfinder.Analysis
         }
     }
 
-    public static class BuffPartsReader
+    public static partial class BuffPartsReader
     {
         private static readonly Dictionary<string, BuffPartList> Cache = new Dictionary<string, BuffPartList>();
 
@@ -370,7 +427,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         case AddInitiatorAttackWithWeaponTrigger hit when ReadOnHit(null, hit, list):
                             break;
                         default:
-                            if (!IsBookkeeping(c)) list.Unread.Add(c.GetType().Name);
+                            if (!TryReadWeaponExtra(enchantment, c, list) && !IsBookkeeping(c)) list.Unread.Add(c.GetType().Name);
                             break;
                     }
                 }
@@ -388,6 +445,10 @@ namespace CompanionAI_Pathfinder.Analysis
             var list = new BuffPartList();
             try { ReadInto(buff, buff.ComponentsArray, list, 0); }
             catch (Exception ex) { Main.Verbose($"[BuffParts] {buff.name}: {ex.Message}"); }
+            ReadMarkerBuff(buff, list);
+            // ★ v1.0.3: only a skill or initiative bonus: known to be worth nothing in a fight, where a flat guess stood.
+            if (list.NonCombat && list.Parts.Count == 0 && list.Unread.Count == 0 && list.CasterUnread.Count == 0)
+                list.Parts.Add(new BuffPart { Kind = BuffPartKind.NoCombatValue, Owner = buff });
             Cache[key] = list;
             return list;
         }
@@ -525,6 +586,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         break;
                     case ModifyD20 d20 when d20.TakeBest && d20.RollsAmount >= 1 && !d20.Replace:
                     {
+                        if (d20.Rule == RuleType.SkillCheck) { list.NonCombat = true; break; }   // ★ v1.0.3 (mods)
                         // Two d20s, the better kept: about +3 on a roll that needs 6-15 (ValueModel works in 5 % steps).
                         bool partial = d20.RerollOnlyIfFailed || d20.RerollOnlyIfSuccess || d20.WithChance || d20.AgainstAlignment ||
                                        d20.SpecificDescriptor || d20.DispellOnRerollFinished || d20.DispellOn20;
@@ -534,6 +596,12 @@ namespace CompanionAI_Pathfinder.Analysis
                             list.Parts.Add(new BuffPart { Kind = BuffPartKind.Saves, Owner = owner, Fixed = 3, Conditional = partial, Descriptor = ModifierDescriptor.UntypedStackable });
                         break;
                     }
+                    // ★ v1.0.3 (mods): two d20s, the worse kept, on saves (Isekai's Zugzwang): the same three points against its bearer.
+                    // Worse attack rolls have their own reading (AbilityProfile.WorstOfTwoAttacks).
+                    case ModifyD20 worse when !worse.TakeBest && worse.RollsAmount >= 1 && worse.Rule == RuleType.SavingThrow && !worse.Replace &&
+                                              !worse.AddBonus && !worse.RerollOnlyIfFailed && !worse.RerollOnlyIfSuccess && !worse.WithChance:
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.Saves, Owner = owner, Fixed = -3, Conditional = worse.SpecificDescriptor || worse.AgainstAlignment, Descriptor = ModifierDescriptor.Penalty });
+                        break;
                     case ModifyD20 d20 when (d20.Rule & RuleType.DispelMagic) != 0 && d20.Replace:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.GuaranteedDispel, Owner = owner, Value = d20.RollResult, Fixed = 0 });
                         break;
@@ -790,6 +858,14 @@ namespace CompanionAI_Pathfinder.Analysis
                     case BuffEnchantAnyWeapon any when any.Enchantment != null && any.Slot == Kingmaker.UI.GenericSlot.EquipSlotBase.SlotType.PrimaryHand:
                         foreach (var part in ReadEnchantment(any.Enchantment).Parts) list.Parts.Add(part.ForWeapons(w => true, owner));
                         break;
+                    // ★ v1.0.3: the same for the off hand's weapon or a creature's other limbs (Expanded Content's Artifice
+                    // blessing, a Shifter's claws).
+                    case BuffEnchantWornItem worn when worn.Enchantment != null && TryHand(worn.Slot, out var wornHand):
+                        ReadOtherHand(worn.Enchantment, wornHand, owner, list);
+                        break;
+                    case BuffEnchantAnyWeapon any when any.Enchantment != null && TryHand(any.Slot, out var anyHand):
+                        ReadOtherHand(any.Enchantment, anyHand, owner, list);
+                        break;
                     case Kingmaker.UnitLogic.Buffs.Components.AddEffectFastHealing fast:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.FastHealing, Owner = owner, Fixed = fast.Heal, Value = fast.Bonus });
                         break;
@@ -808,6 +884,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         ReadActivatedStats(owner, actions.Activated?.Actions, list, false, 0);
                         // ★ v0.3.70 rage review: a spell prohibition a child buff gives behind conditions (Inspired Rage).
                         ReadGuardedBans(actions.Activated?.Actions, list, null, 0);
+                        ReadRoundHeal(owner, actions, list);
                         break;
                     // ★ v0.3.21: Protective Luck (witch / shaman hex): whoever attacks the bearer gets misfortune before the
                     // roll (AddTargetBeforeAttackRollTrigger.ActionsOnAttacker -> a buff whose ModifyD20 rolls the attack
@@ -998,7 +1075,7 @@ namespace CompanionAI_Pathfinder.Analysis
                             list.Unread.Add(c.GetType().Name);
                         break;
                     default:
-                        if (!IsBookkeeping(c)) list.Unread.Add(c.GetType().Name);
+                        if (!TryReadExtra(owner, c, list) && !IsBookkeeping(c)) list.Unread.Add(c.GetType().Name);
                         break;
                 }
             }
@@ -1080,6 +1157,15 @@ namespace CompanionAI_Pathfinder.Analysis
                         found.Add(new BuffPart
                         {
                             Kind = BuffPartKind.OnHitBuff, Owner = owner, HitBuff = apply.Buff, HitSave = save, HitDC = customDc,
+                            Conditional = conditional, FactConditions = factConds, FactInverted = factInverted
+                        });
+                        break;
+                    // ★ v1.0.3: a wound that deals damage each round (a bleeding weapon).
+                    case Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff wound when wound.Buff != null && !wound.ToCaster &&
+                                                                                          CompanionAI_Pathfinder.Tactics.CombatMath.IsPeriodicDamageCarrier(wound.Buff):
+                        found.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.OnHitWound, Owner = owner, HitBuff = wound.Buff, HitSave = save, HitDC = customDc,
                             Conditional = conditional, FactConditions = factConds, FactInverted = factInverted
                         });
                         break;
@@ -1284,8 +1370,15 @@ namespace CompanionAI_Pathfinder.Analysis
                 case StatType.Charisma: kind = BuffPartKind.MentalStat; break;
                 case StatType.TemporaryHitPoints: kind = BuffPartKind.TempHp; break;
                 case StatType.SneakAttack: kind = BuffPartKind.SneakAttack; break;
+                // ★ v1.0.3: speed and reach, as from the components made for them (Expeditious Retreat's BuffMovementSpeed).
+                case StatType.Speed:
+                case StatType.Reach:
+                    if ((value == null ? fixedValue : fixedValue + (value.ValueType == ContextValueType.Simple ? value.Value * multiplier : multiplier)) <= 0) return;
+                    kind = stat == StatType.Speed ? BuffPartKind.MovementSpeed : BuffPartKind.Reach;
+                    break;
                 default:
-                    // Skills, speed, initiative, CMB / CMD: no combat value here (known, not unread).
+                    // Skills, initiative, CMB / CMD: no combat value here (known, not unread).
+                    if (stat == StatType.Initiative || StatTypeHelper.IsSkill(stat)) list.NonCombat = true;
                     return;
             }
             list.Parts.Add(new BuffPart
@@ -1516,6 +1609,17 @@ namespace CompanionAI_Pathfinder.Analysis
                         spell = cast.Spell;
                         return;
                     }
+                }
+                // ★ v1.0.3 (mods): behind a save, half as good as without one (Eruptive Pustules).
+                if (action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSavingThrow save)
+                {
+                    WalkRetaliation(save.Actions?.Actions, ref spell, ref deal, ref align, ref cond, depth + 1);
+                    if (spell != null || deal != null) { cond = true; return; }
+                }
+                if (action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionConditionalSaved saved)
+                {
+                    WalkRetaliation(saved.Failed?.Actions, ref spell, ref deal, ref align, ref cond, depth + 1);
+                    if (spell != null || deal != null) return;
                 }
                 if (action is Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional branch)
                 {

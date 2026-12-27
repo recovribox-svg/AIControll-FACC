@@ -136,9 +136,35 @@ namespace CompanionAI_Pathfinder.Tactics
                 else why = hurtsTurned ? "hurts turned ally" : "no enemy in reach";
                 return Math.Max(0f, sum);
             }
+            // ★ v1.0.3 (mods): one shot at each enemy of an area (Volley).
+            if (profile.RangedVolley && target != null)
+            {
+                float sum = 0f;
+                int shots = 0;
+                foreach (var enemy in UnitsAround(ctx.Enemies, target.Position, profile.AoERadius).Where(e => profile.AreaReaches(ability, e)))
+                {
+                    var shot = CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, full: false);
+                    if (shot == null || !shot.IsRanged) continue;
+                    if (ctx.TurnedAllies.Contains(enemy))
+                    {
+                        sum -= TurnedAllyRules.TurnedAllyDamageCost(shot.ExpectedDamage, enemy.HPLeft, AllyWorth(ctx, enemy));
+                        continue;
+                    }
+                    sum += DamageValue(enemy, shot.ExpectedDamage, shot.AnyHitChance) * AttackWeight(ctx, enemy, true) * WakeFactor(enemy, shot.ExpectedDamage);
+                    shots++;
+                }
+                if (shots > 0 && ProvokeObserver.WeaponProvokes(ctx.Unit, ctx.Unit.Body?.PrimaryHand?.MaybeWeapon))
+                {
+                    var provoke = AttackRollProvokeRisk(ctx, ctx.Unit.Position, 1);
+                    if (provoke != null) sum = sum * (1f - provoke.StopChance) - provoke.Cost;
+                }
+                if (sum > 0f) { ctx.AimCounted = true; why = $"dmg:{shots} shots"; }
+                else why = shots > 0 ? "nothing to gain" : "no enemy in reach";
+                return Math.Max(0f, sum);
+            }
             if (target == null || !ctx.Unit.IsEnemy(target)) { why = "not an enemy"; return 0f; }
             float value = profile.VitalStrike != null ? VitalStrikeValue(ctx, profile.VitalStrike, target)
-                        : profile.RangedShot != null ? RangedShotValue(ctx, ability, profile, target)
+                        : profile.RangedShot != null || profile.TouchShot ? RangedShotValue(ctx, ability, profile, target)
                         : profile.DevastatingBlow ? DevastatingBlowValue(ctx, target)
                         : profile.Cleave != null ? CleaveValue(ctx, profile.Cleave, target, out why)
                         : MeleeAttackValue(ctx, ability, profile, target, out why);
@@ -149,7 +175,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static float RangedShotValue(TacticalContext ctx, AbilityData ability, AbilityProfile profile, UnitEntityData target)
         {
-            var estimate = CombatMath.EstimateRangedShot(ability, profile, target);
+            var estimate = profile.TouchShot ? CombatMath.EstimateTouchShot(ctx.Unit, target) : CombatMath.EstimateRangedShot(ability, profile, target);
             if (estimate == null) return 0f;
             float value = DamageValue(target, estimate.ExpectedDamage, estimate.AnyHitChance) *
                           AttackWeight(ctx, target, true) * WakeFactor(target, estimate.ExpectedDamage);

@@ -197,7 +197,9 @@ namespace CompanionAI_Pathfinder.Analysis
             try
             {
                 var deliver = ability.GetDeliverBlueprint() ?? ability.Blueprint;
-                result.AllowsSR = deliver?.SpellResistance ?? false;
+                // ★ mod compatibility: Maiar's area spells make their own check behind a blueprint that says none.
+                result.AllowsSR = (deliver?.SpellResistance ?? false) ||
+                                  (CompanionAI_Pathfinder.Tactics.ForgedEffects.SpecOf(deliver)?.OwnSpellResistance ?? false);
                 // ★ v0.3.18 (C2): the game's order (RuleSpellResistanceCheck.IsSpellResisted): Primal Magic Essence and
                 // IgnoreSpellResistanceForSpells let the spell through, immunity included; otherwise an immune target
                 // (UnitPartSpellResistance: spell immunity, descriptor immunity such as an airborne creature against

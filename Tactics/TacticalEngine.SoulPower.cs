@@ -155,6 +155,13 @@ namespace CompanionAI_Pathfinder.Tactics
             var unit = ctx.Unit;
             why = null;
             BurnSnapshot(unit, profile, out int burn, out int deadAround);
+            // ★ v1.0.3 (mods): healing burn without a condition.
+            if (profile.PlainBurnHeal > 0)
+            {
+                int healed = Math.Min(burn, profile.PlainBurnHeal);
+                why = healed > 0 ? null : "no burn to heal";
+                return healed > 0 ? BurnCost(ctx, healed) : 0f;
+            }
             // ★ v0.3.18 (test10): nothing has changed since the last use (the same burn, no one new dead around).
             if (CombatMemory.BurnReliefUnchanged(unit, profile.Blueprint, burn, deadAround)) { why = "nothing new since the last use"; return 0f; }
             var h = ReadSoulHarvest(unit, ability, profile);

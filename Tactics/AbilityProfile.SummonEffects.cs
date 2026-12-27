@@ -41,6 +41,10 @@ namespace CompanionAI_Pathfinder.Tactics
             /// (TargetCritAutoconfirmFromCaster: the Slayer's and Ranger's Quarry).</summary>
             internal bool AutoConfirms;
             internal bool Unique;
+            /// <summary>★ v1.0.3 (mods): it works for the caster's party (CheckCasterFriend; the caster only when the component
+            /// says so too), and what it adds to the party's armour class against the marked enemy (ACBonusAgainstTarget).</summary>
+            internal bool ForParty, ForCaster = true;
+            internal ACBonusAgainstTarget Guard;
             internal ContextCalculateSharedValue[] SharedValues;
         }
 
@@ -67,6 +71,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (TryReadOwnAttackMark(buff, out var mark)) AttackMark = mark;
                 return;
             }
+            if (TryReadPartyMark(buff, out var shared)) { AttackMark = shared; return; }
             if (ReadDelayedBurst(buff)) return;
             BlueprintComponent payload = null;
             foreach (var component in buff.ComponentsArray)
@@ -149,6 +154,47 @@ namespace CompanionAI_Pathfinder.Tactics
             if (buff?.ComponentsArray == null) return true;
             foreach (var component in buff.ComponentsArray)
                 if (component != null && !(component is RemoveWhenCombatEnded) && !(component is UniqueBuff)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 (mods): a mark whose bonuses go to the caster's friends (Aura of Justice, Expanded Content's Aura of
+        /// Absolution). All its bonuses must agree on whether the caster has them too.
+        /// </summary>
+        private bool TryReadPartyMark(BlueprintBuff buff, out OwnAttackMark mark)
+        {
+            mark = null;
+            if (IsAoE || !Blueprint.CanTargetEnemies) return false;
+            var read = new OwnAttackMark { Buff = buff, ForParty = true, ForCaster = false };
+            bool any = false, first = true;
+            foreach (var component in buff.ComponentsArray)
+            {
+                bool caster;
+                switch (component)
+                {
+                    case AttackBonusAgainstTarget a when a.CheckCasterFriend && read.Attack == null: read.Attack = a; caster = a.CheckCaster; break;
+                    case DamageBonusAgainstTarget d when d.CheckCasterFriend && read.Damage == null: read.Damage = d; caster = d.CheckCaster; break;
+                    case ACBonusAgainstTarget g when g.CheckCasterFriend && read.Guard == null: read.Guard = g; caster = g.CheckCaster; break;
+                    // Armour class for the caster alone (Expanded Content's Duels domain).
+                    case ACBonusAgainstTarget own when own.CheckCaster && read.Guard == null: read.Guard = own; caster = true; break;
+                    case IgnoreTargetDR r when r.CheckCasterFriend: read.BypassesReduction = true; caster = r.CheckCaster; break;
+                    case AttackBonusAgainstTarget _:
+                    case DamageBonusAgainstTarget _:
+                    case ACBonusAgainstTarget _:
+                    case IgnoreTargetDR _:
+                        return false;
+                    default:
+                        continue;
+                }
+                if (!first && caster != read.ForCaster) return false;
+                read.ForCaster = caster;
+                first = false;
+                any = true;
+            }
+            if (!any) return false;
+            read.Unique = buff.GetComponent<UniqueBuff>() != null;
+            read.SharedValues = buff.GetComponents<ContextCalculateSharedValue>().ToArray();
+            mark = read;
             return true;
         }
 

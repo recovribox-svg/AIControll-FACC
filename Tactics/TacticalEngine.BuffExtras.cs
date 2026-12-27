@@ -1,0 +1,260 @@
+// ★ v1.0.3 mod compatibility: what the effects of Analysis/BuffParts.Extras.cs are worth to the recipient. Those that change
+// its attacks or armour join the shared numbers of AppraiseParts; the rest are worth something once or each round.
+using System;
+using System.Collections.Generic;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Stats;
+using Kingmaker.UnitLogic.Mechanics;
+using UnityEngine;
+using CompanionAI_Pathfinder.Analysis;
+
+namespace CompanionAI_Pathfinder.Tactics
+{
+    public static partial class TacticalEngine
+    {
+        private struct BuffExtras
+        {
+            /// <summary>Added to the recipient's attack roll, damage a hit, damage past reduction a hit, armour class, attacks a
+            /// round and share of its damage.</summary>
+            public float Attack, Damage, PureDamage, Armor, Attacks, DamageShare;
+            /// <summary>Worth once, and kept from it each round.</summary>
+            public float Once, Kept;
+            /// <summary>The share of criticals fortification newly negates.</summary>
+            public float Fortified;
+            public List<string> Notes;
+
+            public void Note(string text) => (Notes ?? (Notes = new List<string>())).Add(text);
+        }
+
+        /// <summary>Kinds AppraiseParts hands over (and weapon enchantments on another hand than the main one).</summary>
+        private static bool IsBuffExtra(BuffPart p)
+        {
+            if (p.Hand != EnchantedHand.Main) return true;
+            switch (p.Kind)
+            {
+                case BuffPartKind.Evasion:
+                case BuffPartKind.Fortification:
+                case BuffPartKind.Reach:
+                case BuffPartKind.Pounce:
+                case BuffPartKind.IgnoreConcealment:
+                case BuffPartKind.IgnoreReduction:
+                case BuffPartKind.GhostTouch:
+                case BuffPartKind.BrilliantEnergy:
+                case BuffPartKind.DamageStatSwap:
+                case BuffPartKind.OnHitWound:
+                case BuffPartKind.DerivativeOffence:
+                case BuffPartKind.PsychicStrike:
+                case BuffPartKind.TimeOut:
+                case BuffPartKind.NoCombatValue:
+                case BuffPartKind.FlatFootsTargets:
+                case BuffPartKind.ReflectsDamage:
+                case BuffPartKind.SpellDice:
+                case BuffPartKind.MoreSummons:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static BuffExtras ReadBuffExtras(TacticalContext ctx, UnitEntityData caster, MechanicsContext abilityCtx, int casterLevel,
+            UnitEntityData ally, float rounds, Offence off, Defence def, List<BuffPart> parts)
+        {
+            var sum = new BuffExtras();
+            float own = off.Caster ? 0.5f : 1f;
+            foreach (var p in parts)
+            {
+                float amount = PartAmount(p, caster, abilityCtx, ally, casterLevel, out _);
+                if (p.Hand != EnchantedHand.Main)
+                {
+                    ReadOtherHand(ctx, ally, off, p, amount, ref sum);
+                    continue;
+                }
+                switch (p.Kind)
+                {
+                    case BuffPartKind.Evasion:
+                    {
+                        CombatMath.EvasionOf(ally, p.HitSave, out bool has, out bool improved);
+                        float kept = BuffExtraRules.EvasionPerRound(Math.Max(0f, def.Incoming - def.AttackIncoming), has, improved, p.Improved);
+                        if (kept > 0f) { sum.Kept += kept; sum.Note(p.Improved ? "improved evasion" : "evasion"); }
+                        break;
+                    }
+                    case BuffPartKind.Fortification:
+                    {
+                        float gain = BuffExtraRules.FortificationGain(amount, ally.Get<Kingmaker.UnitLogic.Parts.UnitPartFortification>()?.Value ?? 0);
+                        if (gain > sum.Fortified) { sum.Fortified = gain; sum.Note($"fortification +{gain:P0}"); }
+                        break;
+                    }
+                    case BuffPartKind.Reach:
+                    {
+                        // Attacks from further away: like the last metres of the walk to an enemy still out of reach.
+                        float feet = Increment(ally, StatType.Reach, p, amount);
+                        if (!(feet > 0f) || off.Ranged || off.Enemy == null) break;
+                        float gain = ItemReadingRules.MovementSpeedValue(feet, true, Vector3.Distance(ally.Position, off.Enemy.Position), MeleeReachOf(off),
+                            MoveMetersOf(ctx, ally), off.DamagePerRound * own, rounds);
+                        if (gain > 0f) { sum.Once += gain; sum.Note($"reach +{feet:0} ft"); }
+                        break;
+                    }
+                    case BuffPartKind.Pounce:
+                    {
+                        if (off.Enemy == null) break;
+                        float gain = own * BuffExtraRules.PounceOnce(off.DamagePerRound, off.FirstAttack,
+                            Vector3.Distance(ally.Position, off.Enemy.Position) - MeleeReachOf(off), MoveMetersOf(ctx, ally), off.Ranged,
+                            ally.Descriptor?.State?.Features?.Pounce ?? false);
+                        if (gain > 0f) { sum.Once += gain; sum.Note($"pounce {gain:+0.#}"); }
+                        break;
+                    }
+                    case BuffPartKind.IgnoreConcealment:
+                    {
+                        float miss = off.Enemy != null ? CombatMath.ConcealmentMiss(ally, off.Enemy) : 0f;
+                        if (miss > 0f && off.DamagePerRound > 0f)
+                        {
+                            sum.DamageShare += BuffExtraRules.WithoutConcealment(1f, miss);
+                            sum.Note($"ignores {miss:P0} concealment");
+                        }
+                        break;
+                    }
+                    case BuffPartKind.IgnoreReduction:
+                    {
+                        if (p.FactConditions != null && (off.Enemy == null || !EnemyMatchesFact(off.Enemy, p))) break;
+                        float through = CombatMath.ReductionLost(off.WeaponQuote);
+                        if (p.CritOnly) through *= Mathf.Clamp01(off.BaseThreat) * off.HitChance;
+                        if (p.FirstOnly) through /= Math.Max(1f, off.HitsPerRound);
+                        if (through > 0f) { sum.PureDamage += through; sum.Note($"gets through DR {through:0.#}"); }
+                        break;
+                    }
+                    case BuffPartKind.GhostTouch:
+                        if (off.Enemy != null && CombatMath.GhostHalves(off.Enemy, off.Weapon)) { sum.DamageShare += 1f; sum.Note("ghost touch"); }
+                        break;
+                    case BuffPartKind.BrilliantEnergy:
+                        if (off.Enemy == null) break;
+                        if (p.FactConditions != null && EnemyMatchesFact(off.Enemy, p)) { sum.Attack -= 20f; sum.Note($"always misses {off.Enemy.CharacterName}"); }
+                        else
+                        {
+                            int armour = CombatMath.ArmourAgainstBrilliant(off.Enemy);
+                            if (armour > 0) { sum.Attack += armour; sum.Note("ignores armour"); }
+                        }
+                        break;
+                    case BuffPartKind.DamageStatSwap:
+                    {
+                        if (off.Weapon == null) break;
+                        float gain = (AbilityBonus(ally, p.Stat) - (off.DamageStat.HasValue ? AbilityBonus(ally, off.DamageStat.Value) : 0)) * off.DamageStatMultiplier;
+                        if (gain > 0f) { sum.Damage += gain; sum.Note($"{p.Stat} to damage"); }
+                        break;
+                    }
+                    case BuffPartKind.OnHitWound:
+                    {
+                        if (off.Enemy == null || !(off.HitsPerRound > 0f)) break;
+                        float tick = CombatMath.WoundPerRound(p.HitBuff, off.Enemy, casterLevel);
+                        if (!(tick > 0f) || off.Enemy.Buffs.HasFact(p.HitBuff)) break;
+                        float lands = 1f - Mathf.Pow(1f - Mathf.Clamp01(off.HitChance), Math.Max(1f, off.HitsPerRound / Math.Max(0.05f, off.HitChance)));
+                        float gain = own * BuffExtraRules.WoundOverRounds(tick, lands, rounds) * (p.Conditional ? 0.5f : 1f);
+                        if (gain > 0f) { sum.Once += gain; sum.Note($"wounds for {tick:0.#}/rd"); }
+                        break;
+                    }
+                    case BuffPartKind.DerivativeOffence:
+                    {
+                        float bonus = Increment(ally, p.Stat, p, Math.Max(0, AbilityBonus(ally, p.DerivativeBaseStat)));
+                        if (p.Stat == StatType.AC) sum.Armor += bonus;
+                        else if (p.Stat == StatType.AdditionalDamage) sum.Damage += bonus;
+                        else sum.Attack += bonus;
+                        break;
+                    }
+                    case BuffPartKind.PsychicStrike:
+                    {
+                        // The next weapon hit, once: the charge waits for a hit, so a miss only delays it.
+                        if (!(amount > 0f) || !(off.HitsPerRound > 0f)) break;
+                        float lands = 1f - Mathf.Pow(1f - Mathf.Clamp01(off.HitChance), Math.Max(1f, 2f * off.HitsPerRound / Math.Max(0.05f, off.HitChance)));
+                        float gain = own * amount * 4.5f * lands;
+                        sum.Once += gain;
+                        sum.Note($"psychic strike {amount:0}d8 on the next hit");
+                        break;
+                    }
+                    case BuffPartKind.TimeOut:
+                    {
+                        // What it is spared is priced with the damage immunity; the turns it stands out are the price.
+                        float lost = AllyPerRound(ally) * rounds;
+                        sum.Once = BuffExtraRules.TimeOutWorth(sum.Once, lost);
+                        sum.Note($"cannot act (-{lost:0.#})");
+                        break;
+                    }
+                    case BuffPartKind.FlatFootsTargets:
+                    {
+                        var armour = off.Enemy?.Stats?.AC;
+                        float gain = armour != null ? Math.Max(0, armour.ModifiedValue - armour.FlatFooted) : 0f;
+                        if (gain > 0f) { sum.Attack += gain; sum.Note($"targets flat-footed (+{gain:0})"); }
+                        break;
+                    }
+                    case BuffPartKind.ReflectsDamage:
+                    {
+                        float back = BuffExtraRules.Reflected(def.Incoming, ally.Progression?.CharacterLevel ?? 1, p.Improved) * rounds;
+                        if (back > 0f) { sum.Once += back; sum.Note($"reflects {back:0.#}"); }
+                        break;
+                    }
+                    case BuffPartKind.SpellDice:
+                    {
+                        if (!off.Caster) break;
+                        float gain = AllyPerRound(ally) * 0.5f * BuffExtraRules.SpellDiceGain((int)p.Fixed, p.Multiplier) * rounds;
+                        if (gain > 0f) { sum.Once += gain; sum.Note("bigger spell dice"); }
+                        break;
+                    }
+                    case BuffPartKind.MoreSummons:
+                        // Free while it is on; worth something once the unit summons.
+                        if (off.Caster) { sum.Once += AllyPerRound(ally) * 0.1f * rounds; sum.Note("more summons"); }
+                        break;
+                    case BuffPartKind.NoCombatValue:
+                        sum.Note("nothing for the fight");
+                        break;
+                }
+            }
+            return sum;
+        }
+
+        /// <summary>A weapon enchantment on the off hand's weapon or a creature's other limbs, by their share of the attacks.</summary>
+        private static void ReadOtherHand(TacticalContext ctx, UnitEntityData ally, Offence off, BuffPart p, float amount, ref BuffExtras sum)
+        {
+            float share = CombatMath.HandShareOf(off.WeaponQuote, ally, p.Hand);
+            if (!(share > 0f)) return;
+            if (p.Conditional) share *= 0.5f;
+            if (p.EnemyCheck != null) share *= EnemyCheckShare(ctx, p.EnemyCheck);
+            if (p.AgainstAlignment.HasValue) share *= EnemyAlignmentShare(ctx, p.AgainstAlignment.Value);
+            if (p.CritOnly) share *= Mathf.Clamp01(off.BaseThreat) * off.HitChance;
+            if (!(share > 0f)) return;
+            string hand = p.Hand == EnchantedHand.Off ? "off hand" : "limbs";
+            switch (p.Kind)
+            {
+                case BuffPartKind.WeaponEnhancement:
+                {
+                    // The off hand's own enhancement; a creature's limbs have none unless something gives it.
+                    int has = p.Hand == EnchantedHand.Off ? Kingmaker.Designers.GameHelper.GetItemEnhancementBonus(ally.Body?.SecondaryHand?.MaybeWeapon) : 0;
+                    float gain = p.AddsToWeapon ? amount : Math.Max(0f, amount - has);
+                    sum.Attack += gain * share;
+                    sum.Damage += gain * share;
+                    if (gain > 0f) sum.Note($"{hand} +{gain:0}");
+                    break;
+                }
+                case BuffPartKind.Damage:
+                    if (p.Energy) sum.PureDamage += amount * share; else sum.Damage += amount * share;
+                    if (amount > 0f) sum.Note($"{hand} damage +{amount:0.#}");
+                    break;
+                case BuffPartKind.ExtraAttack:
+                    // One attack more at the full bonus, whichever of its weapons makes it.
+                    sum.Attacks = Math.Max(sum.Attacks, amount);
+                    break;
+                case BuffPartKind.GhostTouch:
+                    if (off.Enemy != null && CombatMath.GhostHalves(off.Enemy, off.Weapon)) sum.DamageShare += share;
+                    break;
+            }
+        }
+
+        private static int AbilityBonus(UnitEntityData unit, StatType stat)
+        {
+            try { return (unit.Stats.GetStat(stat) as ModifiableValueAttributeStat)?.Bonus ?? 0; }
+            catch { return 0; }
+        }
+
+        private static float MeleeReachOf(Offence off) => Math.Max(1.8f, off.Weapon?.AttackRange.Meters ?? 1.8f);
+
+        private static float MoveMetersOf(TacticalContext ctx, UnitEntityData ally) =>
+            ally == ctx.Unit ? ctx.MoveRange : (ally.Stats?.Speed?.ModifiedValue ?? 30) * 0.3048f;
+    }
+}

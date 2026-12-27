@@ -73,7 +73,7 @@ namespace ProfileAudit
             {
                 Console.Error.WriteLine(optionError);
                 Console.Error.WriteLine("Usage: ProfileAudit [--allow-failures N] [--optional-provider TabletopTweaks-Core.dll] [--blocklist-checks] " +
-                                        "[--fusion-coverage report.json] [--supplement <folder>]... [--summon-kit-report <file>] [--summon-unit-list <file>]... [--mod-assembly <dll>]... <dump folders...> <report.txt>");
+                                        "[--fusion-coverage report.json] [--supplement <folder>]... [--summon-kit-report <file>] [--summon-unit-list <file>]... [--mod-assembly <dll>]... [--mod-content <dll>] <dump folders...> <report.txt>");
                 return 2;
             }
             var output = options.Output;
@@ -116,7 +116,7 @@ namespace ProfileAudit
                     catch (Exception ex)
                     {
                         failed++;
-                        loadErrors.Add($"{file}: {ex.GetType().Name}: {ex.Message}");
+                        loadErrors.Add($"{file}: {ex.GetType().Name}: {ex.Message}" + (trace ? " " + ex : ""));
                     }
                     if (loaded.Count == 200) Console.WriteLine("200 loaded...");
                 }
@@ -158,6 +158,7 @@ namespace ProfileAudit
             foreach (var kv in loaded) ResourcesLibrary.BlueprintsCache.AddCachedBlueprint(kv.Key, kv.Value);
             foreach (var bp in loaded.Values)
                 try { bp.OnEnable(); } catch { }
+            if (options.ModContent != null) return ModContentCheck.Run(options.ModContent, output);
             Audit.Run(loaded.Values.ToList(), output);
             // ★ user-ability-blacklist: the mod's matching on these blueprints, at the head of the report.
             int blocklistFailures = 0;
@@ -704,6 +705,11 @@ namespace ProfileAudit
             foreach (var line in v103Lines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, v103Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += v103Failures;
+
+            var modLines = V103ModsCheck.Run(loaded.Values, out int modFailures);
+            foreach (var line in modLines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, modLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += modFailures;
 
             // ★ v1.0.0 RC (Milestone 5.1): the release gate over the whole report. It needs the full audit (the Fusion
             // coverage matrix among it); the native harnesses run the audit without it and are not release gates.

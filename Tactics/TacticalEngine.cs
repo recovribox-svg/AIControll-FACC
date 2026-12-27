@@ -1308,7 +1308,9 @@ namespace CompanionAI_Pathfinder.Tactics
             var weapon = unit.Body?.PrimaryHand?.MaybeWeapon;
             ctx.HasRangedWeapon = weapon?.Blueprint?.IsRanged ?? false;
             ctx.HasMeleeOrShield = (unit.Body?.SecondaryHand?.MaybeShield != null) ||
-                                   (weapon?.Blueprint != null && !weapon.Blueprint.IsRanged && !weapon.Blueprint.IsUnarmed);
+                                   (weapon?.Blueprint != null && !weapon.Blueprint.IsRanged &&
+                                    (!weapon.Blueprint.IsUnarmed || (bool)unit.Descriptor.State.Features.ImprovedUnarmedStrike)) ||
+                                   (unit.Body?.AdditionalLimbs?.Any(l => l?.MaybeWeapon != null) ?? false);   // ★ v1.0.3: monks, claws and bites
             ctx.PureMageWeapon = PureMagePolicy.AllowsWeapon(unit, ctx.Settings);
             return ctx;
         }
@@ -5669,8 +5671,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // when the unit has Pounce and is not staggered).
                 var hit = pounce ? CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, full: true) ?? single : single;
                 // ★ v0.3.22 (fixes2 review, author-approved): a charge into a sleeping enemy wakes it like any hit.
-                float value = DamageValue(enemy, hit, ChargeCredit) * RoleWeight(ctx, RoleCategory.Damage) *
-                              PreferenceWeight(ctx, false) * 0.95f * WakeFactor(enemy, hit.ExpectedDamage * ChargeCredit);
+                float value = DamageValue(enemy, hit, ChargeCredit) * AttackWeight(ctx, enemy, false) * 0.95f * WakeFactor(enemy, hit.ExpectedDamage * ChargeCredit);
                 string label = $"Charge->{enemy.CharacterName}{(pounce && hit.Attacks > 1 ? $" (pounce, {hit.Attacks} attacks)" : "")}";
                 // ★ v0.3.13: a charge out of melee provokes like any other move.
                 var chargePoint = ApproachPoint(ctx.Unit, enemy, single.Reach);
@@ -5985,6 +5986,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 ctx.FriendlyFireVeto = true;
                 why = $"lingering area on {lingeringAlly.CharacterName} ({lingeringWhy})";
                 return 0f;
+            }
+
+            // --- ★ v1.0.3 (mods): a new turn's actions (Isekai's Chrono Surge): only once this turn's are spent ---
+            if (profile.RefundsActions)
+            {
+                if (target != unit || ctx.HasStandard || ctx.HasMove) { why = "this turn's actions are not spent yet"; return 0f; }
+                value += AllyPerRound(unit);
+                slotSensitive += AllyPerRound(unit);
+                reasons.Add("a new turn");
             }
 
             // --- kineticist burn relief (Dark Elementalist Soul Power) ---
@@ -7400,7 +7410,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         var est = CombatMath.EstimateWeaponAttack(unit, e, full: ctx.CanFullAttack && !PureMagePolicy.IsActive(ctx.Settings));
                         if (est == null || !est.IsRanged) continue;
                         // ★ v0.3.22 (fixes2 review, author-approved): a shot that would only wake a sleeper is no reason to step.
-                        float shot = DamageValue(e, est) * RoleWeight(ctx, RoleCategory.Damage) * WakeFactor(e, est.ExpectedDamage);
+                        float shot = DamageValue(e, est) * AttackWeight(ctx, e, true) * WakeFactor(e, est.ExpectedDamage);
                         if (shot <= followUp) continue;
                         followUp = shot;
                         shots = est.Attacks;

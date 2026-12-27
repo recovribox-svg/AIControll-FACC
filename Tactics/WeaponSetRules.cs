@@ -19,6 +19,13 @@ namespace CompanionAI_Pathfinder.Tactics
             return false;
         }
 
+        /// <summary>
+        /// ★ v1.0.3: which way a set may be switched. Mixed goes both ways; Melee and Ranged only back to the weapon they ask for
+        /// (a Ranged archer who starts with the sword in hand draws the bow).
+        /// </summary>
+        public static bool Offered(Settings.RangePreference preference, bool currentRanged) =>
+            preference == Settings.RangePreference.Mixed || (preference == Settings.RangePreference.Ranged) != currentRanged;
+
         /// <summary>An earlier price still stands: this round (turn-based, the same turn), or the last one in real time.</summary>
         public static bool Fresh(int pricedRound, int round, bool realTime) =>
             round >= pricedRound && round - pricedRound <= (realTime ? 1 : 0);

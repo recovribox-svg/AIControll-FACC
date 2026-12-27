@@ -750,6 +750,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                          bool maximize = false, bool empower = false)
         {
             if (value == null) return 0f;
+            if (value is ForgedDice forged) return forged.Average(ctx?.MaybeCaster);   // ★ mod compatibility
             int count = EvaluateValue(value.DiceCountValue, ctx, casterLevel);
             int bonus = EvaluateValue(value.BonusValue, ctx, 0);
             int sides = value.DiceType.Sides();
@@ -1088,6 +1089,13 @@ namespace CompanionAI_Pathfinder.Tactics
             new Dictionary<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, bool>();
         private static readonly System.Reflection.FieldInfo RankBaseType =
             HarmonyLib.AccessTools.Field(typeof(Kingmaker.UnitLogic.Mechanics.Components.ContextRankConfig), "m_BaseValueType");
+
+        /// <summary>★ mod compatibility: what is remembered of an ability whose mod lets the player edit it.</summary>
+        internal static void ForgetAbility(Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility blueprint)
+        {
+            TargetFreeDamage.Remove(blueprint);
+            DeathScans.Remove(blueprint);
+        }
 
         private static MechanicsContext DamageContext(AbilityData ability, AbilityProfile profile, UnitEntityData target)
         {
@@ -2299,7 +2307,7 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>★ v0.3.18 (review): the target's Evasion / Improved Evasion for this save (Evasion, ImprovedEvasion facts).</summary>
-        private static void EvasionOf(UnitEntityData target, SavingThrowType save, out bool evasion, out bool improved)
+        internal static void EvasionOf(UnitEntityData target, SavingThrowType save, out bool evasion, out bool improved)
         {
             evasion = improved = false;
             if (target == null || save == SavingThrowType.Unknown) return;

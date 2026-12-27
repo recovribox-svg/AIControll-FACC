@@ -80,7 +80,11 @@ namespace CompanionAI.Tests
         // Mixed + Support only prefers backline when lacking melee weapon or shield.
         [InlineData(AIRole.Support, RangePreference.Mixed, false, false, false, true)]
         [InlineData(AIRole.Support, RangePreference.Mixed, false, true, false, false)] // Camellia / Battle Oracle / Melee Cleric
-        [InlineData(AIRole.DPS, RangePreference.Mixed, false, false, false, false)]
+        // ★ v1.0.3: so does every role but Tank (an empty-handed Controller or blaster).
+        [InlineData(AIRole.DPS, RangePreference.Mixed, false, false, false, true)]
+        [InlineData(AIRole.Controller, RangePreference.Mixed, false, false, false, true)]
+        [InlineData(AIRole.Controller, RangePreference.Mixed, false, true, false, false)]
+        [InlineData(AIRole.Tank, RangePreference.Mixed, false, false, false, false)]
         [InlineData(AIRole.Tank, RangePreference.Mixed, false, true, false, false)]
         public void PrefersBackline_RespectsMeleePreferencesAndHybridSupports(
             AIRole role, RangePreference pref, bool hasRangedWeapon, bool hasMeleeOrShield, bool pureMage, bool expected)

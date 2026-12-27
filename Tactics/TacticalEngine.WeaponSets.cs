@@ -17,7 +17,8 @@ namespace CompanionAI_Pathfinder.Tactics
     // enemy stands next to it and a shot would provoke. The game's own mob AI does it with BlueprintAiSwitchWeapon (the
     // Cambion's brain: "switch to melee when threatened", nothing back) and the move-action command UnitSwitchHandEquipmentSet;
     // here the engine prices both sets with the game's attack rules (CombatMath.EstimateWithWeapon for the inactive one) and
-    // the switch competes with every other option. Both combat modes. Not for Melee/Ranged preferences, Pure Mages, riders,
+    // the switch competes with every other option. Both combat modes. ★ v1.0.3: a Melee or Ranged
+    // preference switches only to the weapon it asks for. Not for Pure Mages, riders,
     // polymorphed units, or within a round of the last switch.
     public static partial class TacticalEngine
     {
@@ -28,7 +29,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static void AddWeaponSetCandidate(TacticalContext ctx, List<Candidate> list)
         {
             var unit = ctx.Unit;
-            if (ctx.Settings.RangePreference != RangePreference.Mixed || PureMagePolicy.IsActive(ctx.Settings) || !ctx.HasMove ||
+            if (PureMagePolicy.IsActive(ctx.Settings) || !ctx.HasMove ||
                 ctx.Permissions.MovementOnly || unit.RiderPart != null || ctx.Enemies.Count == 0) return;
             var body = unit.Body;
             if (body == null || body.IsPolymorphed || body.IsEquipmentSetChangeForbidden || !unit.CanChangeWeaponSet()) return;
@@ -37,6 +38,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
             int current = body.CurrentHandEquipmentSetIndex;
             bool currentRanged = body.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false;
+            if (!WeaponSetRules.Offered(ctx.Settings.RangePreference, currentRanged)) return;
             int index = -1;
             ItemEntityWeapon weapon = null;
             var sets = body.HandsEquipmentSets;
@@ -58,7 +60,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v0.3.70 features review: neither playtest offered a switch; say once a session why it cannot apply.
                 // ★ features3 review: not for a creature fighting with natural weapons (it has no weapon sets to speak of),
                 // and once per summon kind (each Summoned Dog and Cambion printed its own line).
-                if (body.PrimaryHand?.MaybeWeapon?.Blueprint?.IsNatural ?? true) return;
+                if (ctx.Settings.RangePreference != RangePreference.Mixed || (body.PrimaryHand?.MaybeWeapon?.Blueprint?.IsNatural ?? true)) return;
                 string who = GameInterface.SummonControl.IsOrdinarySummon(unit) ? unit.Blueprint.AssetGuid.ToString() : unit.UniqueId;
                 ReportOnce($"weaponset-none|{who}", () =>
                     $"[WeaponSet] {unit.CharacterName}: Mixed range, but no other weapon set holds a " +
@@ -102,7 +104,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     ? UnitCommand.IsUnitCloseEnough(enemy.Position, unit.Position, unit.Position + eye, full.Reach, true, 0f)
                     : InRangeNow(unit, enemy.Position, full.Reach, true);
                 if (!inReach) continue;
-                float roleWeight = RoleWeight(ctx, RoleCategory.Damage);
+                float roleWeight = RoleWeight(ctx, RoleCategory.Damage) * PreferenceWeight(ctx, weapon.Blueprint.IsRanged);
                 float wake = WakeFactor(enemy, full.ExpectedDamage);
                 float fullValue = DamageValue(enemy, full.ExpectedDamage, full.AnyHitChance) * roleWeight * wake;
                 float nowValue = 0f;

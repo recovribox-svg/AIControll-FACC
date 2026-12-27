@@ -30,6 +30,8 @@ namespace ProfileAudit
         /// type name and field layout; V101-REVIEW checks that reading against them, loaded after every other section.
         /// </summary>
         public readonly List<string> ModAssemblies = new List<string>();
+        /// <summary>★ v1.0.3 review3: read only the content this mod DLL adds to the loaded blueprints (ModContentCheck).</summary>
+        public string ModContent;
         public static bool TryParse(string[] args, out AuditOptions options, out string error)
         {
             options = new AuditOptions(); error = null;
@@ -75,6 +77,11 @@ namespace ProfileAudit
                 {
                     if (++i >= args.Length - 1) { error = "--mod-assembly requires one DLL path"; return false; }
                     options.ModAssemblies.Add(args[i]);
+                }
+                else if (args[i] == "--mod-content")
+                {
+                    if (options.ModContent != null || ++i >= args.Length - 1) { error = "--mod-content requires one DLL path"; return false; }
+                    options.ModContent = args[i];
                 }
                 else if (args[i] == "--summon-kit-report")
                 {

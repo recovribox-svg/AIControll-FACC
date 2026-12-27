@@ -38,9 +38,12 @@ namespace CompanionAI_Pathfinder.Tactics
             // roaming teleports require their own forecasts.
             // ★ Spell Dance: the dance's Door ends the dance's choices and does nothing else (AbilityProfile.Choices.cs); the
             // engine prices what it gives up (TacticalEngine.PriceChoiceSets).
-            if (Fusion != null || (HasDetectableEffect || m_ActionTypes.Count != 0) && !OnlyEndsChoices || IsCharge ||
+            if (Fusion != null || (HasDetectableEffect || m_ActionTypes.Count != 0) && !OnlyEndsChoices && !OnlyQuietRiders() || IsCharge ||
                 IsAoE || Blueprint.Range == AbilityRange.Personal ||
-                Blueprint.Type == AbilityType.Physical || Blueprint.Type == AbilityType.Special) return;
+                Blueprint.Type == AbilityType.Physical ||
+                // ★ v1.0.3 (mods): Isekai's shadow steps are Special abilities on the game's own Dimension Door delivery.
+                Blueprint.Type == AbilityType.Special && (Blueprint.Range == AbilityRange.Unlimited ||   // the game's cutscene ones
+                Blueprint.GetComponent<AbilityCustomDimensionDoor>()?.GetType() != typeof(AbilityCustomDimensionDoor))) return;
             // ★ v0.5.50 review: actions run on cast (AbilityExecuteActionOnCast.OnCast, before the teleport) are read when
             // they only buff the caster (Witch of the Veil's Shrouded Step: invisibility, not credited) or cast the
             // enemy-only strike of Demonic Charge. Anything else keeps the ability off the teleport route.
@@ -68,6 +71,16 @@ namespace CompanionAI_Pathfinder.Tactics
             if (strike != null && (Blueprint.CanTargetPoint || !Blueprint.CanTargetEnemies || FlashStep != null)) TeleportDelivery = null;
             if (TeleportDelivery != null) TeleportStrike = strike;
             else FlashStep = null;
+        }
+
+        /// <summary>★ v1.0.3 (mods): its effect on arrival is a buff on the caster that is not harmful (Isekai's Phantom Step), which
+        /// the approach does not count, exactly as a buff given on the cast.</summary>
+        private bool OnlyQuietRiders()
+        {
+            var runs = Blueprint.GetComponents<AbilityEffectRunAction>().ToArray();
+            if (runs.Length != 1 || runs[0].GetType() != typeof(AbilityEffectRunAction) || !(runs[0].Actions?.Actions?.Length > 0)) return false;
+            BlueprintAbility strike = null;
+            return TeleportRiders(runs[0].Actions.Actions, ref strike, 0) && strike == null;
         }
 
         /// <summary>

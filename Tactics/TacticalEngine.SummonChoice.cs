@@ -133,15 +133,26 @@ namespace CompanionAI_Pathfinder.Tactics
             float horizon = ValueModel.Horizon(ctx.ExpectedRounds, 4f);
             float total = 0f, bodies = 0f;
             bool read = false;
-            var parts = new List<string>(profile.SpawnActions.Count);
+            var parts = new List<string>(Math.Min(6, profile.SpawnActions.Count));
+            Kingmaker.UnitLogic.Mechanics.ContextDiceValue countedDice = null;
+            float counted = 0f;
             foreach (var spawn in profile.SpawnActions)
             {
                 var kind = spawn.Blueprint;
                 if (kind == null) continue;
                 read = true;
+                // ★ v1.0.3 (mods): one of several creatures counts with its chance; behind a condition that does not hold for the
+                // caster (a second Celestial Plea the same day) nothing comes.
+                float chance = profile.SpawnChance(spawn);
+                if (chance < 1f && profile.AppliesTo(spawn, ability, ctx.Unit) == EffectApplies.No) continue;
                 // ★ v0.5.50 review: a full summon pool spawns nothing (ContextActionSpawnMonster.RunAction).
                 if (SpawnPoolFull(spawn)) { parts.Add($"{kind.name}: its summon pool is full"); continue; }
-                float count = SummonCount(context, spawn);
+                if (counted <= 0f || !ReferenceEquals(countedDice, spawn.CountValue))
+                {
+                    countedDice = spawn.CountValue;
+                    counted = SummonCount(context, spawn);
+                }
+                float count = counted * chance;
                 float rounds = horizon;
                 try
                 {
@@ -156,7 +167,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 float lost = SummonCapLoss(ctx, profile, kind, count, rounds, out string capNote);
                 total += Math.Max(0f, count - lost) * perRound * rounds;
                 bodies += count;
-                parts.Add($"{count:0.#}x {kind.name} CR{kind.CR} {perRound:0.#}/rd" + (seen ? $" (dealt {measured:0.#}/rd over {roundsSeen} rd)" : "") +
+                if (parts.Count >= 6) continue;
+                parts.Add($"{count:0.##}x {kind.name} CR{kind.CR} {perRound:0.#}/rd" + (seen ? $" (dealt {measured:0.#}/rd over {roundsSeen} rd)" : "") +
                           $" for {rounds:0.#} rd" + (capNote != null ? $" ({capNote})" : ""));
             }
             if (!read) return null;

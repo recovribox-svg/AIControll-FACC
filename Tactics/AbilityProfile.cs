@@ -283,7 +283,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// one more part of the ability's value.</summary>
         public bool OnlyMeleeAttack => MeleeAttack != null && Damage.Count == 0 && Heals.Count == 0 && TargetBuffs.Count == 0 &&
                                        Maneuvers.Count == 0 && !Summons && !Dispels && !RemovesBuffs;
-        public bool IsWeaponAttack => VitalStrike != null || Cleave != null || DevastatingBlow || OnlyMeleeAttack || RangedShot != null || GriffonAttack != null;
+        public bool IsWeaponAttack => VitalStrike != null || Cleave != null || DevastatingBlow || OnlyMeleeAttack || RangedShot != null || RangedVolley || TouchShot ||
+                                      GriffonAttack != null;
 
         public float AoERadius { get; private set; }
 
@@ -407,6 +408,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (bp == null || bp.CanTargetEnemies || bp.CanTargetPoint || bp.Range == AbilityRange.Personal) return false;
             if (!bp.CanTargetFriends && !bp.CanTargetSelf) return false;
+            bp = ForgedEffects.EffectOf(bp);
             return bp.GetComponent<AbilityTargetsAround>() == null && bp.GetComponent<AbilityDeliverChain>() == null;
         }
         /// <summary>★ v0.3.21 (verification audit): flagged helpful to allies and able to reach one. The Assassin's Death Attack
@@ -420,6 +422,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (bp == null || !bp.CanTargetEnemies || bp.CanTargetFriends || bp.CanTargetSelf || bp.CanTargetPoint ||
                 bp.Range == AbilityRange.Personal) return false;
+            bp = ForgedEffects.EffectOf(bp);
             return bp.GetComponent<AbilityTargetsAround>() == null && bp.GetComponent<AbilityDeliverChain>() == null;
         }
 
@@ -471,7 +474,7 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool HasDetectableEffect =>
             Damage.Count > 0 || Heals.Count > 0 || CasterHeals.Count > 0 || TargetBuffs.Count > 0 || CasterBuffs.Count > 0 ||
             Summons || Dispels || IsAreaDismiss || RemovesBuffs || Enchants || Maneuvers.Count > 0 || IsWeaponAttack || Extensions.Count > 0 ||
-            ReleasesGrapple || RestoresStatsOrLevels || RandomizedOutcomes.Count > 0 || IsResurrection;
+            ReleasesGrapple || RestoresStatsOrLevels || RandomizedOutcomes.Count > 0 || IsResurrection || PlainBurnHeal > 0 || RefundsActions;
 
         /// <summary>★ G2: the caster lets go of the grapple it holds, and nothing else (each grab form's Release Grapple: a free
         /// action whose only action is ContextActionReleaseGrapple, UnitHelper.ReleaseGrapple on the caster). Valued by the
@@ -587,9 +590,13 @@ namespace CompanionAI_Pathfinder.Tactics
             return n;
         }
 
+        /// <summary>★ mod compatibility: one ability's profile is out of date (its mod lets the player edit it).</summary>
+        internal static void Forget(BlueprintAbility blueprint) => Cache.Remove(blueprint);
+
         public static void ClearCache()
         {
             Cache.Clear();
+            ForgedEffects.Clear();
             PureMagePolicy.ClearCache();
             TacticalEngine.ClearDrawbackCache();
             FusionCache = new System.Runtime.CompilerServices.ConditionalWeakTable<MagicHackData, FusionEntry>();
@@ -666,21 +673,26 @@ namespace CompanionAI_Pathfinder.Tactics
             Cleave = Blueprint.GetComponent<AbilityCustomCleave>();
             DevastatingBlow = IsDevastatingBlow(Blueprint.GetComponent<AbilityCustomMeleeAttack>());
             RangedShot = ReadRangedShot(Blueprint);
+            RangedVolley = ReadRangedVolley(Blueprint);
+            TouchShot = ReadTouchShot(Blueprint);
+            PlainBurnHeal = ReadPlainBurnHeal(Blueprint);
+            RefundsActions = ReadActionRefund(Blueprint);
             GriffonAttack = ReadGriffonAttack(Blueprint);
             CasterProvokes = FindCasterProvoke(Blueprint);
             try { HasTargetRestrictions = Blueprint.TargetRestrictions != null && Blueprint.TargetRestrictions.Length > 0; }
             catch { HasTargetRestrictions = true; }
 
-            var around = Blueprint.GetComponent<AbilityTargetsAround>();
+            var effect = ForgedEffects.EffectOf(Blueprint);   // ★ mod compatibility: Maiar's forged spells
+            var around = effect.GetComponent<AbilityTargetsAround>();
             SelectsTargets = around != null || IsProjectileArea;
             SelectsAround = around != null && !IsProjectileArea;
             // ★ burst aim: when the burst lands after the cast goes off (TacticalEngine.Burst.cs, BurstRules). Read from the
             // blueprint whose delivery the game runs: the cast's own, or the deliver spell of a fusion (GetDeliverBlueprint).
             try
             {
-                var delay = Blueprint.GetComponent<AbilityDeliverDelay>();
+                var delay = effect.GetComponent<AbilityDeliverDelay>();
                 if (delay != null && delay.DelaySeconds > 0f) DeliverDelaySeconds = delay.DelaySeconds;
-                var flight = Blueprint.GetComponent<AbilityDeliverProjectile>();
+                var flight = effect.GetComponent<AbilityDeliverProjectile>();
                 if (flight != null && flight.Type == AbilityProjectileType.Simple && flight.Projectiles.Length > 0)
                 {
                     var first = flight.Projectiles[0];
@@ -843,6 +855,12 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             foreach (var c in buff.GetComponents<AddCondition>()) yield return c.Condition;
             foreach (var c in buff.GetComponents<Kingmaker.Designers.Mechanics.Buffs.BuffStatusCondition>()) yield return c.Condition;
+            // ★ v1.0.3 (mods): the game's general Sleeping buff switches both conditions on itself (BuffSleeping.OnTurnOn).
+            if (buff.GetComponent<Kingmaker.Designers.Mechanics.Buffs.BuffSleeping>() != null)
+            {
+                yield return UnitCondition.Prone;
+                yield return UnitCondition.Sleeping;
+            }
         }
 
         /// <summary>True when a buff imposes only UnitCondition.AttackNearest (e.g. SongOfDiscordEnragedBuff).</summary>
@@ -1357,7 +1375,8 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (bp == null || depth > 4 || !visited.Add(bp)) return;
 
-            var run = bp.GetComponent<AbilityEffectRunAction>();
+            var effect = ForgedEffects.EffectOf(bp);   // ★ mod compatibility: Maiar's forged spells
+            var run = effect.GetComponent<AbilityEffectRunAction>();
             bool fusionRoot = Fusion != null && ReferenceEquals(bp, Blueprint);
             if (fusionRoot)
                 ReadFusionActions(visited, depth, subject);
@@ -1412,7 +1431,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (ReferenceEquals(bp, Blueprint) && bp.GetComponent<AbilityEffectMiss>() != null)
                 HasMissEffect = true;
 
-            var projectile = bp.GetComponent<AbilityDeliverProjectile>();
+            var projectile = effect.GetComponent<AbilityDeliverProjectile>();
             if (ReferenceEquals(bp, Blueprint) && projectile?.Type == AbilityProjectileType.Simple)
                 SimpleProjectiles = projectile;
             // Only the actual cast blueprint can provide this aim's cone. Referenced secondary abilities may have
@@ -1435,7 +1454,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 NeedsAttackRoll = RangedAttackRoll = true;
             if (bp.GetComponent<AbilityDeliverTouch>() != null) NeedsAttackRoll = true;
             // ★ v0.3.18 (AA-4): a chain (Chain Lightning, Firebird's Chains of Fire, Mystical Mayhem's Eldritch Chain).
-            var chain = bp.GetComponent<AbilityDeliverChain>();
+            var chain = effect.GetComponent<AbilityDeliverChain>();
             if (chain != null && Chain == null)
             {
                 Chain = chain;
@@ -1457,9 +1476,10 @@ namespace CompanionAI_Pathfinder.Tactics
             if (actions == null || depth > 12) return;
             bool toCaster = subject == EffectSubject.Caster;
 
-            foreach (var action in actions)
+            foreach (var written in actions)
             {
-                if (action == null) continue;
+                if (written == null) continue;
+                var action = ForgedEffects.ActionOf(written);   // ★ mod compatibility: Maiar's form strikes
                 if (Fusion != null) fusionActionOrdinal++;
                 m_ActionTypes.Add(action.GetType().Name);
                 if (SummonCaps.Count < 4 && action.GetType().FullName == TacticalEngine.IsekaiSummonCapType && !SummonCaps.Contains(action))
@@ -1476,6 +1496,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     continue;
                 }
+
+                // ★ v1.0.3 (mods): one of several creatures (WorldCrawl's Gates).
+                if (!m_InArea && Fusion == null && (subject == EffectSubject.Target || subject == EffectSubject.Caster) &&
+                    TryReadRandomSummon(action, guards)) continue;
 
                 // Conditional: each branch's effects only happen when the condition has that outcome for the target.
                 if (action is Conditional conditional)
@@ -2095,7 +2119,7 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         private bool CanReachOtherTargets =>
-            Blueprint.CanTargetEnemies || Blueprint.CanTargetPoint || Blueprint.GetComponent<AbilityTargetsAround>() != null;
+            Blueprint.CanTargetEnemies || Blueprint.CanTargetPoint || ForgedEffects.EffectOf(Blueprint).GetComponent<AbilityTargetsAround>() != null;
 
         internal readonly List<AreaBuffApplication> AreaBuffs = new List<AreaBuffApplication>();
         internal readonly List<RandomizedOutcomeGroup> RandomizedOutcomes = new List<RandomizedOutcomeGroup>();
@@ -2283,7 +2307,16 @@ namespace CompanionAI_Pathfinder.Tactics
             // FlagUnlocked.CheckCondition only reads IsUnlocked/Value (ContainsKey/TryGetValue); it does not
             // unlock flags or run actions. Retain the native specified-value/blacklist/Not semantics and live
             // per-frame condition cache. Exact type only: mod subclasses are not implicitly safe.
-            typeof(Kingmaker.Designers.EventConditionActionSystem.Conditions.FlagUnlocked)
+            typeof(Kingmaker.Designers.EventConditionActionSystem.Conditions.FlagUnlocked),
+            typeof(ForgedDominates)   // ★ mod compatibility: reads faction, combat state and levels only
+        };
+
+        /// <summary>★ v1.0.3 (mods): other mods' conditions whose check only reads the target or the caster, by full name.</summary>
+        private static readonly HashSet<string> SafeModConditions = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "IsekaiMod.Components.ContextConditionCasterLevel", "IsekaiMod.Components.ContextConditionImmuneToDeathEffect",
+            "IsekaiMod.Components.ContextConditionImmuneToPoison", "IsekaiMod.Components.ContextConditionIsPartyAuraTarget",
+            "ExpandedContent.Tweaks.Components.ContextConditionIsPetOwner"
         };
 
         /// <summary>
@@ -2292,7 +2325,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// Counted for every target before, Sleep was cast on enemies over its limit again and again (log 06aebf2d).
         /// </summary>
         private static bool IsSafe(Condition c) =>
-            c == null || SafeConditions.Contains(c.GetType()) || c is ContextConditionHitDice ||
+            c == null || SafeConditions.Contains(c.GetType()) || SafeModConditions.Contains(c.GetType().FullName) || c is ContextConditionHitDice ||
             c is Kingmaker.Designers.EventConditionActionSystem.Conditions.OrAndLogic group && IsSafeGroup(group);
 
         /// <summary>
@@ -3594,6 +3627,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 case UnitCondition.Sleeping:
                 case UnitCondition.Paralyzed:
+                case UnitCondition.Unconscious:
                 case UnitCondition.Stunned:
                 case UnitCondition.Helpless:
                 case UnitCondition.CantAct:

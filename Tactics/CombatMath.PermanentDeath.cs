@@ -84,7 +84,7 @@ namespace CompanionAI_Pathfinder.Tactics
             scan = new DeathScan();
             try
             {
-                foreach (var run in blueprint.GetComponents<AbilityEffectRunAction>())
+                foreach (var run in ForgedEffects.EffectOf(blueprint).GetComponents<AbilityEffectRunAction>())
                 {
                     if (run.SavingThrowType != SavingThrowType.Unknown && scan.Save == SavingThrowType.Unknown) scan.Save = run.SavingThrowType;
                     ScanDeath(run.Actions?.Actions, DeathPath.Any, scan, 0);
