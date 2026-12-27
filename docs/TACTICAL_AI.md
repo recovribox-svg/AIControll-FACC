@@ -9834,3 +9834,79 @@ contains it.
 - Mod immunities beyond the three components are still unread.
 - The cast valuation does not yet read a caster's damage-type change (the Elemental bloodline's arcana, Elemental Spell).
   The area reading above refuses immunity credit in those cases; a cast's estimate does not.
+
+## 280. Fourteen player reports, a code review and the v1.0.2 playtest (27 December 2026, Claude)
+
+The author sent two v1.0.2 sessions (module `b77d1fa3`; 520 and 2,572 `[Cmd]` rows, no AI Control exception), the v1.0.1 logs
+again, and fourteen player reports without logs. Each report was checked against the code, the blueprints and the game's
+code. Code `459da97`, `89915b7`, `d3679db`, `aa5c633`. Both modes unless noted. **Not played.**
+
+**The reports.** "Gap" is something the engine never read; "price" is something it read and valued wrongly.
+
+| # | Report | Cause | Change |
+| --- | --- | --- | --- |
+| 1 | Command Undead cast again and again | Price: the buff's Will save each round was not read, and taking over the last enemy counted in full | Expected rounds from the real re-save (`ControlHoldRules.Held`); a take-over counts only while other enemies are left |
+| 2 | Quarry moved every turn | Gap: Quarry was an unread mark with a flat value, and moving it cost nothing | Quarry is read (attack bonus, confirmed critical threats). A mark that costs something stays while its target can fight; a free one moves only for a clear gain |
+| 3 | Demoralize too often | Price: Shaken's penalties counted in full on casters. A fighter whose only options in place were debuffs was offered no advance | Penalties count for the weapon share of the enemy's threat; such a fighter also gets its advances |
+| 4 | Bane always Aberration | Gap: all nineteen banes counted half, so the first won | The game's condition is asked of each enemy; the share is by hit points left. The Inquisitor's Bane dice are read |
+| 5 | Bloodrage never used | Gap: toggles the game starts without a command were never switched | Read and switched, with their cost per round |
+| 6 | Special arrows, injuries, metamagic toggles | Gap: as 5 | Quiver arrows, debilitating injuries, free automatic metamagic, and Metakinesis Empower and Maximize are chosen by value |
+| 7 | Griffonheart never leaps | Price: the leap lacked its charge bonus and paid its landing risk in full | Both by the rules of any other charge and walk into melee |
+| 8 | Master Shapeshifter stops the major form | Price: a permanent free form was charged its lost first round | A form that stays is worth taking in a short fight too |
+| 9 | Shifter Claws never on | Price: only the claw die was compared with a bare hand | The whole routine is compared: two claws against one unarmed strike |
+| 10 | Enlarge Person throws the rider | Gap | A buff whose size or shape would end the ride is not cast on rider or mount (`RideSafety`), out of combat too |
+| 11 | Party buffs cast from the wrong spot | Gap | A buff centred on the caster may walk first to a spot that reaches more allies (`GatherCast`) |
+| 12 | Mounted characters weak; Outflank ignored | Gap: a rider's walk was limited by the rider's actions; the mount's attack and teamwork feats were not counted | Below |
+| 13 | Rage spell on casters | Gap: harm to an ally inside a party buff counted 0 | The caster's lost spells are a cost |
+| 14 | Defensive buffs ignore the enemy | Price: Chain Lightning counted as one bolt, so energy protection never paid; Breath of Life was only a heal | Chains count their jumps; Breath of Life is used on a companion who has just died, and its last copy is worth more; diseases that act only between fights are cured after the fight |
+
+**Mounted characters** (12), by the game's rules:
+- Turn-based: a rider's walk is the mount's and spends the mount's moves. The rider keeps its full attack. The dispatcher
+  now runs that walk on the mount (`CommandDispatcher.MountedWalks.cs`).
+- The mount's own attack beside its rider's is counted.
+
+**Teamwork feats** (12, `CombatMath.Teamwork.cs`): Outflank, Pack Tactics, the Outflank damage bonus and Precise Strike read
+whether the target is flanked now. An attack that itself makes the flank was therefore priced without them. The attacker's
+and the partner's bonuses now both count.
+
+**From the logs:** turn-based, an advance refused only because its walk provokes was dropped, and the unit ended its turn idle.
+It now stays on offer at the price of those attacks. An idle summon advances more readily.
+
+**Code review:** 20 unused methods, an unused event, an analyser and its cache were removed (about 450 lines). No behaviour changes.
+One defect found (`TacticalEngine.ConditionalBonus.cs`):
+- Protection from Evil, Chaos, Law and Good counted in full on allies whose ring of protection or cloak already gives the
+  same kind of bonus, and again on top of each other. In the game these do not stack.
+- They were cast 12 times in the two sessions, each as a standard action.
+- They now count only what they add, enemy by enemy. Mind Blank's save bonus follows the same rule.
+
+**Left to the player:** Divine Weapon Bond, Arcane Pool and Spirit weapon properties, one-handed use of weapons, Gather Power,
+Animal Focus, automatic Reach and Heighten, the Hampered injury, Metakinesis Quicken, and shifting out of combat.
+
+**Set aside:** the logs show a caught error while valuing some potions for allies. Its cause could not be proven; the log now
+names the place.
+
+**Checks** on `aa5c633`:
+- Release 0 warnings; 1,752 unit tests (21 new) + 27/21/3 script tests.
+- ProfileAudit exit 0 on 50,135 blueprints, new `V103-FEEDBACK` 14/14, `RELEASE-GATE passed`; the packaged DLL is the one
+  audited. It ran on the author's new exports, with stock blueprints where an export is missing.
+- Against v1.0.2 on the same inputs the Fusion matrix is byte-identical. The report changes in toggles, marks and weapon
+  enchantments; the summon detail in the newly read toggles.
+- Harnesses 90/14/10. ToggleCosts has 8 more checks with the Psionics DLL, which was not supplied this time.
+- SigDump 2,300: +28, -5 against v1.0.2, all compiled against the supplied assemblies.
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review1-aa5c633-UMM-test.zip`, MVID
+`4b5b6236-4c2b-4561-9fdc-e248f638ad15`, UMM 1.0.3.
+
+**Replay:**
+1. Turn-based and real time: a mounted character in melee, on foot-sized and Large enemies. The mount walks, then the rider
+   makes its full attack.
+2. A Ranger or Slayer with Quarry against three or more enemies: the mark stays until its target falls.
+3. A Bloodrager, a Shifter with claws and a rogue: rage, claws and injuries go on by themselves and off after the fight.
+4. An enemy casting Chain Lightning, with Resist Energy, Communal ready.
+5. A fighter with Outflank or Precise Strike next to an ally.
+
+**Limits:**
+- No player report came with a log, so the fixes are proven on the blueprints and rules, not on the reported scenes.
+- A party buff's walk is checked at no more than five spots, and only the best two are priced in full.
+- The immunity to domination that Protection from Evil gives is not valued yet (docs/FEATURE_BRIEF_PLAN.md).
+- Bane counts only conditions on the creature's facts and alignment.

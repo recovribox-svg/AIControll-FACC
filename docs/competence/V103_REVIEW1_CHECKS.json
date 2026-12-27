@@ -1,0 +1,35 @@
+{
+  "review": "v1.0.3-dev review1: fourteen player reports, code review, v1.0.2 playtest",
+  "date": "2026-12-27",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "5d24829",
+  "request": "Author: evidence-based diagnosis of the v1.0.2 logs and fourteen player reports (no logs with them), plus a code review of the mod.",
+  "commits": {
+    "reports": "459da97",
+    "teamwork_and_idle_advances": "89915b7",
+    "review_audit_version": "d3679db",
+    "protections_stacking": "aa5c633"
+  },
+  "checked_source": "aa5c633",
+  "checked_source_full": "aa5c633b94210ca78c824968613f56cb2fc05bcc",
+  "checks": {
+    "release_build": "0 warnings, 0 errors (clean rebuild from aa5c633)",
+    "unit_tests": "1,752 passed (21 new)",
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": "exit 0; 50,135 blueprints loaded, 1 allowed failure; new V103-FEEDBACK 14/14 (required by the gate); RELEASE-GATE passed; run on the packaged DLL",
+    "audit_inputs": "the author's 13 exports, plus 7,230 stock 2.7.0x blueprints (tools/BubblePrintsData) that no export supplied",
+    "report_vs_v102": "same inputs: Fusion matrix byte-identical; differences in toggles, marks and weapon enchantments; summon detail in newly read toggles",
+    "harnesses": "90/14/10 (ToggleCosts 98 needs the Psionics DLL, not supplied this time)",
+    "sigdump": "2300 (+28, -5 against v1.0.2; all compiled against the supplied assemblies)"
+  },
+  "audit_change": "SUMMON-CONTROL: ProgressiveGate no longer reads settings (its unused IsEnabledFor was removed); the check now requires that it reads none",
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v1.0.3-dev-review1-aa5c633-UMM-test.zip",
+    "mvid": "4b5b6236-4c2b-4561-9fdc-e248f638ad15",
+    "dll_sha256": "2c545f5c874fbce3867992201637f48c62d661805211cf48dafb88dfa53b8e86",
+    "zip_sha256": "f822129979d29938f5f0d638ab688ff033d602587674089dfe5989254789d1e3",
+    "umm": "1.0.3"
+  },
+  "gameplay_status": "unplayed"
+}

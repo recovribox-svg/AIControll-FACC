@@ -13,8 +13,24 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (12 December 2026, Claude): the author's follow-ups to the v1.0.1 review, on development as v1.0.2-dev
-review2. Not played.** Read `docs/TACTICAL_AI.md` §279 and the [receipt](docs/competence/V101_REVIEW2_CHECKS.json). Both
+**Current handover (27 December 2026, Claude): fourteen player reports, the v1.0.2 playtest and a code review, on development
+as v1.0.3-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §280 and the [receipt](docs/competence/V103_REVIEW1_CHECKS.json).
+Both modes.
+- **Commit range for review:** `459da97` (the reports), `89915b7` (teamwork feats, idle advances), `d3679db` (dead code, audit
+  section, `Info.json` 1.0.3), `aa5c633` (protections priced by what they add), then the docs and package commit.
+- **Log** (module `b77d1fa3`, two sessions): no AI Control exception; idle turns after a dropped advance, fixed.
+- **Changes:** §280 has a table by report. The largest are toggles the game starts without a command, a rider's walk on its
+  mount's moves, Quarry read as a mark, banes by the enemies met, and teamwork feats on the flank an attack makes.
+  Protection from Evil and its kind count only what they add to the recipient's own bonuses.
+- **Checks** on `aa5c633`: Release 0 warnings; 1,752 unit + 27/21/3 script tests; ProfileAudit exit 0, `V103-FEEDBACK` 14/14,
+  `RELEASE-GATE passed`, Fusion matrix byte-identical; harnesses 90/14/10 (no Psionics DLL supplied); SigDump 2,300 (+28, -5).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review1-aa5c633-UMM-test.zip`, MVID
+  `4b5b6236-4c2b-4561-9fdc-e248f638ad15`, UMM 1.0.3.
+- **Next:** the author plays review1 (replay in §280). The feature brief (heal switch, HUD button, claw sets, counter-buffs)
+  has a plan in [docs/FEATURE_BRIEF_PLAN.md](docs/FEATURE_BRIEF_PLAN.md) and waits for the author's approval.
+
+**Earlier handover (12 December 2026, Claude): the author's follow-ups to the v1.0.1 review, on development as v1.0.2-dev
+review2. Played (findings in §280).** Read `docs/TACTICAL_AI.md` §279 and the [receipt](docs/competence/V101_REVIEW2_CHECKS.json). Both
 modes.
 - **Author's answers to §278:**
   - Against a boss and in harder fights, rod charges should go to bigger spells.
