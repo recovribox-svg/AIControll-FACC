@@ -146,7 +146,7 @@ namespace ProfileAudit
                 // --- compiled routes ---
                 var harmful = Body(analyzer, "IsEffectHarmfulToUnit");
                 Check(Calls(harmful, analyzer, "ImmuneToAreaEffects"), "the area danger reader asks whether the unit is immune to the area's effects");
-                var immune = Body(analyzer, "ImmuneToAreaEffects");
+                var immune = Body(analyzer, "ImmuneToAreaEffects").Concat(Body(analyzer, "ImmuneToEffects")).ToList();
                 CheckAll("it asks the game's buff immunity with the area context's caster and descriptor, and the energy immunity " +
                          "for each damage packet",
                     immune.Any(m => m.DeclaringType == typeof(CombatMath) && m.Name == "BuffImmune" && m is MethodInfo mi && mi.GetParameters().Length == 4),

@@ -97,7 +97,7 @@ namespace ProfileAudit
             Check(Calls(engine, "EvaluateAbility", "IsHealingPotionHandoff") && Calls(engine, "IsHealingPotionHandoff", "HealsRecipient") &&
                   Calls(engine, "CountQuickSlotHealingPotions", "IsHealingPotion") && Calls(engine, "IsHealingPotion", "HealsRecipient") &&
                   Calls(engine, "RecipientDrinksOwn", "HealsRecipient") &&
-                  Calls(engine, "HealsRecipient", "AppliesTo") && Calls(engine, "HealsRecipient", "IsUndeadOrConstruct"),
+                  Calls(engine, "HealsRecipient", "AppliesTo") && Calls(engine, "HealsRecipient", "get_IsUndead"),
                   "healing is read per recipient as the heal value reads it: a Cure potion heals a living companion, an Inflict potion an " +
                   "undead one (AbilityProfile.AppliesTo; an undead recipient needs a branch that says it heals)");
 

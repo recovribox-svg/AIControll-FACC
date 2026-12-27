@@ -32,6 +32,8 @@ namespace ProfileAudit
         public readonly List<string> ModAssemblies = new List<string>();
         /// <summary>★ v1.0.3 review3: read only the content this mod DLL adds to the loaded blueprints (ModContentCheck).</summary>
         public string ModContent;
+        /// <summary>★ v1.0.3 review5: where the reasons for unread abilities are written (UnreadReasons, docs/UNREAD_ABILITIES.md).</summary>
+        public string UnreadDocument;
         public static bool TryParse(string[] args, out AuditOptions options, out string error)
         {
             options = new AuditOptions(); error = null;
@@ -82,6 +84,11 @@ namespace ProfileAudit
                 {
                     if (options.ModContent != null || ++i >= args.Length - 1) { error = "--mod-content requires one DLL path"; return false; }
                     options.ModContent = args[i];
+                }
+                else if (args[i] == "--unread-doc")
+                {
+                    if (options.UnreadDocument != null || ++i >= args.Length - 1) { error = "--unread-doc requires one output file"; return false; }
+                    options.UnreadDocument = args[i];
                 }
                 else if (args[i] == "--summon-kit-report")
                 {

@@ -28,10 +28,6 @@ namespace CompanionAI_Pathfinder.Analysis
     {
         #region Constants
 
-        // 위험 수준 임계값
-        private const float DANGER_THRESHOLD_ESCAPE = 0.5f;  // 이 이상이면 탈출 시도
-        private const float DANGER_THRESHOLD_AVOID = 0.3f;   // 이 이상이면 진입 회피
-
 
         #endregion
 
@@ -328,6 +324,8 @@ namespace CompanionAI_Pathfinder.Analysis
             /// <summary>★ v0.6.0 review6 (items2 playtest): a cone or line being cast - the native recipient test of its aim
             /// (ProjectileArea) instead of a circle. It strikes once, as its projectile sweeps; kept a moment after the cast.</summary>
             public CompanionAI_Pathfinder.Tactics.IProjectileArea Shape;
+            /// <summary>★ v1.0.3 review5 (author): whom the cast does nothing to, asked once per unit (<see cref="PendingSpares"/>).</summary>
+            public readonly Dictionary<UnitEntityData, bool> Spares = new Dictionary<UnitEntityData, bool>();
             public double ActedAt = double.NaN;
         }
 
@@ -350,6 +348,46 @@ namespace CompanionAI_Pathfinder.Analysis
                 Point = origin, Radius = shape.Range, Name = name, Command = command, Until = Now + 8d, Shape = shape,
                 Danger = Math.Max(0.3f, (damaging ? 0.6f : 0f) + (controls ? 0.4f : 0f)), MovementOnly = false
             });
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 review5 (author): an area on its way does nothing to a unit it will not take in (flying over a pit or Grease,
+        /// immune to its descriptor) or that is immune to everything it does - the test the areas already lying there have. The
+        /// ones that spare allies (Selective, enemies only) are never shared.
+        /// </summary>
+        private static bool PendingSpares(PendingArea area, UnitEntityData unit)
+        {
+            if (area.Spares.TryGetValue(unit, out bool known)) return known;
+            bool spares = false;
+            try
+            {
+                var ability = (area.Command as Kingmaker.UnitLogic.Commands.UnitUseAbility)?.Ability;
+                var profile = ability != null ? CompanionAI_Pathfinder.Tactics.AbilityProfile.Get(ability) : null;
+                if (profile != null && profile.Fusion == null)
+                {
+                    var context = CompanionAI_Pathfinder.Tactics.CombatMath.SrContext(ability);
+                    var caster = ability.Caster?.Unit;
+                    bool Harmless(AreaEffects effects) => effects != null && ImmuneToEffects(unit, effects, context, caster);
+                    var areas = profile.SpawnedAreas.ToList();
+                    if (areas.Count > 0)
+                        spares = !profile.DealsDamage && areas.All(a =>
+                            !CompanionAI_Pathfinder.Tactics.AreaEntry.Admits(unit, ability, a) || Harmless(AreaEffectsOf(a)));
+                    else
+                    {
+                        var buffs = new List<Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff>();
+                        var damage = new List<Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage>();
+                        var run = Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.Abilities.Components.AbilityEffectRunAction>(ability.Blueprint);
+                        if (run != null && ReadAreaActions(run.Actions, buffs, damage, 0) && buffs.Count + damage.Count > 0)
+                            spares = Harmless(new AreaEffects { Buffs = buffs.ToArray(), Damage = damage.ToArray() });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[AoeDanger] {area.Name} on its way: whom it spares not read - {ex.Message}");
+            }
+            area.Spares[unit] = spares;
+            return spares;
         }
 
         /// <summary>The pending area covers <paramref name="unit"/> standing at <paramref name="at"/>.</summary>
@@ -475,7 +513,7 @@ namespace CompanionAI_Pathfinder.Analysis
             int samples = Math.Max(1, Mathf.CeilToInt(length / 1f));
             foreach (var area in Pending)
             {
-                if (PendingCovers(area, unit, from)) continue;   // already inside: entering is what matters
+                if (PendingCovers(area, unit, from) || PendingSpares(area, unit)) continue;   // already inside: entering is what matters
                 for (int i = 1; i <= samples; i++)
                     if (PendingCovers(area, unit, Vector3.Lerp(from, to, i / (float)samples))) return area;
             }
@@ -490,7 +528,7 @@ namespace CompanionAI_Pathfinder.Analysis
             int samples = Math.Max(1, Mathf.CeilToInt(length / 1f));
             foreach (var area in Pending)
             {
-                if (PendingCovers(area, unit, from)) continue;
+                if (PendingCovers(area, unit, from) || PendingSpares(area, unit)) continue;
                 for (int i = 1; i <= samples; i++)
                     if (PendingCovers(area, unit, Vector3.Lerp(from, to, i / (float)samples), margin)) return area;
             }
@@ -770,6 +808,9 @@ namespace CompanionAI_Pathfinder.Analysis
                 // walked out of it 23 times and were held back by it 18 times.
                 if (ImmuneToAreaEffects(unit, aoe))
                     return false;
+                // ★ v1.0.3 review5: nor to a unit it never takes in (flying over a pit or Grease, immune to its descriptor).
+                if (!CompanionAI_Pathfinder.Tactics.AreaEntry.Admits(unit, aoe))
+                    return false;
 
                 if (caster != null && blueprint != null)
                 {
@@ -992,16 +1033,7 @@ namespace CompanionAI_Pathfinder.Analysis
             bool immune;
             try
             {
-                var context = aoe.Context;
-                var caster = context?.MaybeCaster;
-                var descriptor = context?.SpellDescriptor ?? SpellDescriptor.None;
-                immune = true;
-                for (int i = 0; immune && i < effects.Buffs.Length; i++)
-                    immune = CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, effects.Buffs[i], caster, descriptor);
-                // The blueprint's damage type counts only when nothing can change it before it lands.
-                if (immune && effects.Damage.Length > 0 && DamageMayChange(context, caster)) immune = false;
-                for (int i = 0; immune && i < effects.Damage.Length; i++)
-                    immune = CompanionAI_Pathfinder.Tactics.CombatMath.ImmuneToDamagePacket(unit, effects.Damage[i]);
+                immune = ImmuneToEffects(unit, effects, aoe.Context, aoe.Context?.MaybeCaster);
             }
             catch
             {
@@ -1010,6 +1042,20 @@ namespace CompanionAI_Pathfinder.Analysis
             if (s_ImmuneThisFrame.Count > 512) s_ImmuneThisFrame.Clear();
             s_ImmuneThisFrame[(unit, aoe)] = immune;
             return immune;
+        }
+
+        /// <summary>The unit is immune to every buff and every damage packet in <paramref name="effects"/>.</summary>
+        private static bool ImmuneToEffects(UnitEntityData unit, AreaEffects effects, Kingmaker.UnitLogic.Mechanics.MechanicsContext context,
+                                            UnitEntityData caster)
+        {
+            var descriptor = context?.SpellDescriptor ?? SpellDescriptor.None;
+            foreach (var buff in effects.Buffs)
+                if (!CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, buff, caster, descriptor)) return false;
+            // The blueprint's damage type counts only when nothing can change it before it lands.
+            if (effects.Damage.Length > 0 && DamageMayChange(context, caster)) return false;
+            foreach (var packet in effects.Damage)
+                if (!CompanionAI_Pathfinder.Tactics.CombatMath.ImmuneToDamagePacket(unit, packet)) return false;
+            return true;
         }
 
         /// <summary>
@@ -1094,9 +1140,6 @@ namespace CompanionAI_Pathfinder.Analysis
 
         /// <summary>★ v0.3.19 (test7): party members' near-certain area effects, reported once each (see AffectChance).</summary>
         private static readonly HashSet<string> SureReported = new HashSet<string>();
-
-        /// <summary>Farthest exit walk considered, metres.</summary>
-        private const float ESCAPE_MAX_DISTANCE = 9f;
 
         /// <summary>
         /// ★ v0.3.14 (test5): the nearest spot within <paramref name="maxDistance"/> where the unit would stand outside all

@@ -17,6 +17,12 @@ namespace CompanionAI_Pathfinder.Settings
     internal static class SuggestedSettings
     {
         private const string PowerAttack = "9972f33f977fc724c838e59641b2fca5";
+        private const string MonkClass = "e8f21e5b58e0569468e420ebea456124";
+
+        /// <summary>★ v1.0.3 review5: feats taken only to strike with bare hands: Dragon, Pummeling and Shaitan Style. Crane Style is
+        /// a defence that casters take too.</summary>
+        private static bool IsUnarmedStyle(string guid) =>
+            guid == "87ec6541cddfa394ab540dd13399d319" || guid == "c36562b8e7ae12d408487ba8b532d966" || guid == "c5e2aa13b1b6470d8ec70a962ddabdbd";
 
         private static bool IsControlSchool(SpellSchool school) =>
             school == SpellSchool.Conjuration ||
@@ -63,6 +69,13 @@ namespace CompanionAI_Pathfinder.Settings
                     }
                 }
                 var category = weapon?.Blueprint?.Category;
+                // ★ v1.0.3 review5: a full caster built to strike with bare hands. One or two monk levels are the usual dip for
+                // armour class and saves and say nothing; four of them, or an unarmed style feat, do (Weapon Focus counts below).
+                bool bareHands = weapon?.Blueprint != null && weapon.Blueprint.IsUnarmed;
+                if (bareHands && unit.Descriptor.Progression?.Classes != null)
+                    foreach (var data in unit.Descriptor.Progression.Classes)
+                        if (data?.CharacterClass != null && data.CharacterClass.AssetGuidThreadSafe == MonkClass)
+                            f.WeaponFeats |= SuggestedSettingsRules.TrainedBareHands(data.Level);
                 var features = unit.Descriptor.Progression?.Features?.Enumerable;
                 if (features != null)
                     foreach (var feature in features)
@@ -72,6 +85,7 @@ namespace CompanionAI_Pathfinder.Settings
                         // ★ v1.0.3: Power Attack with a melee weapon in hand. Of AutoLevelUpPro's twelve full-caster builds only the two
                         // that fight in melee take it (the greataxe Angel Oracle and the Eldritch Knight Lich).
                         if (!f.RangedWeapon && bp.AssetGuidThreadSafe == PowerAttack) f.WeaponFeats = true;
+                        if (bareHands && IsUnarmedStyle(bp.AssetGuidThreadSafe)) f.WeaponFeats = true;
                         if (!f.WeaponFeats &&
                             (bp.GetComponent<AttackStatReplacement>() != null ||
                              category.HasValue && bp.GetComponent<WeaponFocusParametrized>() != null &&

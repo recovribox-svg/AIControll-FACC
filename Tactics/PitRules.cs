@@ -24,8 +24,28 @@ namespace CompanionAI_Pathfinder.Tactics
         public static bool PartyFit(float hitPointShare, float weakestShare, int downed) =>
             downed <= 0 && hitPointShare >= FitShare && weakestShare >= WeakestShare;
 
-        /// <summary>End the party's own pit now: every enemy left is in it, the party is fit, and it has done its harm.</summary>
+        /// <summary>Rounds a hurt party is given to heal while its last enemies sit in a pit. ★ review5: without an end, a party that
+        /// could not heal waited until the pit ran out.</summary>
+        public const int RecoveryRounds = 3;
+        /// <summary>During that pause a party member below this share is worth healing.</summary>
+        public const float PauseHealBelow = 0.8f;
+
+        /// <summary>End the party's own pit now: every enemy left is in it, and it has done its harm (a fit party) or its pause was
+        /// long enough (a hurt one).</summary>
         public static bool ShouldRelease(int trapped, int targetable, bool partyFit, bool hurtsEachRound, int roundsWaited) =>
-            trapped > 0 && targetable == 0 && partyFit && (!hurtsEachRound || roundsWaited >= HurtingRounds);
+            trapped > 0 && targetable == 0 &&
+            (partyFit ? !hurtsEachRound || roundsWaited >= HurtingRounds : roundsWaited >= RecoveryRounds);
+
+        /// <summary>Points of a pit tried for its dismissal: its centre, then eight at 60 % and eight at 90 % of its radius.</summary>
+        public const int DismissProbes = 17;
+
+        public static void DismissProbe(int index, float radius, out float x, out float z)
+        {
+            if (index <= 0) { x = z = 0f; return; }
+            double angle = (index - 1) % 8 * Math.PI / 4d;
+            double at = radius * (index <= 8 ? 0.6d : 0.9d);
+            x = (float)(Math.Cos(angle) * at);
+            z = (float)(Math.Sin(angle) * at);
+        }
     }
 }

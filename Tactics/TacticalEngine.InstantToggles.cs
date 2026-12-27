@@ -162,7 +162,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                           List<ActivatableAbility> toggles, out string note)
         {
             note = "";
-            if (p.Instant == InstantKind.Metamagic) return AutoMetamagicValue(ctx, p.SelfBuff, others, out note);
+            if (p.Instant == InstantKind.Metamagic) return AutoMetamagicValue(p.SelfBuff, others, out note);
             if (p.Instant != InstantKind.Injury) return 0f;
             float value = InjuryValue(ctx, p.SelfBuff, out note);
             if (!(value > 0f)) return 0f;
@@ -182,7 +182,7 @@ namespace CompanionAI_Pathfinder.Tactics
             return size == 1 && InstantToggleRules.WorthSwitching(value, worst) ? value - worst : 0f;
         }
 
-        private static float AutoMetamagicValue(TacticalContext ctx, BlueprintBuff buff, List<Candidate> others, out string note)
+        private static float AutoMetamagicValue(BlueprintBuff buff, List<Candidate> others, out string note)
         {
             note = "";
             float best = 0f;

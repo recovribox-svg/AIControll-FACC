@@ -102,7 +102,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.20 (test3): the target is farther than this turn's walk-then-act allows - an advance towards it is
             // offered next to whatever can be done from here (TacticalEngine.AddMovementCandidates).
             if (aimed != null && failure != null && failure.Contains(GameInterface.CommandDispatcher.LongerThanOneMoveFailure))
-                memory.NoteTooFar(aimed.UniqueId, candidate.Value);
+                memory.NoteTooFar(aimed.UniqueId, candidate.Value, GameInterface.CommandDispatcher.TakeTooFarEnd());
         }
 
         /// <summary>

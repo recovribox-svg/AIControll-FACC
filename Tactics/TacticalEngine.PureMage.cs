@@ -52,7 +52,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (target == null || ctx.Unit.IsEnemy(target) || profile.Heals.Count == 0) return false;
             if (!MayHeal(ctx.Settings, ctx.Unit, target)) return false;   // ★ v1.0.3 review2: "Do not heal allies"
-            float threshold = System.Math.Min(ctx.Settings.HealAtHPPercent / 100f, CombatMath.HealThreshold(ability, ctx.Unit, target, ctx.Settings));
+            float threshold = System.Math.Min(ctx.Settings.HealAtHPPercent / 100f, CombatMath.HealThreshold(ability, ctx.Settings));
             if (target.Descriptor.State.IsConscious && CombatMath.HpPercent(target) >= threshold) return false;
             return CombatMath.EstimateAbilityHeal(ability, profile, target) > 0f;
         }

@@ -174,9 +174,6 @@ namespace CompanionAI_Pathfinder.Analysis
             "1b8e4c9b5e3c3d44f9b8c9a06caf2d68",  // FeatherStepBuff
         };
 
-        /// <summary>60분 이상 지속 = 리프레시 불필요</summary>
-        private const float LONG_DURATION_MINUTES = 60f;
-
         #endregion
 
         #region Public API
@@ -286,7 +283,7 @@ namespace CompanionAI_Pathfinder.Analysis
                 return result;
 
             // 타겟 친화도 결정
-            result.TargetAffinity = DetermineTargetAffinity(buffAnalysis, primaryBuff);
+            result.TargetAffinity = DetermineTargetAffinity(buffAnalysis);
 
             // 최적 타겟 선택
             result.RankedTargets = RankTargets(caster, ability, primaryBuff, result.TargetAffinity, partyMembers);
@@ -427,9 +424,7 @@ namespace CompanionAI_Pathfinder.Analysis
         /// <summary>
         /// 타겟 친화도 결정
         /// </summary>
-        private static BuffTargetAffinity DetermineTargetAffinity(
-            BuffEffectAnalysis analysis,
-            BlueprintBuff buff)
+        private static BuffTargetAffinity DetermineTargetAffinity(BuffEffectAnalysis analysis)
         {
             if (analysis == null)
                 return BuffTargetAffinity.Universal;
@@ -553,7 +548,7 @@ namespace CompanionAI_Pathfinder.Analysis
             if ((affinity & BuffTargetAffinity.WeakSave) != 0)
             {
                 // 낮은 세이브 보유자에게 높은 점수
-                score += GetWeakSaveBonus(target, buff);
+                score += GetWeakSaveBonus(target);
             }
 
             if ((affinity & BuffTargetAffinity.Universal) != 0)
@@ -614,7 +609,7 @@ namespace CompanionAI_Pathfinder.Analysis
         /// <summary>
         /// 약한 세이브 보너스 계산
         /// </summary>
-        private static float GetWeakSaveBonus(UnitEntityData target, BlueprintBuff buff)
+        private static float GetWeakSaveBonus(UnitEntityData target)
         {
             if (target?.Stats == null) return 0f;
 

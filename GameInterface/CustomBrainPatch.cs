@@ -27,7 +27,6 @@ namespace CompanionAI_Pathfinder.GameInterface
     /// </summary>
     public static class CustomBrainPatch
     {
-        private static int _tickCounter = 0;
         private static int _lastPreBuffFrame = 0;
 
         /// <summary>
@@ -46,7 +45,6 @@ namespace CompanionAI_Pathfinder.GameInterface
             try
             {
                 Main.TickCount++;
-                _tickCounter++;
 
                 // ★ v0.2.38: PreBuffController tick (프레임당 1회)
                 int currentFrame = UnityEngine.Time.frameCount;

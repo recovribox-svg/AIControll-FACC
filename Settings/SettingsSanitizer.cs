@@ -14,11 +14,9 @@ namespace CompanionAI_Pathfinder.Settings
 
         public const int MinPotionHealPercent = 10;
         public const int MaxPotionHealPercent = 90;
-        public const int DefaultPotionHealPercent = 50;
 
         public const int MinHealAtHpPercent = 5;
         public const int MaxHealAtHpPercent = 80;
-        public const int DefaultHealAtHpPercent = 30;
 
         public static float ClampDecisionInterval(float value)
         {

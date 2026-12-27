@@ -436,15 +436,15 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>
         /// ★ v0.7.0 playtest review: expected damage and kill chance of a Coup de Grace from native weapon-hit readings
-        /// (ReadHitOnTarget + RuleCalculateWeaponStats + DR). A crit-immune target takes the hit unmultiplied; living targets
-        /// still roll Fortitude DC (10 + actual damage) when they survive (CoupDeGraceTTT / Pathfinder rules).
+        /// (ReadHitOnTarget + RuleCalculateWeaponStats + DR). A crit-immune target takes the hit unmultiplied; a target that
+        /// survives still rolls Fortitude DC (10 + actual damage) when they survive (CoupDeGraceTTT / Pathfinder rules).
         /// ★ v0.8.0 review: sneak attack is precision damage, kept apart from the critical: it counts on a crit-immune target
         /// unless <paramref name="precisionImmune"/> (the game's AddImmunityToCriticalHits only drops the critical multiplier).
         /// </summary>
         public static void CoupDeGraceEstimate(
             float hitDamage, float physicalPerHit, float physicalFactor, bool hitRead,
             float rawPerHit, int critMultiplier, int sneakDice, float drValue,
-            bool critImmune, bool precisionImmune, bool fortKillImmune,
+            bool critImmune, bool precisionImmune,
             float targetHpLeft, int targetFortSave,
             out float damage, out float killChance)
         {
@@ -480,8 +480,6 @@ namespace CompanionAI_Pathfinder.Tactics
 
             if (damage >= Math.Max(1f, targetHpLeft))
                 killChance = 1f;
-            else if (fortKillImmune)
-                killChance = 0f;
             else
             {
                 float dc = 10f + damage;

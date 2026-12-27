@@ -84,18 +84,11 @@ namespace CompanionAI_Pathfinder.GameInterface
             _pendingProcessUnits.Clear();
         }
 
-        /// <summary>Diagnostics/tests: pacing entries currently held, and those noted for summons.</summary>
-        internal int PacingEntries => _lastDecisionTime.Count + _unitPhaseOffsets.Count;
-        internal int SummonPacingIds => _summonPacingIds.Count;
-
         // v0.2.2: Pending buff queue (units that left combat with commands in progress)
         private readonly HashSet<string> _pendingBuffUnits = new HashSet<string>();
         private const float PENDING_BUFF_RETRY_INTERVAL = 1.0f;
         private readonly Dictionary<string, float> _pendingBuffLastCheck = new Dictionary<string, float>();
 
-        // Statistics
-        private int _processCount = 0;
-        private int _buffCount = 0;
 
         #endregion
 
@@ -149,7 +142,6 @@ namespace CompanionAI_Pathfinder.GameInterface
                     return;
             }
 
-            _processCount++;
             // ★ v0.3.14: no per-tick line (35 000 of a 110 000-line log); decisions and commands are logged anyway.
 
             // ★ v0.2.45: NextCommandTime 체크 추가 (움찔거림 방지)
@@ -1472,7 +1464,6 @@ namespace CompanionAI_Pathfinder.GameInterface
                 }
                 SetNextCommandTime(unit, useAbilityCommand);  // v0.2.21
                 Main.Log($"[RT] ★ {unitName}: Out-of-combat permanent buff ({nativeAbility.Name})");
-                _buffCount++;
                 return useAbilityCommand;
             }
             catch (Exception ex)

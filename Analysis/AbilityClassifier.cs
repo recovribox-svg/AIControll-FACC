@@ -138,23 +138,6 @@ namespace CompanionAI_Pathfinder.Analysis
             return targetBuffGuids.Overlaps(AppliedBuffGuids);
         }
 
-        /// <summary>
-        /// 타겟에게 모든 버프가 적용되어 있는지 확인
-        /// </summary>
-        public bool AreAllBuffsPresent(UnitEntityData target)
-        {
-            if (target?.Buffs == null || AppliedBuffGuids.Count == 0)
-                return false;
-
-            var targetBuffGuids = new HashSet<string>();
-            foreach (var buff in target.Buffs.RawFacts)
-            {
-                if (buff?.Blueprint != null)
-                    targetBuffGuids.Add(buff.Blueprint.AssetGuid.ToString());
-            }
-
-            return targetBuffGuids.IsSupersetOf(AppliedBuffGuids);
-        }
     }
 
     /// <summary>
@@ -180,7 +163,6 @@ namespace CompanionAI_Pathfinder.Analysis
             }
         }
 
-        public bool HasBuff(string buffGuid) => BuffGuids.Contains(buffGuid);
         public bool HasAnyBuff(HashSet<string> buffGuids) => BuffGuids.Overlaps(buffGuids);
     }
 
@@ -455,32 +437,6 @@ namespace CompanionAI_Pathfinder.Analysis
         #region Helper Properties
 
         /// <summary>
-        /// 리소스 비용이 높은 능력인지 (보수적 사용 필요)
-        /// </summary>
-        public bool IsHighCost => SpellLevel >= 4 || ResourceType == AbilityResourceType.LimitedUse;
-
-        /// <summary>
-        /// 자유롭게 사용 가능한 능력인지
-        /// </summary>
-        public bool IsFreeToUse => ResourceType == AbilityResourceType.Free;
-
-        /// <summary>
-        /// Hard CC 여부 (Stun, Paralysis, Sleep, Petrified)
-        /// </summary>
-        public bool IsHardCC => (CCType & CCType.HardCC) != 0;
-
-        /// <summary>
-        /// Soft CC 여부 (Confusion, Charm, Fear, Daze)
-        /// </summary>
-        public bool IsSoftCC => (CCType & CCType.SoftCC) != 0;
-
-        /// <summary>
-        /// 원소 데미지 능력 여부
-        /// </summary>
-        public bool IsElementalDamage => DamageElement != DamageElement.None &&
-                                          DamageElement != DamageElement.Physical;
-
-        /// <summary>
         /// AoE 능력 여부
         /// </summary>
         public bool IsAoE => AoERadius > 0;
@@ -492,23 +448,6 @@ namespace CompanionAI_Pathfinder.Analysis
                                     Timing == AbilityTiming.CrowdControl ||
                                     Timing == AbilityTiming.Debuff ||
                                     Timing == AbilityTiming.DangerousAoE;
-
-        /// <summary>
-        /// 아군에게 사용하는 능력 여부
-        /// </summary>
-        public bool IsSupportive => Timing == AbilityTiming.Healing ||
-                                     Timing == AbilityTiming.PreCombatBuff ||
-                                     Timing == AbilityTiming.PermanentBuff ||
-                                     Timing == AbilityTiming.Channel;
-
-        /// <summary>★ v0.2.78: Swift Action인지 여부</summary>
-        public bool IsSwiftAction => CommandActionType == UnitCommand.CommandType.Swift;
-
-        /// <summary>★ v0.2.78: Free Action인지 여부</summary>
-        public bool IsFreeAction => CommandActionType == UnitCommand.CommandType.Free;
-
-        /// <summary>★ v0.2.78: Standard Action인지 여부</summary>
-        public bool IsStandardAction => CommandActionType == UnitCommand.CommandType.Standard;
 
         #endregion
 
@@ -814,7 +753,7 @@ namespace CompanionAI_Pathfinder.Analysis
 
             // 리소스 타입 결정
             var resourceType = DetermineResourceType(ability);
-            float resourceScore = CalculateResourceScore(ability, resourceType, spellLevel);
+            float resourceScore = CalculateResourceScore(resourceType, spellLevel);
 
             // v0.2.5: 버프 정보 추출 (캐시 사용)
             var buffEffects = GetBuffEffects(ability);
@@ -1290,7 +1229,7 @@ namespace CompanionAI_Pathfinder.Analysis
         /// 리소스 점수 계산 (0.0 ~ 1.0)
         /// 높을수록 자유롭게 사용 가능
         /// </summary>
-        private static float CalculateResourceScore(AbilityData ability, AbilityResourceType resourceType, int spellLevel)
+        private static float CalculateResourceScore(AbilityResourceType resourceType, int spellLevel)
         {
             switch (resourceType)
             {
@@ -1522,60 +1461,7 @@ namespace CompanionAI_Pathfinder.Analysis
                 .ToList();
         }
 
-        /// <summary>
-        /// 힐링 능력 중 사용 가능한 것 찾기 (리소스 점수순 정렬)
-        /// </summary>
-        public static List<AbilityClassification> GetHealingAbilities(UnitEntityData unit)
-        {
-            return ClassifyAllAbilities(unit)
-                .Where(c => c.Timing == AbilityTiming.Healing)
-                .OrderByDescending(c => c.ResourceScore) // 자원 효율 좋은 것 우선
-                .ToList();
-        }
-
-        /// <summary>
-        /// 버프 능력 중 사용 가능한 것 찾기 (영구 버프 우선)
-        /// </summary>
-        public static List<AbilityClassification> GetBuffAbilities(UnitEntityData unit)
-        {
-            return ClassifyAllAbilities(unit)
-                .Where(c => c.Timing == AbilityTiming.PreCombatBuff ||
-                            c.Timing == AbilityTiming.PermanentBuff)
-                .Where(c => !c.IsAlreadyApplied) // 이미 적용된 버프 제외
-                .OrderByDescending(c => c.IsPermanentBuff ? 1 : 0) // 영구 버프 우선
-                .ThenByDescending(c => c.ResourceScore) // 그 다음 리소스 효율
-                .ToList();
-        }
-
         #region v0.2.0 AI Decision Helper Methods
-
-        /// <summary>
-        /// 공격 능력 가져오기 (데미지 딜링)
-        /// </summary>
-        public static List<AbilityClassification> GetAttackAbilities(UnitEntityData unit)
-        {
-            return ClassifyAllAbilities(unit)
-                .Where(c => c.Timing == AbilityTiming.Attack ||
-                            c.Timing == AbilityTiming.DangerousAoE)
-                .OrderByDescending(c => c.IsAoE ? 1 : 0) // AoE 우선 (다중 타겟)
-                .ThenByDescending(c => c.SpellLevel) // 높은 레벨 우선
-                .ThenByDescending(c => c.ResourceScore)
-                .ToList();
-        }
-
-        /// <summary>
-        /// CC 능력 가져오기 (Hard CC 우선)
-        /// </summary>
-        public static List<AbilityClassification> GetCCAbilities(UnitEntityData unit)
-        {
-            return ClassifyAllAbilities(unit)
-                .Where(c => c.Timing == AbilityTiming.CrowdControl ||
-                            c.CCType != CCType.None)
-                .OrderByDescending(c => c.IsHardCC ? 2 : (c.IsSoftCC ? 1 : 0)) // Hard CC > Soft CC
-                .ThenByDescending(c => c.IsAoE ? 1 : 0) // AoE CC 우선
-                .ThenByDescending(c => c.ResourceScore)
-                .ToList();
-        }
 
         /// <summary>
         /// 특정 원소에 저항/면역이 있는지 확인
@@ -1678,177 +1564,6 @@ namespace CompanionAI_Pathfinder.Analysis
                 Main.Error($"[AbilityClassifier] HasCCImmunity error: {ex.Message}");
                 return false;
             }
-        }
-
-        /// <summary>
-        /// ★ v0.2.59: 언데드/구조물 여부 확인
-        /// </summary>
-        public static bool IsUndeadOrConstruct(UnitEntityData target)
-        {
-            if (target == null)
-                return false;
-
-            try
-            {
-                // 언데드 체크
-                var state = target.Descriptor?.State;
-                if (state != null)
-                {
-                    // 언데드는 일반적으로 정신 영향 면역
-                    if (state.HasConditionImmunity(UnitCondition.Sleeping) &&
-                        state.HasConditionImmunity(UnitCondition.Stunned))
-                    {
-                        // 추가 확인: 크리처 타입 (가능한 경우)
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// ★ v0.2.59: 죽음 면역 여부 확인
-        /// </summary>
-        public static bool HasDeathImmunity(UnitEntityData target)
-        {
-            if (target == null)
-                return false;
-
-            try
-            {
-                // 죽음 면역은 특정 버프나 특성으로 확인
-                // UnitPartSpellResistance로 Death descriptor 면역 체크
-                var srPart = target.Get<UnitPartSpellResistance>();
-                if (srPart == null)
-                    return false;
-
-                // 일부 크리처는 죽음 효과 면역 (언데드, 구조물 등)
-                return IsUndeadOrConstruct(target);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// 특정 타겟에게 능력이 효과적인지 평가 (0.0 ~ 1.0)
-        /// 높을수록 효과적
-        /// ★ v0.2.59: 실제 면역/저항 API 사용
-        /// </summary>
-        public static float EvaluateEffectiveness(AbilityClassification ability, UnitEntityData target)
-        {
-            if (ability == null || target == null)
-                return 0f;
-
-            float score = 1.0f;
-
-            // ★ v0.2.59: Use Ability?.Blueprint?.Name for logging
-            string abilityName = ability.Ability?.Blueprint?.Name ?? "Unknown";
-
-            // 원소 저항/면역 체크
-            if (ability.DamageElement != DamageElement.None)
-            {
-                if (HasElementResistance(target, ability.DamageElement))
-                {
-                    Main.Verbose($"[AbilityClassifier] {abilityName}: {target.CharacterName} has {ability.DamageElement} immunity");
-                    return 0f;  // 면역이면 0
-                }
-            }
-
-            // CC 면역 체크
-            if (ability.CCType != CCType.None)
-            {
-                if (HasCCImmunity(target, ability.CCType))
-                {
-                    Main.Verbose($"[AbilityClassifier] {abilityName}: {target.CharacterName} has {ability.CCType} immunity");
-                    return 0f;  // CC 면역이면 사용 불가
-                }
-
-                // 정신 영향 + 언데드/구조물 체크
-                if (ability.IsMindAffecting)
-                {
-                    if (IsUndeadOrConstruct(target))
-                    {
-                        Main.Verbose($"[AbilityClassifier] {abilityName}: {target.CharacterName} is undead/construct (mind-affecting immune)");
-                        return 0f;
-                    }
-                }
-            }
-
-            // 죽음 효과 면역 체크
-            if (ability.IsDeathEffect)
-            {
-                if (HasDeathImmunity(target))
-                {
-                    Main.Verbose($"[AbilityClassifier] {abilityName}: {target.CharacterName} has death immunity");
-                    return 0f;
-                }
-            }
-
-            return score;
-        }
-
-        /// <summary>
-        /// 특정 타겟에게 가장 효과적인 공격 능력 선택
-        /// </summary>
-        public static AbilityClassification GetBestAttackAbilityForTarget(
-            UnitEntityData caster,
-            UnitEntityData target,
-            bool preferAoE = false)
-        {
-            var attacks = GetAttackAbilities(caster);
-
-            if (attacks.Count == 0)
-                return null;
-
-            // 효과성 평가하여 정렬
-            var ranked = attacks
-                .Select(a => new
-                {
-                    Ability = a,
-                    Effectiveness = EvaluateEffectiveness(a, target)
-                })
-                .Where(x => x.Effectiveness > 0) // 면역인 것 제외
-                .OrderByDescending(x => x.Effectiveness)
-                .ThenByDescending(x => preferAoE && x.Ability.IsAoE ? 1 : 0)
-                .ThenByDescending(x => x.Ability.ResourceScore)
-                .FirstOrDefault();
-
-            return ranked?.Ability;
-        }
-
-        /// <summary>
-        /// 특정 타겟에게 가장 효과적인 CC 능력 선택
-        /// </summary>
-        public static AbilityClassification GetBestCCAbilityForTarget(
-            UnitEntityData caster,
-            UnitEntityData target)
-        {
-            var ccAbilities = GetCCAbilities(caster);
-
-            if (ccAbilities.Count == 0)
-                return null;
-
-            // 효과성 평가 + CC 면역 체크
-            var ranked = ccAbilities
-                .Select(a => new
-                {
-                    Ability = a,
-                    Effectiveness = EvaluateEffectiveness(a, target)
-                })
-                .Where(x => x.Effectiveness > 0)
-                .OrderByDescending(x => x.Ability.IsHardCC ? 2 : 1) // Hard CC 우선
-                .ThenByDescending(x => x.Effectiveness)
-                .ThenByDescending(x => x.Ability.ResourceScore)
-                .FirstOrDefault();
-
-            return ranked?.Ability;
         }
 
         #endregion

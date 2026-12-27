@@ -51,6 +51,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public BlueprintAbilityAreaEffect Area;
             public float Radius;
             public readonly List<BlueprintBuff> AreaBuffs = new List<BlueprintBuff>();
+            /// <summary>★ v1.0.3 review5: the damage the area deals each round (TacticalEngine.HarmfulAreas.cs).</summary>
+            public readonly List<AreaHit> Hits = new List<AreaHit>();
             /// <summary>★ v0.3.19 (class audit B1): each buff the area gives, with the conditions it is given under.</summary>
             public readonly List<AreaGrant> Grants = new List<AreaGrant>();
             public bool AreaAllies, AreaEnemies;
@@ -117,19 +119,37 @@ namespace CompanionAI_Pathfinder.Tactics
                         try { p.ForbidIgnore = new BlueprintUnitFactRefs { Feature = forbid.IgnoreFeature }; } catch { }
                     }
                     var areaComponent = buff.GetComponent<Kingmaker.UnitLogic.Buffs.Components.AddAreaEffect>();
-                    var area = areaComponent?.AreaEffect;
+                    // ★ v1.0.3 review5 (audit): a buff that only hands others on (the Martyr's songs, Archaeologist's Luck, Aeon's
+                    // Bane) counts as those: their area is the toggle's area, the rest help the character itself.
+                    var handedOn = new List<AreaGrant>();
+                    if (areaComponent == null) ReadHandedOn(buff, handedOn);
+                    var area = areaComponent?.AreaEffect ??
+                               handedOn.Where(g => g.Guards.Length == 0)
+                                       .Select(g => g.Buff.GetComponent<Kingmaker.UnitLogic.Buffs.Components.AddAreaEffect>()?.AreaEffect)
+                                       .FirstOrDefault(a => a != null);
                     if (area != null)
                     {
                         p.Area = area;
                         p.Radius = area.Size.Meters;
                         p.AreaAllies = area.CanTargetAllies;
                         p.AreaEnemies = area.CanTargetEnemies;
-                        ReadAreaGrants(area, p.Grants, followSaves: false);
+                        // ★ v1.0.3 review5 (audit): what an enemy suffers on a failed save, and the damage each round, too
+                        // (Frightening Tune, Nimbus of Light, a dragon's frightful presence: TacticalEngine.HarmfulAreas.cs).
+                        ReadAreaGrants(area, p.Grants, followSaves: true);
+                        foreach (var g in p.Grants) g.Buff = CarriedHarm(g.Buff);
+                        p.Grants.RemoveAll(g => g.Save != Kingmaker.EntitySystem.Stats.SavingThrowType.Unknown && !HarmfulGrant(g));
+                        ReadAreaHits(area, p.Hits);
                         foreach (var g in p.Grants)
                             if (!p.AreaBuffs.Contains(g.Buff)) p.AreaBuffs.Add(g.Buff);
-                        if (p.AreaBuffs.Count == 0 && p.Excluded == null) p.Excluded = "its area applies nothing the AI can read";
+                        if (p.AreaBuffs.Count == 0 && p.Hits.Count == 0 && p.Excluded == null) p.Excluded = "its area applies nothing the AI can read";
                     }
-                    else p.SelfBuff = buff;
+                    else
+                    {
+                        p.SelfBuff = buff;
+                        p.Grants.AddRange(handedOn);
+                        foreach (var g in handedOn)
+                            if (!p.AreaBuffs.Contains(g.Buff)) p.AreaBuffs.Add(g.Buff);
+                    }
                 }
             }
             catch (Exception ex)
@@ -138,6 +158,17 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             ToggleProfiles[bp] = p;
             return p;
+        }
+
+        /// <summary>The buffs a toggle's own buff gives its bearer: buffs among its facts, and those applied when it starts.</summary>
+        private static void ReadHandedOn(BlueprintBuff buff, List<AreaGrant> grants)
+        {
+            foreach (var facts in buff.GetComponents<Kingmaker.UnitLogic.FactLogic.AddFacts>())
+                foreach (var fact in facts.Facts)
+                    if (fact is BlueprintBuff given && !grants.Any(g => g.Buff == given))
+                        grants.Add(new AreaGrant { Buff = given, Guards = new (ConditionsChecker, bool)[0] });
+            foreach (var actions in buff.GetComponents<AddFactContextActions>())
+                CollectGrants(actions.Activated?.Actions, new List<(ConditionsChecker, bool)>(), grants, 0, false, Kingmaker.EntitySystem.Stats.SavingThrowType.Unknown);
         }
 
         /// <summary>
@@ -219,10 +250,13 @@ namespace CompanionAI_Pathfinder.Tactics
         /// declined Inspired Rage (its acceptance toggle off) does not count - the AI reasons from that choice, never
         /// switches it.
         /// </summary>
-        private static float GrantReaches(AreaGrant grant, Kingmaker.UnitLogic.Mechanics.MechanicsContext context, UnitEntityData unit)
+        private static float GrantReaches(AreaGrant grant, Kingmaker.UnitLogic.Mechanics.MechanicsContext context, UnitEntityData unit) =>
+            Reaches(grant.Guards, context, unit);
+
+        private static float Reaches((ConditionsChecker Checker, bool Branch)[] guards, Kingmaker.UnitLogic.Mechanics.MechanicsContext context, UnitEntityData unit)
         {
             bool unknown = false;
-            foreach (var (checker, branch) in grant.Guards)
+            foreach (var (checker, branch) in guards)
             {
                 bool? result = AbilityProfile.CheckSafe(checker, context, unit);
                 if (!result.HasValue) { unknown = true; continue; }
@@ -702,7 +736,14 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 // What reaches this ally: a self buff, or the area's grants whose conditions hold for it.
                 var reaching = new List<(BlueprintBuff Buff, float Weight, AreaGrant Grant)>();
-                if (p.Area == null) reaching.Add((p.SelfBuff, 1f, null));
+                if (p.Area == null)
+                {
+                    reaching.Add((p.SelfBuff, 1f, null));
+                    // What it hands on behind conditions, only when they surely hold (a rage stance while raging); what it
+                    // hands on without any is read as part of the buff itself (BuffPartsReader).
+                    foreach (var grant in p.Grants)
+                        if (grant.Guards.Length > 0 && GrantReaches(grant, toggleCtx, ally) >= 1f) reaching.Add((grant.Buff, 1f, null));
+                }
                 else
                     foreach (var grant in p.Grants)
                     {
@@ -757,18 +798,21 @@ namespace CompanionAI_Pathfinder.Tactics
             // The appraisal and recipient loop already carry SelfBuff/AllyBuff role weights; main actions keep 0.6x restraint.
             legacy *= (mainSlot ? 0.6f : 1f);
             float value = modelled + legacy;
-            // A harmful area on enemies (a dirge): like a debuff, a quarter of each enemy's worth per round.
+            // A harmful area on enemies: what its buffs take of each (a dirge's Shaken), by the failed save where it gives one,
+            // and the damage it deals; the same on an ally it does not spare is a loss.
             int hindered = 0;
-            foreach (var enemy in ToggleRecipients(ctx, p, enemies: true))
+            if (p.Area != null && (p.Hits.Count > 0 || p.Grants.Any(HarmfulGrant)))
             {
-                bool reaches = p.Area == null
-                    ? p.SelfBuff != null && AbilityProfile.IsHarmfulBuff(p.SelfBuff)
-                    // ★ v0.3.21 (audit review): Dirge of Doom's Shaken buff carries no harmful flag - it was never valued.
-                    : p.Grants.Any(g => HarmfulGrant(g) && !Holds(enemy, g.Buff) && !CombatMath.BuffImmune(enemy, g.Buff, null) &&
-                                        GrantReaches(g, toggleCtx, enemy) > 0f);
-                if (!reaches) continue;
-                value += 0.25f * CombatMath.ControlWorth(enemy) * rounds * RoleWeight(ctx, RoleCategory.Control);
-                hindered++;
+                var areaCtx = AreaContext(unit, p.Area, toggleCtx);
+                foreach (var enemy in ToggleRecipients(ctx, p, enemies: true))
+                {
+                    float harm = AreaHarm(ctx, p, areaCtx, toggleCtx, enemy, rounds, u => Holds(enemy, u));
+                    if (harm <= 0f) continue;
+                    value += harm;
+                    hindered++;
+                }
+                foreach (var ally in ToggleRecipients(ctx, p, enemies: false))
+                    if (ally != unit) value -= AreaHarm(ctx, p, areaCtx, toggleCtx, ally, rounds, u => Holds(ally, u));
             }
             if (value <= 0f) return 0f;
             helpfulOnly = helped > 0 && hindered == 0;
@@ -900,7 +944,8 @@ namespace CompanionAI_Pathfinder.Tactics
             bool anyone = ToggleRecipients(ctx, p, enemies: false)
                               .Any(a => a != unit && p.Grants.Any(g => !HarmfulGrant(g) && GrantReaches(g, toggleCtx, a) > 0f)) ||
                           ToggleRecipients(ctx, p, enemies: true)
-                              .Any(e => p.Grants.Any(g => HarmfulGrant(g) && GrantReaches(g, toggleCtx, e) > 0f));
+                              .Any(e => p.Grants.Any(g => HarmfulGrant(g) && GrantReaches(g, toggleCtx, e) > 0f) ||
+                                        p.Hits.Any(h => Reaches(h.Guards, toggleCtx, e) > 0f));
             if (anyone) return;
             try
             {

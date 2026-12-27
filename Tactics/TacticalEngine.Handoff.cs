@@ -19,25 +19,23 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>
         /// ★ v0.5.80 review2 (author request): <paramref name="ability"/> heals <paramref name="recipient"/>, read as the heal
         /// value reads it (ScoreAbility's healing block): one of its heals is on no branch the game rules out for that unit
-        /// (AbilityProfile.AppliesTo), and an undead or construct recipient needs a branch that says it heals them (positive
-        /// energy harms the undead). A Cure potion heals a living companion, an Inflict potion an undead one (a Lich, an undead
+        /// (AbilityProfile.AppliesTo). For an undead recipient a branch nobody can read is no (positive energy harms the undead);
+        /// a heal without a branch restores it as it does anyone (RuleHealDamage asks no creature type). A Cure potion heals a living companion, an Inflict potion an undead one (a Lich, an undead
         /// companion), never the other way round. Without a recipient or an ability to read the branch with, a heal counts.
         /// </summary>
         internal static bool HealsRecipient(AbilityData ability, AbilityProfile profile, UnitEntityData recipient)
         {
             if (profile == null || profile.Heals.Count == 0) return false;
             if (recipient == null || ability == null) return true;
-            bool any = false, branchSaysYes = false, directUnitHeal = false;
+            bool unread = false;
             foreach (var heal in profile.Heals)
             {
                 var applies = profile.AppliesTo(heal, ability, recipient);
                 if (applies == EffectApplies.No) continue;
-                any = true;
-                if (applies == EffectApplies.Yes) branchSaysYes = true;
-                if (heal is Kingmaker.Designers.EventConditionActionSystem.Actions.HealUnit) directUnitHeal = true;
+                if (applies != EffectApplies.Unknown) return true;
+                unread = true;
             }
-            if (!any) return false;
-            return branchSaysYes || directUnitHeal || !AbilityClassifier.IsUndeadOrConstruct(recipient);
+            return unread && recipient.Descriptor?.IsUndead != true;
         }
 
         // ★ v0.5.80 review: whether a quick-slot potion restores HP (used to reserve the last heal potion and to avoid

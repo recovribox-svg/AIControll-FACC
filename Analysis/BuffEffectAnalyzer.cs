@@ -103,14 +103,8 @@ namespace CompanionAI_Pathfinder.Analysis
         public bool SpellcastingOnly { get; set; }
         internal int SpellcastingParts;
 
-        /// <summary>핵심 전투 효과 보유 여부</summary>
-        public bool HasCoreCombatEffect => (Categories & BuffEffectCategory.CoreCombat) != 0;
-
         /// <summary>방어 효과 보유 여부</summary>
         public bool HasDefensiveEffect => (Categories & BuffEffectCategory.Defensive) != 0;
-
-        /// <summary>공격 효과 보유 여부</summary>
-        public bool HasOffensiveEffect => (Categories & BuffEffectCategory.Offensive) != 0;
 
         /// <summary>★ v0.3.2: at least one component was recognised (the value is grounded, not a default).</summary>
         public bool Recognized { get; set; }

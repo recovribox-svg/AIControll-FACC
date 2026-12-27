@@ -232,6 +232,7 @@ namespace CompanionAI_Pathfinder.Tactics
             public UnitEntityData Caster;
             public UnitEntityData Target;
             public string Ability;
+            public float Radius;
             public UnitCommand Command;
             public double Until;
         }
@@ -240,11 +241,30 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static double GameSeconds => Game.Instance?.TimeController?.GameTime.TotalSeconds ?? 0d;
 
-        public static void NotePendingCast(UnitEntityData caster, AbilityData ability, UnitEntityData target, UnitCommand command)
+        public static void NotePendingCast(UnitEntityData caster, AbilityData ability, UnitEntityData target, UnitCommand command, float radius = 0f)
         {
             if (!IsRealTime || caster == null || target == null || ability?.Blueprint == null || command == null) return;
             PendingCasts.RemoveAll(p => p.Command.IsFinished || GameSeconds > p.Until);
-            PendingCasts.Add(new PendingCast { Caster = caster, Target = target, Ability = AbilityKey(ability), Command = command, Until = GameSeconds + 8d });
+            PendingCasts.Add(new PendingCast { Caster = caster, Target = target, Ability = AbilityKey(ability), Radius = radius, Command = command, Until = GameSeconds + 8d });
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 review5 (review4 log): as CastPendingByOther, for one enemy an area takes in - the pending cast's own area
+        /// counts too. Orvath was putting a Nabasu to sleep; Camellia aimed her Deep Slumber at the Fallen beside it, which is
+        /// immune, for the same Nabasu (25.3), and nobody was left to sleep.
+        /// </summary>
+        public static bool EffectPendingByOther(UnitEntityData self, AbilityData ability, UnitEntityData recipient)
+        {
+            if (!IsRealTime || PendingCasts.Count == 0 || recipient == null || ability?.Blueprint == null) return false;
+            string key = AbilityKey(ability);
+            double now = GameSeconds;
+            foreach (var p in PendingCasts)
+            {
+                if (p.Caster == self || p.Ability != key || p.Command.IsFinished || now > p.Until) continue;
+                if (p.Target == recipient) return true;
+                if (p.Radius > 0f && UnityEngine.Vector3.Distance(p.Target.Position, recipient.Position) <= p.Radius) return true;
+            }
+            return false;
         }
 
         /// <summary>Another unit's cast of this ability on <paramref name="target"/> is still running (real time).</summary>
@@ -621,6 +641,7 @@ namespace CompanionAI_Pathfinder.Tactics
             TacticalEngine.ResetFactionObservations();
             TacticalEngine.ResetHeldStates();   // ★ v0.3.24
             TacticalEngine.ClearCombatCaches(); // ★ v0.5.0 audit (HYG-01): drop retained entity/context caches at combat end
+            AreaEntry.ClearFrame();
             CombatMath.ClearCombatCaches();     // ★ v0.5.0 audit (HYG-01): drop routines, DamageContexts, ImmunityComponents, DeliveryWeapons
             CombatMath.ResetAfflictionSources(); // The fact-bearing on-hit readers cannot retain actors across fights.
             ForgedEffects.Forget();              // ★ mod compatibility: forged spells can be edited between fights
@@ -752,11 +773,18 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>★ v0.3.29 test 1: <paramref name="targetId"/> is farther than this turn's walk-then-act allows; keeps the
         /// best value refused for it (TacticalDriver: the dispatcher's refusal; the engine's pre-issue path check).</summary>
-        public void NoteTooFar(string targetId, float value)
+        public void NoteTooFar(string targetId, float value, UnityEngine.Vector3? end = null)
         {
             if (string.IsNullOrEmpty(targetId)) return;
             TooFar[targetId] = TooFar.TryGetValue(targetId, out float before) ? Math.Max(before, value) : value;
+            if (end.HasValue && (!TooFarSpots.TryGetValue(targetId, out var spot) || value > spot.Value))
+                TooFarSpots[targetId] = (value, end.Value);
         }
+
+        /// <summary>★ v1.0.3 review5: for those targets, where the best refused option's own path would have let it act, with that
+        /// option's value.</summary>
+        public readonly Dictionary<string, (float Value, UnityEngine.Vector3 Point)> TooFarSpots =
+            new Dictionary<string, (float, UnityEngine.Vector3)>();
         /// <summary>★ v0.3.18 (test11): 5-foot-step spots refused this turn (the real path was longer than a step).</summary>
         public readonly List<UnityEngine.Vector3> RefusedSteps = new List<UnityEngine.Vector3>();
         /// <summary>★ v0.3.20 (test8): options (keys) whose real walk provoked more attacks of opportunity than they were

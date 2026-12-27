@@ -519,7 +519,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 total += typedOf(weapon);
                 foreach (var a in attackParts)
                 {
-                    if (a.OnlyForFullAttack || !WeaponFits(weapon, a.Ranged, a.OnlyTwoHanded, a.OnlyFinessable, unit)) continue;
+                    if (a.OnlyForFullAttack || !WeaponFits(weapon, a.Ranged, a.OnlyTwoHanded, a.OnlyFinessable)) continue;
                     int n = a.UseContextIstead ? a.ContextAttackBonus.Calculate(ctxOf(a)) : a.AttackBonus;
                     if (a.ScaleByBasicAttackBonus) n *= 1 + bab / 4;
                     total += n;
@@ -532,7 +532,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!full || !inRange(weapon)) return 0;
                 foreach (var a in attackParts)
                 {
-                    if (!a.OnlyForFullAttack || !WeaponFits(weapon, a.Ranged, a.OnlyTwoHanded, a.OnlyFinessable, unit)) continue;
+                    if (!a.OnlyForFullAttack || !WeaponFits(weapon, a.Ranged, a.OnlyTwoHanded, a.OnlyFinessable)) continue;
                     int n = a.UseContextIstead ? a.ContextAttackBonus.Calculate(ctxOf(a)) : a.AttackBonus;
                     if (a.ScaleByBasicAttackBonus) n *= 1 + bab / 4;
                     total += n;
@@ -545,7 +545,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!inRange(weapon)) return 0f;
                 foreach (var d in damageParts)
                 {
-                    if (!WeaponFits(weapon, d.Ranged, d.OnlyTwoHanded, d.OnlyFinessable, unit)) continue;
+                    if (!WeaponFits(weapon, d.Ranged, d.OnlyTwoHanded, d.OnlyFinessable)) continue;
                     int n = d.UseContextIstead ? d.ContextDamageBonus.Calculate(ctxOf(d)) : d.DamageBonus;
                     if (d.MythicBlueprint != null && unit.Descriptor.HasFact(d.MythicBlueprint)) n += 1;
                     if (d.ScaleByBasicAttackBonus) n *= 1 + bab / 4;
@@ -563,7 +563,7 @@ namespace CompanionAI_Pathfinder.Tactics
             return mode;
         }
 
-        private static bool WeaponFits(ItemEntityWeapon weapon, bool ranged, bool onlyTwoHanded, bool onlyFinessable, UnitEntityData unit)
+        private static bool WeaponFits(ItemEntityWeapon weapon, bool ranged, bool onlyTwoHanded, bool onlyFinessable)
         {
             if (weapon?.Blueprint == null) return false;
             if (ranged != weapon.Blueprint.IsRanged) return false;

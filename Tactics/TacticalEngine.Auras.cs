@@ -84,7 +84,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>The worth of the auras <paramref name="ability"/>'s buffs carry (damage-equivalent points), and a note.</summary>
         private static float AuraValue(TacticalContext ctx, AbilityData ability, AbilityProfile profile, UnitEntityData target,
-                                       bool targetIsEnemy, out string note)
+                                       out string note)
         {
             note = null;
             var unit = ctx.Unit;

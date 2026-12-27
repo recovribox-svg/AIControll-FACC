@@ -47,6 +47,21 @@ namespace CompanionAI_Pathfinder.Tactics
             flat >= 0f ? Math.Max(read, flat * UnseenShare) : Math.Min(read, flat * UnseenShare);
 
         /// <summary>
+        /// ★ v1.0.3 review5: the share of an enemy's worth a curse takes. <paramref name="penalties"/>: what its penalties take.
+        /// <paramref name="missed"/>: the share of its own attacks that no longer land (Misfortune, a miss chance on its attacks),
+        /// of the part of its worth that is weapon attacks (<paramref name="armed"/>). <paramref name="silenced"/>: it casts nothing
+        /// (Order of the Rack), the other part. Never more than nine tenths: it still stands in the way.
+        /// </summary>
+        public static float CurseShare(float penalties, float missed, float armed, bool silenced)
+        {
+            float a = Unit(armed), left = 1f - Unit(penalties);
+            left *= 1f - Unit(missed) * a - (silenced ? 0.8f * (1f - a) : 0f);
+            return Math.Min(0.9f, 1f - left);
+        }
+
+        private static float Unit(float x) => float.IsNaN(x) ? 0f : Math.Max(0f, Math.Min(1f, x));
+
+        /// <summary>
         /// The share of an enemy's worth a penalty to its armour class takes, from how much more damage the party's weapon users
         /// then do to it. At a 60 % hit chance a point is 8 % more hits and was a flat 4 %; the same rate for any other chance.
         /// </summary>

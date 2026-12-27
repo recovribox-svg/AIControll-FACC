@@ -59,7 +59,7 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
-        private static void NoteTurnedAlly(TacticalContext ctx, UnitEntityData ally)
+        private static void NoteTurnedAlly(UnitEntityData ally)
         {
             if (!CombatMemory.FirstThisFight($"turned|{ally.UniqueId}")) return;
             string by = null;

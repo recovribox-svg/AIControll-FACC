@@ -90,6 +90,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 c =>
                 {
                     string failure = failures[c];
+                    var tooFarEnd = CommandDispatcher.TakeTooFarEnd();
                     var crossing = CommandDispatcher.LastAreaCrossing;
                     CommandDispatcher.LastAreaCrossing = null;
                     rejectedOffense |= IsOffensiveApproach(c);
@@ -107,8 +108,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     // ★ v0.3.29 test 1: farther than this turn's walk-then-act allows - the next decision offers an advance on
                     // it at the refused option's worth, as when the dispatcher refuses the walk (TacticalDriver).
-                    if (memory != null && c.Target != null && failure.Contains(CommandDispatcher.LongerThanOneMoveFailure))
-                        memory.NoteTooFar(c.Target.UniqueId, c.Value);
+                    // ★ v1.0.3 review5: a ground-aimed burst answers for its anchor enemy (Candidate.Aimed).
+                    if (memory != null && c.Aimed != null && failure.Contains(CommandDispatcher.LongerThanOneMoveFailure))
+                        memory.NoteTooFar(c.Aimed.UniqueId, c.Value, tooFarEnd);
                     ReportOnce($"preflight|{ctx.Unit.UniqueId}|{CombatMemory.Round}|{c.Key}|{failure}",
                         $"[Approach] {ctx.Unit.CharacterName}: {c.Label} withheld before issue/boost ({failure})");
                 },
@@ -145,7 +147,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static bool CanOfferIdleAdvance(TacticalContext ctx) =>
             (ctx.HasMove || ctx.HasStandard) && ctx.Permissions.CanWalk && !ctx.NoMovementLeft && !ctx.StepTaken &&
-            !ctx.Permissions.MovementOnly && ctx.PureMageWeapon;
+            !ctx.Permissions.MovementOnly && (ctx.PureMageWeapon || ctx.TooFarSpots.Count > 0);
 
         private static bool WaitingForInPlaceAttack(bool realTime, IReadOnlyList<Candidate> scored) =>
             realTime && scored.Any(c => AttacksFromHere(c) && !RequiresApproachValidation(c));
@@ -160,7 +162,7 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             var advances = new List<Candidate>();
             bool rangedStyle = PrefersBackline(ctx);
-            AddClosingCandidates(ctx, advances, rangedStyle);
+            if (ctx.PureMageWeapon) AddClosingCandidates(ctx, advances, rangedStyle);
             // ★ v0.5.50 review (review4 log, turn-based fight 2): this decision's preflight refused the walk-then-act on a
             // target as longer than one move (TurnMemory.TooFar) - the advance on it is worth a share of that refused option,
             // as the next decision would offer. Seelah, Camellia and the Bandit ended full turns idle against 7-11 enemies.

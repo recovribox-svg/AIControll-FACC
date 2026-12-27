@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats;
+using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Mechanics;
 using UnityEngine;
 using CompanionAI_Pathfinder.Analysis;
@@ -50,6 +51,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 case BuffPartKind.ReflectsDamage:
                 case BuffPartKind.SpellDice:
                 case BuffPartKind.MoreSummons:
+                case BuffPartKind.OwnMissChance:
+                case BuffPartKind.WorseAttacks:
+                case BuffPartKind.DamageProperty:
+                case BuffPartKind.ExtraLimb:
+                case BuffPartKind.SharedFavoredEnemy:
+                case BuffPartKind.TouchAttacks:
                     return true;
                 default:
                     return false;
@@ -117,6 +124,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         if (p.FactConditions != null && (off.Enemy == null || !EnemyMatchesFact(off.Enemy, p))) break;
                         float through = CombatMath.ReductionLost(off.WeaponQuote);
+                        if (amount > 0f) through = Math.Min(through, amount);   // ★ review5: only this much of it (PartialDRIgnore)
                         if (p.CritOnly) through *= Mathf.Clamp01(off.BaseThreat) * off.HitChance;
                         if (p.FirstOnly) through /= Math.Max(1f, off.HitsPerRound);
                         if (through > 0f) { sum.PureDamage += through; sum.Note($"gets through DR {through:0.#}"); }
@@ -184,6 +192,13 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (gain > 0f) { sum.Attack += gain; sum.Note($"targets flat-footed (+{gain:0})"); }
                         break;
                     }
+                    case BuffPartKind.TouchAttacks:
+                    {
+                        var armour = off.Ranged ? null : off.Enemy?.Stats?.AC;
+                        float gain = armour != null ? Math.Max(0, armour.ModifiedValue - armour.Touch) : 0f;
+                        if (gain > 0f) { sum.Attack += gain; sum.Note($"attacks touch armour (+{gain:0})"); }
+                        break;
+                    }
                     case BuffPartKind.ReflectsDamage:
                     {
                         float back = BuffExtraRules.Reflected(def.Incoming, ally.Progression?.CharacterLevel ?? 1, p.Improved) * rounds;
@@ -197,6 +212,39 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (gain > 0f) { sum.Once += gain; sum.Note("bigger spell dice"); }
                         break;
                     }
+                    // ★ v1.0.3 review5 (mod audit).
+                    case BuffPartKind.OwnMissChance:
+                        if (!(amount > 0f)) break;
+                        sum.DamageShare -= Mathf.Clamp01(amount / 100f) * own * (p.Conditional ? 0.5f : 1f);
+                        sum.Note($"own attacks miss {amount:0}%");
+                        break;
+                    case BuffPartKind.WorseAttacks:
+                        sum.DamageShare -= ValueModel.WorstOfTwoLostShare(off.HitChance) * own * (p.Conditional ? 0.5f : 1f);
+                        sum.Note("worse of two attack rolls");
+                        break;
+                    case BuffPartKind.DamageProperty:
+                    {
+                        if (off.Enemy == null || !(p.Component is Kingmaker.UnitLogic.FactLogic.AddOutgoingPhysicalDamageProperty property)) break;
+                        float through = CombatMath.DamagePropertyGain(ally, off.Enemy, off.Weapon ?? ally.GetFirstWeapon(), property);
+                        if (through > 0f) { sum.PureDamage += through; sum.Note($"gets through DR {through:0.#}"); }
+                        break;
+                    }
+                    case BuffPartKind.ExtraLimb:
+                    {
+                        // One natural attack more in a full attack in melee.
+                        if (off.WeaponTarget == null || !off.WeaponFull || off.Ranged) break;
+                        float gain = own * (CombatMath.ExtraLimbGain(ally, off.WeaponTarget, p.Natural, off.Weapon) ?? 0f);
+                        if (gain > 0f) { sum.Once += gain * rounds; sum.Note($"{p.Natural.name}: {gain:+0.#} a round"); }
+                        break;
+                    }
+                    case BuffPartKind.SharedFavoredEnemy:
+                    {
+                        // Attack and damage against the caster's favored enemies, over what the recipient has against them itself.
+                        if (off.Enemy == null) break;
+                        float bonus = FavoredEnemyBonus(caster, off.Enemy) / Math.Max(1, p.Multiplier) - FavoredEnemyBonus(ally, off.Enemy);
+                        if (bonus > 0f) { sum.Attack += bonus; sum.Damage += bonus; sum.Note($"favored enemy +{bonus:0}"); }
+                        break;
+                    }
                     case BuffPartKind.MoreSummons:
                         // Free while it is on; worth something once the unit summons.
                         if (off.Caster) { sum.Once += AllyPerRound(ally) * 0.1f * rounds; sum.Note("more summons"); }
@@ -207,6 +255,20 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
             return sum;
+        }
+
+        private static int FavoredEnemyBonus(UnitEntityData unit, UnitEntityData enemy)
+        {
+            var entries = unit?.Get<Kingmaker.UnitLogic.Parts.UnitPartFavoredEnemy>()?.Entries;
+            int best = 0;
+            if (entries == null) return best;
+            foreach (var entry in entries)
+            {
+                if (entry?.CheckedFeatures == null || entry.Bonus <= best) continue;
+                foreach (var fact in entry.CheckedFeatures)
+                    if (fact != null && enemy.Descriptor.HasFact(fact)) { best = entry.Bonus; break; }
+            }
+            return best;
         }
 
         /// <summary>A weapon enchantment on the off hand's weapon or a creature's other limbs, by their share of the attacks.</summary>

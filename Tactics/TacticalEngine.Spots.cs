@@ -371,8 +371,9 @@ namespace CompanionAI_Pathfinder.Tactics
             catch (Exception ex)
             {
                 ReportOnce($"approach-range|{ability.Blueprint?.AssetGuid}|{target?.UniqueId}",
-                    () => $"[Tactics] {unit.CharacterName}: {ability.Name} on {target?.CharacterName}: no approach distance - {ex.GetType().Name} " +
-                          $"(caster {ability.Caster != null}, fact {ability.Fact != null}, item {ability.SourceItem != null}, view {target?.View != null})");
+                    () => $"[Tactics] {unit.CharacterName}: {ability.Name} on {target?.CharacterName}: no approach distance - {ex.GetType().Name} at {CombatMath.ThrownAt(ex)} " +
+                          $"(caster {ability.Caster?.CharacterName ?? "none"}, fact {(ability.Fact == null ? "none" : ability.Fact.Active ? "on" : "off")}, " +
+                          $"item {(ability.SourceItem == null ? "none" : $"{ability.SourceItem.Count}x{ability.SourceItem.Charges}, worn by {ability.SourceItem.Wielder?.CharacterName ?? "nobody"}")}, view {target?.View != null})");
                 return false;
             }
         }

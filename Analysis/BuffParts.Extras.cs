@@ -25,6 +25,7 @@ using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Buffs.Components;
 using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Mechanics;
+using Kingmaker.UnitLogic.Mechanics.Components;
 using CompanionAI_Pathfinder.Tactics;
 
 namespace CompanionAI_Pathfinder.Analysis
@@ -134,6 +135,59 @@ namespace CompanionAI_Pathfinder.Analysis
                         Kind = BuffPartKind.Damage, Owner = owner, Fixed = 2 * shrunk.SizeCategoryChange, MeleeOnly = true, Descriptor = ModifierDescriptor.Penalty
                     });
                     return true;
+                // ★ v1.0.3 review5 (mod audit): the bearer's own attacks miss - a curse on an enemy, a price on the caster (Blink).
+                case SetFactOwnerMissChance miss when miss.Value != null:
+                    list.Parts.Add(new BuffPart
+                    {
+                        Kind = BuffPartKind.OwnMissChance, Owner = owner, Value = miss.Value, Descriptor = ModifierDescriptor.Penalty,
+                        Conditional = miss.Conditions?.HasConditions == true || !(Field(miss, "m_Type") is SetFactOwnerMissChance.Type all && all == SetFactOwnerMissChance.Type.All)
+                    });
+                    return true;
+                case BuffStatusCondition dark when dark.Condition == UnitCondition.PartialConcealmentOnAttacks:
+                case AddCondition darkened when darkened.Condition == UnitCondition.PartialConcealmentOnAttacks:
+                    list.Parts.Add(new BuffPart { Kind = BuffPartKind.OwnMissChance, Owner = owner, Fixed = 20, Descriptor = ModifierDescriptor.Penalty });
+                    return true;
+                case AddOutgoingPhysicalDamageProperty property when property.AddMagic || property.AddMaterial || property.AddAlignment || property.AddReality || property.AddForm:
+                    list.Parts.Add(new BuffPart { Kind = BuffPartKind.DamageProperty, Owner = owner, Component = property });
+                    return true;
+                case PartialDRIgnore partly:
+                {
+                    var some = Field(partly, "m_CheckWeaponCategories") is bool check && check ? Field(partly, "m_WeaponCategories") as WeaponCategory[] : null;
+                    bool byValue = Field(partly, "m_UseContextValue") is bool use && use;
+                    var part = ReductionPart(owner, false, null, null, false, false);
+                    part.Fixed = byValue ? 0 : partly.ReductionReduction;
+                    part.Value = byValue ? Field(partly, "m_ReductionPenaltyModifier") as ContextValue : null;
+                    if (some != null) part.Weapon = w => w != null && some.Contains(w.Category);
+                    list.Parts.Add(part);
+                    return true;
+                }
+                case AddAdditionalLimb limb when limb.Weapon != null:
+                    list.Parts.Add(new BuffPart { Kind = BuffPartKind.ExtraLimb, Owner = owner, Natural = limb.Weapon });
+                    return true;
+                // Falling below 0 HP heals its bearer instead (Phoenix Gift), or at least does not kill it (Deny Death).
+                case Kingmaker.UnitLogic.Mechanics.Components.AddIncomingDamageTrigger net when net.ReduceBelowZero && !net.ActionsOnInitiator && net.Actions?.Actions != null:
+                {
+                    var healed = net.Actions.Actions.OfType<Kingmaker.UnitLogic.Mechanics.Actions.ContextActionHealTarget>().FirstOrDefault(h => h.Value != null);
+                    bool guarded = owner?.ComponentsArray?.Any(x => x is UnitHealthGuard) == true;
+                    if (healed == null && !guarded) return false;
+                    list.Parts.Add(new BuffPart { Kind = BuffPartKind.DeathSaveNet, Owner = owner, Dice = healed?.Value, Fixed = healed == null ? 1 : 0 });
+                    return true;
+                }
+                case UnitHealthGuard _ when list.Parts.Any(p => p.Kind == BuffPartKind.DeathSaveNet):
+                case AddImmortality _ when list.Parts.Any(p => p.Kind == BuffPartKind.DeathSaveNet):
+                    return true;
+                // A bonus on saves and one more roll when a save fails (Battlefield Clarity).
+                case ModifyD20 clear when clear.AddSavingThrowBonus && !clear.AddBonus && !clear.Replace && !clear.WithChance && clear.Value != null &&
+                                          clear.Rule == RuleType.SavingThrow:
+                    list.Parts.Add(new BuffPart
+                    {
+                        Kind = BuffPartKind.Saves, Owner = owner, Value = clear.Value, Descriptor = clear.ModifierDescriptor, Conditional = clear.AgainstAlignment,
+                        Against = clear.SpecificDescriptor ? (Kingmaker.Blueprints.Classes.Spells.SpellDescriptor)clear.SpellDescriptor : default
+                    });
+                    return true;
+                case AddConditionImmunity terrain when terrain.Condition == UnitCondition.DifficultTerrain:
+                    list.NonCombat = true;
+                    return true;
                 case AddEffectContextFastHealing heal when heal.Bonus != null:
                     list.Parts.Add(new BuffPart { Kind = BuffPartKind.FastHealing, Owner = owner, Value = heal.Bonus });
                     return true;
@@ -155,6 +209,26 @@ namespace CompanionAI_Pathfinder.Analysis
                     list.NonCombat = true;
                     return true;
                 }
+                // ★ v1.0.3 review5 (audit): +N to attacks, on any attack or under a condition nobody can judge ahead (Pillar of Hope).
+                case AttackBonusConditional attack when attack.Bonus != null && !attack.CheckWielder:
+                    list.Parts.Add(new BuffPart
+                    {
+                        Kind = BuffPartKind.Attack, Owner = owner, Value = attack.Bonus, Descriptor = attack.Descriptor,
+                        Conditional = attack.Conditions?.Conditions != null && attack.Conditions.Conditions.Length > 0
+                    });
+                    return true;
+                case AttackTypeChange touch when touch.NewType == Kingmaker.RuleSystem.AttackType.Touch && touch.OriginalType == Kingmaker.RuleSystem.AttackType.Melee:
+                    list.Parts.Add(new BuffPart { Kind = BuffPartKind.TouchAttacks, Owner = owner });
+                    return true;
+                case ShareFavoredEnemies share when !share.ToPet:
+                    list.Parts.Add(new BuffPart { Kind = BuffPartKind.SharedFavoredEnemy, Owner = owner, Multiplier = share.Half ? 2 : 1 });
+                    return true;
+                // Switching off other effects is priced by what hinders the recipient now (TacticalEngine.SuppressionRelief).
+                case SuppressBuffs _:
+                // Saves against a few named spells (Ameliorating Dazzle): too narrow to count on.
+                case SavingThrowBonusAgainstSpecificSpells _:
+                    list.NonCombat = true;
+                    return true;
                 case ModifyD20 skill when skill.Rule == RuleType.SkillCheck:
                 case BuffAllSkillsBonus _:
                 case FlatFootedIgnore _:

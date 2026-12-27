@@ -263,6 +263,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             pathLength = 0f;
             hasPath = false;
             failure = null;
+            LastTooFarEnd = null;   // belongs to this preparation only
             if (unit == null || command == null)
             {
                 failure = "null unit or command";
@@ -365,6 +366,12 @@ namespace CompanionAI_Pathfinder.GameInterface
                                                               : turn.GetRemainingMovementTime(walker, false, true)) * walker.CurrentSpeedMps);
                     if (pathLength > oneMove + 0.3f)
                     {
+                        // ★ v1.0.3 review5: the path's end, when the action would work from there: a unit with nothing else to
+                        // do walks on to it (TacticalEngine.AddTooFarAdvances).
+                        var points = walk.ForcedPath?.vectorPath;
+                        if (walker == unit && points != null && points.Count > 0 && !(command is UnitMoveTo) &&
+                            PathEndVerdict(walker, walk, out _, out _) == Tactics.SpotRules.PathEnd.InReach)
+                            LastTooFarEnd = points[points.Count - 1];
                         walk.ForcedPath = null;
                         failure = $"the path ({pathLength:F1}m) is {LongerThanOneMoveFailure} ({oneMove:F1}m)";
                         return false;
@@ -435,7 +442,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                     return false;
                 }
                 hasPath = true;
-                if (walker != unit && !preflight) KeepMountWalk(unit, command, walker, walk, pathLength, turn);
+                if (walker != unit && !preflight) KeepMountWalk(command, walker, walk, pathLength, turn);
             }
             // ★ v0.3.18 (test10): real time checks the walk against harmful areas too. The game's real-time approach
             // follows its own navmesh path, which bends around obstacles where the straight line the move was priced
@@ -864,6 +871,17 @@ namespace CompanionAI_Pathfinder.GameInterface
         }
 
         public static AreaCrossing LastAreaCrossing;
+
+        /// <summary>★ v1.0.3 review5: where the walk last refused as longer than one move would have ended, when the action would
+        /// have worked from there; taken and cleared by the caller that reads the refusal.</summary>
+        private static Vector3? LastTooFarEnd;
+
+        public static Vector3? TakeTooFarEnd()
+        {
+            var end = LastTooFarEnd;
+            LastTooFarEnd = null;
+            return end;
+        }
 
         private static bool PathEntersArea(UnitEntityData subject, UnitEntityData mover, List<Vector3> points,
                                            UnitCommand command, float approachRadius, out string area,

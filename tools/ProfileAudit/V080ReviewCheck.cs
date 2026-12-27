@@ -81,9 +81,9 @@ namespace ProfileAudit
                       "Coup de Grace reads crit immunity from the hit and precision immunity by weapon");
 
                 // 3. Sneak attack apart from the critical.
-                ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 0f, true, false, false, 100f, 10, out float critOnly, out _);
-                ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 0f, true, true, false, 100f, 10, out float bothImmune, out _);
-                ValueModel.CoupDeGraceEstimate(0f, 0f, 1f, false, 10f, 3, 2, 0f, true, false, false, 100f, 10, out float unread, out _);
+                ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 0f, true, false, 100f, 10, out float critOnly, out _);
+                ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 0f, true, true, 100f, 10, out float bothImmune, out _);
+                ValueModel.CoupDeGraceEstimate(0f, 0f, 1f, false, 10f, 3, 2, 0f, true, false, 100f, 10, out float unread, out _);
                 Check(Math.Abs(critOnly - 13f) < 1e-4f && Math.Abs(bothImmune - 6f) < 1e-4f && Math.Abs(unread - 17f) < 1e-4f,
                       $"crit-immune, not precision-immune: hit 6 + sneak 7 = {critOnly:0.#}; both immune {bothImmune:0.#}; unread hit {unread:0.#}");
 

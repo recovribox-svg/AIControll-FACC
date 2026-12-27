@@ -24,7 +24,7 @@ namespace CompanionAI.Tests
             ValueModel.CoupDeGraceEstimate(
                 hitDamage: 0f, physicalPerHit: 10f, physicalFactor: 0f, hitRead: true,
                 rawPerHit: 10f, critMultiplier: 3, sneakDice: 2, drValue: 5f,
-                critImmune: true, precisionImmune: true, fortKillImmune: false,
+                critImmune: true, precisionImmune: true,
                 targetHpLeft: 75f, targetFortSave: 7,
                 out float nonMagicDmg, out float nonMagicKill);
             Assert.Equal(0f, nonMagicDmg);
@@ -34,7 +34,7 @@ namespace CompanionAI.Tests
             ValueModel.CoupDeGraceEstimate(
                 hitDamage: 6f, physicalPerHit: 12f, physicalFactor: 0.5f, hitRead: true,
                 rawPerHit: 12f, critMultiplier: 3, sneakDice: 2, drValue: 0f,
-                critImmune: true, precisionImmune: true, fortKillImmune: false,
+                critImmune: true, precisionImmune: true,
                 targetHpLeft: 75f, targetFortSave: 9,
                 out float magicIncorpDmg, out float magicIncorpKill);
             Assert.Equal(6f, magicIncorpDmg);
@@ -44,7 +44,7 @@ namespace CompanionAI.Tests
             ValueModel.CoupDeGraceEstimate(
                 hitDamage: 6f, physicalPerHit: 10f, physicalFactor: 1f, hitRead: true,
                 rawPerHit: 10f, critMultiplier: 3, sneakDice: 2, drValue: 4f,
-                critImmune: false, precisionImmune: false, fortKillImmune: false,
+                critImmune: false, precisionImmune: false,
                 targetHpLeft: 100f, targetFortSave: 10,
                 out float singleDrDmg, out float singleDrKill);
             Assert.Equal(33f, singleDrDmg, 5);
@@ -54,26 +54,26 @@ namespace CompanionAI.Tests
             ValueModel.CoupDeGraceEstimate(
                 hitDamage: 0f, physicalPerHit: 10f, physicalFactor: 1f, hitRead: true,
                 rawPerHit: 10f, critMultiplier: 3, sneakDice: 2, drValue: 16f,
-                critImmune: false, precisionImmune: false, fortKillImmune: false,
+                critImmune: false, precisionImmune: false,
                 targetHpLeft: 100f, targetFortSave: 10,
                 out float highDrDmg, out _);
             Assert.Equal(21f, highDrDmg, 5);
 
-            // A crit- and precision-immune target that also escapes the Fortitude kill (v0.8.0 review: not undead as such).
+            // A crit- and precision-immune target still makes the Fortitude save (v1.0.3 review5: nothing escapes the kill by type).
             ValueModel.CoupDeGraceEstimate(
                 hitDamage: 12f, physicalPerHit: 12f, physicalFactor: 1f, hitRead: true,
                 rawPerHit: 12f, critMultiplier: 3, sneakDice: 2, drValue: 0f,
-                critImmune: true, precisionImmune: true, fortKillImmune: true,
+                critImmune: true, precisionImmune: true,
                 targetHpLeft: 100f, targetFortSave: 5,
                 out float undeadDmg, out float undeadKill);
             Assert.Equal(12f, undeadDmg, 5);
-            Assert.Equal(0f, undeadKill);
+            Assert.Equal(0.8f, undeadKill, 4);
 
-            // Lethal damage kills regardless of Fortitude immunity.
+            // Lethal damage kills whatever the save.
             ValueModel.CoupDeGraceEstimate(
                 hitDamage: 35f, physicalPerHit: 35f, physicalFactor: 1f, hitRead: true,
                 rawPerHit: 35f, critMultiplier: 3, sneakDice: 0, drValue: 0f,
-                critImmune: true, precisionImmune: true, fortKillImmune: true,
+                critImmune: true, precisionImmune: true,
                 targetHpLeft: 30f, targetFortSave: 30,
                 out float lethalDmg, out float lethalKill);
             Assert.Equal(35f, lethalDmg, 5);
@@ -114,7 +114,7 @@ namespace CompanionAI.Tests
         {
             float acc = 0f;
             acc += ValueModel.SkillCheckChance(17, 37);
-            ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 4f, false, false, false, 100f, 10, out float d, out float k);
+            ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 4f, false, false, 100f, 10, out float d, out float k);
             acc += d + k;
             acc += ItemReadingRules.RetaliationValue(3f, 15f, 12.5f, 5f);
             bool b = ClearSightStepRules.IsEffectiveMoveFirst(0.36f, 0.3f) &&
@@ -125,7 +125,7 @@ namespace CompanionAI.Tests
             for (int i = 0; i < 10_000; i++)
             {
                 acc += ValueModel.SkillCheckChance(17, 37);
-                ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 4f, false, false, false, 100f, 10, out d, out k);
+                ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 4f, false, false, 100f, 10, out d, out k);
                 acc += d + k;
                 acc += ItemReadingRules.RetaliationValue(3f, 15f, 12.5f, 5f);
                 b ^= ClearSightStepRules.IsEffectiveMoveFirst(0.36f, 0.3f) &&

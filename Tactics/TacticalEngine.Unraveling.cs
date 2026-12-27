@@ -105,10 +105,6 @@ namespace CompanionAI_Pathfinder.Tactics
         /// effect taken off is relief (HarmWorth), a buff the party or the ally gave it is a loss.
         /// </summary>
         private static float DispelValue(TacticalContext ctx, ContextActionDispelMagic dispel, MechanicsContext source,
-                                         UnitEntityData target, float horizon, bool allowAutomatic, bool allowAlly, out float freeChance)
-            => DispelValue(ctx, dispel, source, target, horizon, allowAutomatic, allowAlly, out freeChance, out _, out _);
-
-        private static float DispelValue(TacticalContext ctx, ContextActionDispelMagic dispel, MechanicsContext source,
                                          UnitEntityData target, float horizon, bool allowAutomatic, bool allowAlly,
                                          out float freeChance, out float loss)
             => DispelValue(ctx, dispel, source, target, horizon, allowAutomatic, allowAlly, out freeChance, out loss, out _);

@@ -16,11 +16,9 @@ namespace CompanionAI_Pathfinder.Tactics
         // retain an old turn nor need another reset hook. Values contain only diagnostic scalar bookkeeping.
         private sealed class ReachDiagnosticSample
         {
-            internal readonly int Serial = Interlocked.Increment(ref s_ReachDiagnosticSerial);
             internal int Claimed;
         }
 
-        private static int s_ReachDiagnosticSerial;
         private static readonly ConditionalWeakTable<TurnMemory, ReachDiagnosticSample> ReachDiagnosticSamples =
             new ConditionalWeakTable<TurnMemory, ReachDiagnosticSample>();
         private static ReachDiagnosticSample NewReachDiagnosticSample(TurnMemory _) => new ReachDiagnosticSample();

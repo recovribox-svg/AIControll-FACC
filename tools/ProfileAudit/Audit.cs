@@ -255,8 +255,10 @@ namespace ProfileAudit
             // ★ v1.0.3 (mods): read, and worth nothing in a fight (skill checks).
             if (parts.Count > 0 && parts.All(x => x.Kind == BuffPartKind.NoCombatValue)) row.Verdict = "toggle nothing: only helps outside a fight";
             else if (parts.Any(x => x.Kind != BuffPartKind.ForbidsSpells)) row.Verdict = "toggle valued: buff parts";
-            else if (Field(toggle, "AreaEnemies") is bool onEnemies && onEnemies && buffs.Any(b => (bool)IsHarmfulBuff.Invoke(null, new object[] { b })))
-                row.Verdict = "toggle GUESSED: harmful area (0.25 of each enemy's worth)";
+            else if (Field(toggle, "AreaEnemies") is bool onEnemies && onEnemies &&
+                     (buffs.Any(b => (bool)IsHarmfulBuff.Invoke(null, new object[] { b })) ||
+                      Field(toggle, "Hits") is System.Collections.ICollection hits && hits.Count > 0))
+                row.Verdict = "toggle valued: harmful area";   // ★ v1.0.3 review5: TacticalEngine.HarmfulAreas.cs
             else
             {
                 var best = buffs.Select(BuffEffectAnalyzer.Analyze).Where(a => a.Recognized).Select(a => a.CombatValue).DefaultIfEmpty(0f).Max();
@@ -399,7 +401,8 @@ namespace ProfileAudit
                                            p.TargetBuffs.Count > 0 && p.TargetBuffs.All(IsEmptyBuff);
                         var penalties = new[] { BuffPartKind.Attack, BuffPartKind.Damage, BuffPartKind.ArmorClass, BuffPartKind.Saves,
                                                 BuffPartKind.ConditionalSaves, BuffPartKind.Strength, BuffPartKind.Dexterity,
-                                                BuffPartKind.Constitution, BuffPartKind.MentalStat };
+                                                BuffPartKind.Constitution, BuffPartKind.MentalStat, BuffPartKind.OwnMissChance,
+                                                BuffPartKind.WorseAttacks, BuffPartKind.ForbidsSpells };
                         bool readable = p.TargetBuffs.SelectMany(b => BuffPartsReader.Read(b).Parts).Any(x => penalties.Contains(x.Kind));
                         if (hasRandom) modelled.Add("randomized enemy control");
                         if (poison) modelled.Add("stat damage (native interval)");

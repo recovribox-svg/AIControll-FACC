@@ -572,10 +572,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (p.RetaliationOnlyMelee)
                         {
                             if (def.MeleeAttackIncoming > 0f)
-                                retalMeleeDamage += EstimateRetaliationDamage(ally, ability, abilityCtx, casterLevel, p, def.MeleeAttacker) * factShare;
+                                retalMeleeDamage += EstimateRetaliationDamage(ability, abilityCtx, casterLevel, p, def.MeleeAttacker) * factShare;
                         }
                         else
-                            retalDamage += EstimateRetaliationDamage(ally, ability, abilityCtx, casterLevel, p, def.TopAttacker ?? def.MeleeAttacker) * factShare;
+                            retalDamage += EstimateRetaliationDamage(ability, abilityCtx, casterLevel, p, def.TopAttacker ?? def.MeleeAttacker) * factShare;
                         break;
                     case BuffPartKind.NimbusDivisor:
                         nimbusShare = Math.Max(nimbusShare, EnemyAlignmentShare(ctx, p.NimbusEvil ? AlignmentComponent.Evil : AlignmentComponent.Good));
@@ -603,7 +603,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         armorSpeedImmunity = true;
                         break;
                     case BuffPartKind.DeathSaveNet:
-                        deathSaveHeal = Math.Max(deathSaveHeal, Math.Max(0f, amount));
+                        deathSaveHeal = Math.Max(deathSaveHeal, Math.Min(Math.Max(0f, amount), ally.MaxHP));   // Phoenix Gift heals 9999
                         break;
                     case BuffPartKind.GuaranteedDispel:
                         guaranteedDispel = true;
@@ -1137,7 +1137,7 @@ namespace CompanionAI_Pathfinder.Tactics
             return best;
         }
 
-        private static float EstimateRetaliationDamage(UnitEntityData ally, AbilityData ability, MechanicsContext abilityCtx,
+        private static float EstimateRetaliationDamage(AbilityData ability, MechanicsContext abilityCtx,
                                                        int casterLevel, BuffPart p, UnitEntityData attacker)
         {
             try
@@ -1422,10 +1422,21 @@ namespace CompanionAI_Pathfinder.Tactics
                 int casterLevel = 1;
                 try { casterLevel = Math.Max(1, abilityCtx?.Params?.CasterLevel ?? 1); } catch { }
                 float attack = 0f, damage = 0f, armor = 0f, saves = 0f, strength = 0f, dexterity = 0f;
-                bool any = false;
+                // ★ v1.0.3 review5: the shares of its own attacks that still land, and whether it can still cast.
+                float landing = 1f;
+                bool any = false, silenced = false;
                 foreach (var p in parts)
                 {
                     float amount = PartAmount(p, ctx.Unit, abilityCtx, enemy, casterLevel);
+                    if (p.Kind == BuffPartKind.OwnMissChance || p.Kind == BuffPartKind.WorseAttacks)
+                    {
+                        float lost = p.Kind == BuffPartKind.OwnMissChance ? Mathf.Clamp01(amount / 100f)
+                                                                          : WorseRollsLost(enemy);
+                        landing *= 1f - lost * (p.Conditional ? 0.5f : 1f);
+                        any = true;
+                        continue;
+                    }
+                    if (p.Kind == BuffPartKind.ForbidsSpells) { silenced |= BanReaches(p, abilityCtx, enemy); any = true; continue; }
                     if (p.Conditional) amount *= 0.5f;
                     float taken = -amount;   // a penalty is a negative bonus
                     switch (p.Kind)
@@ -1454,12 +1465,20 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v1.0.3 review4: its armour class by how much more often the party's weapon users would hit it.
                 float ac = Math.Max(0f, armor) + Math.Max(0f, dexterity) / 2f;
                 float acShare = ac > 0f && ctx.Unit.IsEnemy(enemy) ? ArmorPenaltyShare(ctx, enemy, ac) : 0.04f * ac;
-                return ValueModel.DebuffShare(attack * armed, damage * armed, saves, strength * armed, acShare);
+                return CounterBuffRules.CurseShare(ValueModel.DebuffShare(attack * armed, damage * armed, saves, strength * armed, acShare),
+                    1f - landing, armed, silenced);
             }
             catch
             {
                 return -1f;
             }
+        }
+
+        /// <summary>★ v1.0.3 review5: the share of its hits an enemy loses when it keeps the worse of two attack rolls.</summary>
+        private static float WorseRollsLost(UnitEntityData enemy)
+        {
+            EnemyThreat.WeaponThreatOnParty(enemy, out float pass);
+            return ValueModel.WorstOfTwoLostShare(pass);
         }
 
         /// <summary>
@@ -1601,7 +1620,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (p.Value != null)
             {
                 int v = p.Value.ValueType == ContextValueType.Simple ? p.Value.Value
-                      : p.Value.ValueType == ContextValueType.Shared ? SharedAverage(p.Owner, buffCtx, p.Value.ValueShared, casterLevel)
+                      : p.Value.ValueType == ContextValueType.Shared ? SharedAverage(p.Owner, buffCtx, p.Value.ValueShared, casterLevel, ally)
                       : CombatMath.EvaluateValue(p.Value, buffCtx, 0);
                 amount += v * p.Multiplier;
             }
@@ -1623,16 +1642,54 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>The average of the buff's own shared value (ContextCalculateSharedValue: dice + bonus, x modifier).</summary>
-        private static int SharedAverage(BlueprintBuff owner, MechanicsContext ctx, AbilitySharedValue type, int casterLevel)
+        /// <remarks>★ v1.0.3 review5 (audit): then changed as its own start changes it (ContextActionChangeSharedValue): the rage
+        /// powers' stances work out their bonus that way and had read as 0.</remarks>
+        private static int SharedAverage(BlueprintBuff owner, MechanicsContext ctx, AbilitySharedValue type, int casterLevel, UnitEntityData bearer)
         {
             try
             {
+                int value = 0;
                 foreach (var shared in Kingmaker.Blueprints.BlueprintExtenstions.GetComponents<ContextCalculateSharedValue>(owner))
                     if (shared.ValueType == type)
-                        return (int)Math.Round(CombatMath.EvaluateDice(shared.Value, ctx, casterLevel) * shared.Modifier);
+                    {
+                        value = (int)Math.Round(CombatMath.EvaluateDice(shared.Value, ctx, casterLevel) * shared.Modifier);
+                        break;
+                    }
+                foreach (var actions in Kingmaker.Blueprints.BlueprintExtenstions.GetComponents<AddFactContextActions>(owner))
+                    ChangeShared(actions.Activated?.Actions, ctx, type, bearer, ref value);
+                return value;
             }
             catch { }
             return 0;
+        }
+
+        /// <summary>The unconditional changes, and those for a buff on its own caster; any other condition is left out.</summary>
+        private static void ChangeShared(Kingmaker.ElementsSystem.GameAction[] actions, MechanicsContext ctx, AbilitySharedValue type,
+                                         UnitEntityData bearer, ref int value)
+        {
+            if (actions == null) return;
+            foreach (var action in actions)
+            {
+                if (action is Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional branch)
+                {
+                    var conditions = branch.ConditionsChecker?.Conditions;
+                    if (conditions?.Length == 1 && conditions[0] is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionTargetIsYourself own)
+                        ChangeShared((bearer == ctx?.MaybeCaster) != own.Not ? branch.IfTrue?.Actions : branch.IfFalse?.Actions, ctx, type, bearer, ref value);
+                    continue;
+                }
+                if (!(action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionChangeSharedValue change) || change.SharedValue != type) continue;
+                int Read(ContextValue v) => v?.ValueType == ContextValueType.TargetCustomProperty && bearer != null && v.CustomProperty != null
+                    ? v.CustomProperty.GetInt(bearer) : CombatMath.EvaluateValue(v, ctx, 0);
+                switch (change.Type)
+                {
+                    case Kingmaker.UnitLogic.Mechanics.Actions.SharedValueChangeType.Set: value = Read(change.SetValue); break;
+                    case Kingmaker.UnitLogic.Mechanics.Actions.SharedValueChangeType.Add: value += Read(change.AddValue); break;
+                    case Kingmaker.UnitLogic.Mechanics.Actions.SharedValueChangeType.Multiply: value *= Read(change.MultiplyValue); break;
+                    case Kingmaker.UnitLogic.Mechanics.Actions.SharedValueChangeType.Div2: value /= 2; break;
+                    case Kingmaker.UnitLogic.Mechanics.Actions.SharedValueChangeType.Div4: value /= 4; break;
+                    case Kingmaker.UnitLogic.Mechanics.Actions.SharedValueChangeType.SubHD: value -= bearer?.Descriptor?.Progression?.CharacterLevel ?? 0; break;
+                }
+            }
         }
 
         /// <summary>

@@ -38,6 +38,9 @@ namespace CompanionAI_Pathfinder.Settings
             public string Why;
         }
 
+        /// <summary>★ v1.0.3 review5: monk levels that make bare hands a weapon rather than a dip for armour class.</summary>
+        public static bool TrainedBareHands(int monkLevels) => monkLevels >= 4;
+
         public static Suggestion Suggest(BuildFacts f)
         {
             var s = new Suggestion { Role = AIRole.DPS, Range = RangePreference.Mixed };

@@ -176,11 +176,11 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
-        /// ★ v0.3.14: the HP fraction below which a heal on <paramref name="target"/> is worth casting: the character's
+        /// ★ v0.3.14: the HP fraction below which a heal is worth casting: the character's
         /// "Heal at HP %" plus a margin (a heal lands after the next hits), or the global potion threshold for drinking
         /// one's own potion. One rule for both engines; real time never read the setting.
         /// </summary>
-        public static float HealThreshold(AbilityData ability, UnitEntityData caster, UnitEntityData target,
+        public static float HealThreshold(AbilityData ability,
                                           CompanionAI_Pathfinder.Settings.CharacterSettings settings)
         {
             // ★ v0.5.0 audit (SUM-01): apply PotionHealThresholdPercent to healing potions whether drunk on self or
@@ -197,10 +197,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>
         /// ★ v0.3.25 (audit A5): the weapon's first physical damage as the game builds it (DamageTypeDescription.CreateDamage
         /// from RuleCalculateWeaponStats: form, the blueprint's material, enhancement), with the materials and alignments its
-        /// enchantments add when the damage is prepared (WeaponMaterial, WeaponAlignment; read, not triggered). Null when
-        /// there is none. Facts of the wielder that add a property in RulePrepareDamage (Ki Strike) are not read.
+        /// enchantments, the wielder's facts and the target's add when the damage is prepared (PrepareWeaponDamage; read, not
+        /// triggered). Null when there is none.
         /// </summary>
-        internal static Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage WeaponDamageProbe(RuleCalculateWeaponStats stats, ItemEntityWeapon weapon)
+        internal static Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage WeaponDamageProbe(RuleCalculateWeaponStats stats, ItemEntityWeapon weapon,
+            UnitEntityData unit = null, UnitEntityData target = null)
         {
             try
             {
@@ -209,13 +210,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     if (d?.TypeDescription == null || d.TypeDescription.Type != Kingmaker.RuleSystem.Rules.Damage.DamageType.Physical) continue;
                     if (!(d.TypeDescription.CreateDamage(d.Dice, d.Bonus) is Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage damage)) return null;
-                    foreach (var enchantment in weapon.Enchantments)
-                    {
-                        foreach (var material in enchantment.SelectComponents<Kingmaker.Designers.Mechanics.Facts.WeaponMaterial>())
-                            damage.AddMaterial(material.Material);
-                        foreach (var alignment in enchantment.SelectComponents<Kingmaker.Designers.Mechanics.Facts.WeaponAlignment>())
-                            damage.AddAlignment(alignment.Alignment);
-                    }
+                    PrepareWeaponDamage(damage, unit, target, weapon);
                     return damage;
                 }
             }
@@ -395,6 +390,7 @@ namespace CompanionAI_Pathfinder.Tactics
             SrContexts.Clear();
             s_SrContextFrame = -1;
             ImmunityComponents.Clear();
+            DamageProperties.Clear();
             DeliveryWeapons.Clear();
         }
 
@@ -482,7 +478,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     foreach (var d in stats.DamageDescription)
                         perHit += Average(d.Dice) + d.Bonus;
 
-                    var dr = HitChanceCalculator.CalculateDamageReduction(unit, target, weapon, perHit, WeaponDamageProbe(stats, weapon));
+                    var dr = HitChanceCalculator.CalculateDamageReduction(unit, target, weapon, perHit, WeaponDamageProbe(stats, weapon, unit, target));
                     int reduction = dr != null && !dr.CanBypass && dr.DRValue > 0 ? dr.DRValue : 0;
                     // ★ v0.3.20 (playtest 1): the target's side of the damage by the game's own rule. Bows against a
                     // Rat Swarm were valued at twice what they deal (SwarmDamageResistance halves piercing and slashing
@@ -554,7 +550,8 @@ namespace CompanionAI_Pathfinder.Tactics
             return ReadHitOnTarget(unit, target, weapon, stats).CritImmune;
         }
 
-        private static HitOnTarget ReadHitOnTarget(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon, RuleCalculateWeaponStats stats, bool cache = true)
+        private static HitOnTarget ReadHitOnTarget(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon, RuleCalculateWeaponStats stats, bool cache = true,
+            Kingmaker.UnitLogic.FactLogic.AddOutgoingPhysicalDamageProperty extra = null)
         {
             int frame = Time.frameCount;
             string key = $"{unit.UniqueId}|{target.UniqueId}|{weapon.UniqueId}";
@@ -566,8 +563,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 using (ContextData<Kingmaker.UI.Models.Log.GameLogDisabled>.Request())
                 {
                     var reality = WeaponRealityOf(weapon);
-                    int? least = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Minimized, out _);
-                    int? most = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Maximized, out var rule);
+                    int? least = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Minimized, out _, extra);
+                    int? most = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Maximized, out var rule, extra);
                     if (least.HasValue && most.HasValue && rule != null)
                     {
                         hit.Damage = (least.Value + most.Value) / 2f;
@@ -595,7 +592,8 @@ namespace CompanionAI_Pathfinder.Tactics
         private static int? FakeWeaponDamage(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon, RuleCalculateWeaponStats stats,
                                              Kingmaker.Enums.Damage.DamageRealityType reality,
                                              Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType calculation,
-                                             out Kingmaker.RuleSystem.Rules.Damage.RuleCalculateDamage rule)
+                                             out Kingmaker.RuleSystem.Rules.Damage.RuleCalculateDamage rule,
+                                             Kingmaker.UnitLogic.FactLogic.AddOutgoingPhysicalDamageProperty extra = null)
         {
             rule = null;
             Kingmaker.RuleSystem.Rules.Damage.DamageBundle bundle = null;
@@ -611,6 +609,8 @@ namespace CompanionAI_Pathfinder.Tactics
             // the weapon damage in RulePrepareDamage, a rule this fake damage skips. Without it an incorporeal target halved
             // a ghost touch weapon too.
             if (reality != 0 && bundle.WeaponDamage != null) bundle.WeaponDamage.Reality |= reality;
+            // ★ v1.0.3 review5: and its materials and alignments, with those of the wielder's own facts (PrepareWeaponDamage).
+            PrepareWeaponDamage(bundle.WeaponDamage as Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage, unit, target, weapon, extra);
             var deal = new Kingmaker.RuleSystem.Rules.Damage.RuleDealDamage(unit, target, bundle) { IsFake = true, DisableBattleLogSelf = true };
             rule = Rulebook.Trigger(new Kingmaker.RuleSystem.Rules.Damage.RuleCalculateDamage(deal));
             return rule.CalculatedDamage.Sum(v => v.FinalValue);
@@ -688,10 +688,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 var hit = ReadHitOnTarget(unit, target, weapon, stats);
                 // ★ v0.8.0 review: in this game undead and constructs take criticals and precision damage (UndeadImmunities and
-                // ConstructImmunities grant neither immunity); they only escape the Fortitude kill. Crit immunity comes from the
+                // ConstructImmunities grant neither immunity). ★ v1.0.3 review5: nor do they escape the Fortitude kill (ContextActionKill
+                // asks no creature type). Crit immunity comes from the
                 // read hit (AddImmunityToCriticalHits, an incorporeal target against a weapon that is not ghost touch); sneak
                 // attack is precision damage and counts on a crit-immune target unless it is immune to precision too.
-                bool fortImmune = AbilityClassifier.IsUndeadOrConstruct(target);
                 bool critImmune = hit.Read ? hit.CritImmune : CritImmuneByFacts(target, weapon);
                 bool precisionImmune = ImmuneToPrecision(target, weapon);
                 int sneakDice = SafeStat(unit.Stats.SneakAttack);       // a helpless target is denied its Dex bonus
@@ -699,14 +699,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!hit.Read || !critImmune || (sneakDice > 0 && !precisionImmune))
                 {
                     float probeDamage = rawPerHit * Math.Max(2, stats.CriticalMultiplier) + 3.5f * sneakDice;
-                    var dr = HitChanceCalculator.CalculateDamageReduction(unit, target, weapon, probeDamage, WeaponDamageProbe(stats, weapon));
+                    var dr = HitChanceCalculator.CalculateDamageReduction(unit, target, weapon, probeDamage, WeaponDamageProbe(stats, weapon, unit, target));
                     if (dr != null && !dr.CanBypass && dr.DRValue > 0)
                         drVal = dr.DRValue;
                 }
                 ValueModel.CoupDeGraceEstimate(
                     hit.Damage, physicalPerHit, hit.PhysicalFactor, hit.Read,
                     rawPerHit, stats.CriticalMultiplier, sneakDice, drVal,
-                    critImmune, precisionImmune, fortImmune,
+                    critImmune, precisionImmune,
                     target.HPLeft, SafeStat(target.Stats.SaveFortitude),
                     out damage, out killChance);
                 return true;
@@ -730,6 +730,21 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.28 test 6: execution contexts and damage estimates made so far (slow-decision diagnostics only).</summary>
         internal static int ContextsMade, DamageEstimates;
 
+        /// <summary>For the log: the two innermost methods an exception came through.</summary>
+        internal static string ThrownAt(Exception ex)
+        {
+            var frames = (ex?.StackTrace ?? "").Split('\n');
+            string text = "";
+            for (int i = 0; i < frames.Length && i < 2; i++)
+            {
+                string line = frames[i].Trim();
+                int end = line.IndexOf('(');
+                if (line.Length == 0) continue;
+                text += (text.Length > 0 ? " < " : "") + (end > 0 ? line.Substring(0, end) : line).Replace("at ", "").Trim();
+            }
+            return text.Length > 0 ? text : "unknown";
+        }
+
         public static AbilityExecutionContext CreateContext(AbilityData ability, TargetWrapper target)
         {
             ContextsMade++;
@@ -741,7 +756,9 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             catch (Exception ex)
             {
-                Main.Verbose($"[Math] context for {ability.Name}: {ex.Message}");
+                // ★ v1.0.3 review5: once a fight and ability, with the place - a used-up potion's fact filled the log every decision.
+                AbilityDiscovery.ReportOnce($"no-context|{ability.Blueprint?.AssetGuid}|{ability.SourceItem?.UniqueId}|{CombatMemory.Fight}",
+                    () => $"[Math] no cast context for {ability.Name}{(ability.SourceItem != null ? " (item)" : "")}: {ex.GetType().Name} at {ThrownAt(ex)}");
                 return null;
             }
         }
@@ -1067,6 +1084,11 @@ namespace CompanionAI_Pathfinder.Tactics
                             NestedSaveFactor(ability, profile, action, target)));
                         break;
                 }
+            }
+            for (int i = 0; i < parts.Count; i++)
+            {
+                float share = profile.RandomShare(parts[i].Key);
+                if (share < 1f) parts[i] = new KeyValuePair<GameAction, float>(parts[i].Key, parts[i].Value * share);
             }
             RememberFusionDamageChance(ability, target, profile, parts, fusionFail, fusionEvasion, fusionImproved);
             // Mitigation and per-roll bonuses above apply to every delivery separately, before their sum.
@@ -2661,9 +2683,6 @@ namespace CompanionAI_Pathfinder.Tactics
         /// ★ v0.3.18: the weapon the game makes the spell's attack roll with (AbilityDeliverProjectile.Deliver /
         /// AbilityDeliverTouch.Deliver), and the attack stat it uses instead of the weapon's own when it says so.
         /// </summary>
-        private static bool DeliveryWeapon(UnitEntityData caster, AbilityData ability, out ItemEntityWeapon weapon, out StatType? stat) =>
-            DeliveryWeapon(caster, ability, out weapon, out stat, out _);
-
         /// <remarks>★ v0.3.18 (review): <paramref name="attackType"/> - the AC the roll is made against: a kinetic archer's
         /// blast shoots the bow but against touch AC when the blast's own weapon is a ranged touch one
         /// (AbilityDeliverProjectile: AttackTypeReplacement = Touch).</remarks>

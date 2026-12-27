@@ -55,7 +55,7 @@ namespace CompanionAI.Tests
         [InlineData(1, 0, true, false, 0, true)]
         [InlineData(1, 1, true, false, 9, false)]    // somebody else is there to fight
         [InlineData(0, 0, true, false, 9, false)]
-        [InlineData(1, 0, false, false, 9, false)]   // the party needs the time
+        [InlineData(1, 0, false, false, 2, false)]   // the party needs the time (review5: for a few rounds)
         [InlineData(1, 0, true, true, 1, false)]     // it still hurts them
         [InlineData(1, 0, true, true, 2, true)]
         public void AnOwnPitIsEndedOnlyWhenItHoldsTheFightUp(int trapped, int targetable, bool fit, bool hurts, int waited, bool release) =>

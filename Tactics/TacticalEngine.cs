@@ -269,11 +269,16 @@ namespace CompanionAI_Pathfinder.Tactics
         public UnitEntityData StayEnemy;
         public float StayValue, StayReach;
         public bool StayNeedsLos;
+        /// <summary>★ v1.0.3 review5: the unit's own native leap (Death from Above), and whether it keeps its place for it.</summary>
+        internal AbilityData LeapAbility;
+        internal bool? LeapHeld;
         public List<UnitEntityData> Allies = new List<UnitEntityData>();   // includes Unit
         /// <summary>★ v0.3.11: enemies no path could reach this turn (TurnMemory.Unreachable).</summary>
         public HashSet<string> Unreachable = new HashSet<string>();
         /// <summary>★ v0.3.20 (test3): enemies a walk-then-act could not reach in one move this turn (TurnMemory.TooFar).</summary>
         public Dictionary<string, float> TooFar = new Dictionary<string, float>();
+        /// <summary>★ v1.0.3 review5: and where they could have acted from (TurnMemory.TooFarSpots).</summary>
+        public Dictionary<string, (float Value, Vector3 Point)> TooFarSpots = new Dictionary<string, (float, Vector3)>();
         /// <summary>★ v0.3.9: party members down (unconscious, not dead): only heals are aimed at them.</summary>
         public List<UnitEntityData> DownedAllies = new List<UnitEntityData>();
         /// <summary>Dead companions/pets within combat resurrection item range.</summary>
@@ -519,6 +524,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 ctx.Unreachable = memory.Unreachable;
                 ctx.TooFar = memory.TooFar;
+                ctx.TooFarSpots = memory.TooFarSpots;
             }
             if (ctx != null && !preview)
             {
@@ -556,7 +562,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (ctx != null)
                 {
                     Candidate release = null;
-                    try { release = ReleasePit(ctx); }
+                    try { release = ReleasePit(ctx, memory) ?? HealDuringPause(ctx, memory); }
                     catch (Exception ex) { Main.Verbose($"[Pit] {unit.CharacterName}: {ex.Message}"); }
                     if (release != null && !memory.Failed.Contains(release.Key))
                     {
@@ -589,6 +595,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         fresh.Timings = timings;
                         fresh.Unreachable = memory.Unreachable;
                         fresh.TooFar = memory.TooFar;
+                        fresh.TooFarSpots = memory.TooFarSpots;
                         fresh.Unused = ctx.Unused;
                         ctx.ClearDecisionMemos();
                         ctx = fresh;
@@ -618,6 +625,7 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             timings?.Mark(DecisionStage.Weapons);
             try { AddAbilityCandidates(ctx, candidates, captureControlAims: !preview, memory: memory); } catch (Exception ex) { Main.Error($"[Tactics] ability candidates: {ex}"); }
+            PreferLeapToCharge(candidates);
             try { AddMagusCastPlans(ctx, candidates, preview); } catch (Exception ex) { Main.Error($"[Magus] cast plans: {ex}"); }
             // ★ v0.3.28 test 6: Deadly Aim and other attack modes on a kinetic archer's blasts (one bow attack each).
             try { ChooseBlastAttackModes(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] blast attack modes: {ex.Message}"); }
@@ -1275,7 +1283,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (other != unit && (!unit.IsEnemy(other) || turned) && IsRevivable(other) &&
                         Vector3.Distance(unit.Position, other.Position) < 30f)
                     {
-                        if (turned) { ctx.TurnedAllies.Add(other); NoteTurnedAlly(ctx, other); ObserveFaction(other, true, ctx.Unit); }
+                        if (turned) { ctx.TurnedAllies.Add(other); NoteTurnedAlly(other); ObserveFaction(other, true, ctx.Unit); }
                         else { ctx.DownedAllies.Add(other); ObserveFaction(other, false, ctx.Unit); }
                     }
                     // ★ v0.3.21 (gaps): a regenerating enemy at 0 HP is only down - it heals and stands up again - until damage
@@ -1299,7 +1307,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     ctx.Enemies.Add(other);
                     // ★ coverage3 review: an ally under an enemy's control (Dominate) is stopped, not killed.
-                    if (IsTurnedAlly(other)) { ctx.TurnedAllies.Add(other); NoteTurnedAlly(ctx, other); ObserveFaction(other, true, ctx.Unit); }
+                    if (IsTurnedAlly(other)) { ctx.TurnedAllies.Add(other); NoteTurnedAlly(other); ObserveFaction(other, true, ctx.Unit); }
                 }
                 else if (other.IsPlayerFaction || other == unit)
                 {
@@ -1340,7 +1348,8 @@ namespace CompanionAI_Pathfinder.Tactics
             ctx.HasMeleeOrShield = (unit.Body?.SecondaryHand?.MaybeShield != null) ||
                                    (weapon?.Blueprint != null && !weapon.Blueprint.IsRanged &&
                                     (!weapon.Blueprint.IsUnarmed || weapon.IsMonkUnarmedStrike || (bool)unit.Descriptor.State.Features.ImprovedUnarmedStrike)) ||
-                                   (unit.Body?.AdditionalLimbs?.Any(l => l?.MaybeWeapon != null) ?? false);   // ★ v1.0.3: monks, claws and bites
+                                   (unit.Body?.AdditionalLimbs?.Any(l => l?.MaybeWeapon != null) ?? false) ||   // ★ v1.0.3: monks, claws and bites
+                                   ClawsAtHand(ctx);
             ctx.PureMageWeapon = PureMagePolicy.AllowsWeapon(unit, ctx.Settings);
             return ctx;
         }
@@ -2972,7 +2981,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// while it pays, less the holder's own turn (ValueModel.GrappleKeepValue); letting go is worth that loss when it
         /// is clearly negative. Zero otherwise ("not useful now", no fallback): a hold that pays stays.
         /// </summary>
-        private static float GrappleReleaseValue(TacticalContext ctx, AbilityData ability, out string why)
+        private static float GrappleReleaseValue(TacticalContext ctx, out string why)
         {
             var unit = ctx.Unit;
             var held = CombatMath.ReadHold(unit);
@@ -3654,6 +3663,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         ctx.Unused?.Record(witness, UnusedReason.MagicFusionOnly);
                         continue;
                     }
+                    if (profile?.GriffonAttack != null && ability.SourceItem == null) ctx.LeapAbility = ability;
                     if (profile?.TeleportDelivery != null)
                     {
                         available = available && TeleportSlotAvailable(ctx.Unit, slot);
@@ -4068,6 +4078,13 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static void ReportOnce(string key, string message) => AbilityDiscovery.ReportOnce(key, message);
 
+        /// <summary>The radius a pending cast covers around its target (0 for one that takes only its target).</summary>
+        private static float PendingRadius(AbilityData ability)
+        {
+            var profile = ability == null ? null : AbilityProfile.Get(ability);
+            return profile != null && profile.IsAoE ? profile.AoERadius : 0f;
+        }
+
         /// <summary>★ v0.5.50 review: " at Type.Method" for the innermost frame of this mod's code in the exception's stack.</summary>
         internal static string ThrownAt(Exception ex)
         {
@@ -4241,7 +4258,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.5.50 review: HP another unit's heal is already bringing counts as there (real time).
             float hp = pending > 0f ? Mathf.Clamp01((CombatMath.RealHpBeforeDown(ally) + pending) / Math.Max(1, ally.MaxHP))
                                     : CombatMath.HpPercent(ally);
-            float threshold = CombatMath.HealThreshold(ability, ctx.Unit, ally, ctx.Settings);
+            float threshold = CombatMath.HealThreshold(ability, ctx.Settings);
             if (hp >= threshold) return -1f;
 
             // ★ v0.3.18 (B4b): restoring HP is worth more the further below the threshold the ally is, on one
@@ -5783,7 +5800,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 return CoupDeGraceValue(ctx, ability, target, out why);
             // ★ G2: letting go of a grapple is worth the hold it ends, when that hold no longer pays.
             if (profile.ReleasesGrapple)
-                return GrappleReleaseValue(ctx, ability, out why);
+                return GrappleReleaseValue(ctx, out why);
             // ★ v0.3.18 (AA-4): Vital Strike and Cleave are weapon attacks (TacticalEngine.Martial.cs).
             if (profile.IsWeaponAttack)
             {
@@ -5895,6 +5912,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
             IncludeDownedTurnedRecipients(ctx, ability, profile, areaCenter, geometryRecipients, affectedEnemies);
+            var pitTake = ReadPitTake(ctx, ability, profile, affectedEnemies);   // ★ v1.0.3 review5: a pit that takes the last enemies
             List<UnitEntityData> DownedRecipients() => profile.IsProjectileArea
                 ? affectedAllies.Where(ctx.DownedAllies.Contains).ToList()
                 : UnitsAround(ctx.DownedAllies, areaCenter, profile.AoERadius)
@@ -6153,6 +6171,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         p *= poolReach;
                     }
                     if (geometryChance.HasValue) geometryChance = Math.Max(geometryChance.Value, beneficialChance);
+                    if (pitTake != null) part *= pitTake.Share(enemy);
                     dmgValue += part;
                     // ★ M4 follow-up: a Bolstered cast's damage on this enemy also reaches the enemies within 5 feet of it.
                     if (bolsteredCast && p > 0f && dmg > 0f) (bolsteredHits ??= new List<KeyValuePair<UnitEntityData, float>>())
@@ -6301,21 +6320,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var ally in healTargets)
                 {
                     if (!MayHeal(ctx.Settings, unit, ally)) continue;   // ★ v1.0.3 review2: "Do not heal allies"
-                    var applies = profile.Heals.Select(h => profile.AppliesTo(h, ability, ally)).ToList();
-                    if (applies.All(a => a == EffectApplies.No)) continue;             // e.g. Inflict Wounds on the living
-                    // Positive energy harms undead: only heal them when the ability's own branch says it heals them, or via direct HealUnit.
-                    bool directUnitHeal = false;
-                    for (int hi = 0; hi < profile.Heals.Count; hi++)
-                    {
-                        var h = profile.Heals[hi];
-                        if (h is Kingmaker.Designers.EventConditionActionSystem.Actions.HealUnit &&
-                            profile.AppliesTo(h, ability, ally) != EffectApplies.No)
-                        {
-                            directUnitHeal = true;
-                            break;
-                        }
-                    }
-                    if (!applies.Contains(EffectApplies.Yes) && !directUnitHeal && AbilityClassifier.IsUndeadOrConstruct(ally)) continue;
+                    // ★ v1.0.3 review5: the one rule for whom a heal restores (undead: only a branch that can be read).
+                    if (!HealsRecipient(ability, profile, ally)) continue;
                     // ★ v0.5.50 review (real time): HP another unit's heal order is already bringing (CombatMemory.HealPendingByOthers).
                     float pending = CombatMemory.HealPendingByOthers(ctx.Unit, ally);
                     float missing = ally.MaxHP - ally.HPLeft - pending;
@@ -6623,6 +6629,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (buffs.Count > 0 && profile.RandomizedOutcomes.Count == 0 && buffs.Any(b => enemy.Buffs.HasFact(b))) continue;
                     // ★ v0.3.13: already inside an active copy of this area from our side.
                     if (profile.IsAoE && profile.InOwnSideArea(unit, enemy)) continue;
+                    // ★ v1.0.3 review5: real time - an ally's cast of the same area on its way takes this enemy already.
+                    if (profile.IsAoE && CombatMemory.EffectPendingByOther(unit, ability, enemy)) continue;
                     if (profile.Control != CCType.None && AbilityClassifier.HasCCImmunity(enemy, profile.Control)) continue;
                     // ★ v0.5.80 review5: the upgrade (buff and immunity reads) only for an enemy already Shaken or worse.
                     if (profile.Intimidation != null && buffs.Count == 1 && buffs[0] == profile.Intimidation.Buff &&
@@ -6769,7 +6777,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     // meant; the two discounts together had made it 0.025.
                     if (CombatMath.IsDisabled(enemy)) enemyValue *= 0.4f;
                     // ★ v1.0.3 review4: a pit that takes the last enemies leaves the party nobody to fight.
-                    if (enemyValue > 0f && profile.Pit != null) enemyValue *= PitHoldFactor(ctx, ability, profile, enemy, affectedEnemies);
+                    if (enemyValue > 0f && pitTake != null) enemyValue *= pitTake.Share(enemy);
                     // ★ v0.9.0 M4.4: a ground-control area adds little on an enemy another of the party's areas holds the same way.
                     if (enemyValue > 0f && groundControl && HeldByOtherPartyArea(ctx, profile, enemy))
                         enemyValue *= TeamComboRules.GroundOverlap(true);
@@ -7058,7 +7066,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // --- auras a buff carries around its bearer (★ v0.3.21 gaps: TacticalEngine.Auras.cs) ---
             if (profile.Auras.Count > 0)
             {
-                float auraValue = AuraValue(ctx, ability, profile, target, targetIsEnemy, out string auraNote);
+                float auraValue = AuraValue(ctx, ability, profile, target, out string auraNote);
                 if (auraValue > 0f)
                 {
                     value += auraValue;
@@ -7136,7 +7144,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (profile.IsAreaDismiss && actualAim != null)
             {
                 dispelPriced = true;
-                float dismissWorth = AreaDismissValue(ctx, ability, actualAim, out string dismissNote);
+                float dismissWorth = AreaDismissValue(ctx, actualAim, out string dismissNote);
                 if (dismissWorth > 0f)
                 {
                     value += dismissWorth;
@@ -7597,10 +7605,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static void AddTooFarAdvances(TacticalContext ctx, List<Candidate> list, bool rangedStyle, HashSet<string> skip)
         {
-            if (ctx.TooFar.Count == 0 || ctx.Permissions.MovementOnly || !ctx.PureMageWeapon) return;
+            if (ctx.TooFar.Count == 0 || ctx.Permissions.MovementOnly || WaitsForLeap(ctx)) return;
             foreach (var enemy in ctx.Enemies)
             {
                 if (ctx.TurnedAllies.Contains(enemy)) continue;
+                AddTooFarSpotAdvance(ctx, list, enemy);
+                if (!ctx.PureMageWeapon) continue;   // no weapon walk for a Pure Mage; its spell's own walk above
                 if (!ctx.TooFar.TryGetValue(enemy.UniqueId, out float refused) || ctx.Unreachable.Contains(enemy.UniqueId) ||
                     (skip != null && skip.Contains(enemy.UniqueId))) continue;
                 var est = CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, false);
@@ -7608,10 +7618,38 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        /// <summary>
+        /// ★ v1.0.3 review5 (review4 logs): the refused option's own path ends where it could have acted: walk on there, for a share of
+        /// that option, and act next turn. The weapon advance above does not cover two cases, and both ended whole turns idle:
+        /// an archer in range without sight and with no spot to see from within this move (Aeiluvetar, 19 m around a pit, three
+        /// turns), and a caster that walks for spells only (arcan, five spells from 29 to 56 whose walk was 0.4 m too long).
+        /// </summary>
+        private static void AddTooFarSpotAdvance(TacticalContext ctx, List<Candidate> list, UnitEntityData enemy)
+        {
+            if (!ctx.TooFarSpots.TryGetValue(enemy.UniqueId, out var spot)) return;
+            string key = $"move:adv:{enemy.UniqueId}";
+            if (Vector3.Distance(ctx.Unit.Position, spot.Point) < 1f) return;
+            var risk = MoveRisk(ctx, spot.Point);
+            float value = spot.Value * AdvanceShare - (risk?.Cost ?? 0f);
+            int known = list.FindIndex(c => c.Key == key);
+            if (known >= 0)
+            {
+                if (list[known].Value >= value) return;
+                list.RemoveAt(known);
+            }
+            list.Add(new Candidate
+            {
+                Kind = CandidateKind.Move, Slot = ActionSlot.Move, Target = enemy, Point = spot.Point, ApproachRadius = 0.3f,
+                Value = value, Label = $"Advance->{enemy.CharacterName} (to act from there next turn){risk?.Tag}", Key = key,
+                CheckPath = risk?.Area == null, Risk = risk, RiskAt = spot.Point, SightWalk = true
+            });
+        }
+
         /// <summary>The existing three-target advance policy, also available lazily after selected-path refusal.</summary>
         private static bool AddClosingCandidates(TacticalContext ctx, List<Candidate> list, bool rangedStyle,
                                                  HashSet<string> advanced = null)
         {
+            if (WaitsForLeap(ctx)) return false;
             // Native attack routines are decision-cached. Only the three best closing options get geometry work.
             // ★ v0.3.18: the three best enemies to close on, each with its own approach. Only the best one was tried:
             // Seelah ended nine turns idle (0.3.18 log 611fe6bf, R9-R17) because the approach to that enemy, lying
@@ -8160,7 +8198,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static void NotePendingWalk(UnitEntityData unit, Candidate c, UnitCommand walk)
         {
             if (c.Kind != CandidateKind.Ability || c.Ability == null) return;
-            CombatMemory.NotePendingCast(unit, c.Ability, c.Target ?? c.Burst?.Anchor, walk);
+            CombatMemory.NotePendingCast(unit, c.Ability, c.Target ?? c.Burst?.Anchor, walk, PendingRadius(c.Ability));
             NotePendingHeal(unit, c, walk);   // ★ v0.5.50 review
         }
 
@@ -8358,7 +8396,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 var aimed = c.Target ?? c.Burst?.Anchor;
                 UnusedWitness.Issued(unit, c.Ability);
                 CombatMemory.RecordCast(unit, c.Ability, aimed, command);
-                CombatMemory.NotePendingCast(unit, c.Ability, aimed, command);   // ★ v0.3.18 (test10): real time
+                CombatMemory.NotePendingCast(unit, c.Ability, aimed, command, PendingRadius(c.Ability));   // ★ v0.3.18 (test10): real time
                 NotePendingHeal(unit, c, command);   // ★ v0.5.50 review: real time, HP on its way to an ally
                 if (c.Burst != null) BurstWatch.Track(unit, command, c.Burst);   // ★ burst aim (A3-A5)
                 var profile = AbilityProfile.Get(c.Ability);

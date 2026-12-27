@@ -70,7 +70,7 @@ namespace CompanionAI_Pathfinder.GameInterface
         /// Attaches the prepared walk to the rider's command, as the mount's own attack where the game would make it one (a
         /// weapon attack within the mount's reach, one move away at most: a longer walk spends its attack).
         /// </summary>
-        private static void KeepMountWalk(UnitEntityData rider, UnitCommand command, UnitEntityData mount, UnitCommand walk,
+        private static void KeepMountWalk(UnitCommand command, UnitEntityData mount, UnitCommand walk,
                                           float pathLength, TurnController turn)
         {
             var mountCommand = walk;

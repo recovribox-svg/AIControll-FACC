@@ -609,7 +609,7 @@ namespace CompanionAI_Pathfinder.Tactics
             return points;
         }
 
-        private static float AreaDismissValue(TacticalContext ctx, AbilityData ability, TargetWrapper aim, out string note)
+        private static float AreaDismissValue(TacticalContext ctx, TargetWrapper aim, out string note)
         {
             note = null;
             Vector3 point;
@@ -757,7 +757,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!InRangeNow(ctx.Unit, point, range, needLos)) continue;
                 anyInRange = true;
                 var wrapper = new TargetWrapper(point);
-                float scored = AreaDismissValue(ctx, ability, wrapper, out string why);
+                float scored = AreaDismissValue(ctx, wrapper, out string why);
                 if (!ignorePolicy && MagicFusionPolicy.WithholdScoredTarget(ctx.Settings, ctx.Unit, ability, profile, null, false, why))
                 {
                     unused?.Record(witness, UnusedReason.MagicFusionOnly);

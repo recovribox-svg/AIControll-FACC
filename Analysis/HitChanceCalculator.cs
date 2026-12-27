@@ -522,7 +522,7 @@ namespace CompanionAI_Pathfinder.Analysis
         /// <summary>
         /// 타겟의 AC 가져오기 (타입별)
         /// </summary>
-        public static int GetTargetAC(UnitEntityData target, AttackACType acType, UnitEntityData attacker = null)
+        public static int GetTargetAC(UnitEntityData target, AttackACType acType)
         {
             if (target == null)
                 return 10;
@@ -640,7 +640,7 @@ namespace CompanionAI_Pathfinder.Analysis
                 result.AttackBonus = bab + abilityMod + additional;
 
                 // 5. 타겟 AC 가져오기
-                result.TargetAC = GetTargetAC(target, result.ACType, attacker);
+                result.TargetAC = GetTargetAC(target, result.ACType);
 
                 // 6. 적중 확률 계산
                 result.NeedToRoll = result.TargetAC - result.AttackBonus;

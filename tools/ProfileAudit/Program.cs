@@ -716,6 +716,16 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, review4Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += review4Failures;
 
+            var review5Lines = V103Review5Check.Run(loaded.Values, out int review5Failures);
+            foreach (var line in review5Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, review5Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += review5Failures;
+
+            var reasonLines = UnreadReasons.Run(File.ReadAllText(output), options.UnreadDocument, out int reasonFailures);
+            foreach (var line in reasonLines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, reasonLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += reasonFailures;
+
             // ★ v1.0.0 RC (Milestone 5.1): the release gate over the whole report. It needs the full audit (the Fusion
             // coverage matrix among it); the native harnesses run the audit without it and are not release gates.
             string gate = options.FusionCoverageOutput != null

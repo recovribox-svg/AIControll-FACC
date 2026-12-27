@@ -153,14 +153,29 @@ namespace CompanionAI_Pathfinder.Analysis
         TimeOut,
         /// <summary>Read, and nothing of it matters in a fight (a skill bonus): worth 0, not a guess.</summary>
         NoCombatValue,
+        /// <summary>★ v1.0.3 review5: the caster's favored enemy bonus shared (ShareFavoredEnemies: Hunter's Bond, half of it).</summary>
+        SharedFavoredEnemy,
         /// <summary>Its bearer's attacks catch their targets flat-footed (Isekai's Unreactable).</summary>
         FlatFootsTargets,
+        /// <summary>★ v1.0.3 review5: melee attacks are resolved as touch attacks (AttackTypeChange: the Magus' Dimension Strike).</summary>
+        TouchAttacks,
         /// <summary>A share of the damage an enemy deals to its bearer goes back (Isekai's Reflect).</summary>
         ReflectsDamage,
         /// <summary>Fixed: the smallest die of its bearer's spells; those already that big gain a point a die.</summary>
         SpellDice,
         /// <summary>Its bearer's summoning spells bring more creatures.</summary>
-        MoreSummons
+        MoreSummons,
+        // ★ v1.0.3 review5 (mod audit).
+        /// <summary>The bearer's own attacks miss this often, in percent (SetFactOwnerMissChance, PartialConcealmentOnAttacks:
+        /// the Darkness domain's touch, Storm Burst).</summary>
+        OwnMissChance,
+        /// <summary>The bearer rolls its attacks twice and keeps the worse (Misfortune).</summary>
+        WorseAttacks,
+        /// <summary>The bearer's weapon damage counts as magic, a material, an alignment or ghost touch (Smiting Judgment,
+        /// Serpent's Fang): <see cref="BuffPart.Component"/>.</summary>
+        DamageProperty,
+        /// <summary>Another natural weapon beside those it has (AddAdditionalLimb: a bite): <see cref="BuffPart.Natural"/>.</summary>
+        ExtraLimb
     }
 
     /// <summary>★ v1.0.3: which of the wielder's weapons a weapon-enchantment part is on.</summary>
@@ -267,6 +282,8 @@ namespace CompanionAI_Pathfinder.Analysis
         public bool OneAttack;
         public bool MetamagicEmpower, MetamagicMaximize;
         public BlueprintBuff InfusedBuff;
+        /// <summary>★ v1.0.3 review5: the component itself, where its own fields say when it works.</summary>
+        public Kingmaker.Blueprints.BlueprintComponent Component;
         /// <summary>★ v1.0.3: Improved Evasion.</summary>
         public bool Improved;
         /// <summary>★ v1.0.3: the hand whose weapon a weapon-enchantment part is on; its value is that hand's share of the attacks.</summary>
@@ -611,11 +628,19 @@ namespace CompanionAI_Pathfinder.Analysis
                         break;
                     }
                     // ★ v1.0.3 (mods): two d20s, the worse kept, on saves (Isekai's Zugzwang): the same three points against its bearer.
-                    // Worse attack rolls have their own reading (AbilityProfile.WorstOfTwoAttacks).
-                    case ModifyD20 worse when !worse.TakeBest && worse.RollsAmount >= 1 && worse.Rule == RuleType.SavingThrow && !worse.Replace &&
-                                              !worse.AddBonus && !worse.RerollOnlyIfFailed && !worse.RerollOnlyIfSuccess && !worse.WithChance:
-                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.Saves, Owner = owner, Fixed = -3, Conditional = worse.SpecificDescriptor || worse.AgainstAlignment, Descriptor = ModifierDescriptor.Penalty });
+                    // ★ v1.0.3 review5: and on attack rolls beside other rolls (the Misfortune hexes). A buff that is nothing else
+                    // keeps its own reading (AbilityProfile.WorstOfTwoAttacks).
+                    case ModifyD20 worse when !worse.TakeBest && worse.RollsAmount >= 1 && !worse.Replace &&
+                                              (worse.Rule & (RuleType.SavingThrow | RuleType.AttackRoll)) != 0 &&
+                                              !worse.AddBonus && !worse.AddSavingThrowBonus && !worse.RerollOnlyIfFailed && !worse.RerollOnlyIfSuccess && !worse.WithChance:
+                    {
+                        bool some = worse.SpecificDescriptor || worse.AgainstAlignment;
+                        if ((worse.Rule & RuleType.SavingThrow) != 0)
+                            list.Parts.Add(new BuffPart { Kind = BuffPartKind.Saves, Owner = owner, Fixed = -3, Conditional = some, Descriptor = ModifierDescriptor.Penalty });
+                        if ((worse.Rule & RuleType.AttackRoll) != 0)
+                            list.Parts.Add(new BuffPart { Kind = BuffPartKind.WorseAttacks, Owner = owner, Fixed = 1, Conditional = some, Descriptor = ModifierDescriptor.Penalty });
                         break;
+                    }
                     case ModifyD20 d20 when (d20.Rule & RuleType.DispelMagic) != 0 && d20.Replace:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.GuaranteedDispel, Owner = owner, Value = d20.RollResult, Fixed = 0 });
                         break;
@@ -632,6 +657,10 @@ namespace CompanionAI_Pathfinder.Analysis
                         });
                         break;
                     }
+                    // ★ v1.0.3 review5 (audit): saves against one school (Circle of Clarity: illusions).
+                    case SavingThrowBonusAgainstSchool school when school.Value > 0:
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.ConditionalSaves, Owner = owner, Descriptor = school.ModifierDescriptor, Fixed = school.Value, Conditional = true });
+                        break;
                     case SavingThrowBonusAgainstDescriptor svd:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.ConditionalSaves, Owner = owner, Descriptor = svd.ModifierDescriptor, Fixed = svd.Value, Value = svd.Bonus, Conditional = true, Against = svd.SpellDescriptor.Value });
                         break;
@@ -696,7 +725,8 @@ namespace CompanionAI_Pathfinder.Analysis
                                 TryReadGrantedTrapAbility(owner, grantedAb, out var trapPart))
                                 list.Parts.Add(trapPart);
                             else if (!IsAbility(fact))
-                                ReadInto(owner, fact.ComponentsArray, list, depth + 1);
+                                // A buff among them has its own ranks and shared values.
+                                ReadInto(fact as BlueprintBuff ?? owner, fact.ComponentsArray, list, depth + 1);
                         }
                         break;
                     // ★ v0.3.21: a Tactician shares a teamwork feat for a few rounds (Vanguard / Forester: AddFactsFromCaster;

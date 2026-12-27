@@ -138,7 +138,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 var profile = c.Cast.Profile;
                 float before = c.Lands, after = c.Lands;
-                bool immune = Blocked(blocks, c, ally, out bool holdOnly);
+                bool immune = Blocked(blocks, c, out bool holdOnly);
                 float bonus = 0f;
                 if (!immune && gains != null)
                     foreach (var g in gains)
@@ -185,7 +185,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// A part that refuses the cast by name: AddSpellImmunity of the "specific" kind (the whole spell) or SpecificBuffImmunity
         /// (<paramref name="holdOnly"/>: only the buff it puts on), against casters of its alignment.
         /// </summary>
-        private static bool Blocked(List<BuffPart> blocks, CastExposure c, UnitEntityData ally, out bool holdOnly)
+        private static bool Blocked(List<BuffPart> blocks, CastExposure c, out bool holdOnly)
         {
             holdOnly = false;
             if (blocks == null) return false;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Kingmaker.Blueprints;
@@ -46,6 +47,14 @@ namespace CompanionAI_Pathfinder.Tactics
             internal bool ForParty, ForCaster = true;
             internal ACBonusAgainstTarget Guard;
             internal ContextCalculateSharedValue[] SharedValues;
+            /// <summary>★ v1.0.3 review5 (audit): bonuses a buff on the caster gives against the marked enemy only (Cavalier's
+            /// Challenge, the Knowledge blessing: Attack/Damage/ACBonusAgainstFactOwner naming the mark).</summary>
+            internal readonly List<ContextValue> MoreAttack = new List<ContextValue>(), MoreDamage = new List<ContextValue>();
+            internal int FixedAttack, FixedDamage;
+            /// <summary>Its armour class against the marked enemy, and what it loses against all others (Challenge: 2).</summary>
+            internal int CasterGuard, OpenToOthers;
+            /// <summary>The mark also takes the enemy's concealment away (Judge's Greater Sentence).</summary>
+            internal BlueprintBuff Reveals;
         }
 
         private static readonly FieldInfo RandomBranches = HarmonyLib.AccessTools.Field(typeof(ContextActionRandomize), "m_Actions");
@@ -58,20 +67,36 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (Fusion != null) return;
             StatDamageCarrier = TargetBuffs.Count > 0 && TargetBuffs.Any(CombatMath.HasPoisonStatDamage);
-            if (TargetBuffs.Count == 0 || RemovesAnything || Summons || Enchants || !CasterBuffs.All(IsBareMarker) || DealsDamage || Heals.Count != 0 ||
+            if (TargetBuffs.Count == 0 || RemovesAnything && !RemovesOnlyOwnMarks() || Summons || Enchants || !CasterBuffs.All(IsBareMarker) || DealsDamage || Heals.Count != 0 ||
                 Maneuvers.Count != 0) return;
             var buff = TargetBuffs[0];
             // ★ v0.9.0 M4.3: one buff, possibly from several branches - Smite Evil applies SmiteEvilBuff from its Holy
             // Devotee's Wrath branch (not Good) and its ordinary one (Evil, not an ally); each target's branch is still read
             // by BuffAppliesTo. Two different buffs are not one mark.
+            // ★ v1.0.3 review5: apart from the mark's other half: the same bonuses for the caster's friends (Freebooter's Bane)
+            // or the loss of concealment (Judge's Greater Sentence).
+            BlueprintBuff friends = null, reveals = null;
             for (int i = 1; i < TargetBuffs.Count; i++)
-                if (TargetBuffs[i] != buff) return;
+            {
+                var other = TargetBuffs[i];
+                if (other == buff || other == friends || other == reveals || IsBareMarker(other)) continue;   // Dragon Smite's glow
+                if (reveals == null && OnlyTakesConcealment(other)) reveals = other;
+                else if (friends == null && SameMarkForFriends(buff, other)) friends = other;
+                else return;
+            }
             if (MarksForOwnAttacks)
             {
-                if (TryReadOwnAttackMark(buff, out var mark)) AttackMark = mark;
+                if (TryReadOwnAttackMark(buff, out var mark))
+                {
+                    mark.ForParty = friends != null;
+                    mark.Reveals = reveals;
+                    AttackMark = mark;
+                }
                 return;
             }
-            if (TryReadPartyMark(buff, out var shared)) { AttackMark = shared; return; }
+            if (friends != null) return;
+            if (TryReadPartyMark(buff, out var shared)) { shared.Reveals = reveals; AttackMark = shared; return; }
+            if (reveals != null) return;
             if (ReadDelayedBurst(buff)) return;
             BlueprintComponent payload = null;
             foreach (var component in buff.ComponentsArray)
@@ -164,7 +189,8 @@ namespace CompanionAI_Pathfinder.Tactics
         private bool TryReadPartyMark(BlueprintBuff buff, out OwnAttackMark mark)
         {
             mark = null;
-            if (IsAoE || !Blueprint.CanTargetEnemies) return false;
+            // ★ v1.0.3 review5: also on every enemy around the caster (Dragon Smite); each marked enemy is priced for itself.
+            if (IsAoE ? !OnlyAroundEnemies : !Blueprint.CanTargetEnemies) return false;
             var read = new OwnAttackMark { Buff = buff, ForParty = true, ForCaster = false };
             bool any = false, first = true;
             foreach (var component in buff.ComponentsArray)
@@ -225,14 +251,75 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 else if (component is TargetCritAutoconfirmFromCaster) confirms = true;
             }
-            if (attack == null && damage == null && !confirms) return false;
+            var self = CasterHalfOf(buff);
+            if (attack == null && damage == null && !confirms && self == null) return false;
             mark = new OwnAttackMark
             {
                 Buff = buff, Attack = attack, Damage = damage, BypassesReduction = bypass, AutoConfirms = confirms,
                 Unique = buff.GetComponent<UniqueBuff>() != null,
                 SharedValues = buff.GetComponents<ContextCalculateSharedValue>().ToArray()
             };
+            if (self != null) ReadCasterHalf(mark, self);
             return true;
         }
+
+        /// <summary>
+        /// ★ v1.0.3 review5 (audit): the buff a mark puts on its caster when it starts, whose attack or damage bonus names the mark
+        /// (Cavalier's Challenge and Knight's Challenge, the Knowledge blessing). Null for any other buff.
+        /// </summary>
+        internal static BlueprintBuff CasterHalfOf(BlueprintBuff mark)
+        {
+            var starts = mark?.GetComponent<AddFactContextActions>()?.Activated?.Actions;
+            if (starts == null) return null;
+            foreach (var action in starts)
+                if (action is ContextActionApplyBuff apply && apply.ToCaster && apply.Buff?.ComponentsArray != null &&
+                    apply.Buff.ComponentsArray.Any(c => c is DamageBonusAgainstFactOwner d && d.CheckedFact == mark ||
+                                                        c is AttackBonusAgainstFactOwner a && !a.Not && a.CheckedFact == mark))
+                    return apply.Buff;
+            return null;
+        }
+
+        private static void ReadCasterHalf(OwnAttackMark mark, BlueprintBuff self)
+        {
+            foreach (var component in self.ComponentsArray)
+                switch (component)
+                {
+                    case DamageBonusAgainstFactOwner d when d.CheckedFact == mark.Buff:
+                        mark.FixedDamage += d.DamageBonus;
+                        if (d.Bonus != null) mark.MoreDamage.Add(d.Bonus);
+                        break;
+                    case AttackBonusAgainstFactOwner a when !a.Not && a.CheckedFact == mark.Buff:
+                        mark.FixedAttack += a.AttackBonus;
+                        if (a.Bonus != null) mark.MoreAttack.Add(a.Bonus);
+                        break;
+                    case ACBonusAgainstFactOwner g when g.CheckedFact == mark.Buff:
+                        if (g.NoFact) mark.OpenToOthers += Math.Max(0, -g.Bonus);
+                        else mark.CasterGuard += Math.Max(0, g.Bonus);
+                        break;
+                }
+        }
+
+        private static bool OnlyTakesConcealment(BlueprintBuff buff) =>
+            buff?.ComponentsArray != null && buff.GetComponent<DoNotBenefitFromConcealment>() != null &&
+            buff.ComponentsArray.All(c => c == null || c is DoNotBenefitFromConcealment || c is RemoveWhenCombatEnded);
+
+        /// <summary>The second buff gives the caster's friends the attack and damage bonuses the first gives the caster.</summary>
+        private static bool SameMarkForFriends(BlueprintBuff own, BlueprintBuff friends)
+        {
+            var a = own.GetComponent<AttackBonusAgainstTarget>();
+            var b = friends?.GetComponent<AttackBonusAgainstTarget>();
+            var c = own.GetComponent<DamageBonusAgainstTarget>();
+            var d = friends?.GetComponent<DamageBonusAgainstTarget>();
+            return (a == null) == (b == null) && (c == null) == (d == null) && (a != null || c != null) &&
+                   (a == null || a.CheckCaster && b.CheckCasterFriend && !b.CheckCaster && SameValue(a.Value, b.Value)) &&
+                   (c == null || c.CheckCaster && d.CheckCasterFriend && !d.CheckCaster && SameValue(c.Value, d.Value));
+        }
+
+        private static bool SameValue(ContextValue a, ContextValue b) =>
+            a != null && b != null && a.ValueType == b.ValueType && a.Value == b.Value && a.ValueRank == b.ValueRank && a.ValueShared == b.ValueShared;
+
+        /// <summary>Knight's Challenge takes the caster's own ordinary Challenge off first: replacing a mark, not a cleanse.</summary>
+        private bool RemovesOnlyOwnMarks() =>
+            m_Removals.Count > 0 && m_Removals.All(r => r is ContextActionRemoveBuff gone && gone.OnlyFromCaster && CasterHalfOf(gone.Buff) != null);
     }
 }

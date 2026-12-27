@@ -107,6 +107,16 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (atkCd != null) plan.OnTriggerCooldown = atkCd;
                         damage = true;
                         continue;
+                    // ★ v1.0.3 review5 (audit): Edict of Retaliation - each weapon attack its bearer makes hurts it. Counted once a round;
+                    // the like for its spells (AddAbilityUseTrigger below) is not counted.
+                    case Kingmaker.UnitLogic.Mechanics.Components.AddInitiatorAttackWithWeaponTrigger attack when attack.ActionsOnInitiator &&
+                        plan.OnAttack == null && CarrierDamageList(buff, attack.Action, 0, false, plan, null):
+                        plan.OnAttack = attack.Action;
+                        damage = true;
+                        continue;
+                    case Kingmaker.UnitLogic.FactLogic.AddAbilityUseTrigger cast when plan.OnAttack != null &&
+                        CarrierDamageList(buff, cast.Action, 0, false, plan, null):
+                        continue;
                     case AddOffensiveActionTrigger trigger:
                         if (plan.OnOffensiveAction != null || !OnceARoundDamage(buff, trigger.Action, out var offHit, out var offCd, plan)) { plan.Unread = "offensive trigger"; return; }
                         plan.OnOffensiveAction = offHit;
@@ -228,6 +238,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         continue;
                     case ContextActionRemoveSelf _:
                         continue;
+                    // ★ v1.0.3 review5 (audit): a poison that ends by naming its own buff (the Monk's Ki Poison), and a bare marker put
+                    // on beside the damage (Implosion's "already tried").
+                    case ContextActionRemoveBuff own when EndsItself(own, buff):
+                        continue;
+                    case ContextActionApplyBuff bare when !bare.ToCaster && bare.Buff != null && (bare.Buff.ComponentsArray?.Length ?? 0) == 0:
+                        continue;
                     case ContextActionApplyBuff apply when ignoredCooldown != null && apply.Buff == ignoredCooldown && !apply.ToCaster:
                         continue;
                     case ContextActionKill _ when inHitDice:
@@ -260,7 +276,7 @@ namespace CompanionAI_Pathfinder.Tactics
                             {
                                 bool failEmpty = Empty(saved.Failed), succEmpty = Empty(saved.Succeed);
                                 if (!failEmpty && !CarrierDamageList(buff, saved.Failed, depth + 1, false, plan, ignoredCooldown, inHitDice)) return false;
-                                if (!succEmpty && !CarrierDamageList(buff, saved.Succeed, depth + 1, false, plan, ignoredCooldown, inHitDice)) return false;
+                                if (!succEmpty && !EndsOnly(saved.Succeed, buff) && !CarrierDamageList(buff, saved.Succeed, depth + 1, false, plan, ignoredCooldown, inHitDice)) return false;
                                 if (!failEmpty || !succEmpty) saveHasBody = true;
                             }
                             else if (sub is ContextActionDealDamage innerDeal && innerDeal.GetType() == typeof(ContextActionDealDamage))
@@ -284,6 +300,16 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             return any;
         }
+
+        /// <summary>A passed save that only ends the buff.</summary>
+        private static bool EndsOnly(ActionList list, BlueprintBuff buff)
+        {
+            foreach (var action in list.Actions)
+                if (action != null && !(action is ContextActionRemoveSelf) && !(action is ContextActionRemoveBuff own && EndsItself(own, buff))) return false;
+            return true;
+        }
+
+        private static bool EndsItself(ContextActionRemoveBuff remove, BlueprintBuff buff) => !remove.ToCaster && remove.Buff != null && remove.Buff == buff;
 
         private static bool ActivatedControl(ActionList activated, ActionList round, CarrierPlan plan)
         {
@@ -565,7 +591,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var action in actions.Actions)
                 {
                     if (action == null) continue;
-                    if (action is ContextActionRemoveSelf)
+                    if (action is ContextActionRemoveSelf || action is ContextActionRemoveBuff own && EndsItself(own, buff))
                     {
                         tick.Survives = 0f;
                     }
@@ -625,7 +651,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (list?.Actions == null) return true;
             foreach (var a in list.Actions)
             {
-                if (a is Conditional || a is ContextActionKill) return false;
+                if (a is Conditional || a is ContextActionKill || a is ContextActionRemoveBuff) return false;
                 if (a is ContextActionDealDamage d && (d.HalfIfSaved || d.Value?.BonusValue?.ValueType == ContextValueType.Shared)) return false;
                 if (a is ContextActionSavingThrow s)
                 {

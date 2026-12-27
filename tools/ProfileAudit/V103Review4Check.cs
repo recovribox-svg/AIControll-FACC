@@ -103,7 +103,7 @@ namespace ProfileAudit
                 // Shoves, pits, crowds, teleports.
                 Check(Uses(engine, "ManeuverStrength", "PushShare") && Uses(engine, "PushShare", "CoversPoint", "TraceAlongNavmesh", "AreaDangerOn", "Change"),
                     "shoves: into or out of an area counts by the area's danger");
-                Check(Uses(engine, "ReleasePit", "ShouldRelease") && Uses(engine, "PitHoldFactor", "SomebodyLeft"),
+                Check(Uses(engine, "ReleasePit", "ShouldRelease") && Uses(engine, "ScoreAbility", "ReadPitTake") && Uses(engine, "ReadPitTake", "PitHolds"),
                     "pits: an own pit that holds the last enemies is ended, and priced for it before");
                 Check(Uses(engine, "AddTeleportApproach", "TryTeleportLanding") || engine.GetField("MaxTeleportsExamined", Hidden) != null,
                     "teleports: every teleport of a unit is looked at with its own aims");

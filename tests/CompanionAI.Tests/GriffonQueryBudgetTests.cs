@@ -11,33 +11,35 @@ namespace CompanionAI.Tests
             var budget = new GriffonQueryBudget();
             for (int i = 0; i < GriffonQueryBudget.MaxLandingAttempts; i++) Assert.True(budget.TryLanding());
             for (int i = 0; i < 20; i++) Assert.False(budget.TryLanding());
-            Assert.Equal(8, budget.LandingAttempts);
+            Assert.Equal(24, budget.LandingAttempts);
             Assert.Equal(0, budget.WeaponQuotes);
             Assert.True(budget.Exhausted);
         }
 
         [Fact]
-        public void FourWeaponQuotesStopBothKindsOfFurtherNativeWork()
+        public void EightWeaponQuotesStopFurtherQuotesOnly()
         {
             var budget = new GriffonQueryBudget();
             for (int i = 0; i < GriffonQueryBudget.MaxWeaponQuotes; i++)
             {
                 Assert.True(budget.TryLanding()); Assert.True(budget.TryWeaponQuote());
             }
-            Assert.False(budget.TryLanding()); Assert.False(budget.TryWeaponQuote());
-            Assert.Equal(4, budget.LandingAttempts); Assert.Equal(4, budget.WeaponQuotes);
+            // The landings are all looked at first (v1.0.3 review5), so the quotes do not end them.
+            Assert.False(budget.TryWeaponQuote()); Assert.True(budget.TryLanding()); Assert.False(budget.TryWeaponQuote());
+            Assert.Equal(9, budget.LandingAttempts); Assert.Equal(8, budget.WeaponQuotes); Assert.True(budget.Exhausted);
         }
 
         [Fact]
         public void SomeBlockedLandingsLeaveTheRemainingQuoteBudgetAvailable()
         {
             var budget = new GriffonQueryBudget();
-            for (int i = 0; i < 4; i++) Assert.True(budget.TryLanding());
-            for (int i = 0; i < 4; i++)
+            // Sixteen enemies in Grease, then eight clear ones: every clear one is priced.
+            for (int i = 0; i < 16; i++) Assert.True(budget.TryLanding());
+            for (int i = 0; i < 8; i++)
             {
                 Assert.True(budget.TryLanding()); Assert.True(budget.TryWeaponQuote());
             }
-            Assert.Equal(8, budget.LandingAttempts); Assert.Equal(4, budget.WeaponQuotes);
+            Assert.Equal(24, budget.LandingAttempts); Assert.Equal(8, budget.WeaponQuotes);
             Assert.False(budget.TryLanding()); Assert.False(budget.TryWeaponQuote());
         }
 

@@ -351,17 +351,14 @@ namespace CompanionAI_Pathfinder.Tactics
         public Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AreaEffectPit Pit { get; private set; }
 
         /// <summary>★ v0.3.21: <paramref name="unit"/> can fall into this ability's pit (not already in one, not larger than
-        /// the pit takes, not immune by the pit's own lists - UnitInPitController.HandleEvade).</summary>
+        /// the pit takes, not immune by the pit's own lists - UnitInPitController.HandleEvade).
+        /// ★ v1.0.3 review5: nor standing at another pit already (AreaEntry.AtLivePit).</summary>
         public bool PitHolds(UnitEntityData unit)
         {
             if (Pit == null || unit == null) return false;
             try
             {
-                if (unit.Get<Kingmaker.UnitLogic.Parts.UnitPartInPit>() != null) return false;
-                if (unit.Descriptor.State.Size > Pit.MaxUnitSize) return false;
-                foreach (var f in Pit.EvadingImmunityFacts.Concat(Pit.EffectsImmunityFacts))
-                    if (f?.Get() != null && unit.Descriptor.HasFact(f.Get())) return false;
-                return true;
+                return !AreaEntry.AtLivePit(unit) && AreaEntry.PitTakes(Pit, unit);
             }
             catch
             {
@@ -415,7 +412,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// is flagged helpful to allies and can only target an enemy: read as helpful only, it was never offered.</summary>
         public bool HelpfulToAllies => FriendlyTouchDelivery ||
             (IsResurrection && !ResurrectionKillsAfter) ||
-            !OnlyAroundEnemies && Blueprint.EffectOnAlly == AbilityEffectOnUnit.Helpful && !AimsAtEnemiesOnly(Blueprint);
+            !OnlyAroundEnemies && Blueprint.EffectOnAlly == AbilityEffectOnUnit.Helpful && !AimsAtEnemiesOnly(Blueprint) && !m_OnlyControls;
+
+        /// <summary>★ v1.0.3 review5 (audit): flagged helpful to allies although it takes no ally and all it gives is a control
+        /// (the Enchantment school's dazing touch: aimed at an enemy, or at its caster while the charge is held).</summary>
+        private bool m_OnlyControls;
 
         /// <summary>★ v0.3.21: the ability can only be aimed at an enemy and reaches nobody else.</summary>
         public static bool AimsAtEnemiesOnly(BlueprintAbility bp)
@@ -431,23 +432,6 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>★ v0.3.12: harmful by intent flag or by what it applies (damage is checked separately).</summary>
         public bool HarmfulEffects => HarmfulToEnemies || AppliesHarmfulBuffs;
-
-        /// <summary>
-        /// ★ v0.3.14: damages, controls or debuffs <paramref name="target"/>: what the turn-based engine calls offensive
-        /// (its "dmg" / "cc" / "debuff" reasons), from the effects instead of a score. Real time's Progressive scope came
-        /// from its own classifier bucket (AbilityAttack / Debuff), so the same spell could be gated in one mode and not
-        /// the other. Per-target branches count (Cure Light Wounds is offensive on an undead enemy only).
-        /// </summary>
-        public bool IsOffensiveOn(AbilityData ability, UnitEntityData caster, UnitEntityData target)
-        {
-            if (ability == null || caster == null || target == null || !caster.IsEnemy(target)) return false;
-            if (Damage.Any(d => AppliesTo(d, ability, target) != EffectApplies.No)) return true;
-            if (Maneuvers.Any(m => AppliesTo(m.Action, ability, target) != EffectApplies.No)) return true;   // ★ v0.3.18 (AA-4)
-            if (IsWeaponAttack) return true;
-            if (!HarmfulEffects && ControlStrength == ControlStrength.None) return false;
-            return TargetBuffs.Any(b => BuffAppliesTo(b, ability, target) != EffectApplies.No) ||
-                   RandomizedOutcomes.Any(g => AppliesTo(g.Action, ability, target) != EffectApplies.No);
-        }
 
         /// <summary>Longest buff duration category we saw (rounds = short, minutes or longer = long).</summary>
         public bool HasLongBuff { get; private set; }
@@ -619,6 +603,8 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var visited = new HashSet<BlueprintAbility>();
             AnalyzeAbility(Blueprint, visited, 0, EffectSubject.Target);
+            OnlyThroughArea = m_VisitedAreas.Count > 0 && Fusion == null && MeleeAttack == null && !NeedsAttackRoll &&
+                              EffectParts <= m_AreaParts;
             // Certain friendly touch protections use a permissive hostile-labelled casting wrapper.
             // The delivery's target restrictions and recognized payload establish its actual intent.
             FriendlyTouchDelivery = AimsAtFriendsOnly(Blueprint.StickyTouch?.TouchDeliveryAbility) &&
@@ -769,9 +755,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 m_AreaCondition?.Conditions.Any(c => c is ContextConditionHasFact excluded && excluded.Not) == true;
             bool outwardRandomHarm = around != null && RandomizedOutcomes.Count > 0 &&
                 RandomizedOutcomes.Any(g => g.Branches.Any(br => br.Buffs.Any(b => IsHarmfulBuff(b) || BuffHasAttackNearestOnly(b))));
+            m_OnlyControls = Blueprint.CanTargetEnemies && !Blueprint.CanTargetFriends && TargetBuffs.Count > 0 &&
+                             TargetBuffs.All(b => BuffControl(b) != ControlStrength.None);
             AppliesHarmfulBuffs = !HelpfulToAllies && !OnlyAroundAllies &&
                 (Blueprint.Range == AbilityRange.Personal ? (outwardControl || OnlyAroundEnemies || outwardRandomHarm) : !AimsAtFriendsOnly(Blueprint)) &&
-                (WorstOfTwoAttacks != null || RedirectCarrier != null || TargetBuffs.Any(IsHarmfulBuff) || RandomizedOutcomes.Count > 0);
+                (WorstOfTwoAttacks != null || RedirectCarrier != null || TargetBuffs.Any(IsHarmfulBuff) || RandomizedOutcomes.Count > 0 ||
+                 OnlyAroundEnemies && AttackMark != null);   // ★ v1.0.3 review5: Dragon Smite marks every enemy around
             ReadChoiceSet();
             ReadTeleportDelivery();
             if (Fusion != null)
@@ -1361,7 +1350,8 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static bool IsPenalty(BuffPart part)
         {
-            if (part.Descriptor == Kingmaker.Enums.ModifierDescriptor.Penalty) return true;
+            if (part.Descriptor == Kingmaker.Enums.ModifierDescriptor.Penalty || part.Kind == BuffPartKind.OwnMissChance ||
+                part.Kind == BuffPartKind.WorseAttacks || part.Kind == BuffPartKind.ForbidsSpells) return true;
             // ★ v0.5.80 review: non-Simple ContextValues (Shared, Rank, Property...) multiplied by a negative
             // Multiplier (e.g. CorruptMagicBuff's -1 per dispelled effect) are penalties even though static Value is 0.
             if (part.Value != null)
@@ -1517,6 +1507,19 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     RandomizedOutcomes.Add(randomGroup);
                     m_Guards[randomPick] = guards;
+                    continue;
+                }
+
+                // ★ v1.0.3 review5 (audit): one of several damage types at random (Rainbow Arrows): every type with its chance.
+                if (!m_InArea && Fusion == null && subject == EffectSubject.Target && action is ContextActionRandomize randomHit &&
+                    RandomDamage(randomHit) is List<KeyValuePair<ContextActionDealDamage, float>> hits)
+                {
+                    if (m_RandomShares == null) m_RandomShares = new Dictionary<GameAction, float>();
+                    foreach (var hit in hits)
+                    {
+                        Walk(new GameAction[] { hit.Key }, visited, abilityDepth, subject, depth + 1, guards);
+                        m_RandomShares[hit.Key] = hit.Value;
+                    }
                     continue;
                 }
 
@@ -1838,6 +1841,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (area == null || subject != EffectSubject.Target || !m_VisitedAreas.Add(area)) return;
             bool wasInArea = m_InArea;
             m_InArea = true;
+            int partsBefore = EffectParts;
             try
             {
                 // Size is a radius only for a cylinder; a wall's Size is its length (about half of it reaches either
@@ -1911,8 +1915,18 @@ namespace CompanionAI_Pathfinder.Tactics
             finally
             {
                 m_InArea = wasInArea;
+                if (!wasInArea) m_AreaParts += Math.Max(0, EffectParts - partsBefore);
             }
         }
+
+        /// <summary>★ v1.0.3 review5: the parts read so far of what the ability does to its targets.</summary>
+        private int EffectParts => Damage.Count + TargetBuffs.Count + Heals.Count + Maneuvers.Count + RandomizedOutcomes.Count +
+                                   m_Removals.Count;
+        private int m_AreaParts;
+
+        /// <summary>★ v1.0.3 review5: everything it does to its targets is done by the area it leaves (Create Pit, Grease, Web,
+        /// Cloudkill; not Ice Storm, which strikes first): a creature the area does not take in is not affected at all.</summary>
+        public bool OnlyThroughArea { get; private set; }
 
         /// <summary>Actions that run their children on someone other than the current subject.</summary>
         private static EffectSubject ChildSubject(EffectSubject subject, GameAction action)
@@ -2124,6 +2138,30 @@ namespace CompanionAI_Pathfinder.Tactics
         internal readonly List<AreaBuffApplication> AreaBuffs = new List<AreaBuffApplication>();
         internal readonly List<RandomizedOutcomeGroup> RandomizedOutcomes = new List<RandomizedOutcomeGroup>();
 
+        private Dictionary<GameAction, float> m_RandomShares;
+
+        /// <summary>The chance that <paramref name="action"/> is the one a random pick runs (1 for everything else).</summary>
+        internal float RandomShare(GameAction action) => m_RandomShares != null && m_RandomShares.TryGetValue(action, out float share) ? share : 1f;
+
+        /// <summary>The damage of a random pick whose every branch is one damage action, with its chance; null for any other.</summary>
+        private static List<KeyValuePair<ContextActionDealDamage, float>> RandomDamage(ContextActionRandomize random)
+        {
+            if (!(RandomBranches?.GetValue(random) is Array branches) || branches.Length < 2 || BranchAction == null || BranchWeight == null) return null;
+            var hits = new List<KeyValuePair<ContextActionDealDamage, float>>(branches.Length);
+            float total = 0f;
+            foreach (var branch in branches)
+            {
+                if (branch == null || !(BranchWeight.GetValue(branch) is int weight) || weight < 0 ||
+                    !(BranchAction.GetValue(branch) is ActionList list) || list.Actions?.Length != 1 ||
+                    !(list.Actions[0] is ContextActionDealDamage deal)) return null;
+                hits.Add(new KeyValuePair<ContextActionDealDamage, float>(deal, weight));
+                total += weight;
+            }
+            for (int i = 0; i < hits.Count; i++)
+                hits[i] = new KeyValuePair<ContextActionDealDamage, float>(hits[i].Key, total > 0f ? hits[i].Value / total : 1f / hits.Count);
+            return hits;
+        }
+
         private static bool TryReadRandomizedGroup(ContextActionRandomize rand, EffectGuard[] guards, bool underSave,
                                                    out RandomizedOutcomeGroup group)
         {
@@ -2308,6 +2346,8 @@ namespace CompanionAI_Pathfinder.Tactics
             // unlock flags or run actions. Retain the native specified-value/blacklist/Not semantics and live
             // per-frame condition cache. Exact type only: mod subclasses are not implicitly safe.
             typeof(Kingmaker.Designers.EventConditionActionSystem.Conditions.FlagUnlocked),
+            // ★ v1.0.3 review5: the game's difficulty setting (Vrock spores, Raise Dead), read only.
+            typeof(ContextConditionDifficultyHigherThan),
             typeof(ForgedDominates)   // ★ mod compatibility: reads faction, combat state and levels only
         };
 
@@ -2327,6 +2367,15 @@ namespace CompanionAI_Pathfinder.Tactics
         private static bool IsSafe(Condition c) =>
             c == null || SafeConditions.Contains(c.GetType()) || SafeModConditions.Contains(c.GetType().FullName) || c is ContextConditionHitDice ||
             c is Kingmaker.Designers.EventConditionActionSystem.Conditions.OrAndLogic group && IsSafeGroup(group);
+
+        /// <summary>
+        /// ★ v1.0.3 review5: also "the ability's own shared value is at least N" (Lay On Hands, the healing hexes, Magic Fang,
+        /// Greater) at the top level, when the ability works that value out itself (ContextCalculateSharedValue): evaluated with
+        /// the value's range, as the Hit Dice limits are. A value only the running cast would write stays unread.
+        /// </summary>
+        private static bool IsReadableFor(Condition c, AbilityData ability) =>
+            IsSafe(c) || c is ContextConditionSharedValueHigher shared && ability?.Blueprint?.GetComponents<ContextCalculateSharedValue>()
+                                                                                ?.Any(v => v.ValueType == shared.SharedValue) == true;
 
         /// <summary>
         /// ★ v0.3.22 (fixes2 logs): a nested group (OrAndLogic) only checks its own conditions (the decompiled game:
@@ -2380,7 +2429,9 @@ namespace CompanionAI_Pathfinder.Tactics
         private static bool WithSharedValues(ConditionsChecker checker, AbilityData ability, MechanicsContext context)
         {
             var types = checker.Conditions.OfType<ContextConditionHitDice>().Where(h => h.AddSharedValue)
-                               .Select(h => h.SharedValue).Distinct().ToList();
+                               .Select(h => h.SharedValue)
+                               .Concat(checker.Conditions.OfType<ContextConditionSharedValueHigher>().Select(h => h.SharedValue))
+                               .Distinct().ToList();
             if (types.Count == 0) return Run(checker);
             // ★ Fusion coverage C8: one outcome of the pool's forecast for this recipient (PoolOutcome): its Hit Dice limits
             // hold, or none does. The forecast's chance weighs the outcomes (SharedHdControl).
@@ -2792,8 +2843,6 @@ namespace CompanionAI_Pathfinder.Tactics
             return ga.Any(x => gb.Any(y => ReferenceEquals(x.Checker, y.Checker) && x.OnCaster == y.OnCaster && x.Branch != y.Branch));
         }
 
-        public bool HasGuardedEffects => m_Guards.Values.Any(g => g.Length > 0) || m_BuffGuards.Values.Any(b => b.Any(g => g.Length > 0));
-
         private bool? m_UsesSharedHdBudget;
         private IReadOnlyCollection<BlueprintBuff> m_SharedHdBuffs;
         private readonly HashSet<AbilitySharedValue> m_SharedHdDebits = new HashSet<AbilitySharedValue>();
@@ -2880,16 +2929,23 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     result = true;
                 }
-                else if (!checker.Conditions.All(IsSafe))
+                // ★ v1.0.3 review5: a kinetic blast's first target is delivery layer 0 (the full damage); the jumps have their own
+                // reader (AppliesAtDeliveryLayer).
+                else if (TryReadDeliveryLayer(checker, 0, out bool firstLayer))
                 {
-                    string types = string.Join(",", checker.Conditions.Where(c => !IsSafe(c))
+                    result = firstLayer;
+                }
+                else if (!checker.Conditions.All(c => IsReadableFor(c, ability)))
+                {
+                    string types = string.Join(",", checker.Conditions.Where(c => !IsReadableFor(c, ability))
                                                                      .Select(c => c.GetType().Name).Distinct());
                     if (ReportedUnknown.Add($"{ability.Blueprint?.AssetGuid}|{types}"))
                         Main.Log($"[Profile] {ability.Name}: branch condition {types} not evaluated - both branches counted");
                 }
                 else
                 {
-                    var context = !readsAim && !CheckerHasSharedHitDice(checker)
+                    var context = !readsAim && !CheckerHasSharedHitDice(checker) &&
+                                  !checker.Conditions.Any(c => c is ContextConditionSharedValueHigher)   // it sets the context's shared value
                         ? ConditionContext(ability)
                         : CombatMath.CreateContext(ability, aim ?? new TargetWrapper(target));
                     if (context != null)
@@ -3067,7 +3123,10 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public bool AreaReaches(AbilityData ability, UnitEntityData unit)
         {
-            if (m_AreaCondition == null || unit == null) return true;
+            if (unit == null) return true;
+            // ★ v1.0.3 review5: an effect that is all in a lasting area reaches only whom the area takes in (AreaEntry.cs).
+            if (OnlyThroughArea && !AreaTakesIn(ability, unit)) return false;
+            if (m_AreaCondition == null) return true;
             var guard = new[] { new EffectGuard { Checker = m_AreaCondition, Branch = true } };
             if (Evaluate(guard, ability, unit) != EffectApplies.No) return true;
             // ★ v0.3.9: once per ability (v0.3.8 logged every unit: ~20 lines for Soul Power, whose filter wants corpses).
@@ -3077,6 +3136,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 Main.Log($"[Profile] {ability.Name}: its target filter ({types}) excludes some units, e.g. {unit.CharacterName} " +
                          $"(level {unit.Descriptor?.Progression?.CharacterLevel}); those are not counted");
             }
+            return false;
+        }
+
+        private bool AreaTakesIn(AbilityData ability, UnitEntityData unit)
+        {
+            if (Pit != null && !PitHolds(unit)) return false;
+            foreach (var area in m_VisitedAreas) if (AreaEntry.Admits(unit, ability, area)) return true;
+            if (Main.VerboseOn && ReportedUnknown.Add($"entry|{Blueprint.AssetGuid}"))
+                Main.Verbose($"[Area] {ability.Name}: {unit.CharacterName} never enters it (flying, or immune to its descriptor)");
             return false;
         }
 
@@ -3165,7 +3233,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                      .ToList();
                 // ★ v1.0.3 (issue 2): Quarry - the caster's critical threats on it confirm by themselves, and the caster's own
                 // feature adds an attack bonus against it (CasterAttackBonusAgainst).
-                if (casterOnly.Count == 0) return buff.GetComponent<TargetCritAutoconfirmFromCaster>() != null;
+                if (casterOnly.Count == 0) return buff.GetComponent<TargetCritAutoconfirmFromCaster>() != null || CasterHalfOf(buff) != null;
                 return casterOnly.All(x => x);
             }
             catch

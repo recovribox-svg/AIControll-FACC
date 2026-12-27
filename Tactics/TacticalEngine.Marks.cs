@@ -61,7 +61,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     return Math.Max(0, minimum);
                 }
 
-                int attack = Read(mark.Attack?.Value), damage = Read(mark.Damage?.Value);
+                int attack = Read(mark.Attack?.Value) + mark.FixedAttack, damage = Read(mark.Damage?.Value) + mark.FixedDamage;
+                foreach (var more in mark.MoreAttack) attack += Read(more);
+                foreach (var more in mark.MoreDamage) damage += Read(more);
                 Kingmaker.Enums.WeaponRangeType? onlyRange = mark.Attack?.CheckRangeType == true
                     ? mark.Attack.RangeType : (Kingmaker.Enums.WeaponRangeType?)null;
                 bool full = ctx.CanFullAttack;
@@ -73,6 +75,17 @@ namespace CompanionAI_Pathfinder.Tactics
                     gain = 0f;   // one at a time: it stays until its holder is out of the fight
                 else if (holder != null)
                     gain = ControlHoldRules.MarkMoveGain(true, gain, GainOn(holder), RoundsSinceMarked(ctx, ability, holder));
+                // ★ v1.0.3 review5: armour class of the caster's half: more against the marked enemy, less against all others.
+                if (mark.CasterGuard > 0 && holder == null) gain += GuardPerRound(ctx, target, new CasterSideMark { ArmorClass = mark.CasterGuard });
+                if (mark.OpenToOthers > 0 && gain > 0f)
+                {
+                    var open = new CasterSideMark { ArmorClass = mark.OpenToOthers };
+                    foreach (var other in ctx.Enemies)
+                        if (other != null && other != target && !CombatMath.IsDisabled(other)) gain -= GuardPerRound(ctx, other, open);
+                    gain = Math.Max(0f, gain);
+                }
+                if (mark.Reveals != null && ctx.Unit.IsEnemy(target) && AbilityProfile.Get(ability).BuffAppliesTo(mark.Reveals, ability, target) != EffectApplies.No)
+                    gain += RevealCombatGain(ctx, target);
                 // Standard marks spend this turn's attack. The engine still compares the remaining value with the
                 // main action, and uses its existing same-target coupling for all own-attack marks.
                 if (SlotOf(ability) == ActionSlot.Standard) rounds -= 1f;

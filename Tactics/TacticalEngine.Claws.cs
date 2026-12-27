@@ -60,6 +60,16 @@ namespace CompanionAI_Pathfinder.Tactics
             return true;
         }
 
+        /// <summary>★ v1.0.3 review5: "Mixed" with empty hands and claws a quick toggle can switch on this turn: something to fight with in
+        /// melee. Until they were on, the unit counted as unarmed, kept its distance and so never switched them on.</summary>
+        private static bool ClawsAtHand(TacticalContext ctx)
+        {
+            if (ctx.Settings == null || ctx.Settings.RangePreference != RangePreference.Mixed || ctx.HasRangedWeapon) return false;
+            var body = ctx.Unit.Body;
+            if (body == null || !body.HandsAreEnabled || body.PrimaryHand?.HasItem == true || body.SecondaryHand?.HasItem == true) return false;
+            return ClawToggle(ctx, out _) != null;
+        }
+
         /// <summary>A toggle that would give claws this turn at no main action: free, or swift with the swift action left.</summary>
         private static ActivatableAbility ClawToggle(TacticalContext ctx, out Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon claws)
         {

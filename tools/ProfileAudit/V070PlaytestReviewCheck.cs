@@ -49,8 +49,8 @@ namespace ProfileAudit
                       "UseMagicDeviceChance applies difficulty DC, FoolMagicFeature/Persuasion, and SkillCheckChance (no nat-20 floor)");
 
                 // 2. Coup de Grace crit-immunity, incorporeal, and single-DR pricing.
-                ValueModel.CoupDeGraceEstimate(0f, 10f, 0f, true, 10f, 3, 2, 5f, true, true, false, 75f, 7, out float incDmg, out float incKill);
-                ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 4f, false, false, false, 100f, 10, out float singleDrDmg, out _);
+                ValueModel.CoupDeGraceEstimate(0f, 10f, 0f, true, 10f, 3, 2, 5f, true, true, 75f, 7, out float incDmg, out float incKill);
+                ValueModel.CoupDeGraceEstimate(6f, 10f, 1f, true, 10f, 3, 2, 4f, false, false, 100f, 10, out float singleDrDmg, out _);
                 Check(MethodCalls(typeof(CombatMath), nameof(CombatMath.EstimateCoupDeGrace), "ReadHitOnTarget") &&
                       MethodCalls(typeof(CombatMath), nameof(CombatMath.EstimateCoupDeGrace), "ImmuneToPrecision") &&
                       MethodCalls(typeof(CombatMath), nameof(CombatMath.EstimateCoupDeGrace), nameof(ValueModel.CoupDeGraceEstimate)) &&
