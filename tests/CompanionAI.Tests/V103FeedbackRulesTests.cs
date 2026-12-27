@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CompanionAI_Pathfinder.Tactics;
 using Xunit;
 
@@ -7,6 +8,27 @@ namespace CompanionAI.Tests
     /// <summary>★ v1.0.3: the pure rules behind the player reports of December 2026.</summary>
     public class V103FeedbackRulesTests
     {
+        [Theory]
+        [InlineData(10f, 0f, 7f)]
+        [InlineData(10f, 4f, 4.2f)]     // what the walk costs the party stays in full
+        [InlineData(3f, 5f, 0f)]
+        [InlineData(0f, 0f, 0f)]
+        [InlineData(float.NaN, 0f, 0f)]
+        [InlineData(float.PositiveInfinity, 0f, 0f)]
+        public void AnIdleSummonCountsLittleOfItsOwnRisk(float cost, float leavesAllies, float expected) =>
+            Assert.Equal(expected, ValueModel.IdleSummonRelief(cost, leavesAllies), 3);
+
+        [Fact]
+        public void AnAdvanceRepricedWithItsPathsAttacksIsNotDroppedAsRefused()
+        {
+            // The refused plan gives no recovery key when only its price was wrong (TacticalEngine, preflight).
+            var repriced = new[] { "move:adv:A" };
+            var result = SelectedApproachFilter.Apply(new[] { "refused" }, l => l.FirstOrDefault(), s => s == "refused",
+                s => false, hasUsefulAction: l => l.Count != 0, idleFallback: () => repriced,
+                recoveryKey: s => s == "refused" ? null : s);
+            Assert.Equal(repriced, result);
+        }
+
         [Fact]
         public void AControlReSavedEachRoundIsNotThreeCertainRounds()
         {

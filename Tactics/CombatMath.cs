@@ -284,6 +284,7 @@ namespace CompanionAI_Pathfinder.Tactics
             public UnitEntityData FlankPartner;
             /// <summary>Native counterfactual partner quote, shared only by this frame/decision's routine.</summary>
             public float? PartnerFlankGain;
+            public UnitEntityData PartnerFlankBy;
         }
 
         /// <summary>Attack routines read this frame: the attack-mode variants of one attack reuse the rules' results.</summary>
@@ -461,6 +462,8 @@ namespace CompanionAI_Pathfinder.Tactics
             int sneakDice = SafeStat(unit.Stats.SneakAttack);
             // ★ sneak attack (slice D1): one fortification read per routine (per target and frame).
             float keep = SneakRules.FortificationKeep(FortificationChance(target));
+            // ★ v1.0.3: teamwork feats on the flank this attack makes (Outflank, Pack Tactics) or finds (Precise Strike).
+            var team = flanked ? TeamFlankOf(unit, target, null, native: !bySecond) : default(TeamFlank);
 
             for (int i = 0; i < attacks.Count; i++)
             {
@@ -486,6 +489,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     // weapon damage, kinetic blasts excepted), so a full attack beat Ember's Fire Blast and Camellia's
                     // Eldritch Blast; critical hits and sneak attacks were counted on targets immune to them.
                     var hit = ReadHitOnTarget(unit, target, weapon, stats);
+                    bool teamHits = team.Any && weapon.Blueprint.IsMelee;
+                    if (teamHits) { ab += team.Attack; perHit += team.Damage; }
+                    float precision = (sneakDice > 0 && (flanked || acRule.IsTargetFlatFooted) ? 3.5f * sneakDice : 0f) +
+                                      (teamHits ? team.Precision : 0f);
                     routine.Lines.Add(new AttackLine
                     {
                         Weapon = weapon,
@@ -494,7 +501,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         AttackBonusPenalty = attacks[i].AttackBonusPenalty,
                         ArmorClass = acRule.Result,
                         RawPerHit = perHit,
-                        GameHit = hit.Read ? hit.Damage : Math.Max(0f, perHit - reduction),
+                        GameHit = hit.Read ? hit.Damage + (teamHits ? team.Damage * hit.PhysicalFactor : 0f) : Math.Max(0f, perHit - reduction),
                         PhysicalFactor = hit.Read ? hit.PhysicalFactor : 1f,
                         BladeBlast = BladeBlastPerHit(unit, target, weapon),
                         DamageReduction = reduction,
@@ -503,8 +510,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         EndsRegeneration = Regenerates(target) &&
                                            EndsRegenerationOf(target, stats.DamageDescription.Select(x => x.TypeDescription),
                                                               stats.EnhancementTotal > 0 || weapon.EnchantmentValue > 0, WeaponAlignments(weapon)),
-                        Sneak = sneakDice > 0 && (flanked || acRule.IsTargetFlatFooted) && !ImmuneToPrecision(target, weapon)
-                            ? 3.5f * sneakDice * (hit.Read ? hit.PhysicalFactor : 1f) : 0f,
+                        Sneak = precision > 0f && !ImmuneToPrecision(target, weapon)
+                            ? precision * (hit.Read ? hit.PhysicalFactor : 1f) : 0f,
                         Keep = keep
                     });
                 }

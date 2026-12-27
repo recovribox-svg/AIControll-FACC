@@ -111,6 +111,21 @@ namespace CompanionAI_Pathfinder.Tactics
             return gain > 0f ? gain * share : 0f;
         }
 
+        /// <summary>Share of its own risk a summoned creature with nothing else to do still counts (its body holds enemies).</summary>
+        public const float IdleSummonRiskShare = 0.3f;
+
+        /// <summary>
+        /// ★ v1.0.3 (v1.0.2 log, session 2): the part of a walk's cost an idle summoned creature does not count. The price of
+        /// its own danger is the fighting it would lose (its AllyWorth); with no useful action it fights for nothing where it
+        /// stands, and it vanishes with the fight anyway. What the walk costs the rest of the party stays in full.
+        /// </summary>
+        public static float IdleSummonRelief(float cost, float leavesAllies)
+        {
+            if (float.IsNaN(cost) || float.IsInfinity(cost)) return 0f;
+            float own = cost - (leavesAllies > 0f ? leavesAllies : 0f);
+            return own > 0f ? own * (1f - IdleSummonRiskShare) : 0f;
+        }
+
         /// <summary>
         /// ★ v0.3.28 (v0.3.27 turn-based log, fight 3): what a move costs the rest of the party - the rise in their chances to
         /// go down, times their worth (<paramref name="partyShift"/> = Σ(before − after) × worth, negative when the move

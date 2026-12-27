@@ -128,7 +128,13 @@ namespace CompanionAI_Pathfinder.Tactics
                         Main.Error($"[Approach] {ctx.Unit.CharacterName}: advance recovery unavailable: {ex.Message}");
                         return Enumerable.Empty<Candidate>(); // retain the already-filtered plans on a recovery error
                     }
-                }, recoveryKey: PlainMoveRecoveryKey);
+                },
+                // ★ v1.0.3 (v1.0.2 log, session 2, fight with the Corpulent Spectres): an advance refused only because its real
+                // walk provokes is priced again with those attacks by the recovery (RepriceRealPaths), as the next decision
+                // would. It is then another plan, not the refused one: dropping it by its key left a turn-based unit with
+                // nothing to do for the rest of its turn, round after round.
+                recoveryKey: c => failures.TryGetValue(c, out string why) && c.SeenPathAttackers != null &&
+                                  why.StartsWith(CommandDispatcher.MoreAttacksOfOpportunityFailure) ? null : PlainMoveRecoveryKey(c));
         }
 
         private static string PlainMoveRecoveryKey(Candidate c) =>
@@ -162,6 +168,18 @@ namespace CompanionAI_Pathfinder.Tactics
             AddTooFarAdvances(ctx, advances, rangedStyle, null);
             advances = advances.GroupBy(c => c.Key).Select(g => g.OrderByDescending(c => c.Value).First()).ToList();
             RepriceRealPaths(ctx, advances, memory);
+            // ★ v1.0.3: nothing else is left to do, so a summoned creature risks little of its worth by walking on: standing
+            // idle it would not earn it either. Schir, Nabasu and the Incubi stood behind the front line for eight rounds with
+            // Hold Person and Hideous Laughter in hand, a step out of range of the last caster.
+            if (IsSummon(ctx.Unit))
+                foreach (var c in advances)
+                    if (c.Risk != null && c.Risk.Area == null)
+                    {
+                        float relief = ValueModel.IdleSummonRelief(c.Risk.Cost, c.Risk.LeavesAllies);
+                        if (relief < 0.05f) continue;
+                        c.Value += relief;
+                        c.Label += $" [idle summon +{relief:0.0}]";
+                    }
             // A plain move spends nothing before issue; keep the ordinary gates and dispatcher route/hazard checks.
             // Do not re-run all movement generation, main preparation, marks, spells or the entire decision.
             var usable = advances.Where(c => c.Kind == CandidateKind.Move && !c.NeedsMove && !c.MoveFirst &&

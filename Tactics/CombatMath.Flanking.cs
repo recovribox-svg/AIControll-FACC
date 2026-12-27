@@ -175,29 +175,35 @@ namespace CompanionAI_Pathfinder.Tactics
         /// bonus with TargetIsFlanked, and sneak dice where they did not apply yet. Reuse the ordinary line kernel, including
         /// its existing sneak and critical damage. Read at most once per cached routine; never change either actor's state.
         /// </summary>
-        internal static float FlankPartnerGain(UnitEntityData partner, UnitEntityData target)
+        internal static float FlankPartnerGain(UnitEntityData partner, UnitEntityData target, UnitEntityData attacker = null)
         {
             try
             {
                 var routine = ReadRoutine(partner, target, full: true);
                 if (routine == null || routine.Flanked || routine.Lines.Count == 0) return 0f;
-                if (routine.PartnerFlankGain.HasValue) return routine.PartnerFlankGain.Value;
+                if (routine.PartnerFlankGain.HasValue && routine.PartnerFlankBy == attacker) return routine.PartnerFlankGain.Value;
                 int dice = SafeStat(partner.Stats.SneakAttack);
                 bool sneaks = dice > 0 && !ImmuneToPrecision(target);
                 float lands = LandsPastDefences(partner, target);
                 float gain = 0f;
+                var team = TeamFlankOf(partner, target, attacker, native: false);   // ★ v1.0.3: the partner's Outflank with this attacker
+                bool precise = team.Precision > 0f && !ImmuneToPrecision(target);
                 foreach (var line in routine.Lines)
                 {
+                    bool teamHits = team.Any && line.Weapon.Blueprint.IsMelee;
                     int flankedBonus = Rulebook.Trigger(new RuleCalculateAttackBonus(partner, target, line.Weapon, line.AttackBonusPenalty)
                     {
                         TargetIsFlanked = true
                     }).Result;
                     float before = ExpectedWeaponLine(line, 0, 0f, lands, out _, out _);
-                    float after = ExpectedWeaponLine(line, flankedBonus - line.AttackBonus, 0f, lands, out float hit, out _);
-                    float newSneak = sneaks && line.Sneak <= 0f ? 3.5f * dice * line.PhysicalFactor : 0f;
+                    float after = ExpectedWeaponLine(line, flankedBonus - line.AttackBonus + (teamHits ? team.Attack : 0),
+                                                     teamHits ? team.Damage : 0f, lands, out float hit, out _);
+                    float newSneak = (sneaks && line.Sneak <= 0f ? 3.5f * dice * line.PhysicalFactor : 0f) +
+                                     (precise && teamHits ? team.Precision * line.PhysicalFactor : 0f);
                     gain += SneakRules.PartnerLineGain(before, after, hit, newSneak, line.Keep);
                 }
                 routine.PartnerFlankGain = gain;
+                routine.PartnerFlankBy = attacker;
                 return gain;
             }
             catch (Exception ex)
