@@ -9960,7 +9960,7 @@ gives a character to the game's own AI; that takes "Enable in Real-Time" off.
 
 ## 282. Six content mods read by the engine; roles and ranges rechecked (27 December 2026, Claude)
 
-Author request. Code `48ad960`. Both modes. **Not played.**
+Author request. Code `48ad960`. Both modes. **Played** (findings in §283).
 
 **How it was checked.** ProfileAudit's new `--mod-content` option runs a mod's own setup code outside the game, on the game's
 blueprints, and then runs AI Control's readers on every ability and toggle the mod made. No cast, unit or fight is simulated.
@@ -10020,7 +10020,7 @@ Balanced, not Support) and Galfrey (suggested Tank for her shield).
   the player's choice.
 - Hexes and domain powers whose harm lies in the mod's own trigger code (Biting Frost, Sparking Aura, Lightning Domain).
 - Psionics' Power Word: Disintegrate has no legal target in the mod itself.
-- Isekai's Drow Poison is recognised, but still worth nothing. The cause was not found.
+- Isekai's Drow Poison: said here to be worth nothing, which was wrong. It was priced far too low; fixed in §283.
 
 **Against review2, on the game's own content:** 161 report lines differ, all read as intended. The Fusion matrix is
 byte-identical; item reading keeps 0 flat guesses; 26 lines of the summon detail change (more abilities read).
@@ -10037,3 +10037,80 @@ contains review1 and review2, which were not played, and replaces review2's pack
 2. A Maiar caster with area spells near allies: no ally in the blast, and the next decision waits for the late ones.
 3. A Controller on Mixed with empty hands stays back. An archer on Ranged starting with a sword in hand draws the bow.
 4. A Paladin's Aura of Justice against a strong evil enemy with several allies near.
+
+## 283. Review3 playtest, feedback brief 2, counter-buff prices, claws and Drow Poison (27 December 2026, Claude)
+
+Author request. Code `93437e0`. Both modes unless noted. **Not played.**
+
+**Log** (review3, module `573df710`, two files). One AI Control error, three rows: the price of a potion for an ally the game lets
+nobody aim at.
+
+**1. Fixes from the log**
+
+| Seen | Cause | Now |
+| --- | --- | --- |
+| Error while pricing a potion | the range was read once for every target | read for each target; a target that cannot be read is skipped |
+| Orders at an ally in a pit, refused by the game | the game lets no command aim at it | not aimed at |
+| Real time: walks into the same crowd again and again | each stuck walk was forgotten after 6 s | from the second stuck walk in a row at one place, that enemy is left alone for 6, 12, 18, then 24 s |
+| Turn-based: the party waits while the last enemy sits in its own Spiked Pit | nobody can target it | the caster dismisses the pit once the party is fit and the pit has had two rounds to hurt; a pit for the last enemies is priced lower to begin with |
+| Archers with no sight stay out of the fight | spots were looked for close by only | a few spots further out are tried too |
+| Thorn Body priced at 45 to 103 against one or two shadows | their strength drain was counted as if it were many hits | the attacker's own hits, never more than the hit points it has |
+| Negative levels priced as a slope | the game kills at a fixed count | the chance that enough hits land |
+
+**2. Feedback brief 2**
+
+| Item | Finding | Now |
+| --- | --- | --- |
+| 1. A Ranged character with only a melee weapon | real gap | it walks into melee only when nothing else is worth doing |
+| 2. Unarmed casters on Mixed | real gap | monk strikes count as a weapon, bare fists do not; the others keep their distance |
+| 3. Mounting in a fight | nothing did it | offered when the rider was thrown off, has a long way to go, or is hurt on foot beside a healthier mount. Never for a healthy fighter at an enemy, never against the player's choice, at most every three rounds |
+| 4. Mounting outside fights | the game never puts a rider back | setting "Mount Up Outside Fights" per character, off by default, shown only to characters who can ride |
+| 5. Pits and shoves | pits: see above. Shoves ignored areas | Bull Rush, Awesome Blow and Pull count where the enemy ends up: into a harmful area is a gain, out of one a loss |
+| 6. Teleports hardly used | mostly right: other actions were worth more. One real gap | each teleport has its own tries; the first one used up the whole budget |
+
+**3. Counter-buffs** (feature brief, batch B; `TacticalEngine.CounterBuffs.cs`, `CounterBuffRules.cs`)
+- *Save bonuses* were 2.5 % of all danger a point, sword blows included. Now each enemy's most harmful spells with a use left (three an
+  enemy, eight enemies) are priced one by one: how much less often this ally fails that save, times the harm. Poison and drain
+  carried by hits count too. A quarter of the old price stays as a floor, for what the round's assessment does not see.
+- *Domination.* Protection from an alignment refuses Dominate Person and its kind from casters of that alignment. That is now
+  read, and a take-over counts as twice a hold: the ally is lost and fights the party.
+- *An enemy's armour class* was a flat 4 % a point. Now by how much more often the party's weapon users hit it: the same 4 % at a 60 %
+  hit chance, twice that at 30 %, nothing where only a natural 20 hits either way.
+- No new scan: the casts come from the assessment made once a round, the hit chances from this frame's weapon estimates.
+
+**4. Claws** (batch C; `TacticalEngine.Claws.cs`)
+- For Melee and Mixed, the empty weapon set is compared with the one in hand when claws, slams or nails are on, or a quick toggle can
+  switch them on this turn. Bare fists never count.
+- The switch costs its move action, and a shield put away costs what it keeps off. When the claws end, or the fight does, the
+  character goes back to the set it had.
+
+**5. Drow Poison (Isekai).** §282 said it was worth nothing. That was wrong: the report printed "OnHitBuff 0" for every on-hit effect,
+because such effects have no amount. It was priced, but far too low:
+- a minute's knock-out counted as one round, since the coating is spent by the first hit;
+- the save was a flat 50 %, whatever its difficulty;
+- the mod's "is the target immune to poison?" halved the value against everyone;
+- the target's own immunities were never asked.
+
+All four are fixed for every on-hit effect (Stunning Fist, Crushing Blow, poisoned arrows, Assassin poisons). A spent coating
+counts its effect for up to three rounds, as a control spell does, and is worth nothing against an immune enemy. The audit now
+prints the effect: `Unconsious (Fortitude) 10rd not Poison-immune` (the buff's own spelling).
+
+**Limits**
+- Abilities that push without a combat maneuver (Tidal Surge and the like) do not count areas.
+- Spells with a second save inside keep the old floor price for save bonuses.
+- Drow Poison is still halved for characters with a spellbook, who may cast instead of striking.
+
+**Checks** on `93437e0`: Release 0 warnings; 1,812 unit + 27/21/3 script tests; ProfileAudit exit 0 on the packaged DLL, new
+`V103-REVIEW4` 15/15, `RELEASE-GATE passed`; against review3 only the readings above change, Fusion matrix byte-identical;
+harnesses 98/14/10; the six mods read as in §282; SigDump 2,403 (+14, none removed). [Receipt](competence/V103_REVIEW4_CHECKS.json).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.zip`, MVID `da835dff-c35d-4ec0-91b1-301725b9d359`, UMM 1.0.3. It
+contains review3, whose played package is kept.
+
+**Replay**
+1. Turn-based: put the last enemy in a pit. Its caster should end the pit after about two rounds.
+2. Enemies that dominate, with Protection from Evil prepared: the buff's log row says "answers …".
+3. A character with claws and a sword on Melee: the switch and the way back after the fight.
+4. A mounted character thrown off in a fight; then the same with "Mount Up Outside Fights" on, after the fight.
+5. A Ranged character with only a sword.
+6. An Isekai Dark Elf: Drow Poison before an attack on a dangerous enemy, not on an undead one.

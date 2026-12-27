@@ -120,7 +120,7 @@ harmful, and prices buffs against it.
 
 Each batch is separate, tested and playable on its own:
 1. **Batch A:** features 1 and 2. They change no combat values. Done in `21e454f`.
-2. **Batch B:** feature 4's three prices.
-3. **Batch C:** claws.
+2. **Batch B:** feature 4's three prices. Done in `93437e0` (`docs/TACTICAL_AI.md` §283).
+3. **Batch C:** claws. Done in `93437e0`.
 
-Batches B and C change decisions, so a playtest of v1.0.3 before them would show which change caused what.
+Batches B and C change decisions. The author played v1.0.3 review3 before them; review4 has both.

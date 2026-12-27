@@ -13,8 +13,25 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (27 December 2026, Claude): compatibility with six content mods, and the role and range recheck (author
-request), on development as v1.0.3-dev review3. Not played.** Read `docs/TACTICAL_AI.md` §282 and the
+**Current handover (27 December 2026, Claude): review3 playtest reviewed; feedback brief 2, feature brief batches B and C, and
+Isekai's Drow Poison (author requests), on development as v1.0.3-dev review4. Not played.** Read `docs/TACTICAL_AI.md` §283 and
+the [receipt](docs/competence/V103_REVIEW4_CHECKS.json). Both modes.
+- **Commit range for review:** `93437e0` (code), then the docs and package commit.
+- **Log fixes:** a potion's range read per target; allies the game lets nobody aim at; back-off after stuck walks (real time);
+  the caster ends its own pit when it holds the last enemies (`TacticalEngine.Pits.cs`); far sight spots; retaliation prices.
+- **Brief 2:** walking into melee as a last resort for Ranged; bare fists are no weapon; mounting in a fight and, by a setting that
+  is off by default, outside one (`TacticalEngine.Mounting.cs`, `MountKeeper.cs`); shoves count areas (`TacticalEngine.Pushes.cs`).
+- **Batch B** (`TacticalEngine.CounterBuffs.cs`): save bonuses and domination blocks priced against the enemies' own casts of the
+  round's assessment; armour penalties by the party's hit chances. **Batch C** (`TacticalEngine.Claws.cs`): claws as a weapon set.
+- **On-hit effects** (`OnHitFail`, `BuffPart.HitRounds`/`HitGuard`): real save, the target's immunities, a spent coating's duration.
+- **Checks** on `93437e0`: Release 0 warnings; 1,812 unit + 27/21/3 script tests; ProfileAudit exit 0, `V103-REVIEW4` 15/15,
+  `RELEASE-GATE passed`, Fusion matrix byte-identical; harnesses 98/14/10; SigDump 2,403 (+14).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.zip`, MVID
+  `da835dff-c35d-4ec0-91b1-301725b9d359`, UMM 1.0.3. The played review3 package is kept.
+- **Next:** the author plays review4 (replay in §283). No `main`, tag or release.
+
+**Earlier handover (27 December 2026, Claude): compatibility with six content mods, and the role and range recheck (author
+request), on development as v1.0.3-dev review3. Played (findings in §283); contained in review4 (above).** Read `docs/TACTICAL_AI.md` §282 and the
 [receipt](docs/competence/V103_REVIEW3_CHECKS.json). Both modes.
 - **Commit range for review:** `48ad960` (code), then the docs and package commit.
 - **Mods:** WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar, Isekai. ProfileAudit `--mod-content` runs a mod's setup
@@ -27,8 +44,7 @@ request), on development as v1.0.3-dev review3. Not played.** Read `docs/TACTICA
   `RELEASE-GATE passed`, Fusion matrix byte-identical; harnesses 98/14/10; SigDump 2,389 (+76).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review3-48ad960-UMM-test.zip`, MVID
   `573df710-2685-4029-a63a-1c49269d4dc0`, UMM 1.0.3. It contains review1 and review2 and replaces review2's package.
-- **Next:** the author plays review3 (replays in §280 to §282). Batches B (counter-buff prices) and C (claws) of
-  [docs/FEATURE_BRIEF_PLAN.md](docs/FEATURE_BRIEF_PLAN.md) wait for the author's approval.
+- **Next:** done (review4, above).
 
 **Earlier handover (27 December 2026, Claude): feature brief batch A (author-approved), on development as v1.0.3-dev review2.
 Not played; contained in review3 (above).** Read `docs/TACTICAL_AI.md` §281 and the [receipt](docs/competence/V103_REVIEW2_CHECKS.json). Both modes.

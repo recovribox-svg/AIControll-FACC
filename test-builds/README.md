@@ -1,11 +1,20 @@
 # Test builds
 
+## v1.0.3-dev review4: review3 playtest fixes, feedback brief 2, counter-buff prices, claws (27 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.sha256)
+ · Design log §283 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW4_CHECKS.json).
+
+UMM **1.0.3**, checked source `93437e0` on development, startup module `da835dff-c35d-4ec0-91b1-301725b9d359`, **unplayed**. It contains
+review3, whose played package is kept. Release 0 warnings; 1,812 unit + 27/21/3 script tests; ProfileAudit exit 0,
+`V103-REVIEW4` 15/15 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,403.
+
 ## v1.0.3-dev review3: six content mods read, roles and ranges rechecked, on top of review2 (27 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.3-dev-review3-48ad960-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review3-48ad960-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review3-48ad960-UMM-test.sha256)
  · Design log §282 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW3_CHECKS.json).
 
-UMM **1.0.3**, checked source `48ad960` on development, startup module `573df710-2685-4029-a63a-1c49269d4dc0`, **unplayed**. It contains
+UMM **1.0.3**, checked source `48ad960` on development, startup module `573df710-2685-4029-a63a-1c49269d4dc0`, **played** (findings in §283). It contains
 review1 and review2 and replaces review2's unplayed package. Release 0 warnings; 1,780 unit + 27/21/3 script tests; ProfileAudit
 exit 0, `V103-MODS` 12/12 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,389.
 

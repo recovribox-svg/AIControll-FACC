@@ -1,0 +1,40 @@
+{
+ "review": "v1.0.3-dev review4: review3 playtest fixes, feedback brief 2, feature brief batches B and C, on-hit effects (Drow Poison)",
+ "date": "2026-12-27",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "f62a1c0",
+ "request": "Author: review the v1.0.3 review3 logs, address feedback brief 2, implement batches B and C, investigate Isekai's Drow Poison.",
+ "commits": {
+  "code": "93437e0"
+ },
+ "checked_source": "93437e0",
+ "checked_source_full": "93437e06deffdbe5bb26161856790b87c448f8fc",
+ "played_input": {
+  "module": "573df710-2685-4029-a63a-1c49269d4dc0",
+  "build": "v1.0.3-dev review3",
+  "ai_control_errors": "one, 3 rows (potion price for an untargetable ally; fixed)"
+ },
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,812 passed (32 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 1 allowed load failure; V103-REVIEW4 15/15 (new), RELEASE-GATE passed",
+  "report_vs_review3": "same inputs: spell blocks now read (Life Bubble no longer guessed: 167 guesses, was 168) and on-hit effects printed by name; Fusion matrix byte-identical",
+  "mod_content": "WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar, IsekaiMod: same counts as review3; Drow Poison reads 'OnHitBuff Unconsious (Fortitude) 10rd not Poison-immune'",
+  "harnesses": "98/14/10",
+  "sigdump": "2,403 (+14 against review3, 0 removed; all compiled against the supplied assemblies)"
+ },
+ "not_checked_offline": [
+  "any new behaviour in a running game: mounting, claws, ending a pit, the walk back-off"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.zip",
+  "mvid": "da835dff-c35d-4ec0-91b1-301725b9d359",
+  "dll_sha256": "6b22f606915cd7e97dea4aef91c458ed2237b931a01df83f49e1d9abae74d835",
+  "zip_sha256": "2ed7d916c05d6ad2aa0545d623d535ad4dbaa54f7edd216f45c8214e44542f5b",
+  "umm": "1.0.3",
+  "replaces": "nothing; the played review3 package is kept"
+ },
+ "gameplay_status": "unplayed"
+}
