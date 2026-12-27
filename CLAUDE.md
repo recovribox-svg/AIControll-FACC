@@ -13,8 +13,23 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (27 December 2026, Claude): review3 playtest reviewed; feedback brief 2, feature brief batches B and C, and
-Isekai's Drow Poison (author requests), on development as v1.0.3-dev review4. Not played.** Read `docs/TACTICAL_AI.md` §283 and
+**Current handover (27 December 2026, Claude): review4 playtest reviewed; pit brief, Death from Above brief and a mod audit
+(author requests), on development as v1.0.3-dev review5. Not played.** Read `docs/TACTICAL_AI.md` §284, the
+[receipt](docs/competence/V103_REVIEW5_CHECKS.json) and [what stays unread and why](docs/UNREAD_ABILITIES.md). Both modes.
+- **Commit range for review:** `38241e4` (code), then the docs and package commit.
+- **Pits:** `AreaEntry.cs` holds the game's entry rule for lasting areas; ask it in any new area code. `DismissPointFor` ends an older
+  area that covers the pit first (the game dismisses the oldest one at a point).
+- **Death from Above:** landings ranked before pricing; areas are a price, free when the leaper is immune or spared (author rule).
+- **Audit:** `UNREAD-REASONS` fails when an ability is left unread without a reason (`tools/ProfileAudit/UnreadReasons.cs`); regenerate
+  the document with `--unread-doc`. Harmful toggle areas are in `TacticalEngine.HarmfulAreas.cs`.
+- **Checks** on `38241e4`: Release 0 warnings; 1,831 unit + 27/21/3 script tests; ProfileAudit exit 0, `V103-REVIEW5` 19/19,
+  `RELEASE-GATE passed`, Fusion matrix byte-identical; harnesses 98/14/10; SigDump 2,465 (+62).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.zip`, MVID
+  `da144c68-3b6c-47d8-86c3-77d891a27234`, UMM 1.0.3. The played review4 package is kept.
+- **Next:** the author plays review5 (replay in §284). Open: the potion hand-over error. No `main`, tag or release.
+
+**Earlier handover (27 December 2026, Claude): review3 playtest reviewed; feedback brief 2, feature brief batches B and C, and
+Isekai's Drow Poison (author requests), on development as v1.0.3-dev review4. Played (findings in §284); contained in review5 (above).** Read `docs/TACTICAL_AI.md` §283 and
 the [receipt](docs/competence/V103_REVIEW4_CHECKS.json). Both modes.
 - **Commit range for review:** `93437e0` (code), then the docs and package commit.
 - **Log fixes:** a potion's range read per target; allies the game lets nobody aim at; back-off after stuck walks (real time);
@@ -28,7 +43,7 @@ the [receipt](docs/competence/V103_REVIEW4_CHECKS.json). Both modes.
   `RELEASE-GATE passed`, Fusion matrix byte-identical; harnesses 98/14/10; SigDump 2,403 (+14).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.zip`, MVID
   `da835dff-c35d-4ec0-91b1-301725b9d359`, UMM 1.0.3. The played review3 package is kept.
-- **Next:** the author plays review4 (replay in §283). No `main`, tag or release.
+- **Next:** done (review5, above).
 
 **Earlier handover (27 December 2026, Claude): compatibility with six content mods, and the role and range recheck (author
 request), on development as v1.0.3-dev review3. Played (findings in §283); contained in review4 (above).** Read `docs/TACTICAL_AI.md` §282 and the

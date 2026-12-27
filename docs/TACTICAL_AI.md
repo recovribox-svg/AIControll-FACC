@@ -10114,3 +10114,101 @@ contains review3, whose played package is kept.
 4. A mounted character thrown off in a fight; then the same with "Mount Up Outside Fights" on, after the fight.
 5. A Ranged character with only a sword.
 6. An Isekai Dark Elf: Drow Poison before an attack on a dangerous enemy, not on an undead one.
+
+## 284. v1.0.3-dev review5: pits, Death from Above, the review4 playtest and a mod audit (27 December 2026)
+
+Two logs of review4 (module `da835dff`), two briefs from the author, and an audit of what the mod does not read. Both modes. No AI
+Control exception in either log except the potion error in the last table. Not played.
+
+**1. Who a pit takes** (`AreaEntry.cs`)
+
+Orvath cast 14 pits at a Spectre, Shadows and the Fallen; none of them rolled a save. The brief asked for the rules to be checked:
+
+| Brief | The game |
+| --- | --- |
+| Pits do nothing to flying and incorporeal creatures | right. A flying creature is never inside an area whose spell or area is marked "ground": Create, Spiked, Acid and Hungry Pit, Rift of Ruin, Grease, Web, Entangle and their kin. Incorporeal gives flight. Pit of Despair and the Trickster's pit are not marked |
+| Wings | winged buffs always evade a pit, but are not "flying" for Grease or Web |
+| Size | up to Large (Huge for the black holes) |
+| Constructs and creatures immune to magic | they do fall in: pits allow no spell resistance |
+| Allies | the caster's own group rolls and can fall in |
+
+- **Cause.** The mod asked spell resistance first, and Orvath's spells ignore it (Isekai), so the question ended there. An area has its own
+  entry rule, which no caster ignores. It is now asked wherever an area matters: casting it, being held by it, the danger of standing or
+  walking in it, and areas still being cast.
+- **The other immunities** (mind-affecting, fear, poison, disease, death, swarms against single targets, energy, spells with and without
+  spell resistance) were compared with the game's rules in order: no mismatch. 18 abilities say "no resistance" while their area says the
+  opposite; the game gives them none, and neither does the mod.
+
+**2. Pits that waste a turn** (`ReadPitTake`, `PitRules.cs`)
+- "Two pits a turn" are two casts: Orvath has an extra quickened action.
+- A pit's fall damage was counted on creatures it cannot hold, and in full when it took every enemy left. Damage and hold now count by the
+  chance that somebody stays out to be fought. A creature in or at the edge of another pit counts for nothing.
+
+**3. The pit nobody ended** (log 1, last fight)
+- **Not distance** (16 m of range). The Spiked Pit lay wholly inside Orvath's older Entangle. The game's Dismiss ends the caster's *oldest*
+  area at the point, so no point was the pit's own. The mod found no aim, said so once, and the party passed seven rounds.
+- Now 17 points are tried. If an older area covers the pit, that one is ended first and the pit next.
+- **No loop:** a refused aim is not tried again that turn; each cast removes an area; a hurt party's pause ends after three rounds and is
+  spent healing; the log names the reason, and names it again when it changes.
+
+**4. Death from Above** (`TacticalEngine.Griffon.cs`, `GriffonAttackRules.cs`)
+- **The game.** A full-round action in turn-based, a standard one in real time. Least range: a step plus reach and both bodies; most: one
+  round of movement. No attacks of opportunity on the way. It lands beside its target and attacks: a full attack with Pounce. It needs a
+  melee natural weapon or similar, and no fatigue, entanglement or mount.
+- **Why it was hardly used.** Only the eight nearest enemies were looked at, all standing in Grease, fog or a crowd in log 2. Any harmful
+  area refused the leap, while walks into the same area were only charged for it. Bodies were kept as far apart as for a walk. And walking up to
+  one enemy put all others inside the least range.
+- **Now.**
+  - 24 landings are found first; the eight best targets are priced.
+  - A harmful area is a price, as for a walk. Only a pit refuses.
+  - **An area costs nothing when the leaper is immune to it or never enters it, or when its caster's spell spares allies (Selective,
+    enemies only).** The same goes for an area still being cast.
+  - Reaching an archer or caster nobody holds in melee is worth 15 % more; a flank made for an ally counts.
+  - A leap to an enemy is never worth less than a charge at it, and replaces it. Charge is unchanged for everybody else.
+  - With Pounce, a unit that cannot leap yet keeps its place instead of walking up.
+- **Guardrails** are the ones all moves have: danger at the landing against its own hit points, the party left behind, never at a dominated
+  or charmed ally, damage beyond a target's last hit points counts for nothing. The brief's fixed limits (50 %, 25 %) are not used.
+
+**5. The rest of the logs**
+
+| Seen | Now |
+| --- | --- |
+| Unarmed Orvath (log 1) | plays as intended. Two gaps closed: claws ready to be used count as a melee weapon, and four monk levels as trained fists for the suggested range |
+| An archer (Aeiluvetar) and a pure caster (arcan) stood idle | with every action out of reach, they walk to where the best one starts |
+| Two casters put the same area control on the same enemies (real time) | the second counts what is on its way |
+| Potion hand-over error (Camellia, Cure Critical Wounds) | cause not found; the next log will name it |
+| Slow decisions | the game's memory clean-ups fell in them |
+
+**6. The audit**
+- **Unread abilities.** Each of the 1,043 abilities and toggles left unread, guessed or to the player now has a stated reason
+  ([UNREAD_ABILITIES.md](UNREAD_ABILITIES.md)), as has each unread part of the 357 partly read ones. The audit fails when one has none.
+- **Newly read**, 92 more: toggles whose area harms enemies (frightful presences, Fascinate, Frightening Tune, cold and fire auras); toggles
+  that hand on another buff (Martyr songs, Archaeologist's Luck, Aeon's Bane, rage stances); curses on attacks (Misfortune, Judge's
+  Sentence); ki poisons, Rainbow Arrows, Dimension Strike, Smiting Judgment, Hunter's Bond, Deny Death, serpent bites. Read better:
+  Implosion, Lay on Hands and the healing hexes, the first target of a kinetic blast.
+- **Logic errors fixed.**
+  - Weapon materials and alignments were not counted against damage reduction.
+  - "Undead or construct" was guessed from two immunities no undead has. Undead allies are now healed by what heals them, and a Coup de Grace
+    is priced as killing undead on a failed save, as the game does.
+  - A buff a toggle hands on could count twice (found and fixed before this build).
+- **Removed:** about 350 lines nothing used, and some 20 leftover parameters.
+
+**Limits**
+- What a leap or an ended pit does in a running game is not checked offline.
+- A creature held in a pit cannot be targeted; the mod does not plan for the round it climbs out.
+- Five small tested helpers that the live code no longer calls stay.
+
+**Checks** on `38241e4`, all on the packaged DLL: Release 0 warnings; 1,831 unit + 27/21/3 script tests; ProfileAudit exit 0, new
+`V103-REVIEW5` 19/19 and `UNREAD-REASONS`, `RELEASE-GATE passed`; no ability lost its reading; Fusion matrix byte-identical; harnesses
+98/14/10; the six mods read as before or better; SigDump 2,465 (+62). [Receipt](competence/V103_REVIEW5_CHECKS.json).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.zip`, MVID `da144c68-3b6c-47d8-86c3-77d891a27234`, UMM 1.0.3. The
+played review4 package is kept.
+
+**Replay**
+1. Wenduag as a Griffon with Pounce, in both modes, against a crowd with archers or casters behind it and Grease or a fog about. `[Griffon]` rows
+   say what she waits for or why she cannot leap.
+2. The same with the party's own Selective Grease under the target.
+3. Orvath against flying or incorporeal enemies: no pits, Grease or Entangle on them.
+4. The last enemies in a pit that lies in an older Entangle: Entangle is ended, then the pit.
+5. A potion handed to an ally (Camellia).

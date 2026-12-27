@@ -1,11 +1,20 @@
 # Test builds
 
+## v1.0.3-dev review5: pits, Death from Above, unread abilities, on top of review4 (27 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.sha256)
+ · Design log §284 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW5_CHECKS.json).
+
+UMM **1.0.3**, checked source `38241e4` on development, startup module `da144c68-3b6c-47d8-86c3-77d891a27234`, **unplayed**. It contains
+review4, whose played package is kept. Release 0 warnings; 1,831 unit + 27/21/3 script tests; ProfileAudit exit 0,
+`V103-REVIEW5` 19/19 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,465.
+
 ## v1.0.3-dev review4: review3 playtest fixes, feedback brief 2, counter-buff prices, claws (27 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review4-93437e0-UMM-test.sha256)
  · Design log §283 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW4_CHECKS.json).
 
-UMM **1.0.3**, checked source `93437e0` on development, startup module `da835dff-c35d-4ec0-91b1-301725b9d359`, **unplayed**. It contains
+UMM **1.0.3**, checked source `93437e0` on development, startup module `da835dff-c35d-4ec0-91b1-301725b9d359`, **played** (findings in §284). It contains
 review3, whose played package is kept. Release 0 warnings; 1,812 unit + 27/21/3 script tests; ProfileAudit exit 0,
 `V103-REVIEW4` 15/15 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,403.
 

@@ -1,0 +1,40 @@
+{
+ "review": "v1.0.3-dev review5: review4 playtest fixes, pit brief, Death from Above brief, mod audit",
+ "date": "2026-12-27",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "ca4f06e",
+ "request": "Author: review the v1.0.3 review4 logs, address the pit and Death from Above briefs, audit the mod for unread abilities, unused code and logic errors.",
+ "commits": {
+  "code": "38241e4"
+ },
+ "checked_source": "38241e4",
+ "checked_source_full": "38241e4686fad988c8f35c9d7070c9ad750bd153",
+ "played_input": {
+  "module": "da835dff-c35d-4ec0-91b1-301725b9d359",
+  "build": "v1.0.3-dev review4",
+  "ai_control_errors": "one, the potion hand-over (cause not found, diagnostics added)"
+ },
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,831 passed (19 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 1 allowed load failure; V103-REVIEW5 19/19 and UNREAD-REASONS (new), RELEASE-GATE passed",
+  "report_vs_review4": "same inputs: valued 3,592 -> 3,636, toggles valued 278 -> 326, guessed 167 -> 123, toggles guessed 27 -> 10; 92 newly valued, 7 guesses now worth nothing with a reason, none lost; Fusion matrix byte-identical",
+  "mod_content": "WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar, IsekaiMod: the same or better (three more toggles valued)",
+  "harnesses": "98/14/10",
+  "sigdump": "2,465 (+62 against review4; compiled against the supplied assemblies)"
+ },
+ "not_checked_offline": [
+  "any new behaviour in a running game: leaps, ending overlapping areas, the walk to a casting spot"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.zip",
+  "mvid": "da144c68-3b6c-47d8-86c3-77d891a27234",
+  "dll_sha256": "7975e5525051219da09ae17582e1cf6f3a1b642706c7a1b5a128fc875e25c1f7",
+  "zip_sha256": "b13146e5b87f33221017883cfd53133053167f42df5833c30ee660fac8fad5a4",
+  "umm": "1.0.3",
+  "replaces": "nothing; the played review4 package is kept"
+ },
+ "gameplay_status": "unplayed"
+}
