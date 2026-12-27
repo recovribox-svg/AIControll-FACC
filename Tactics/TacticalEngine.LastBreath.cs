@@ -24,6 +24,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static float ScoreLastBreath(TacticalContext ctx, AbilityData ability, AbilityProfile profile, UnitEntityData dead, out string why)
         {
             why = "too late or too far gone";
+            if (!MayHeal(ctx.Settings, ctx.Unit, dead)) { why = "does not heal allies"; return 0f; }
             var action = profile.LastBreath;
             if (action?.Value == null || !CanTakeLastBreath(ability, ctx.Unit, dead) ||
                 profile.AppliesTo(action, ability, dead) == EffectApplies.No) return 0f;
@@ -45,7 +46,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>The last castable copy of the spell is worth a little more than its hit points to the living.</summary>
         private static float LastBreathReserve(TacticalContext ctx, AbilityData ability, AbilityProfile profile)
         {
-            if (profile.LastBreath == null || ctx.Difficulty < 0.3f) return 1f;
+            if (profile.LastBreath == null || ctx.Difficulty < 0.3f || ctx.Settings.NoAllyHealing) return 1f;
             try { return ability.GetAvailableForCastCount() == 1 ? ResurrectionRules.LastBreathReserve : 1f; } catch { return 1f; }
         }
     }

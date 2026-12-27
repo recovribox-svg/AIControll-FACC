@@ -83,7 +83,7 @@ namespace ProfileAudit
                 var owner = new CharacterSettings
                 {
                     CharacterId = "nenio", RangePreference = RangePreference.Ranged, PureMage = true, MagicFusionOnly = true, Role = AIRole.Support,
-                    HealAtHPPercent = 55, SpellPolicy = SpellResourcePolicy.Progressive, AvoidFriendlyFire = false,
+                    HealAtHPPercent = 55, SpellPolicy = SpellResourcePolicy.Progressive, AvoidFriendlyFire = false, NoAllyHealing = true,
                 };
                 owner.BlockedAbilities.Add(new AbilityBlockEntry());
                 var view = new CharacterSettings { RangePreference = RangePreference.Melee, PureMage = true, MagicFusionOnly = true, Role = AIRole.Tank };
@@ -93,8 +93,8 @@ namespace ProfileAudit
                     "the view is Mixed / Balanced / no Pure Mage / no MagicFusionOnly whatever the summoner chose");
                 Check(!PureMagePolicy.IsActive(view) && !MagicFusionPolicy.IsActive(view),
                     "a Pure Mage or MagicFusionOnly summoner does not take a melee summon's attacks or unfused spells away");
-                Check(view.HealAtHPPercent == 55 && view.SpellPolicy == SpellResourcePolicy.Progressive && !view.AvoidFriendlyFire,
-                    "the view inherits the summoner's heal threshold, spell policy and friendly-fire rule");
+                Check(view.HealAtHPPercent == 55 && view.SpellPolicy == SpellResourcePolicy.Progressive && !view.AvoidFriendlyFire && view.NoAllyHealing,
+                    "the view inherits the summoner's heal threshold, spell policy, friendly-fire rule and ally-healing switch");
                 Check(view.BlockedAbilities.Count == 0 && view.CharacterId == "" && view.EnableCustomAI,
                     "the view carries no blocklist or id of its own (the summoner's list applies through the scope)");
                 Check(PureMagePolicy.IsActive(owner) && owner.Role == AIRole.Support && owner.BlockedAbilities.Count == 1,
@@ -105,7 +105,7 @@ namespace ProfileAudit
                 SummonSettingsRule.Refresh(view, null);
                 var defaults = new CharacterSettings();
                 Check(view.SpellPolicy == defaults.SpellPolicy && view.HealAtHPPercent == defaults.HealAtHPPercent &&
-                      view.AvoidFriendlyFire == defaults.AvoidFriendlyFire, "without a summoner row the view has the defaults");
+                      view.AvoidFriendlyFire == defaults.AvoidFriendlyFire && !view.NoAllyHealing, "without a summoner row the view has the defaults");
 
                 // --- compiled routes: one non-persisting read path ---
                 var mod = typeof(TacticalEngine).Assembly;

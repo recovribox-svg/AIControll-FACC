@@ -22,6 +22,8 @@ namespace CompanionAI_Pathfinder.Tactics
         DelayedBurstUnsafe,
         /// <summary>★ v0.9.0 M4.3: a delayed burst already glowing on the caster (a second cast does nothing).</summary>
         DelayedBurstPending,
+        /// <summary>★ v1.0.3 review2: a heal of an ally while the character's "Do not heal allies" is on.</summary>
+        NoAllyHealing,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }
@@ -69,6 +71,6 @@ namespace CompanionAI_Pathfinder.Tactics
             reason == UnusedReason.NoGain || reason == UnusedReason.ItemBar ||
             reason == UnusedReason.FriendlyFire || reason == UnusedReason.NoApproach ||
             reason == UnusedReason.RecipientHoldsOwn || reason == UnusedReason.LastHealPotionReserved ||
-            reason == UnusedReason.HandoffTooRisky;
+            reason == UnusedReason.HandoffTooRisky || reason == UnusedReason.NoAllyHealing;
     }
 }

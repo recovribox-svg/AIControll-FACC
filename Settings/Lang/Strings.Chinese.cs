@@ -146,6 +146,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["HealAtHPPercentDesc"] = "治疗生命值低于此值加 20 个百分点的友军（最低 35%；默认 30 即治疗低于 50% 生命值的友军）。同时设定纯法师紧急接触治疗的阈值。治疗药水使用上面的全局药水阈值。",
             ["AvoidFriendlyFire"] = "避免友军误伤",
             ["AvoidFriendlyFireDesc"] = "开启：对友军的任何伤害都会否决施法。关闭：对友军的伤害会与战术收益权衡。永久死亡保护和被支配友军保护在任何情况下都有效。",
+            ["NoAllyHealing"] = "不治疗友军",
+            ["NoAllyHealingDesc"] = "开启：只为自己恢复生命值。不会对他人使用治疗法术、能力、卷轴、魔杖或药水，也不会救起倒下的友军。只有当自身获得的治疗或对不死敌人造成的伤害值得施放时，才会使用范围治疗。移除负面状态、恢复受损属性和增益效果仍可使用。何时治疗自己仍由上方的阈值决定。",
             ["PatchStatus_Pending"] = "等待中",
             ["PatchStatus_Success"] = "正常",
             ["PatchStatus_MissingTickBrain"] = "失败：未找到 TickBrain 方法",

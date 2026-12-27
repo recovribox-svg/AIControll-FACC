@@ -620,6 +620,18 @@ namespace CompanionAI_Pathfinder.UI
             GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("HealAtHPPercentDesc")}</size></color>", _descriptionStyle);
             UiScale.Space(5);
 
+            // ★ v1.0.3 review2 (author request): no hit points for anybody else
+            bool prevNoHeal = _editingSettings.NoAllyHealing;
+            bool nextNoHeal = DrawCheckbox(prevNoHeal, L("NoAllyHealing"));
+            if (nextNoHeal != prevNoHeal)
+            {
+                _editingSettings.NoAllyHealing = nextNoHeal;
+                _sliderDirty = false;
+                ModSettings.Save();
+            }
+            GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("NoAllyHealingDesc")}</size></color>", _descriptionStyle);
+            UiScale.Space(5);
+
             // Per-character AvoidFriendlyFire
             bool prevAvoid = _editingSettings.AvoidFriendlyFire;
             bool nextAvoid = DrawCheckbox(prevAvoid, L("AvoidFriendlyFire"));

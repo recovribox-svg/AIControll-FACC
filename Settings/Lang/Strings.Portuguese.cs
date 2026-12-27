@@ -146,6 +146,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["HealAtHPPercentDesc"] = "Cura aliados abaixo deste valor mais 20 pontos percentuais (mínimo 35%; o padrão 30 cura abaixo de 50% de PV). Também define o limite da cura crítica por toque do Mago puro. Poções de cura usam o limite geral de poções acima.",
             ["AvoidFriendlyFire"] = "Evitar fogo amigo",
             ["AvoidFriendlyFireDesc"] = "Ligado: qualquer dano a um aliado veta a magia. Desligado: o dano a aliados é pesado contra o ganho tático. As proteções contra morte permanente e para aliados dominados valem em ambos os casos.",
+            ["NoAllyHealing"] = "Não curar aliados",
+            ["NoAllyHealingDesc"] = "Ligado: restaura pontos de vida apenas em si mesmo. Nenhuma magia, habilidade, pergaminho, varinha ou poção de cura para os outros, e não levanta aliados caídos. Curas em área só são usadas quando a própria cura ou o dano a mortos-vivos inimigos compensa. Remover condições, restaurar atributos reduzidos e reforços continuam permitidos. O limite acima ainda decide quando ele cura a si mesmo.",
             ["PatchStatus_Pending"] = "Pendente",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "Falha: método TickBrain não encontrado",

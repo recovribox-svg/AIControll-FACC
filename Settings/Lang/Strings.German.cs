@@ -146,6 +146,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["HealAtHPPercentDesc"] = "Heilt Verbündete unter diesem Wert plus 20 Prozentpunkte (mindestens 35%; Standard 30 heilt unter 50% TP). Legt auch die Schwelle für die dringende Berührungsheilung des Reinen Magiers fest. Heiltränke nutzen die allgemeine Tränkeschwelle oben.",
             ["AvoidFriendlyFire"] = "Eigenbeschuss vermeiden",
             ["AvoidFriendlyFireDesc"] = "An: Jeder Schaden an einem Verbündeten verhindert den Zauber. Aus: Schaden an Verbündeten wird gegen den taktischen Nutzen abgewogen. Schutz vor endgültigem Tod und vor beherrschten Verbündeten gilt in beiden Fällen.",
+            ["NoAllyHealing"] = "Verbündete nicht heilen",
+            ["NoAllyHealingDesc"] = "An: Stellt nur eigene Trefferpunkte wieder her. Keine Heilzauber, Fähigkeiten, Schriftrollen, Zauberstäbe oder Tränke für andere, und gefallene Verbündete werden nicht wieder auf die Beine gebracht. Flächenheilung wird nur genutzt, wenn die eigene Heilung oder der Schaden an untoten Gegnern sie lohnt. Zustände entfernen, geschwächte Attribute wiederherstellen und Verstärkungen bleiben erlaubt. Die Schwelle oben bestimmt weiterhin, wann er sich selbst heilt.",
             ["PatchStatus_Pending"] = "Ausstehend",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "Fehler: Methode TickBrain nicht gefunden",

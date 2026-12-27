@@ -146,6 +146,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["HealAtHPPercentDesc"] = "Soigne les alliés sous cette valeur plus 20 points de pourcentage (minimum 35% ; par défaut 30, soit sous 50% de PV). Fixe aussi le seuil du soin critique par contact du Mage pur. Les potions de soins utilisent le seuil général des potions ci-dessus.",
             ["AvoidFriendlyFire"] = "Éviter les tirs alliés",
             ["AvoidFriendlyFireDesc"] = "Activé : tout dommage à un allié empêche le sort. Désactivé : les dommages aux alliés sont mis en balance avec le gain tactique. Les protections contre la mort définitive et pour les alliés dominés s'appliquent dans tous les cas.",
+            ["NoAllyHealing"] = "Ne pas soigner les alliés",
+            ["NoAllyHealingDesc"] = "Activé : ne rend des points de vie qu'à lui-même. Aucun sort, aucune capacité, aucun parchemin, aucune baguette ni potion de soins pour les autres, et il ne relève pas les alliés à terre. Les soins de zone ne sont utilisés que si ses propres soins ou les dégâts infligés aux morts-vivants ennemis en valent la peine. Retirer des états préjudiciables, restaurer des caractéristiques affaiblies et renforcer restent autorisés. Le seuil ci-dessus décide toujours quand il se soigne lui-même.",
             ["PatchStatus_Pending"] = "En attente",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "Échec : méthode TickBrain introuvable",

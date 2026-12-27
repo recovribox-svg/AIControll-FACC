@@ -52,6 +52,8 @@ namespace CompanionAI_Pathfinder.Tactics
             var profile = AbilityProfile.Get(c.Ability);
             if (profile == null || profile.Heals.Count == 0) return false;
             if (c.Target != null && ctx.Unit.IsEnemy(c.Target)) return false;
+            // ★ v1.0.3 review2: with "Do not heal allies" on, what an option does for an ally is something else than healing.
+            if (c.Target != null && !profile.IsAoE && !MayHeal(ctx.Settings, ctx.Unit, c.Target)) return false;
             // A heal on a branch the game rules out for the recipient is no heal of it (a Cure on an undead ally).
             if (!HealsRecipient(c.Ability, profile, c.Target ?? (profile.IsAoE ? null : ctx.Unit))) return false;
             recipient = profile.IsAoE || c.Target == null ? "area" : c.Target.UniqueId;

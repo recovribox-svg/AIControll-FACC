@@ -332,6 +332,12 @@ namespace CompanionAI_Pathfinder.Settings
                 { Language.Korean, "켬: 아군에게 피해가 가는 시전은 무조건 취소합니다. 끔: 아군 피해와 전술적 이득을 비교해 결정합니다. 영구 사망 방지와 지배된 아군 보호 규칙은 어느 쪽이든 적용됩니다." }
             },
 
+            ["NoAllyHealing"] = new() { { Language.English, "Do Not Heal Allies" }, { Language.Korean, "아군을 치유하지 않음" } },
+            ["NoAllyHealingDesc"] = new() {
+                { Language.English, "On: restores hit points only to itself. No healing spells, abilities, scrolls, wands or potions for others, and it does not bring up downed allies. Area heals are used only when its own healing or the harm to undead enemies is worth the cast. Removing conditions, restoring drained abilities and buffs are still allowed. The threshold above still decides when it heals itself." },
+                { Language.Korean, "켬: 자기 자신의 HP만 회복합니다. 다른 아군에게 치유 주문, 능력, 스크롤, 마법봉, 물약을 쓰지 않으며 쓰러진 아군을 일으키지도 않습니다. 광역 치유는 자신의 회복이나 언데드 적에게 주는 피해만으로 가치가 있을 때만 사용합니다. 상태 이상 제거, 능력치 피해 회복, 강화 효과는 그대로 사용합니다. 자신을 치유하는 시점은 위의 기준을 따릅니다." }
+            },
+
             // ★ v0.5.0 audit (UI-02): localized patch status & UI error strings.
             ["PatchStatus_Pending"] = new() { { Language.English, "Pending" }, { Language.Korean, "대기 중" } },
             ["PatchStatus_Success"] = new() { { Language.English, "OK" }, { Language.Korean, "성공" } },
@@ -473,6 +479,8 @@ namespace CompanionAI_Pathfinder.Settings
         /// <summary>★ v0.7.0: restrict offensive spellbook casts (including cantrips) to Magic Fusion spells only.</summary>
         public bool MagicFusionOnly { get; set; } = false;
         public bool AvoidFriendlyFire { get; set; } = true;
+        /// <summary>★ v1.0.3 review2 (author request): restores hit points to nobody but itself (Tactics/TacticalEngine.AllyHealing.cs).</summary>
+        public bool NoAllyHealing { get; set; } = false;
 
         /// <summary>
         /// ★ user-ability-blacklist: abilities and toggles AI Control must not start for this character, on top of the

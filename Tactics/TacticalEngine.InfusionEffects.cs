@@ -512,7 +512,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         if (!modifier.AppliableTo.Contains(heal.Blueprint) && !modifier.AppliableTo.Contains(heal.Blueprint.Parent)) continue;
                         var profile = AbilityProfile.Get(heal);
-                        if (profile?.Heals.Count == 0 || !ctx.Allies.Concat(ctx.DownedAllies).Any(a => a.HPLeft < a.MaxHP &&
+                        if (profile?.Heals.Count == 0 || !ctx.Allies.Concat(ctx.DownedAllies).Any(a => a.HPLeft < a.MaxHP && MayHeal(ctx.Settings, ctx.Unit, a) &&
                             profile.Heals.Any(h => profile.AppliesTo(h, heal, a) != EffectApplies.No))) continue;
                         var native = heal.Blueprint.GetComponent<Kingmaker.UnitLogic.Class.Kineticist.AbilityKineticist>();
                         if (native == null) continue;

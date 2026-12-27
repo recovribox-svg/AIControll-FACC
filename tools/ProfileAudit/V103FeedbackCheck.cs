@@ -8,6 +8,8 @@ using System.Reflection;
 using CompanionAI_Pathfinder.Analysis;
 using CompanionAI_Pathfinder.GameInterface;
 using CompanionAI_Pathfinder.Tactics;
+using CompanionAI_Pathfinder.Settings;
+using HarmonyLib;
 using Kingmaker.Blueprints;
 using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
@@ -132,6 +134,50 @@ namespace ProfileAudit
                 Check(Uses(engine, "AppraiseParts", "ConditionalGain") && Uses(engine, "ConditionalGain", "Increment", "CoverAgainst") &&
                       Uses(engine, "CoverAgainst", "AlignmentCoversOf") && Uses(engine, "AppraisalFrame", "s_AlignmentCover"),
                     "a bonus against one alignment or effect counts only what it adds to the recipient's own of that descriptor");
+
+                // Review2 (feature brief 1): "Do not heal allies".
+                var older = Newtonsoft.Json.JsonConvert.DeserializeObject<CharacterSettings>("{\"CharacterId\":\"a\",\"HealAtHPPercent\":40}");
+                Check(!new CharacterSettings().NoAllyHealing && !older.NoAllyHealing && older.HealAtHPPercent == 40 &&
+                      Newtonsoft.Json.JsonConvert.DeserializeObject<CharacterSettings>(Newtonsoft.Json.JsonConvert.SerializeObject(new CharacterSettings { NoAllyHealing = true })).NoAllyHealing,
+                    "ally healing: the switch is off by default and in older files, and is saved");
+                Each("ally healing: every route that heals somebody else asks the switch",
+                    ("spells, abilities, items, areas and downed allies", Uses(engine, "ScoreAbility", "MayHeal")),
+                    ("targets offered, hand-overs", Uses(engine, "EvaluateAbility", "OnlyWithheldHeal", "get_NoAllyHealing")),
+                    ("Breath of Life", Uses(engine, "ScoreLastBreath", "MayHeal") && Uses(engine, "LastBreathReserve", "get_NoAllyHealing")),
+                    ("heal order", Uses(engine, "IsPartyHeal", "MayHeal")),
+                    ("Pure Mage's urgent touch heal", Uses(engine, "CriticalTouchHeal", "MayHeal")),
+                    ("another unit counted as the rescuer", Uses(engine, "PartyCanRevive", "HealsOthers") && Uses(engine, "PartyHasFollowUpHeal", "HealsOthers")));
+                var one = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Kingmaker.EntitySystem.Entities.UnitEntityData));
+                bool Heals(CharacterSettings row, object recipient) => (bool)Hid("MayHeal", row, one, recipient);
+                var withheld = new CharacterSettings { NoAllyHealing = true };
+                Check(Heals(withheld, one) && !Heals(withheld, null) && Heals(new CharacterSettings(), null) && Heals(null, null),
+                    "ally healing: with the switch on a unit's own healing counts and nobody else's does");
+
+                // Review2 (feature brief 2): the game's AI button.
+                var others = new[] { new KeyValuePair<string, string>("lann", "Lann"), new KeyValuePair<string, string>("ember", "Ember") };
+                var ai = new ModSettings();
+                Check(!AiSwitch.IsOn(ai, "kc", true) && AiSwitch.IsOn(ai, "lann", false) && ai.CharacterSettings.Count == 0,
+                    "AI button: it shows the character's setting and creates no row to do so (main character off, companions on by default)");
+                AiSwitch.Set(ai, "lann", "Lann", false, false, null, "kc");
+                Check(!AiSwitch.IsOn(ai, "lann", false) && AiSwitch.IsOn(ai, "ember", false) && ai.ControlCompanions, "AI button: off is off for that character only");
+                AiSwitch.Set(ai, "lann", "Lann", false, true, null, "kc");
+                AiSwitch.Set(ai, "kc", "Commander", true, true, null, "kc");
+                Check(AiSwitch.IsOn(ai, "lann", false) && AiSwitch.IsOn(ai, "kc", true) && ai.ControlMainCharacter, "AI button: on for the main character switches its control on");
+                AiSwitch.Set(ai, "kc", "Commander", true, false, null, "kc");
+                Check(!AiSwitch.IsOn(ai, "kc", true) && AiSwitch.IsOn(ai, "ember", false), "AI button: the main character off leaves the companions alone");
+                var none = new ModSettings { ControlCompanions = false };
+                none.GetOrCreateSettings("kc", "Commander"); none.GetOrCreateSettings("bench", "Wenduag");
+                AiSwitch.Set(none, "lann", "Lann", false, true, others, "kc");
+                Check(AiSwitch.IsOn(none, "lann", false) && !AiSwitch.IsOn(none, "ember", false) && !AiSwitch.IsOn(none, "bench", false) &&
+                      none.PeekSettings("kc").EnableCustomAI && !none.ControlMainCharacter,
+                    "AI button: with companion control off, switching one companion on does not hand over the others");
+                Check(AiSwitch.Lit(true, false, true) && AiSwitch.Lit(true, false, false) && AiSwitch.Lit(false, true, false) &&
+                      !AiSwitch.Lit(false, true, true) && !AiSwitch.Lit(false, false, false),
+                    "AI button: lit for AI Control, or in real time for the game's own AI");
+                Each("AI button: the game methods it stands on are there",
+                    typeof(AiButtonClickPatch).Assembly.GetTypes().Where(t => t.Name.StartsWith("AiButton", StringComparison.Ordinal) && t.IsPublic)
+                        .Select(t => (t.Name, t.GetCustomAttributes(typeof(HarmonyPatch), false).Cast<HarmonyPatch>().Single().info is HarmonyMethod target &&
+                                              target.declaringType.GetMethod(target.methodName, Hidden, null, Type.EmptyTypes, null) != null)).ToArray());
 
                 // Idle advances.
                 Check(Uses(engine, "IdleAdvanceCandidates", "IdleSummonRelief") &&

@@ -51,6 +51,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static bool CriticalTouchHeal(TacticalContext ctx, AbilityData ability, AbilityProfile profile, UnitEntityData target)
         {
             if (target == null || ctx.Unit.IsEnemy(target) || profile.Heals.Count == 0) return false;
+            if (!MayHeal(ctx.Settings, ctx.Unit, target)) return false;   // ★ v1.0.3 review2: "Do not heal allies"
             float threshold = System.Math.Min(ctx.Settings.HealAtHPPercent / 100f, CombatMath.HealThreshold(ability, ctx.Unit, target, ctx.Settings));
             if (target.Descriptor.State.IsConscious && CombatMath.HpPercent(target) >= threshold) return false;
             return CombatMath.EstimateAbilityHeal(ability, profile, target) > 0f;
@@ -96,7 +97,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // priced native command and refused both heals after Orvath had already made the safe approach.
             if (InRangeNow(unit, candidate.Target.Position, range, candidate.NeedLoS)) return true;
             // A moved recipient cannot turn an in-place support touch into an unpriced native auto-approach.
-            return candidate.NeedsMove && SafeTouchCandidate(candidate, unit) &&
+            return candidate.NeedsMove && SafeTouchCandidate(candidate, unit) && MayHeal(settings, unit, candidate.Target) &&
                 (!candidate.Target.Descriptor.State.IsConscious || CombatMath.HpPercent(candidate.Target) < settings.HealAtHPPercent / 100f) &&
                 CombatMath.EstimateAbilityHeal(ability, profile, candidate.Target) > 0f;
         }

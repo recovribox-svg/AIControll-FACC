@@ -3234,6 +3234,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     if (can) break;
                     if (ally == null || ally.HPLeft <= 0 || !ally.Descriptor.State.IsConscious) continue;
+                    if (!HealsOthers(ally)) continue;   // ★ v1.0.3 review2: "Do not heal allies"
                     foreach (var ability in AbilityDiscovery.Gather(ally))
                     {
                         if (!ability.IsAvailable) continue;
@@ -4672,10 +4673,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     else if (!harmfulOnly && ability.CanTargetPoint && !targetingBlueprint.CanTargetEnemies && profile.IsAoE &&
                              (profile.TargetBuffs.Count > 0 || profile.Heals.Count > 0 || profile.RemovesAnything || profile.RestoresStatsOrLevels))
                         targets.AddRange(ctx.Allies);
-                    if (profile.Heals.Count > 0 && targetingBlueprint.CanTargetFriends)
+                    if (profile.Heals.Count > 0 && targetingBlueprint.CanTargetFriends && !ctx.Settings.NoAllyHealing)
                         targets.AddRange(ctx.DownedAllies);
                     // ★ v1.0.3 (user report 14): Breath of Life on a companion that died this round or the last.
-                    if (profile.LastBreath != null)
+                    if (profile.LastBreath != null && !ctx.Settings.NoAllyHealing)
                         foreach (var dead in ctx.DeadAllies)
                             if (CanTakeLastBreath(ability, ctx.Unit, dead)) targets.Add(dead);
                     // ★ v0.3.21 (verification audit): a harmful area that can only be centred on the caster without being
@@ -4751,6 +4752,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         PotionHandoffRules.KeepLastHealPotionForSelf(1, recipientDowned: ctx.DownedAllies.Contains(target)))
                     {
                         unused?.Record(witness, UnusedReason.LastHealPotionReserved);
+                        continue;
+                    }
+                    // ★ v1.0.3 review2 (author request): "Do not heal allies" is on and this would only do that.
+                    if (OnlyWithheldHeal(ctx, ability, profile, target))
+                    {
+                        unused?.Record(witness, UnusedReason.NoAllyHealing);
                         continue;
                     }
                     // ★ v0.5.50 review (author request): not to an ally that holds the same potion and can drink it.
@@ -6244,6 +6251,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 UnitEntityData reviveTarget = null;
                 foreach (var ally in healTargets)
                 {
+                    if (!MayHeal(ctx.Settings, unit, ally)) continue;   // ★ v1.0.3 review2: "Do not heal allies"
                     var applies = profile.Heals.Select(h => profile.AppliesTo(h, ability, ally)).ToList();
                     if (applies.All(a => a == EffectApplies.No)) continue;             // e.g. Inflict Wounds on the living
                     // Positive energy harms undead: only heal them when the ability's own branch says it heals them, or via direct HealUnit.
@@ -8452,6 +8460,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var ally = ctx.Allies[i];
                     if (ally == null || ally == caster || IsSummon(ally) || CombatMath.IsDisabled(ally)) continue;
+                    if (!HealsOthers(ally)) continue;   // ★ v1.0.3 review2: "Do not heal allies"
                     if (ally.Abilities?.Enumerable != null)
                     {
                         foreach (var ab in ally.Abilities.Enumerable)

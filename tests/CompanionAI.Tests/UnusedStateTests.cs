@@ -82,5 +82,16 @@ namespace CompanionAI.Tests
             s.NoteIssued();
             Assert.Equal(1, s.Issued);
         }
+    
+        [Fact]
+        public void A_withheld_ally_heal_is_not_hidden_by_a_summon_target()
+        {
+            var state = new UnusedState();
+            state.Record(UnusedReason.NoAllyHealing, 0f, 1);
+            state.Record(UnusedReason.ItemOnSummon, 0f, 1);
+            Assert.Equal(UnusedReason.NoAllyHealing, state.Reason);
+            state.Score(3f, 1);   // on itself the same heal counts
+            Assert.Equal(UnusedReason.Scored, state.Reason);
+        }
     }
 }

@@ -358,6 +358,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             view.AvoidFriendlyFire = defaults.AvoidFriendlyFire;
             view.HealAtHPPercent = defaults.HealAtHPPercent;
             view.SpellPolicy = defaults.SpellPolicy;
+            view.NoAllyHealing = defaults.NoAllyHealing;
         }
 
         private static readonly CharacterSettings Defaults = new CharacterSettings();

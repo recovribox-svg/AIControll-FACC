@@ -146,6 +146,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["HealAtHPPercentDesc"] = "Cura gli alleati sotto questo valore più 20 punti percentuali (minimo 35%; il valore predefinito 30 cura sotto il 50% dei PF). Imposta anche la soglia della cura critica a contatto del Mago puro. Le pozioni di cura usano la soglia generale delle pozioni qui sopra.",
             ["AvoidFriendlyFire"] = "Evita il fuoco amico",
             ["AvoidFriendlyFireDesc"] = "Attivo: qualsiasi danno a un alleato impedisce l'incantesimo. Disattivo: il danno agli alleati viene soppesato rispetto al vantaggio tattico. Le protezioni contro la morte permanente e per gli alleati dominati valgono in ogni caso.",
+            ["NoAllyHealing"] = "Non curare gli alleati",
+            ["NoAllyHealingDesc"] = "Attivo: ripristina punti ferita solo a sé stesso. Niente incantesimi, capacità, pergamene, bacchette o pozioni di cura per gli altri, e non rialza gli alleati a terra. Le cure ad area vengono usate solo se la propria cura o il danno ai non morti nemici le giustifica. Rimuovere condizioni, ripristinare caratteristiche ridotte e i potenziamenti restano consentiti. La soglia qui sopra decide ancora quando cura sé stesso.",
             ["PatchStatus_Pending"] = "In attesa",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "Errore: metodo TickBrain non trovato",
