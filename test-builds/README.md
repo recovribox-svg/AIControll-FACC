@@ -1,8 +1,17 @@
 # Test builds
 
+## v1.0.3-dev review2: "Do Not Heal Allies" and the game's AI button, on top of review1 (27 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.3-dev-review2-21e454f-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review2-21e454f-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review2-21e454f-UMM-test.sha256)
+ · Design log §281 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW2_CHECKS.json).
+
+UMM **1.0.3**, checked source `21e454f` on development, startup module `5a8eb9d8-6db9-47f0-93a0-6c9040b09c6c`, **unplayed**. It contains
+review1 and replaces its unplayed package. Release 0 warnings; 1,753 unit + 27/21/3 script tests; ProfileAudit exit 0,
+`V103-FEEDBACK` 24/24 and `RELEASE-GATE passed`; harnesses 90/14/10; SigDump 2,313.
+
 ## v1.0.3-dev review1: fourteen player reports and a code review, on top of v1.0.2 (27 December 2026, Claude)
 
-[UMM ZIP](AI-Control-FACC-v1.0.3-dev-review1-aa5c633-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review1-aa5c633-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review1-aa5c633-UMM-test.sha256)
+Package removed unplayed, replaced by review2 (in git history at `4416f0c`)
  · Design log §280 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW1_CHECKS.json).
 
 UMM **1.0.3**, checked source `aa5c633` on development, startup module `4b5b6236-4c2b-4561-9fdc-e248f638ad15`, **unplayed**. It contains v1.0.2-dev

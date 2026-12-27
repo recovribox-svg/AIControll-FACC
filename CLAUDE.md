@@ -13,8 +13,22 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (27 December 2026, Claude): fourteen player reports, the v1.0.2 playtest and a code review, on development
-as v1.0.3-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §280 and the [receipt](docs/competence/V103_REVIEW1_CHECKS.json).
+**Current handover (27 December 2026, Claude): feature brief batch A (author-approved), on development as v1.0.3-dev review2.
+Not played.** Read `docs/TACTICAL_AI.md` §281 and the [receipt](docs/competence/V103_REVIEW2_CHECKS.json). Both modes.
+- **Commit range for review:** `21e454f` (code), then the docs and package commit.
+- **"Do Not Heal Allies"** (`CharacterSettings.NoAllyHealing`, off by default, summons follow their summoner): hit points for
+  anybody else count as nothing on every route. `TacticalEngine.MayHeal` is the one test; ask it in any new healing route.
+- **The game's AI button** (`GameInterface/AiButtonPatch.cs`, `Settings/AiSwitch.cs`) sets and shows the selected characters'
+  AI Control row, on mouse and controller. Off also switches the game's own AI off, so the player gets the character.
+- **Checks** on `21e454f`: Release 0 warnings; 1,753 unit + 27/21/3 script tests; ProfileAudit exit 0, `V103-FEEDBACK` 24/24,
+  `RELEASE-GATE passed`, everything else equal to review1; harnesses 90/14/10; SigDump 2,313 (+13).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review2-21e454f-UMM-test.zip`, MVID
+  `5a8eb9d8-6db9-47f0-93a0-6c9040b09c6c`, UMM 1.0.3. It contains review1 and replaces its unplayed package.
+- **Next:** the author plays review2 (replays in §280 and §281). Batches B (counter-buff prices) and C (claws) of
+  [docs/FEATURE_BRIEF_PLAN.md](docs/FEATURE_BRIEF_PLAN.md) wait for the author's approval.
+
+**Earlier handover (27 December 2026, Claude): fourteen player reports, the v1.0.2 playtest and a code review, on development
+as v1.0.3-dev review1. Not played; contained in review2 (above).** Read `docs/TACTICAL_AI.md` §280 and the [receipt](docs/competence/V103_REVIEW1_CHECKS.json).
 Both modes.
 - **Commit range for review:** `459da97` (the reports), `89915b7` (teamwork feats, idle advances), `d3679db` (dead code, audit
   section, `Info.json` 1.0.3), `aa5c633` (protections priced by what they add), then the docs and package commit.
@@ -26,8 +40,7 @@ Both modes.
   `RELEASE-GATE passed`, Fusion matrix byte-identical; harnesses 90/14/10 (no Psionics DLL supplied); SigDump 2,300 (+28, -5).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review1-aa5c633-UMM-test.zip`, MVID
   `4b5b6236-4c2b-4561-9fdc-e248f638ad15`, UMM 1.0.3.
-- **Next:** the author plays review1 (replay in §280). The feature brief (heal switch, HUD button, claw sets, counter-buffs)
-  has a plan in [docs/FEATURE_BRIEF_PLAN.md](docs/FEATURE_BRIEF_PLAN.md) and waits for the author's approval.
+- **Next:** done (review2, above).
 
 **Earlier handover (12 December 2026, Claude): the author's follow-ups to the v1.0.1 review, on development as v1.0.2-dev
 review2. Played (findings in §280).** Read `docs/TACTICAL_AI.md` §279 and the [receipt](docs/competence/V101_REVIEW2_CHECKS.json). Both

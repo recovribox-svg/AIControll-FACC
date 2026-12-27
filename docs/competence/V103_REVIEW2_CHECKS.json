@@ -1,0 +1,35 @@
+{
+ "review": "v1.0.3-dev review2: feature brief batch A (no healing of allies; the game's AI button)",
+ "date": "2026-12-27",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "4416f0c",
+ "request": "Author approved batch A of docs/FEATURE_BRIEF_PLAN.md.",
+ "commits": {
+  "batch_a": "21e454f"
+ },
+ "checked_source": "21e454f",
+ "checked_source_full": "21e454f2209acdbadd483f2dc96995f3ce3ba8c1",
+ "checks": {
+  "release_build": "0 warnings, 0 errors (clean rebuild from 21e454f)",
+  "unit_tests": "1,753 passed (1 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0; 50,135 blueprints loaded, 1 allowed failure; V103-FEEDBACK 24/24 (10 new); RELEASE-GATE passed; run on the packaged DLL",
+  "report_vs_review1": "same inputs: only the ten new lines and two timing lines differ; Fusion matrix and summon detail byte-identical",
+  "harnesses": "90/14/10 (ToggleCosts 98 needs the Psionics DLL, not supplied)",
+  "sigdump": "2313 (+13 against review1; all compiled against the supplied assemblies)"
+ },
+ "not_checked_offline": [
+  "the button's look and clicks in the running game (mouse and controller)",
+  "a click during a turn in turn-based mode"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.3-dev-review2-21e454f-UMM-test.zip",
+  "mvid": "5a8eb9d8-6db9-47f0-93a0-6c9040b09c6c",
+  "dll_sha256": "f58f4046c6354771af38696478d68d42b2c127bf07d9f586b3af937d75507c16",
+  "zip_sha256": "310b20ae1960eff101d1580a591edea64bd9f2d154908806e3d306dccdfc9627",
+  "umm": "1.0.3",
+  "replaces": "review1 (unplayed; in git history at 4416f0c)"
+ },
+ "gameplay_status": "unplayed"
+}

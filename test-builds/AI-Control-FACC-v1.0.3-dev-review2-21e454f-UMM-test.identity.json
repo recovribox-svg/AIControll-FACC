@@ -1,0 +1,23 @@
+{
+  "build_label": "AI-Control-FACC-v1.0.3-dev-review2-21e454f-UMM-test",
+  "kind": "development-test-package",
+  "version": "1.0.3",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "21e454f2209acdbadd483f2dc96995f3ce3ba8c1",
+  "note": "v1.0.3-dev review1 (fourteen player reports, code review; aa5c633) plus the no-ally-healing switch and the game AI button linked to AI Control (21e454f). Not played.",
+  "dll": {
+    "mvid": "5a8eb9d8-6db9-47f0-93a0-6c9040b09c6c",
+    "sha256": "f58f4046c6354771af38696478d68d42b2c127bf07d9f586b3af937d75507c16",
+    "size": 1982976
+  },
+  "manifest_sha256": "a3ee371e0a17f7affee2804d966861fd6e8c77ff0c71e72a806dc2b85cd4712c",
+  "zip_sha256": "310b20ae1960eff101d1580a591edea64bd9f2d154908806e3d306dccdfc9627",
+  "zip_size": 788079,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V103_REVIEW2_CHECKS.json",
+  "gameplay_status": "unplayed",
+  "release": false
+}

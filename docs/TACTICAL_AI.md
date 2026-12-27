@@ -9910,3 +9910,50 @@ names the place.
 - A party buff's walk is checked at no more than five spots, and only the best two are priced in full.
 - The immunity to domination that Protection from Evil gives is not valued yet (docs/FEATURE_BRIEF_PLAN.md).
 - Bane counts only conditions on the creature's facts and alignment.
+
+## 281. No healing of allies; the game's AI button switches AI Control (27 December 2026, Claude)
+
+Batch A of [FEATURE_BRIEF_PLAN.md](FEATURE_BRIEF_PLAN.md), approved by the author. Code `21e454f`. Both modes. **Not played.**
+
+**1. "Do Not Heal Allies"** (`CharacterSettings.NoAllyHealing`, per character, off by default; `Tactics/TacticalEngine.AllyHealing.cs`)
+- `MayHeal(settings, healer, recipient)` is the one test: hit points for anybody but the unit itself count as nothing.
+- It is asked wherever the engine heals somebody:
+  - the healing part of `ScoreAbility`: spells, abilities, scrolls, wands, hand-overs, each recipient of an area;
+  - the targets offered: downed allies and Breath of Life's dead ones are left out;
+  - `ScoreLastBreath`, the heal order, Pure Mage's urgent touch heal, and the burn a wild-talent heal would save.
+- An ability that only heals is skipped before any approach is planned. `[Unused]` says "does not heal allies".
+- An area heal keeps its own healing and its harm to undead enemies, so it is used when those alone pay for it.
+- Removing conditions, restoring drained abilities and buffs keep their value. Raising the dead keeps its own switch.
+- Another unit no longer counts on this one as the rescuer of a downed or raised ally.
+- A summon follows its summoner's switch.
+
+**2. The game's AI button** (`GameInterface/AiButtonPatch.cs`, `Settings/AiSwitch.cs`)
+- The game's button flips `UnitEntityData.IsAIEnabled`, which only the game's own brain asks. AI Control replaces that brain, so
+  the button did nothing for a character AI Control plays.
+- It now sets the "AI Control" row of each selected character, the same one as in the panel, and saves. As in the game, all on
+  goes to off and anything else to on.
+- Off also switches the game's own AI off for the character, so the player gets it. A command under way finishes.
+- On for the main character also turns on "Control Main Character".
+- On for one companion while "Control Companions" is off turns that on and switches the other companions' rows off, so
+  nobody else is handed over.
+- The button is lit for AI Control, and in real time also while the game's own AI plays the character. One click then
+  hands it to the player, and the next gives it to AI Control.
+- The game's button is left alone in army battles, for summons, and in a combat mode AI Control is switched off for.
+- The controller interface has the same: one character (`SwitchAi`), the whole party (`SetMassAi`) and the mark.
+- Five patches, each on its own: a missing method leaves the game's behaviour there.
+
+**Checks** on `21e454f`: Release 0 warnings; 1,753 unit + 27/21/3 script tests; ProfileAudit exit 0, `V103-FEEDBACK` 24/24 (10 new),
+`RELEASE-GATE passed`, every other line, the Fusion matrix and the summon detail equal to review1; harnesses 90/14/10; SigDump
+2,313 (+13). [Receipt](competence/V103_REVIEW2_CHECKS.json).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review2-21e454f-UMM-test.zip`, MVID `5a8eb9d8-6db9-47f0-93a0-6c9040b09c6c`, UMM 1.0.3. It contains
+review1, which was not played, and replaces it.
+
+**Replay** (after §280's):
+1. Switch one healer to "Do Not Heal Allies", with a hurt and a downed companion near. It heals itself and nobody else.
+2. Select one character and click the AI button in real time, then in turn-based mode during its turn, off and on again.
+3. Select several characters, some on and some off: the button is unlit; a click switches all on, the next all off.
+4. The settings panel shows the same choice after each click. The log has an `[AIButton]` line.
+
+**Limits:** the button's look and clicks are not tested outside the game. With AI Control on for real time, the button no longer
+gives a character to the game's own AI; that takes "Enable in Real-Time" off.

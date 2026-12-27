@@ -1,7 +1,8 @@
 # Feature brief: findings and plan (27 December 2026, Claude)
 
 The author's brief asks for four features, with the feasibility checked first and the scope confirmed before any code.
-This page is that check. **Nothing here is implemented.** Everything was read from the game's code, the stock blueprints and
+This page is that check. **Batch A (features 1 and 2) is implemented** in `21e454f` ([TACTICAL_AI.md](TACTICAL_AI.md) §281), not
+played; batches B and C wait for the author's approval. Everything was read from the game's code, the stock blueprints and
 AI Control's source at `aa5c633`; nothing was tried in game.
 
 | Feature | Feasible | Size | Risk | Recommendation |
@@ -118,7 +119,7 @@ harmful, and prices buffs against it.
 ## Order of work
 
 Each batch is separate, tested and playable on its own:
-1. **Batch A:** features 1 and 2. They change no combat values.
+1. **Batch A:** features 1 and 2. They change no combat values. Done in `21e454f`.
 2. **Batch B:** feature 4's three prices.
 3. **Batch C:** claws.
 
