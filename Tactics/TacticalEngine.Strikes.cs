@@ -20,6 +20,8 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             public int Attacks;
             public float Hit, Crit, PerHit, CritMultiplier, Expected;
+            /// <summary>★ v1.0.3 review4: negative levels a hit gives this victim (0: none, or it is immune).</summary>
+            public float DrainPerHit;
         }
 
         private static readonly Dictionary<(UnitEntityData, UnitEntityData), (int fight, int round, StrikeProfile profile)> s_Strikes =
@@ -41,7 +43,11 @@ namespace CompanionAI_Pathfinder.Tactics
             if (s_Strikes.TryGetValue(key, out var known) && known.fight == fight && known.round == round) return known.profile;
             StrikeProfile profile = null;
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            try { profile = StrikeProfileOf(CombatMath.EstimateWeaponAttack(enemy, victim, full: true)); }
+            try
+            {
+                profile = StrikeProfileOf(CombatMath.EstimateWeaponAttack(enemy, victim, full: true));
+                if (profile != null) profile.DrainPerHit = CombatMath.OnHitNegativeLevels(enemy, victim);
+            }
             catch { }
             s_StrikeReads++;
             s_StrikeReadTicks += System.Diagnostics.Stopwatch.GetTimestamp() - started;
@@ -94,6 +100,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (p == null) continue;
                 float others = expectedAll - reaching[i].chance * p.Expected;
                 drops[i] = RiskMath.FullAttackDropChance(p.Attacks, p.Hit, p.Crit, p.PerHit, p.CritMultiplier, Math.Max(1f, hp - others));
+                // ★ v1.0.3 review4 (review3 real-time log): negative levels kill whatever the hit points say. Camellia, drained
+                // 3, 5, then 7 levels of 8, stayed beside a Corpulent Spectre for attacks worth 0.4 to 1.2.
+                if (p.DrainPerHit > 0f)
+                    drops[i] = Math.Max(drops[i], RiskMath.DrainDeathChance(p.Attacks, p.Hit, p.DrainPerHit, CombatMath.LevelsBeforeDrainDeath(who)));
             }
             return drops;
         }

@@ -121,7 +121,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly Dictionary<BlueprintBuff, bool> s_TakesOver = new Dictionary<BlueprintBuff, bool>();
 
         /// <summary>A buff that puts its bearer on its caster's side (ChangeFaction).</summary>
-        private static bool TakesOver(BlueprintBuff buff)
+        internal static bool TakesOver(BlueprintBuff buff)
         {
             if (s_TakesOver.TryGetValue(buff, out bool takes)) return takes;
             try { takes = buff.GetComponent<ChangeFaction>() != null; } catch { takes = false; }

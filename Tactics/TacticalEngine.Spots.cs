@@ -6,6 +6,7 @@
 // headed for one spot. The approach now counts where the other companions stand - or, walking, where their walk ends -
 // and takes a free side of the target when its straight spot is taken (PlanApproach). With no free side a weapon walk or
 // an advance to that enemy is not offered (another enemy or action instead).
+using CompanionAI_Pathfinder.Analysis;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -272,6 +273,108 @@ namespace CompanionAI_Pathfinder.Tactics
             ReportOnce($"boxed-in|{ctx.Unit.UniqueId}|{until:F1}",
                 () => $"[Walk] {ctx.Unit.CharacterName}: boxed in - no walk offered for now (e.g. {c.Label})");
             return true;
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 review4: the option has to walk into melee or touch reach of an enemy in a crowd that has kept this unit out
+        /// (CombatMemory.NoteCrowdedOut). Shots, spells and options in place stay open.
+        /// </summary>
+        private static bool CrowdedOut(TacticalContext ctx, Candidate c)
+        {
+            if (c.Target == null || !(c.NeedsMove || c.MoveFirst || c.Kind == CandidateKind.Move) || c.SightWalk) return false;
+            if (!CombatMemory.CrowdKeepsOut(ctx.Unit, c.Target)) return false;
+            bool intoReach = c.Kind == CandidateKind.WeaponAttack ? !ctx.HasRangedWeapon
+                : c.ApproachRadius > 0f && c.ApproachRadius <= 3.5f;
+            if (!intoReach) return false;
+            ReportOnce($"crowded-out|{ctx.Unit.UniqueId}|{c.Target.UniqueId}|{CombatMemory.Round}",
+                () => $"[Walk] {ctx.Unit.CharacterName}: no walk into the crowd round {c.Target.CharacterName} for now (e.g. {c.Label})");
+            return true;
+        }
+
+        /// <summary>Far sight searches one decision may make (each up to about a hundred sight tests).</summary>
+        private const int MaxFarSightSearches = 4;
+
+        /// <summary>
+        /// ★ v1.0.3 review4 (review3 real-time log): real time, no spot in a straight line of the unit sees
+        /// <paramref name="enemy"/> (FindSightSpot): Orvath and Aeiluvetar stood behind a corner for about 20 rounds while
+        /// Lann and three others shot and struck the last two shadows from the other side of it. Spots beside allies that see
+        /// it now, then round the enemy at the reach's distance: free, outside harmful areas, on the same connected ground,
+        /// no farther than this move in a straight line; the nearest one. The walk's own path is checked when it is issued.
+        /// </summary>
+        private static Vector3? FindFarSightSpot(TacticalContext ctx, UnitEntityData enemy, float reach)
+        {
+            var unit = ctx.Unit;
+            if (!CombatMemory.IsRealTime || !ctx.HasMove || !(ctx.MoveRange > 0f) || !(reach > 0f)) return null;
+            if (ctx.FarSightSearches >= MaxFarSightSearches) return null;
+            ctx.FarSightSearches++;
+            try
+            {
+                Vector3 eye = unit.EyePosition - unit.Position;
+                float body = unit.Corpulence;
+                Vector3? best = null;
+                float bestDistance = ctx.MoveRange;
+                void Try(Vector3 point)
+                {
+                    float distance = HorizontalDistance(unit.Position, point);
+                    if (distance >= bestDistance || distance < 1.5f) return;
+                    if (!AoeDangerAnalyzer.OnSameGround(unit, ref point)) return;
+                    if (!UnitCommand.IsUnitCloseEnough(enemy.Position, point, point + eye, reach, true, 0f)) return;
+                    if (BodyBlocksSpot(ctx, unit, body, point)) return;
+                    if (AoeDangerAnalyzer.EnteringDanger(unit, point, point, out _) > 0f) return;
+                    best = point;
+                    bestDistance = distance;
+                }
+                foreach (var ally in ctx.Allies)
+                {
+                    if (ally == null || ally == unit || HorizontalDistance(unit.Position, ally.Position) > ctx.MoveRange + 2f) continue;
+                    if (!UnitCommand.IsUnitCloseEnough(enemy.Position, ally.Position, ally.EyePosition, reach, true, 0f)) continue;
+                    float side = (ally.Corpulence + body) * 1.1f;
+                    for (int i = 0; i < 8; i++) Try(ally.Position + Side(i * 45f) * side);
+                }
+                if (!best.HasValue)
+                    foreach (float share in s_FarSightRings)
+                        for (int i = 0; i < 12; i++) Try(enemy.Position + Side(i * 30f) * Math.Max(3f, reach * share));
+                if (best.HasValue)
+                    ReportOnce($"far-sight|{unit.UniqueId}|{enemy.UniqueId}|{CombatMemory.Fight}",
+                        () => $"[Sight] {unit.CharacterName}: no spot near it sees {enemy.CharacterName} - one {bestDistance:F0} m away does");
+                return best;
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[Sight] {unit.CharacterName}->{enemy.CharacterName}: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static readonly float[] s_FarSightRings = { 0.85f, 0.5f };
+
+        private static Vector3 Side(float degrees)
+        {
+            float angle = degrees * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 review4 (review3 log): the game's approach distance for one target. Potions handed to an ally failed inside
+        /// that method (another mod's patched copy of it) and the whole option was lost for every ally; now only the target it
+        /// failed for is passed over, and the log says which and what was missing.
+        /// </summary>
+        private static bool TryApproachRange(UnitEntityData unit, Kingmaker.UnitLogic.Abilities.AbilityData ability, UnitEntityData target, out float range)
+        {
+            range = 0f;
+            try
+            {
+                if (target != null && target.View == null) return false;   // no body in the scene: nothing can be aimed at it
+                range = ability.GetApproachDistance(target);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ReportOnce($"approach-range|{ability.Blueprint?.AssetGuid}|{target?.UniqueId}",
+                    () => $"[Tactics] {unit.CharacterName}: {ability.Name} on {target?.CharacterName}: no approach distance - {ex.GetType().Name} " +
+                          $"(caster {ability.Caster != null}, fact {ability.Fact != null}, item {ability.SourceItem != null}, view {target?.View != null})");
+                return false;
+            }
         }
 
         /// <summary>For the decision log: an ally counted because it walks into the area.</summary>

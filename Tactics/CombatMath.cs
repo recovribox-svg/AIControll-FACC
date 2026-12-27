@@ -2708,7 +2708,7 @@ namespace CompanionAI_Pathfinder.Tactics
             return false;
         }
 
-        private static ItemEntityWeapon Made(Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon blueprint)
+        internal static ItemEntityWeapon Made(Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon blueprint)
         {
             if (blueprint == null) return null;
             if (!DeliveryWeapons.TryGetValue(blueprint, out var item))

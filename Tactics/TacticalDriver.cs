@@ -179,6 +179,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public UnitEntityData FollowUpAttack;
             /// <summary>★ v0.3.29 test 5: game seconds since the walk has been arrived by the game's own test (-1: not yet).</summary>
             public double ArrivedAt = -1d;
+            /// <summary>★ v1.0.3 review4: the enemy the option was for (a walk into the crowd round it that got stuck).</summary>
+            public UnitEntityData Enemy;
             /// <summary>★ v0.3.29 test 6: where the unit stood when the command was issued (a walk that got nowhere).</summary>
             public Vector3 From;
             /// <summary>
@@ -455,6 +457,12 @@ namespace CompanionAI_Pathfinder.Tactics
                     CombatMemory.NoteStuckWalk(unit))
                     Main.Log($"[RT-Tactics] {unit.CharacterName}: boxed in here - {SpotRules.BoxedInWalks} walks in a row got nowhere " +
                              $"from this spot; no walk offered from it for {CombatMemory.BoxedInSeconds:F0} s (acting from where it stands)");
+                // ★ v1.0.3 review4 (review3 real-time log, a 20-round fight round two shadows in a corner): the walk into the crowd
+                // round an enemy got stuck. Skeletal Champion and Brimorak tried another option on one of the two after each
+                // cancel, 25 walks in all: each stuck walk ruled out only its own option from its own spot.
+                if (issued?.Enemy != null && CombatMemory.NoteCrowdedOut(unit, issued.Enemy, out double wait))
+                    Main.Log($"[RT-Tactics] {unit.CharacterName}: the crowd round {issued.Enemy.CharacterName} keeps it out - " +
+                             $"no walk into reach there for {wait:F0} s");
                 var target = command.TargetUnit;
                 if (targetProblem && target != null)
                 {
@@ -751,6 +759,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         IssuedAtHp.Add(command, new IssueState
                         {
                             Hp = unit.HPLeft, Areas = AreasAround(unit), Key = candidate.Key, From = unit.Position,
+                            Enemy = candidate.Aimed != null && unit.IsEnemy(candidate.Aimed) ? candidate.Aimed : null,
                             FollowUpAbility = command is Kingmaker.UnitLogic.Commands.UnitMoveTo && candidate.Kind == CandidateKind.Move
                                 ? candidate.Ability : null,
                             FollowUpAim = command is Kingmaker.UnitLogic.Commands.UnitMoveTo && candidate.Kind == CandidateKind.Move && candidate.Ability != null

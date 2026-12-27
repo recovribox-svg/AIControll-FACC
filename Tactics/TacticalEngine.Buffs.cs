@@ -19,6 +19,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CompanionAI_Pathfinder.Analysis;
+using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.Blueprints.Items.Weapons;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats;
@@ -90,6 +91,11 @@ namespace CompanionAI_Pathfinder.Tactics
             /// <summary>Melee-weapon subset of AttackIncoming and its representative melee attacker (for melee-only retaliation).</summary>
             public float MeleeAttackIncoming, MeleeAttackPerHit;
             public UnitEntityData TopAttacker, MeleeAttacker;
+            /// <summary>★ v1.0.3 review4: the enemies' casts as they threaten it (CastsAgainst), and the share of its danger that hits
+            /// carry behind a save.</summary>
+            public List<CastExposure> Casts;
+            public bool CastsRead;
+            public float RiderShare;
             // Retain the already-read ordinary enemy's uncapped attack/AC pair. A capped hit chance alone cannot
             // distinguish a bonus that changes hits from one still beyond the natural d20 limits.
             public WeaponAttackEstimate AttackQuote;
@@ -126,6 +132,7 @@ namespace CompanionAI_Pathfinder.Tactics
             s_AppraisalFrame = frame;
             s_Offence.Clear();
             s_Defence.Clear();
+            s_PartyHits.Clear();
             s_AlignmentCover.Clear();
             if (s_LastAppraisal.Count > 512) s_LastAppraisal.Clear();
         }
@@ -323,6 +330,8 @@ namespace CompanionAI_Pathfinder.Tactics
             bool sizeUp = false, forbidsSpells = false, completeDamageImmunity = false;
             BuffPart invisible = null;
             List<BuffPart> extras = null;   // ★ v1.0.3: TacticalEngine.BuffExtras.cs
+            List<SaveGain> saveGains = null;   // ★ v1.0.3 review4: TacticalEngine.CounterBuffs.cs
+            List<BuffPart> spellBlocks = null;
             foreach (var p in parts)
             {
                 // ★ v0.3.21: a part for some weapons only counts when the recipient's weapon in hand is one of them.
@@ -383,9 +392,29 @@ namespace CompanionAI_Pathfinder.Tactics
                     case BuffPartKind.ArmorClass: armor += Increment(ally, StatType.AC, p, amount) * factShare; break;
                     case BuffPartKind.ConditionalAC: armor += ConditionalGain(ctx, ally, StatType.AC, p, whole, amount); break;
                     case BuffPartKind.Saves:
-                        saves += p.SaveShare * (p.SaveShare < 1f ? Increment(ally, p.Stat, p, amount) : Increment(ally, StatType.SaveWill, p, amount)) * factShare;
+                    {
+                        float more = (p.SaveShare < 1f ? Increment(ally, p.Stat, p, amount) : Increment(ally, StatType.SaveWill, p, amount)) * factShare;
+                        saves += p.SaveShare * more;
+                        if (more != 0f) (saveGains ?? (saveGains = new List<SaveGain>())).Add(SaveGainOf(p.Stat, p.SaveShare, more));
                         break;
-                    case BuffPartKind.ConditionalSaves: saves += ConditionalGain(ctx, ally, StatType.SaveWill, p, whole, amount); break;
+                    }
+                    case BuffPartKind.ConditionalSaves:
+                    {
+                        float counted = ConditionalGain(ctx, ally, StatType.SaveWill, p, whole, amount);
+                        saves += counted;
+                        // Against the casts it works on, in full.
+                        if (counted != 0f && amount != 0f)
+                        {
+                            float full = Mathf.Clamp(counted * whole / amount, -Math.Abs(whole), Math.Abs(whole));
+                            if (p.Against == Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None && !p.AgainstAlignment.HasValue) full = counted;
+                            (saveGains ?? (saveGains = new List<SaveGain>())).Add(new SaveGain
+                            {
+                                Fortitude = full, Reflex = full, Will = full, Against = p.Against, Alignment = p.AgainstAlignment, Immunity = p.Immunity
+                            });
+                        }
+                        break;
+                    }
+                    case BuffPartKind.SpellBlock: (spellBlocks ?? (spellBlocks = new List<BuffPart>())).Add(p); break;
                     // ★ v0.3.30 test 2: every ability score by what it feeds on this recipient, from the game's own links
                     // (TacticalEngine.StatLinks.cs): its weapon's attack and damage stat, the saves', armour class's and hit
                     // points' base stats, facts that follow the score (Divine Grace, a monk's Wisdom to AC), its casting
@@ -405,6 +434,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         damage += use.Damage * mod;
                         armor += use.Armor * mod;
                         saves += use.Saves * mod;
+                        if (use.Saves > 0f && mod != 0f)
+                            (saveGains ?? (saveGains = new List<SaveGain>())).Add(use.Saves < 0.5f && SaveOfStat(stat) != StatType.Unknown
+                                ? SaveGainOf(SaveOfStat(stat), 1f / 3f, mod) : SaveGainOf(StatType.Unknown, use.Saves, mod));
                         conHp += use.HitPoints * mod;
                         spellDc += use.SpellDc * mod;
                         blastDamage += KineticMainStatBlastGain(ally, stat, inc);   // ★ v0.3.28 test 10
@@ -519,7 +551,12 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         int baseBonus = 0;
                         try { baseBonus = (ally.Stats.GetStat(p.DerivativeBaseStat) as ModifiableValueAttributeStat)?.Bonus ?? 0; } catch { }
-                        if (baseBonus > 0) saves += p.SaveShare * Increment(ally, p.Stat, p, baseBonus);
+                        if (baseBonus > 0)
+                        {
+                            float more = Increment(ally, p.Stat, p, baseBonus);
+                            saves += p.SaveShare * more;
+                            if (more != 0f) (saveGains ?? (saveGains = new List<SaveGain>())).Add(SaveGainOf(p.Stat, p.SaveShare, more));
+                        }
                         break;
                     }
                     case BuffPartKind.CritEdgeFlat:
@@ -743,6 +780,12 @@ namespace CompanionAI_Pathfinder.Tactics
             // --- defence: what comes at it ---
             float keptPerRound = 0f;
             float total = rounds;
+            // ★ v1.0.3 review4: what it answers of the enemies' own casts (TacticalEngine.CounterBuffs.cs).
+            float heldWorth = 0f;
+            string answers = null;
+            float? castsKept = saveGains == null && spellBlocks == null ? 0f
+                : CastProtection(ctx, ally, def, saveGains, spellBlocks, total, out heldWorth, out answers);
+            if (answers != null) notes.Add($"answers {answers} ({castsKept:0.#}/rd{(heldWorth != 0f ? $", losing it {heldWorth:+0.#;-0.#}" : "")})");
             if (def.Incoming > 0f)
             {
                 float armorProtection = ValueModel.ArmorGain(def.AttackIncoming, def.AttackHitChance, armor);
@@ -753,7 +796,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 float unseen = invisibleShare * 0.5f * (invisible != null && invisible.EndsOnAttack ? 1f / Math.Max(1f, total) : 1f);
                 keptPerRound += def.AttackIncoming * Math.Max(Math.Max(concealment, miss), unseen);
                 // ★ v0.3.21: immunities read as large save bonuses; together at most half of what comes at it.
-                keptPerRound += def.Incoming * 0.025f * Math.Min(saves, 20f);
+                // ★ v1.0.3 review4: the enemies' casts one by one and what their hits carry; the flat price stays for a quarter, for
+                // what the assessment does not see, and in full before there is one.
+                float flatSaves = def.Incoming * CounterBuffRules.FlatPerPoint * Math.Min(saves, 20f);
+                keptPerRound += castsKept.HasValue
+                    ? CounterBuffRules.SavesKept(castsKept.Value + def.Incoming * def.RiderShare *
+                                                 Mathf.Clamp(CounterBuffRules.RiderPerPoint * saves, -1f, 1f), flatSaves)
+                    : flatSaves;
                 float hitsOnIt = def.PerHit > 0f ? def.Incoming / def.PerHit : 1f;
                 float imageHits = def.AttackPerHit > 0f ? def.AttackIncoming / def.AttackPerHit : (def.AttackIncoming > 0f ? 1f : 0f);
                 // ★ v0.3.21: fast healing gives back what it loses, up to its rate, each round.
@@ -810,7 +859,8 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 float perHitChance = Mathf.Clamp01(off.HitChance);
                 int attacks = Math.Max(1, Mathf.RoundToInt(off.HitsPerRound / Math.Max(0.05f, perHitChance)));
-                float onHitRound = 0f;
+                float onHitRound = 0f, onHitKill = 0f;
+                bool hinders = false;
                 foreach (var p in onHit)
                 {
                     float h = perHitChance * p.Chance * (p.CritOnly ? Mathf.Clamp01(off.BaseThreat) * perHitChance : 1f);
@@ -824,39 +874,48 @@ namespace CompanionAI_Pathfinder.Tactics
                             ? BestFactEnemy(ctx, p)
                             : off.Enemy;
                         if (fShare <= 0f || killTarget == null) continue;
-                        float fail = p.HitSave != SavingThrowType.Unknown
-                            ? (p.HitDC > 0 ? CombatMath.SaveFailChance((AbilityData)null, p.HitSave, killTarget, p.HitDC - 10)
-                                : ability != null ? CombatMath.SaveFailChance(ability, p.HitSave, killTarget)
-                                : abilityCtx != null ? CombatMath.SaveFailChance(abilityCtx, p.HitSave, killTarget, null) : 0.5f)
-                            : 1f;
+                        float fail = OnHitFail(p, ability, abilityCtx, killTarget);
                         float killGain = ItemReadingRules.OnHitKillValue(landed * condWeight, fShare, fail, CombatMath.TargetWorth(killTarget));
-                        onHitOnce = Math.Max(onHitOnce, killGain);
+                        onHitKill = Math.Max(onHitKill, killGain);
                     }
                     else
                     {
-                        float fail = p.HitSave != SavingThrowType.Unknown ? 0.5f : 1f;
-                        float w = landed * fail * condWeight;
+                        // ★ v1.0.3 review4: the save's real difficulty and the target's immunities, no longer a flat half and none.
+                        float w = landed * OnHitFail(p, ability, abilityCtx, off.Enemy) * condWeight;
                         if (w <= 0f) continue;
                         if (p.HitBuff != null && AbilityProfile.IsHarmfulBuff(p.HitBuff, carriers: false) && !off.Enemy.Buffs.HasFact(p.HitBuff) &&
-                            !CombatMath.BuffImmune(off.Enemy, p.HitBuff, null))
-                            onHitRound = Math.Max(onHitRound, w * CombatMath.ControlWorth(off.Enemy) *
-                                                              HarmShareIn(ctx, abilityCtx, off.Enemy, new List<BlueprintBuff> { p.HitBuff }));
+                            !CombatMath.BuffImmune(off.Enemy, p.HitBuff, caster, (ability?.SpellDescriptor ?? SpellDescriptor.None) | p.HitGuard))
+                        {
+                            float perRound = w * CombatMath.ControlWorth(off.Enemy) *
+                                             HarmShareIn(ctx, abilityCtx, off.Enemy, new List<BlueprintBuff> { p.HitBuff });
+                            // A coating spent by one hit still leaves its effect for as long as that lasts (Drow Poison: a minute), within
+                            // the horizon a control has.
+                            if (oneAttack && ability != null && p.HitRounds > 1f)
+                                onHitOnce = Math.Max(onHitOnce, perRound * ExpectedHold(ctx, ability, p.HitBuff, off.Enemy,
+                                                                                         Math.Min(p.HitRounds, Math.Min(ctx.ExpectedRounds, 3f))));
+                            else onHitRound = Math.Max(onHitRound, perRound);
+                            hinders |= perRound > 0f;
+                        }
                     }
                 }
-                if (onHitRound > 0f) { offencePerRound += onHitRound; notes.Add($"hits hinder {off.Enemy.CharacterName}"); }
-                if (onHitOnce > 0f) notes.Add($"hits may kill {off.Enemy.CharacterName}");
+                offencePerRound += onHitRound;
+                if (hinders) notes.Add($"hits hinder {off.Enemy.CharacterName}{(onHitOnce > 0f ? $" {onHitOnce:0.#}" : "")}");
+                if (onHitKill > 0f) notes.Add($"hits may kill {off.Enemy.CharacterName}");
+                onHitOnce = Math.Max(onHitOnce, onHitKill);
             }
 
             float retalGain = 0f;
             if (retalMeleeDamage > 0f && def.MeleeAttackIncoming > 0f &&
                 !(def.MeleeAttacker == null && (def.AttackQuote?.IsRanged ?? false)))
             {
-                float meleeGain = ItemReadingRules.RetaliationValue(def.MeleeAttackIncoming, def.MeleeAttackPerHit, retalMeleeDamage, rounds);
+                float meleeGain = Math.Min(RetaliationFrom(ctx, ally, retalMeleeDamage, rounds, meleeOnly: true),
+                    ItemReadingRules.RetaliationValue(def.MeleeAttackIncoming, def.MeleeAttackPerHit, retalMeleeDamage, rounds));
                 if (meleeGain > 0f) { retalGain += meleeGain; notes.Add($"retaliation ~{retalMeleeDamage:0.#}/hit"); }
             }
             if (retalDamage > 0f && def.AttackIncoming > 0f)
             {
-                float anyGain = ItemReadingRules.RetaliationValue(def.AttackIncoming, def.AttackPerHit, retalDamage, rounds);
+                float anyGain = Math.Min(RetaliationFrom(ctx, ally, retalDamage, rounds, meleeOnly: false),
+                    ItemReadingRules.RetaliationValue(def.AttackIncoming, def.AttackPerHit, retalDamage, rounds));
                 if (anyGain > 0f) { retalGain += anyGain; notes.Add($"retaliation ~{retalDamage:0.#}/hit"); }
             }
 
@@ -895,6 +954,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float defenceValue = s_AppraiseWithout == null
                 ? ValueModel.PreventionValue(keptPerRound, rounds, def.Hp, currentIncoming, def.Worth)
                 : ValueModel.HeldPreventionLoss(keptPerRound, rounds, def.Hp, currentIncoming, def.Worth);
+            defenceValue += heldWorth;
             if (cumulativeHit && off.DamagePerRound > 0f)
             {
                 float cumGain = ItemReadingRules.CumulativeHitDamageBonus(off.HitsPerRound, off.HitChance, rounds) *
@@ -1391,7 +1451,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v1.0.3 (issue 3): a penalty to attack and damage takes only what the enemy does with a weapon: Demoralize on a
                 // wizard who casts every round was worth as much as on a fighter.
                 float armed = EnemyThreat.AttackThreatShare(enemy);
-                return ValueModel.DebuffShare(attack * armed, damage * armed, armor, saves, strength * armed, dexterity);
+                // ★ v1.0.3 review4: its armour class by how much more often the party's weapon users would hit it.
+                float ac = Math.Max(0f, armor) + Math.Max(0f, dexterity) / 2f;
+                float acShare = ac > 0f && ctx.Unit.IsEnemy(enemy) ? ArmorPenaltyShare(ctx, enemy, ac) : 0.04f * ac;
+                return ValueModel.DebuffShare(attack * armed, damage * armed, saves, strength * armed, acShare);
             }
             catch
             {
@@ -1696,6 +1759,47 @@ namespace CompanionAI_Pathfinder.Tactics
             return off;
         }
 
+        /// <summary>The chance <paramref name="target"/> fails the save against what a hit carries, at that save's own difficulty.</summary>
+        private static float OnHitFail(BuffPart p, AbilityData ability, MechanicsContext source, UnitEntityData target) =>
+            p.HitSave == SavingThrowType.Unknown ? 1f
+            : p.HitDC > 0 ? CombatMath.SaveFailChance((AbilityData)null, p.HitSave, target, p.HitDC - 10)
+            : ability != null ? CombatMath.SaveFailChance(ability, p.HitSave, target)
+            : source?.Params != null ? CombatMath.SaveFailChance(source, p.HitSave, target, null) : 0.5f;
+
+        /// <summary>
+        /// ★ v1.0.3 review4: what the enemies who may strike <paramref name="ally"/> would take from a retaliation: each one's
+        /// hits on it (the game's attack rules), shared with the other party members in its reach, up to the hit points it has.
+        /// </summary>
+        private static float RetaliationFrom(TacticalContext ctx, UnitEntityData ally, float perHit, float rounds, bool meleeOnly)
+        {
+            float sum = 0f;
+            foreach (var enemy in ctx.Enemies)
+            {
+                if (CombatMath.IsDisabled(enemy) || CombatMath.SwarmSpaceOf(enemy) != null) continue;
+                bool ranged = enemy.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false;
+                if (ranged && meleeOnly) continue;
+                float hits;
+                if (ranged)
+                {
+                    var est = CombatMath.EstimateWeaponAttack(enemy, ally, full: true);
+                    if (est == null) continue;
+                    hits = est.Attacks * est.FirstHitChance;
+                }
+                else
+                {
+                    var strike = StrikeOf(enemy, ally);
+                    if (strike == null) continue;
+                    hits = strike.Attacks * strike.Hit;
+                }
+                bool here = ranged || Threatens(enemy, ally, ally.Position);
+                int sharedBy = 1;
+                foreach (var other in ctx.Allies)
+                    if (other != ally && (!here || ranged || Threatens(enemy, other, other.Position))) sharedBy++;
+                sum += ItemReadingRules.RetaliationOn(hits / sharedBy, perHit, rounds, Math.Max(0f, enemy.HPLeft));
+            }
+            return sum;
+        }
+
         private static Defence DefenceOf(TacticalContext ctx, UnitEntityData ally)
         {
             if (s_Defence.TryGetValue(ally.UniqueId, out var cached)) return cached;
@@ -1747,12 +1851,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 // image or be stopped by AC/concealment. Preserve their HP/DR/energy/save danger and split only attack
                 // defences, by the existing exposure weights and each enemy's weapon-attack share; no extra scan.
                 var incoming = IncomingParts(ctx, ally, ally.Position);
+                float riders = 0f;
                 float totalWeight = 0f, attackWeight = 0f, attackTopWeight = 0f, meleeAttackWeight = 0f, meleeTopWeight = 0f;
                 KeyValuePair<UnitEntityData, float> top = default, attackTop = default, meleeTop = default;
                 foreach (var part in incoming)
                 {
                     float partWeight = Math.Max(0f, part.Value);
                     totalWeight += partWeight;
+                    riders += partWeight * EnemyThreat.RiderShare(part.Key);
                     if (partWeight > top.Value) top = part;
                     if (CombatMath.SwarmSpaceOf(part.Key) != null) continue;
                     float attackPart = partWeight * EnemyThreat.AttackThreatShare(part.Key);
@@ -1765,6 +1871,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (attackPart > meleeTopWeight) { meleeTop = part; meleeTopWeight = attackPart; }
                     }
                 }
+                if (totalWeight > 0f) def.RiderShare = riders / totalWeight;
                 if (!def.Expected)
                     def.AttackIncoming = ValueModel.AttackMitigationIncoming(def.Incoming, attackWeight, totalWeight);
                 def.TopAttacker = attackTop.Key ?? top.Key;

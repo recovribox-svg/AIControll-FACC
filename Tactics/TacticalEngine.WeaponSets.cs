@@ -26,6 +26,17 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly Dictionary<string, int> s_LastSetSwitch = new Dictionary<string, int>(StringComparer.Ordinal);
         private static int s_SetSwitchFight = -1;
 
+        /// <summary>A set to compare with the one in hand. Claws: the empty set, fought with natural weapons.</summary>
+        private struct SetOption
+        {
+            public int Index;
+            public ItemEntityWeapon Weapon;
+            public bool Claws;
+            public string Toggle;   // the claw toggle that has to go on first
+        }
+
+        private static readonly List<SetOption> s_SetOptions = new List<SetOption>(3);
+
         private static void AddWeaponSetCandidate(TacticalContext ctx, List<Candidate> list)
         {
             var unit = ctx.Unit;
@@ -34,15 +45,17 @@ namespace CompanionAI_Pathfinder.Tactics
             var body = unit.Body;
             if (body == null || body.IsPolymorphed || body.IsEquipmentSetChangeForbidden || !unit.CanChangeWeaponSet()) return;
             if (s_SetSwitchFight != CombatMemory.Fight) { s_SetSwitchFight = CombatMemory.Fight; s_LastSetSwitch.Clear(); s_CurrentPrice.Clear(); }
-            if (s_LastSetSwitch.TryGetValue(unit.UniqueId, out int last) && ctx.Round - last < 2) return;
-
             int current = body.CurrentHandEquipmentSetIndex;
+            // ★ v1.0.3 review4: claws the engine switched to have ended - back to the weapon without waiting out the hold.
+            bool clawsEnded = ClawsEnded(unit, current, out int returnTo);
+            if (!clawsEnded && s_LastSetSwitch.TryGetValue(unit.UniqueId, out int last) && ctx.Round - last < 2) return;
+
             bool currentRanged = body.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false;
-            if (!WeaponSetRules.Offered(ctx.Settings.RangePreference, currentRanged)) return;
-            int index = -1;
-            ItemEntityWeapon weapon = null;
             var sets = body.HandsEquipmentSets;
-            for (int i = 0; i < sets.Count; i++)
+            var options = s_SetOptions;
+            options.Clear();
+            bool offersOther = WeaponSetRules.Offered(ctx.Settings.RangePreference, currentRanged);
+            for (int i = 0; offersOther && i < sets.Count; i++)
             {
                 if (i == current || sets[i] == null || sets[i].IsEmpty()) continue;
                 // ★ features3 review (author report): the item in the slot, not WeaponSlot.MaybeWeapon - that getter gives the
@@ -51,11 +64,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 // javelins, crossbows, throwing axes, bows, sling staves: all of the game's Ranged attack type).
                 var w = InactiveSetWeapon(sets[i]);
                 if (w?.Blueprint == null || w.Blueprint.IsRanged == currentRanged || w.Blueprint.IsNatural) continue;
-                index = i;
-                weapon = w;
+                options.Add(new SetOption { Index = i, Weapon = w });
                 break;
             }
-            if (weapon == null)
+            if (returnTo >= 0 && returnTo < sets.Count && options.All(o => o.Index != returnTo) &&
+                InactiveSetWeapon(sets[returnTo]) is ItemEntityWeapon held)
+                options.Add(new SetOption { Index = returnTo, Weapon = held });
+            if (ClawOption(ctx, current, out var clawOption)) options.Add(clawOption);
+            if (options.Count == 0)
             {
                 // ★ v0.3.70 features review: neither playtest offered a switch; say once a session why it cannot apply.
                 // ★ features3 review: not for a creature fighting with natural weapons (it has no weapon sets to speak of),
@@ -90,15 +106,21 @@ namespace CompanionAI_Pathfinder.Tactics
             if (priced) NoteCurrentPrice(unit, current, ctx.Round, currentBest);
 
             Vector3 eye = unit.EyePosition - unit.Position;
-            float altFull = 0f, altNow = 0f;
-            UnitEntityData best = null;
+            // ★ v1.0.3 review4: a shield put away for claws is charged at what its armour class keeps off the unit now.
+            float shield = options.Any(o => o.Claws) ? ShieldWorth(ctx) : 0f;
             // ★ v0.5.0 audit (LOGIC-02): dominated allies are spared from weapon attacks, so never spend a move action
             // switching weapon sets for a turned ally (CandidateKind.WeaponSet has Target == null and bypassed SparesTurnedAlly).
             var enemies = ctx.Enemies.Where(e => !CombatMath.IsDisabled(e) && !ctx.TurnedAllies.Contains(e))
-                                     .OrderBy(e => HorizontalDistance(unit.Position, e.Position)).Take(MaxSwitchTargets);
+                                     .OrderBy(e => HorizontalDistance(unit.Position, e.Position)).Take(MaxSwitchTargets).ToList();
+            foreach (var option in options)
+            {
+            var weapon = option.Weapon;
+            int index = option.Index;
+            float altFull = 0f, altNow = 0f;
+            UnitEntityData best = null;
             foreach (var enemy in enemies)
             {
-                var full = CombatMath.EstimateWithWeapon(unit, enemy, weapon, full: true);
+                var full = CombatMath.EstimateWithWeapon(unit, enemy, weapon, full: true, bothHands: option.Claws);
                 if (full == null) continue;
                 bool inReach = weapon.Blueprint.IsRanged
                     ? UnitCommand.IsUnitCloseEnough(enemy.Position, unit.Position, unit.Position + eye, full.Reach, true, 0f)
@@ -129,18 +151,21 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (fullValue > altFull) { altFull = fullValue; best = enemy; }
                 altNow = Math.Max(altNow, nowValue);
             }
-            if (best == null) return;
+            if (best == null) continue;
+            if (option.Claws) altFull = Math.Max(0f, altFull - shield);
             float rounds = ValueModel.Horizon(ctx.ExpectedRounds - 1f, 2f);
             float value = ValueModel.WeaponSetSwitchWorth(altNow, altFull, currentBest, rounds);
-            if (value < MinQuickValue || value <= currentHere) return;
+            if (value < MinQuickValue || value <= currentHere) continue;
             list.Add(new Candidate
             {
                 // No target and not offensive: the switch itself touches nobody (no cast watch, no "attacks from here").
-                Kind = CandidateKind.WeaponSet, Slot = ActionSlot.Move, WeaponSetIndex = index, Value = value,
-                Label = $"Switch to {(weapon.Blueprint.IsRanged ? "ranged" : "melee")} weapon set {index + 1} ({weapon.Name}) for " +
+                Kind = CandidateKind.WeaponSet, Slot = ActionSlot.Move, WeaponSetIndex = index, Value = value, ClawSet = option.Claws,
+                Label = $"Switch to {(option.Claws ? "claws, empty" : weapon.Blueprint.IsRanged ? "ranged" : "melee")} weapon set {index + 1} " +
+                        $"({weapon.Name}{(option.Toggle == null ? "" : ", with " + option.Toggle)}{(shield > 0f && option.Claws ? $", shield lost -{shield:0.#}/rd" : "")}) for " +
                         $"{best.CharacterName} ({altFull:0.#}/rd against {currentBest:0.#} with {body.PrimaryHand?.MaybeWeapon?.Name ?? "the current set"})",
                 Key = $"weaponset:{index}"
             });
+            }
         }
 
         private struct CurrentWeaponPrice
@@ -183,7 +208,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 var body = unit.Body;
                 if (c.WeaponSetIndex < 0 || c.WeaponSetIndex >= body.HandsEquipmentSets.Count || c.WeaponSetIndex == body.CurrentHandEquipmentSetIndex ||
-                    body.HandsEquipmentSets[c.WeaponSetIndex].IsEmpty() || body.IsPolymorphed || body.IsEquipmentSetChangeForbidden ||
+                    body.HandsEquipmentSets[c.WeaponSetIndex].IsEmpty() != c.ClawSet || body.IsPolymorphed || body.IsEquipmentSetChangeForbidden ||
                     !unit.CanChangeWeaponSet())
                 {
                     failure = "weapon set no longer available to switch to";
@@ -191,6 +216,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 if (s_SetSwitchFight != CombatMemory.Fight) { s_SetSwitchFight = CombatMemory.Fight; s_LastSetSwitch.Clear(); s_CurrentPrice.Clear(); }
                 if (s_LastSetSwitch.Count < 256) s_LastSetSwitch[unit.UniqueId] = CombatMemory.Round;
+                NoteClawSwitch(unit, body.CurrentHandEquipmentSetIndex, c);
                 return true;
             }
             catch (Exception ex)

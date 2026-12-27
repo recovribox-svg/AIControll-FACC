@@ -429,6 +429,41 @@ namespace CompanionAI_Pathfinder.Tactics
             return count >= SpotRules.BoxedInWalks;
         }
 
+        /// <summary>★ v1.0.3 review4: unit → where the last crowd that kept it out stood, how often in a row, and until when no
+        /// walk into reach of an enemy there is offered (SpotRules.CrowdedWait).</summary>
+        private static readonly Dictionary<string, Crowd> Crowds = new Dictionary<string, Crowd>();
+
+        private struct Crowd
+        {
+            public Vector3 At;
+            public int Count;
+            public double Last, Until;
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 review4: a walk of <paramref name="unit"/>'s to <paramref name="enemy"/> got stuck. From the second in a row
+        /// at one place on, no option that has to walk into reach there is offered for a growing time (true then): another
+        /// enemy, a spell from where it stands or a wait takes its place until the bodies have moved.
+        /// </summary>
+        public static bool NoteCrowdedOut(UnitEntityData unit, UnitEntityData enemy, out double wait)
+        {
+            wait = 0d;
+            if (!IsRealTime || unit == null || enemy == null) return false;
+            double now = GameSeconds;
+            int count = Crowds.TryGetValue(unit.UniqueId, out var last)
+                ? SpotRules.CrowdedInARow(last.Count, Vector3.Distance(enemy.Position, last.At), now - last.Last) : 1;
+            wait = SpotRules.CrowdedWait(count);
+            Crowds[unit.UniqueId] = new Crowd { At = enemy.Position, Count = count, Last = now, Until = now + wait };
+            return wait > 0d;
+        }
+
+        public static bool CrowdKeepsOut(UnitEntityData unit, UnitEntityData enemy)
+        {
+            if (!IsRealTime || Crowds.Count == 0 || unit == null || enemy == null) return false;
+            return Crowds.TryGetValue(unit.UniqueId, out var crowd) && GameSeconds < crowd.Until &&
+                   Vector3.Distance(enemy.Position, crowd.At) <= SpotRules.CrowdRadius;
+        }
+
         /// <summary>★ v0.3.29 test 6: the unit is boxed in where it stands (NoteStuckWalk), and until when.</summary>
         public static bool BoxedIn(UnitEntityData unit, out double until)
         {
@@ -597,6 +632,7 @@ namespace CompanionAI_Pathfinder.Tactics
             AreaLaneBlocks.Clear();
             GameInterface.CommandDispatcher.LastAreaCrossing = null;
             StuckSpots.Clear();   // ★ v0.3.29 test 6
+            Crowds.Clear();       // ★ v1.0.3 review4
             OutOfWalkingReachTargets.Clear();
             TouchArrivals.Clear();   // ★ coverage2 review
             NoSights.Clear();

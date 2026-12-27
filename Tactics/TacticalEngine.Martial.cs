@@ -43,7 +43,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// (the control scale), and whether it lasts the maneuver's duration (<paramref name="lasting"/>) or one round.
         /// 0 when it would do nothing to this enemy.
         /// </summary>
-        private static float ManeuverStrength(UnitEntityData enemy, AbilityData ability, CombatManeuver type, out bool lasting)
+        private static float ManeuverStrength(UnitEntityData initiator, UnitEntityData enemy, AbilityData ability, CombatManeuver type, out bool lasting)
         {
             lasting = true;
             try
@@ -53,9 +53,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     case CombatManeuver.Trip:
                     case CombatManeuver.Overrun:
-                    case CombatManeuver.AwesomeBlow:
                         lasting = false;
                         return enemy.CanBeKnockedOff() ? 0.4f : 0f;
+                    // ★ v1.0.3 review4: the 10 feet it throws the target count as well (PushShare).
+                    case CombatManeuver.AwesomeBlow:
+                        lasting = false;
+                        return Math.Max(0f, (enemy.CanBeKnockedOff() ? 0.4f : 0f) + PushShare(initiator, enemy, type));
+                    case CombatManeuver.Pull:
+                        lasting = false;
+                        return Math.Max(0f, PushShare(initiator, enemy, type));
                     case CombatManeuver.Disarm:
                         if (enemy.Buffs.HasFact(mechanics.DisarmMainHandBuff) || enemy.Buffs.HasFact(mechanics.DisarmOffHandBuff)) return 0f;
                         return HoldsManufacturedWeapon(enemy) ? 0.6f : 0f;
@@ -70,9 +76,11 @@ namespace CompanionAI_Pathfinder.Tactics
                         // ★ v0.5.0 roadmap (Batch 7A): shoving an enemy grappling a party ally sets HasMoved and
                         // immediately releases the hold (UnitGrappleController.TickForInitiator) in both modes.
                         float basePush = EngagesParty(enemy) && !CombatMemory.IsRealTime ? 0.2f : 0f;
-                        return CombatMath.EnemyHoldsPartyAlly(enemy, out bool victimPinned, out bool victimSummon)
-                            ? VictimGrappleRules.BullRushReleaseStrength(true, victimPinned, victimSummon, basePush)
-                            : basePush;
+                        // ★ v1.0.3 review4: and into, or out of, a harmful area.
+                        return Math.Max(0f, PushShare(initiator, enemy, type) +
+                            (CombatMath.EnemyHoldsPartyAlly(enemy, out bool victimPinned, out bool victimSummon)
+                                ? VictimGrappleRules.BullRushReleaseStrength(true, victimPinned, victimSummon, basePush)
+                                : basePush));
                     case CombatManeuver.SunderArmor:
                         return BuffWorth(enemy, ability, mechanics.SunderArmorBuff, 0.25f);
                     default:
@@ -318,7 +326,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                     trigger.OnlySneakAttack || trigger.ActionsOnInitiator || trigger.Action?.Actions == null) continue;
                                 foreach (var m in trigger.Action.Actions.OfType<ContextActionCombatManeuver>())
                                 {
-                                    float strength = ManeuverStrength(victim, ability, m.Type, out bool lasting);
+                                    float strength = ManeuverStrength(unit, victim, ability, m.Type, out bool lasting);
                                     if (strength <= 0f) continue;
                                     CombatMath.ManeuverOdds(unit, victim, ability, new AbilityProfile.ManeuverEffect { Type = m.Type, Action = m },
                                                             out float chance, out float rounds);

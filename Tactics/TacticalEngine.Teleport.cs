@@ -28,6 +28,7 @@ namespace CompanionAI_Pathfinder.Tactics
         // costly step is the single native relaxation. A cap of 24 withheld every teleport in the mastermind save, whose
         // fights had 17-24 party units and summons and 8-13 enemies.
         private const int MaxTeleportCombatants = 96;
+        private const int MaxTeleportsExamined = 6;
         private static readonly MethodInfo DoorTargets = HarmonyLib.AccessTools.Method(typeof(AbilityCustomDimensionDoor), "GetTargets");
         private static readonly MethodInfo DoorMounts = HarmonyLib.AccessTools.Method(typeof(AbilityCustomDimensionDoor), "AddMounts");
 
@@ -145,9 +146,12 @@ namespace CompanionAI_Pathfinder.Tactics
             BlueprintComponent bestDelivery = null;
             float bestUnpriced = 0f;
             float bestAttack = 0f;   // ★ Flash Step: its attack's share of bestUnpriced, priced at the walk's spot
-            int aims = 0;
+            // ★ v1.0.3 review4: the aim budget is each teleport's own. Shared, the first one spent it: a caster with Dimensional
+            // Slide (10 m) never got to look at the Dimension Door that reaches. Before the relaxation an aim is a few range
+            // checks, and one that cannot beat the best so far stops before them.
+            int examined = 0;
             // ★ summons review: each teleport keeps the reason its last examined aim stopped at, for the [Unused] witness.
-            // One past the shared aim budget is not examined in this decision.
+            // One past the first few is not examined in this decision.
             Dictionary<AbilityData, UnusedReason> why = null;
             if (ctx.Unused != null)
             {
@@ -156,7 +160,9 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             foreach (var ability in ctx.TeleportAbilities.OrderBy(SlotOf))
             {
+                if (examined++ >= MaxTeleportsExamined) break;
                 if (why != null) why[ability] = UnusedReason.NoGain;
+                int aims = 0;
                 var slot = SlotOf(ability);
                 // ★ v0.5.80 review: Swift/Free teleports (Liquid Leap, Shrouded Step, Spell Dance) preserve Full Attack when
                 // CanFullAttack is still available, whereas Move/Standard teleports at most leave a Standard action.
@@ -216,7 +222,6 @@ namespace CompanionAI_Pathfinder.Tactics
                     best = option; bestAim = aim; bestDelivery = delivery; bestApproach = approach; bestUnpriced = unpriced;
                     bestAttack = attack;
                 }
-                if (aims >= SpotRules.PricedSpots) break;
             }
             if (why != null)
                 foreach (var entry in why)
@@ -340,9 +345,9 @@ namespace CompanionAI_Pathfinder.Tactics
             BlueprintComponent bestDelivery = null;
             float bestUnpriced = 0f;
             float bestAttack = 0f;   // ★ Flash Step: its attack's share of bestUnpriced, priced at the escape's spot
-            int aims = 0;
             foreach (var ability in ctx.TeleportAbilities.Where(a => a.CanTargetPoint).OrderBy(SlotOf))
             {
+                int aims = 0;   // ★ v1.0.3 review4: each teleport's own, as for the approaches
                 var slot = SlotOf(ability);
                 bool spendsMain = slot == ActionSlot.Standard || slot == ActionSlot.FullRound;
                 float bar = spendsMain ? MinMainValue : QuickBar(slot, ability);
@@ -382,7 +387,6 @@ namespace CompanionAI_Pathfinder.Tactics
                     best = option; bestQuote = quote; bestAim = aim; bestDelivery = delivery; bestUnpriced = unpriced;
                     bestAttack = attack;
                 }
-                if (aims >= SpotRules.PricedSpots) break;
             }
             if (best == null) return;
 

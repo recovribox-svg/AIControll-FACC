@@ -148,6 +148,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["AvoidFriendlyFireDesc"] = "Activado: cualquier daño a un aliado veta el conjuro. Desactivado: el daño a aliados se sopesa frente a la ganancia táctica. Las protecciones contra la muerte permanente y para aliados dominados se aplican en ambos casos.",
             ["NoAllyHealing"] = "No curar a los aliados",
             ["NoAllyHealingDesc"] = "Activado: solo restaura puntos de golpe a sí mismo. Nada de conjuros, aptitudes, pergaminos, varitas ni pociones de curación para los demás, y no levanta a los aliados caídos. Las curaciones de área solo se usan cuando su propia curación o el daño a los muertos vivientes enemigos lo compensa. Eliminar estados, restaurar características reducidas y los potenciadores siguen permitidos. El umbral de arriba sigue decidiendo cuándo se cura a sí mismo.",
+            ["MountUpOutsideFights"] = "Montar fuera de los combates",
+            ["MountUpOutsideFightsDesc"] = "Activado: fuera de los combates, este personaje monta en su propio compañero animal cuando el grupo está parado, donde el juego permita montar. Nunca sustituye una orden y, si lo haces desmontar, sigue a pie hasta que vuelvas a montarlo o entres en otra zona.",
             ["PatchStatus_Pending"] = "Pendiente",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "Error: no se encontró el método TickBrain",

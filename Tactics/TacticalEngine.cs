@@ -46,6 +46,10 @@ namespace CompanionAI_Pathfinder.Tactics
         internal Func<Vector3, bool> TeleportKeeps;
         /// <summary>★ v0.3.70 F2: the weapon set a <see cref="CandidateKind.WeaponSet"/> option switches to.</summary>
         internal int WeaponSetIndex = -1;
+        /// <summary>★ v1.0.3 review4: that set is the empty one, for claws (TacticalEngine.Claws.cs).</summary>
+        internal bool ClawSet;
+        /// <summary>★ v1.0.3 review4: the mount to get on (TacticalEngine.Mounting.cs); the option switches no weapon set.</summary>
+        internal UnitEntityData MountUp;
         public ActionSlot Slot;
         public float Value;
         public UnitEntityData Target;
@@ -105,6 +109,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// for), and act from there on the next decision.
         /// </summary>
         public bool MoveFirst;
+        /// <summary>★ v1.0.3 review4: that walk leads to a spot with sight of its target (FindSightSpot, FindFarSightSpot).</summary>
+        internal bool SightWalk;
         /// <summary>★ Fusion coverage C4: the walk lines enemies up for a line cast (one such walk a round).</summary>
         public bool LineUpWalk;
         /// <summary>★ v0.3.29 test 4: a weapon attack's walk to a free side of its target, ended once the target is in reach.</summary>
@@ -322,6 +328,8 @@ namespace CompanionAI_Pathfinder.Tactics
         internal readonly Dictionary<string, TacticalEngine.Approach> Approaches = new Dictionary<string, TacticalEngine.Approach>();
         /// <summary>★ v0.7.0 playtest review: clear-sight spots searched in this decision (TacticalEngine.CachedSightSpot), by target and range.</summary>
         internal readonly Dictionary<string, Vector3?> SightSpots = new Dictionary<string, Vector3?>();
+        /// <summary>★ v1.0.3 review4: far sight searches made in this decision (TacticalEngine.FindFarSightSpot).</summary>
+        internal int FarSightSearches;
         /// <summary>★ Fusion coverage C4: lined-up spots per line ability, once per decision (TacticalEngine.LineAim.cs).</summary>
         /// <summary>★ v1.0.3: spots that take more allies into a self-centred party area, per radius (TacticalEngine.GatherCast.cs).</summary>
         internal readonly Dictionary<int, List<TacticalEngine.GatherSpot>> GatherSpots = new Dictionary<int, List<TacticalEngine.GatherSpot>>();
@@ -504,7 +512,9 @@ namespace CompanionAI_Pathfinder.Tactics
             // while the unit stands where it got stuck; the round's own list starts afresh every 6 s.
             if (CombatMemory.IsRealTime)
                 foreach (var e in ctx?.Enemies ?? Enumerable.Empty<UnitEntityData>())
-                    if (CombatMemory.WalkRefused(unit, StuckTargetKey(e)) || CombatMemory.StillNoSight(unit, e)) memory.Unreachable.Add(e.UniqueId);
+                    // ★ v1.0.3 review4: a unit that shoots or casts still asks for a spot with sight of it (AddAdvanceCandidate).
+                    if (CombatMemory.WalkRefused(unit, StuckTargetKey(e)) ||
+                        CombatMemory.StillNoSight(unit, e) && !(ctx.HasRangedWeapon || PrefersBackline(ctx))) memory.Unreachable.Add(e.UniqueId);
             if (ctx != null)
             {
                 ctx.Unreachable = memory.Unreachable;
@@ -540,6 +550,18 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         LogDecision(ctx, new List<Candidate> { reveal }, reveal);
                         return reveal;
+                    }
+                }
+                // ★ v1.0.3 review4: the last enemies are held in this unit's own pit - end it (TacticalEngine.Pits.cs).
+                if (ctx != null)
+                {
+                    Candidate release = null;
+                    try { release = ReleasePit(ctx); }
+                    catch (Exception ex) { Main.Verbose($"[Pit] {unit.CharacterName}: {ex.Message}"); }
+                    if (release != null && !memory.Failed.Contains(release.Key))
+                    {
+                        LogDecision(ctx, new List<Candidate> { release }, release);
+                        return release;
                     }
                 }
                 if (CombatMemory.IsRealTime) NoteEnemyAvailability(unit, false);
@@ -585,11 +607,14 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.18 (AA-3): each weapon option with its best attack modes.
             try { foreach (var c in candidates.Where(c => c.Kind == CandidateKind.WeaponAttack).ToList()) ChooseAttackModes(ctx, c); }
             catch (Exception ex) { Main.Error($"[Tactics] attack modes: {ex}"); }
+            KeepOutOfMelee(ctx, candidates);
             // ★ v0.3.70 F2 (author request): a mixed-range unit's other weapon set (bow or blade), against the weapon options above.
             if (!preview)
             {
                 try { AddWeaponSetCandidate(ctx, candidates); }
                 catch (Exception ex) { Main.Verbose($"[Tactics] {unit.CharacterName}: weapon set: {ex.Message}"); }
+                try { AddMountCandidate(ctx, candidates); }
+                catch (Exception ex) { Main.Verbose($"[Mounted] {unit.CharacterName}: mounting not priced: {ex.Message}"); }
             }
             timings?.Mark(DecisionStage.Weapons);
             try { AddAbilityCandidates(ctx, candidates, captureControlAims: !preview, memory: memory); } catch (Exception ex) { Main.Error($"[Tactics] ability candidates: {ex}"); }
@@ -602,9 +627,11 @@ namespace CompanionAI_Pathfinder.Tactics
             catch (Exception ex) { Main.Error($"[Tactics] kineticist candidates: {ex}"); }
             timings?.Mark(DecisionStage.Kinetic);
             if (PureMagePolicy.IsActive(ctx.Settings)) candidates.RemoveAll(c => !PureMageAllows(ctx, c));
+            KeepOutOfMelee(ctx, candidates);
             try { AddMovementCandidates(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] movement candidates: {ex}"); }
             // ★ v0.3.20 (test8): an option whose real walk provoked more than its straight line, at the real walk's price.
             try { RepriceRealPaths(ctx, candidates, memory); } catch (Exception ex) { Main.Error($"[Tactics] real path prices: {ex}"); }
+            KeepOutOfMelee(ctx, candidates);
             // ★ summons review (S2): a native teleport is offered against the weapon approaches and advances priced above
             // (their final values and destinations). Not in a preview, which plans no move (and so no approach).
             if (!preview)
@@ -943,7 +970,10 @@ namespace CompanionAI_Pathfinder.Tactics
             // same way), while neither has moved.
             // ★ burst aim: a ground-aimed burst answers for its anchor enemy (Candidate.Aimed), as a unit aim did.
             var aimed = c.Aimed;
-            if (aimed != null && aimed != ctx.Unit && ctx.Unit.IsEnemy(aimed) && CombatMemory.StillNoSight(ctx.Unit, aimed)) return true;
+            // ★ v1.0.3 review4: not an option that walks to a spot with sight of it first.
+            if (aimed != null && aimed != ctx.Unit && !c.SightWalk && ctx.Unit.IsEnemy(aimed) && CombatMemory.StillNoSight(ctx.Unit, aimed)) return true;
+            // ★ v1.0.3 review4 (review3 real-time log): the crowd round it kept this unit out twice or more.
+            if (CrowdedOut(ctx, c)) return true;
             // ★ v0.3.24 (build1 logs, author-approved): a target the game's path does not lead to, found by any party member.
             if (c.Target != null && ctx.Unit.IsEnemy(c.Target) && CombatMemory.OutOfWalkingReach(c.Target) && WalksIntoMelee(ctx, c)) return true;
             if (c.Kind != CandidateKind.Ability || c.Ability == null) return false;
@@ -1309,7 +1339,7 @@ namespace CompanionAI_Pathfinder.Tactics
             ctx.HasRangedWeapon = weapon?.Blueprint?.IsRanged ?? false;
             ctx.HasMeleeOrShield = (unit.Body?.SecondaryHand?.MaybeShield != null) ||
                                    (weapon?.Blueprint != null && !weapon.Blueprint.IsRanged &&
-                                    (!weapon.Blueprint.IsUnarmed || (bool)unit.Descriptor.State.Features.ImprovedUnarmedStrike)) ||
+                                    (!weapon.Blueprint.IsUnarmed || weapon.IsMonkUnarmedStrike || (bool)unit.Descriptor.State.Features.ImprovedUnarmedStrike)) ||
                                    (unit.Body?.AdditionalLimbs?.Any(l => l?.MaybeWeapon != null) ?? false);   // ★ v1.0.3: monks, claws and bites
             ctx.PureMageWeapon = PureMagePolicy.AllowsWeapon(unit, ctx.Settings);
             return ctx;
@@ -3072,7 +3102,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             string key = $"{target.UniqueId}|{range:F1}";
             if (ctx.SightSpots.TryGetValue(key, out var cached)) return cached;
-            var spot = FindSightSpot(ctx, target, range);
+            var spot = FindSightSpot(ctx, target, range) ?? FindFarSightSpot(ctx, target, range);
             ctx.SightSpots[key] = spot;
             return spot;
         }
@@ -3630,8 +3660,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         var gate = available ? TeleportGate(ctx, ability) : UnusedReason.ActionUnavailable;
                         if (gate == null)
                         {
-                            var teleports = ctx.TeleportAbilities ?? (ctx.TeleportAbilities = new List<AbilityData>(SpotRules.PricedSpots));
-                            if (teleports.Count < SpotRules.PricedSpots) teleports.Add(ability);
+                            var teleports = ctx.TeleportAbilities ?? (ctx.TeleportAbilities = new List<AbilityData>(MaxTeleportsExamined));
+                            if (teleports.Count < MaxTeleportsExamined) teleports.Add(ability);
                         }
                         else ctx.Unused?.Record(witness, gate.Value);
                         continue;
@@ -4772,6 +4802,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     // and PlanApproach so wasted 16-ring SpotSearch never runs for a rejected summon target.
                     if (ability.SourceItem != null && target != ctx.Unit && !ctx.Unit.IsEnemy(target) && IsSummon(target))
                     { unused?.Record(witness, UnusedReason.ItemOnSummon); continue; }
+                    // ★ v1.0.3 review4 (review3 log): an ally the game lets no command aim at (UnitCommand.CommandTargetUntargetable:
+                    // a creature still appearing, one held in a pit). Haste, Profane Invocation and Bull's Strength on a Vrock just
+                    // summoned were each cancelled by the game at once. It stays an ally for areas and numbers.
+                    if (target != ctx.Unit && !ctx.Unit.IsEnemy(target) && UnitCommand.CommandTargetUntargetable(ctx.Unit, target))
+                    { unused?.Record(witness, UnusedReason.NoTarget); continue; }
                     // Native factory uses a weapon only for an enemy. Helpful held touches retain normal ally delivery.
                     if (nativeWeaponCharge && ctx.Unit.IsEnemy(target)) continue;
                     guardedTouch = PureMagePolicy.IsActive(ctx.Settings) && SpellDelivery.IsPhysicalTouch(ability);
@@ -4808,7 +4843,11 @@ namespace CompanionAI_Pathfinder.Tactics
                         {
                             if (!CoupDeGraceDelivery.TryRadius(ctx.Unit, ability, wrapper.Unit, coupWeapon, out range)) continue;
                         }
-                        else range = ability.GetApproachDistance(wrapper.Unit);
+                        else if (!TryApproachRange(ctx.Unit, ability, wrapper.Unit, out range))
+                        {
+                            unused?.Record(witness, UnusedReason.NoApproach);
+                            continue;
+                        }
                         castRange = range;
                         // ★ v0.3.25 (test2 logs): the command's own rule (UnitUseAbility: no ILineOfSightIgnore component), read
                         // once per ability - a command was built for every target only to read it.
@@ -5350,7 +5389,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     Burst = burst,
                     CastRiskCost = provokeLoss,
                     AimAffected = aimAffected,
-                    MoveFirst = moveFirst,
+                    MoveFirst = moveFirst, SightWalk = moveFirst && approach?.SightDetour == true,
                     LineUpWalk = lineUpWalk,
                     FreeSideWalk = approach?.Beside != null,
                     MovePoint = moveFirst ? approach.Point : (Vector3?)null,
@@ -6729,6 +6768,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     // ★ v0.3.18 (review): x0.4 on top of Threat's own x0.25 for a disabled enemy - 0.1 of its worth, as
                     // meant; the two discounts together had made it 0.025.
                     if (CombatMath.IsDisabled(enemy)) enemyValue *= 0.4f;
+                    // ★ v1.0.3 review4: a pit that takes the last enemies leaves the party nobody to fight.
+                    if (enemyValue > 0f && profile.Pit != null) enemyValue *= PitHoldFactor(ctx, ability, profile, enemy, affectedEnemies);
                     // ★ v0.9.0 M4.4: a ground-control area adds little on an enemy another of the party's areas holds the same way.
                     if (enemyValue > 0f && groundControl && HeldByOtherPartyArea(ctx, profile, enemy))
                         enemyValue *= TeamComboRules.GroundOverlap(true);
@@ -6765,7 +6806,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     foreach (var maneuver in profile.Maneuvers)
                     {
                         if (profile.AppliesTo(maneuver.Action, ability, enemy) == EffectApplies.No) continue;
-                        float strength = ManeuverStrength(enemy, ability, maneuver.Type, out bool lasting);
+                        float strength = ManeuverStrength(unit, enemy, ability, maneuver.Type, out bool lasting);
                         if (strength <= 0f) continue;
                         float chance, rounds;
                         if (maneuver.Knockdown)
@@ -7667,7 +7708,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // Aeiluvetar and Lann "advanced" 0.0 m on a Neophyte Wizard in range behind cover five times.
             if (needLos && InRangeNow(unit, enemy.Position, inRange, false))
             {
-                var sight = FindSightSpot(ctx, enemy, radius) ?? (inRange > radius ? FindSightSpot(ctx, enemy, inRange) : null);
+                var sight = CachedSightSpot(ctx, enemy, radius) ?? (inRange > radius ? CachedSightSpot(ctx, enemy, inRange) : null);
                 if (!sight.HasValue) return false;
                 var sightRisk = MoveRisk(ctx, sight.Value);
                 string sightTag = "";
@@ -7678,7 +7719,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     Point = sight.Value, ApproachRadius = 0.3f,
                     Value = sightValue - (sightRisk?.Cost ?? 0f),
                     Label = label + " (to see it)" + sightTag + (sightRisk?.Tag ?? ""), Key = $"move:adv:{enemy.UniqueId}",
-                    CheckPath = sightRisk?.Area == null
+                    CheckPath = sightRisk?.Area == null, SightWalk = true
                 });
                 return false;
             }
@@ -8266,6 +8307,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 case CandidateKind.WeaponSet:
                 {
+                    if (c.MountUp != null)
+                    {
+                        if ((command = MountCommand(unit, c, out failure)) == null) return false;
+                        break;
+                    }
                     // ★ v0.3.70 F2: the game's own switch (a move action), as its mob AI issues it (BlueprintAiSwitchWeapon).
                     if (!ValidateWeaponSetIssue(unit, c, out failure)) return false;
                     command = new UnitSwitchHandEquipmentSet(c.WeaponSetIndex);

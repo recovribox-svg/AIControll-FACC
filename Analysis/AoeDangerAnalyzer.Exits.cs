@@ -33,6 +33,23 @@ namespace CompanionAI_Pathfinder.Analysis
             return space.IsOutside(point, ExitArrivalRadius);
         }
 
+        /// <summary>
+        /// ★ v1.0.3 review4: <paramref name="point"/> projected onto the ground the unit can walk to: the nearest node of the
+        /// same graph and connected area, at most 1 m aside. No path is searched.
+        /// </summary>
+        internal static bool OnSameGround(Kingmaker.EntitySystem.Entities.UnitEntityData unit, ref Vector3 point)
+        {
+            if (unit == null || !FiniteExitPoint(point)) return false;
+            var start = ObstacleAnalyzer.GetNearestNode(unit.Position, null);
+            var end = ObstacleAnalyzer.GetNearestNode(point, null);
+            if (start.node == null || end.node == null || end.node.Area != start.node.Area ||
+                !ReferenceEquals(end.node.Graph, start.node.Graph) || !FiniteExitPoint(end.position)) return false;
+            var shift = end.position - point; shift.y = 0f;
+            if (shift.sqrMagnitude > 1f) return false;
+            point = end.position;
+            return true;
+        }
+
         internal static Func<IList<Vector3>, string> ExitPathCheck(Kingmaker.EntitySystem.Entities.UnitEntityData unit, AreasInside inside, float maximum)
         {
             return path =>

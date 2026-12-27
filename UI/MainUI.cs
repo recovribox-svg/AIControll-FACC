@@ -594,7 +594,7 @@ namespace CompanionAI_Pathfinder.UI
             UiScale.Space(5);
             DrawSpellPolicySelection(unit);
             UiScale.Space(5);
-            DrawCharacterSafetyAndHealSettings();
+            DrawCharacterSafetyAndHealSettings(unit);
             UiScale.Space(5);
         }
 
@@ -602,7 +602,7 @@ namespace CompanionAI_Pathfinder.UI
         /// ★ v0.5.0 audit (UI-02, Author Decision #4): expose per-character HealAtHPPercent and AvoidFriendlyFire
         /// labeled by their exact gameplay effect.
         /// </summary>
-        private static void DrawCharacterSafetyAndHealSettings()
+        private static void DrawCharacterSafetyAndHealSettings(UnitEntityData unit)
         {
             // Per-character heal threshold (spells/abilities/scrolls/wands: value + 20%p, min 35%)
             int currentHeal = SettingsSanitizer.ClampHealAtHpPercent(_editingSettings.HealAtHPPercent);
@@ -631,6 +631,21 @@ namespace CompanionAI_Pathfinder.UI
             }
             GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("NoAllyHealingDesc")}</size></color>", _descriptionStyle);
             UiScale.Space(5);
+
+            // ★ v1.0.3 review4: shown only for a character that can ride (or has it on), so the panel grows for nobody else.
+            if (_editingSettings.MountUpOutsideFights || Tactics.TacticalEngine.MountToggle(unit) != null)
+            {
+                bool prevMount = _editingSettings.MountUpOutsideFights;
+                bool nextMount = DrawCheckbox(prevMount, L("MountUpOutsideFights"));
+                if (nextMount != prevMount)
+                {
+                    _editingSettings.MountUpOutsideFights = nextMount;
+                    _sliderDirty = false;
+                    ModSettings.Save();
+                }
+                GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("MountUpOutsideFightsDesc")}</size></color>", _descriptionStyle);
+                UiScale.Space(5);
+            }
 
             // Per-character AvoidFriendlyFire
             bool prevAvoid = _editingSettings.AvoidFriendlyFire;

@@ -74,6 +74,13 @@ namespace CompanionAI_Pathfinder.Tactics
         public static float OpeningSummonFactor(AIRole role, int round, int livingOwnSummons) =>
             role == AIRole.Controller && round <= 2 && livingOwnSummons == 0 ? 1.12f : 1f;
 
+        /// <summary>★ v1.0.3 review4: Ranged with a melee weapon in hand: walking into melee is its last resort.</summary>
+        public static bool KeepsOutOfMelee(RangePreference rangePref, bool hasRangedWeapon) =>
+            rangePref == RangePreference.Ranged && !hasRangedWeapon;
+
+        /// <summary>What such a walk is worth: above "nothing" (0.5), below anything that helps.</summary>
+        public const float LastResortValue = 0.6f;
+
         /// <summary>
         /// Scales only net positive control payoff; never reduces friendly-fire cost or flips a harmful cast positive.
         /// </summary>

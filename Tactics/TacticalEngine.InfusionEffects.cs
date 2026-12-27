@@ -386,7 +386,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     var maneuver = (ContextActionCombatManeuver)action;
                     if (maneuver.Type == CombatManeuver.Trip &&
                         (target.Descriptor.State.Prone.Active || (target.View?.IsGetUp ?? false))) continue;
-                    float strength = ManeuverStrength(target, blast, maneuver.Type, out _);
+                    float strength = ManeuverStrength(ctx.Unit, target, blast, maneuver.Type, out _);
                     if (strength > 0f)
                     {
                         CombatMath.ManeuverOdds(ctx.Unit, target, blast,

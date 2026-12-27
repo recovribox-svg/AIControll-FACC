@@ -46,6 +46,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public string SpellName;
             public AbilityData MainCast;
             public float MainCastVictimHarm;
+            /// <summary>★ v1.0.3 review4: its most harmful casts, for the buffs that answer them (CastsOf).</summary>
+            public readonly List<CastRead> Casts = new List<CastRead>(CounterBuffRules.CastsPerEnemy + 1);
             public float Heal;           // its best castable heal on its most hurt ally
             public string HealName, HealTarget;
             public float SpellHealPotential;
@@ -63,6 +65,41 @@ namespace CompanionAI_Pathfinder.Tactics
             public DamageEnergyType? EnergyType;
             public float EnergyDamage, EnergyPerCast, PredictedOffence;
         }
+
+        /// <summary>★ v1.0.3 review4: one harmful cast an enemy has left, as this round's assessment read it on its likely victim.</summary>
+        internal sealed class CastRead
+        {
+            public AbilityData Ability;
+            public AbilityProfile Profile;
+            /// <summary>The descriptors of the spell and of what it puts on its target.</summary>
+            public Kingmaker.Blueprints.Classes.Spells.SpellDescriptor Descriptor;
+            /// <summary>Its whole harm (area included): how readily it is chosen among the enemy's casts.</summary>
+            public float Value;
+            /// <summary>Hit points it costs one target (a poison's doses too), and the rounds of the target's output it takes when it lands (twice for a
+            /// take-over).</summary>
+            public float Damage, HeldRounds;
+        }
+
+        /// <summary>
+        /// The most harmful casts <paramref name="enemy"/> had left when it was assessed this round, its likely victim and how
+        /// much of its rounds go to casting. False for an enemy not assessed yet.
+        /// </summary>
+        internal static bool CastsOf(UnitEntityData enemy, out List<CastRead> casts, out UnitEntityData victim, out float casting)
+        {
+            casts = null;
+            victim = null;
+            casting = 0f;
+            if (enemy == null || !Assessed.TryGetValue(enemy.UniqueId, out var a)) return false;
+            casts = a.Casts;
+            victim = a.Victim;
+            casting = a.Spell > 0f ? a.Spell / (a.Spell + Math.Max(a.Weapon, a.Heal)) : 0f;
+            return true;
+        }
+
+        /// <summary>★ v1.0.3 review4: the part of its weapon's harm that its hits carry with them behind a save (poison, drain).</summary>
+        internal static float RiderShare(UnitEntityData enemy) =>
+            enemy != null && Assessed.TryGetValue(enemy.UniqueId, out var a) && a.Weapon > 0f && a.AbilityDamage > 0f
+                ? Math.Min(1f, a.AbilityDamage / a.Weapon) * AttackThreatShare(enemy) : 0f;
 
         /// <summary>The enemies of the last assessment.</summary>
         private static readonly List<string> Living = new List<string>();
@@ -316,6 +353,7 @@ namespace CompanionAI_Pathfinder.Tactics
             a.Spell = a.Heal = a.SpellHealPotential = 0f;
             a.MainCast = null;
             a.MainCastVictimHarm = 0f;
+            a.Casts.Clear();
             a.EnergyType = null;
             a.EnergyDamage = 0f;
             a.EnergyPerCast = 0f;
@@ -386,7 +424,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         }
                     }
                     a.Spell = BestAbility(enemy, victim, party, usable, out a.SpellName, out a.EnergyType, out a.EnergyDamage,
-                        out a.EnergyPerCast, out a.MainCast, out a.MainCastVictimHarm);
+                        out a.EnergyPerCast, out a.MainCast, out a.MainCastVictimHarm, a.Casts);
                 }
                 a.Heal = BestHeal(enemy, enemies, usable, out a.HealName, out a.HealTarget, out a.SpellHealPotential);
             }
@@ -459,7 +497,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static float BestAbility(UnitEntityData enemy, UnitEntityData victim, List<UnitEntityData> party, List<AbilityData> usable,
                                          out string name, out DamageEnergyType? energyType, out float energyDamage, out float energyPerCast,
-                                         out AbilityData mainCast, out float victimHarm)
+                                         out AbilityData mainCast, out float victimHarm, List<CastRead> casts)
         {
             mainCast = null;
             victimHarm = 0f;
@@ -474,8 +512,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var profile = AbilityProfile.Get(ability);
                     if (profile == null) continue;
-                    float value = AbilityHarm(enemy, victim, party, ability, profile, out float damage, out float damageIfLands, out float area);
+                    float value = AbilityHarm(enemy, victim, party, ability, profile, out float damage, out float damageIfLands, out float area,
+                                              out float heldRounds, out float poison);
                     if (value <= 0f) continue;
+                    NoteCast(casts, ability, profile, value, damageIfLands + poison, heldRounds);
                     if (value > best)
                     {
                         best = value;
@@ -497,18 +537,32 @@ namespace CompanionAI_Pathfinder.Tactics
             return best;
         }
 
+        /// <summary>Keep the most harmful few, the worst first.</summary>
+        private static void NoteCast(List<CastRead> casts, AbilityData ability, AbilityProfile profile, float value, float damage, float heldRounds)
+        {
+            int at = casts.Count;
+            while (at > 0 && casts[at - 1].Value < value) at--;
+            if (at >= CounterBuffRules.CastsPerEnemy) return;
+            var descriptor = ability.SpellDescriptor;
+            foreach (var buff in profile.TargetBuffs) if (buff != null) descriptor |= buff.SpellDescriptor;
+            casts.Insert(at, new CastRead { Ability = ability, Profile = profile, Descriptor = descriptor, Value = value, Damage = damage, HeldRounds = heldRounds });
+            if (casts.Count > CounterBuffRules.CastsPerEnemy) casts.RemoveAt(casts.Count - 1);
+        }
+
         /// <summary>
         /// What one harmful <paramref name="ability"/> of <paramref name="enemy"/> does to <paramref name="victim"/>: damage times
         /// the chance it lands; a poison's doses; control as the victim's worth a round for up to two rounds, times the chance;
         /// x(1 + half the other party members in its area) (<paramref name="area"/>). 0 when it does none of these.
         /// </summary>
         private static float AbilityHarm(UnitEntityData enemy, UnitEntityData victim, List<UnitEntityData> party, AbilityData ability,
-                                         AbilityProfile profile, out float damage, out float damageIfLands, out float area)
+                                         AbilityProfile profile, out float damage, out float damageIfLands, out float area, out float heldRounds,
+                                         out float poison)
         {
             float value = 0f;
             damage = 0f;
             damageIfLands = 0f;
             area = 1f;
+            heldRounds = 0f;
             if (profile.DealsDamage)
             {
                 damageIfLands = CombatMath.EstimateAbilityDamage(ability, profile, victim);
@@ -516,7 +570,7 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             // ★ v0.3.28 test 13: a poison it applies (BuffPoisonStatDamage), in the hit points its doses are worth on the
             // victim within three rounds (CombatMath.PoisonHpLoss: any score, a score taken below 1 kills).
-            float poison = 0f;
+            poison = 0f;
             foreach (var buff in profile.TargetBuffs) poison += CombatMath.PoisonHpLoss(ability, buff, victim, 3f);
             if (poison > 0f) value += poison * CombatMath.EffectChance(enemy, victim, ability, profile, false);
             float control = profile.ControlStrength == ControlStrength.Hard ? 1f : profile.ControlStrength == ControlStrength.Soft ? 0.4f : 0f;
@@ -524,7 +578,11 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 float rounds = Mathf.Clamp(profile.EffectRoundsOn(ability, victim), 1f, 2f);
                 int level = Math.Max(1, victim.Descriptor?.Progression?.CharacterLevel ?? 1);
-                value += control * ValueModel.PerRound(level) * rounds * CombatMath.EffectChance(enemy, victim, ability, profile, false);
+                // ★ v1.0.3 review4: a take-over (Dominate, a charm) loses the party its member and gives the enemy one.
+                heldRounds = control * rounds;
+                foreach (var buff in profile.TargetBuffs)
+                    if (buff != null && TacticalEngine.TakesOver(buff)) { heldRounds *= 2f; break; }
+                value += heldRounds * ValueModel.PerRound(level) * CombatMath.EffectChance(enemy, victim, ability, profile, false);
             }
             if (value <= 0f) return 0f;
             area = profile.IsAoE
@@ -554,7 +612,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (!IsHarmful(ability)) return 0f;
                 var profile = AbilityProfile.Get(ability);
-                return profile == null ? 0f : AbilityHarm(enemy, victim, party, ability, profile, out _, out _, out _);
+                return profile == null ? 0f : AbilityHarm(enemy, victim, party, ability, profile, out _, out _, out _, out _, out _);
             }
             catch (Exception ex)
             {

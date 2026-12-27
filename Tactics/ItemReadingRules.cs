@@ -87,6 +87,18 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v1.0.3 review4 (review3 log): what one attacker takes from a retaliation over the fight: its own hits on the bearer
+        /// per round, never more than the hit points it has left. Thorn Body was priced at 45 to 103 on one or two shadows: their
+        /// strength drain stood in the danger the hits were worked out from, so one touch a round read as three.
+        /// </summary>
+        public static float RetaliationOn(float hitsPerRound, float damagePerHit, float rounds, float attackerHp)
+        {
+            if (!(hitsPerRound > 0f) || !(damagePerHit > 0f) || !(rounds > 0f) || !(attackerHp > 0f)) return 0f;
+            float total = Math.Min(6f, hitsPerRound) * damagePerHit * Math.Min(6f, Math.Max(1f, rounds)) * 0.75f;
+            return float.IsNaN(total) ? 0f : Math.Min(total, attackerHp);
+        }
+
+        /// <summary>
         /// One-attack defensive mitigation from an attacker hit penalty before the roll (e.g. Strand of the Tangled Knot -10 on 1 attack).
         /// </summary>
         public static float NextAttackDefenseValue(float incomingPerHit, float enemyHitChance, int attackPenalty, float hp, float worth)

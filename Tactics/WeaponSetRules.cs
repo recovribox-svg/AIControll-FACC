@@ -26,6 +26,9 @@ namespace CompanionAI_Pathfinder.Tactics
         public static bool Offered(Settings.RangePreference preference, bool currentRanged) =>
             preference == Settings.RangePreference.Mixed || (preference == Settings.RangePreference.Ranged) != currentRanged;
 
+        /// <summary>★ v1.0.3 review4: empty-hand weapons worth emptying the hands for: natural ones, never unarmed strikes.</summary>
+        public static bool IsClaw(bool natural, bool unarmed) => natural && !unarmed;
+
         /// <summary>An earlier price still stands: this round (turn-based, the same turn), or the last one in real time.</summary>
         public static bool Fresh(int pricedRound, int round, bool realTime) =>
             round >= pricedRound && round - pricedRound <= (realTime ? 1 : 0);

@@ -67,6 +67,23 @@ namespace CompanionAI_Pathfinder.Tactics
             return Clamp01((float)drop);
         }
 
+        /// <summary>
+        /// ★ v1.0.3 review4: the chance a full attack of <paramref name="attacks"/> attacks lands enough hits to kill by negative
+        /// levels: each hit gives <paramref name="levelsPerHit"/> of them (below 1: the chance of one), and
+        /// <paramref name="levelsLeft"/> more kill (the game: as many as the character level).
+        /// </summary>
+        public static float DrainDeathChance(int attacks, float hitChance, float levelsPerHit, int levelsLeft)
+        {
+            if (attacks <= 0 || !(hitChance > 0f) || !(levelsPerHit > 0f) || levelsLeft <= 0) return 0f;
+            int n = Math.Min(attacks, MaxAttacks);
+            double p = Clamp01(hitChance) * Math.Min(1f, levelsPerHit);
+            int needed = (int)Math.Ceiling(levelsLeft / Math.Max(1d, levelsPerHit));
+            if (needed > n) return 0f;
+            double chance = 0d;
+            for (int k = needed; k <= n; k++) chance += Choose(n, k) * Math.Pow(p, k) * Math.Pow(1d - p, n - k);
+            return Clamp01((float)chance);
+        }
+
         /// <summary>Attacks of one full attack counted at most (a hydra's heads); the rest add little to a drop chance.</summary>
         private const int MaxAttacks = 10;
 

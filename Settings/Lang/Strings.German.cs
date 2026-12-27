@@ -148,6 +148,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["AvoidFriendlyFireDesc"] = "An: Jeder Schaden an einem Verbündeten verhindert den Zauber. Aus: Schaden an Verbündeten wird gegen den taktischen Nutzen abgewogen. Schutz vor endgültigem Tod und vor beherrschten Verbündeten gilt in beiden Fällen.",
             ["NoAllyHealing"] = "Verbündete nicht heilen",
             ["NoAllyHealingDesc"] = "An: Stellt nur eigene Trefferpunkte wieder her. Keine Heilzauber, Fähigkeiten, Schriftrollen, Zauberstäbe oder Tränke für andere, und gefallene Verbündete werden nicht wieder auf die Beine gebracht. Flächenheilung wird nur genutzt, wenn die eigene Heilung oder der Schaden an untoten Gegnern sie lohnt. Zustände entfernen, geschwächte Attribute wiederherstellen und Verstärkungen bleiben erlaubt. Die Schwelle oben bestimmt weiterhin, wann er sich selbst heilt.",
+            ["MountUpOutsideFights"] = "Außerhalb von Kämpfen aufsitzen",
+            ["MountUpOutsideFightsDesc"] = "An: Außerhalb von Kämpfen steigt dieser Charakter auf seinen eigenen Tiergefährten, sobald die Gruppe stillsteht, überall dort, wo das Spiel Reiten erlaubt. Ersetzt nie einen Befehl und bleibt zu Fuß, nachdem du ihn absitzen lässt, bis du ihn wieder aufsitzen lässt oder ein anderes Gebiet betrittst.",
             ["PatchStatus_Pending"] = "Ausstehend",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "Fehler: Methode TickBrain nicht gefunden",

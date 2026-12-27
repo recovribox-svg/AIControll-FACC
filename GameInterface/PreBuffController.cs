@@ -51,6 +51,10 @@ namespace CompanionAI_Pathfinder.GameInterface
             _nextQuiverCheck = Time.time + 0.5f;
             RealTimeController.Instance.DismissPartyHazardsOutOfCombat();
             RealTimeController.Instance.PrepareQuiversOutOfCombat();
+            try { Tactics.TacticalEngine.RestoreWeaponSetsAfterClaws(); }
+            catch (System.Exception ex) { Main.Verbose($"[WeaponSet] after claws: {ex.Message}"); }
+            try { MountKeeper.MountUpOutOfCombat(); }
+            catch (System.Exception ex) { Main.Verbose($"[Mounted] outside fights: {ex.Message}"); }
         }
     }
 

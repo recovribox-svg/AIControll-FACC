@@ -92,6 +92,7 @@ namespace CompanionAI_Pathfinder
                 CommandTrace.Subscribe();
                 // ★ v0.3.0: give mount commands of AI-controlled riders a ForcedPath (turn-based)
                 MountPathHandler.Subscribe();
+                MountKeeper.Subscribe();   // ★ v1.0.3 review4: riders thrown off, and mounting up outside fights
                 // ★ v0.3.14: what enemies actually take from each damage type (spell damage estimates)
                 Tactics.DamageObserver.Subscribe();
                 // ★ v0.3.15: whether the game did anything with each ability the AI used; real save bonuses seen
@@ -366,6 +367,7 @@ namespace CompanionAI_Pathfinder
                 CombatEventHandler.Subscribe();
                 CommandTrace.Subscribe();
                 MountPathHandler.Subscribe();
+                MountKeeper.Subscribe();
                 Tactics.DamageObserver.Subscribe();
                 Tactics.CastOutcome.Subscribe();
                 Tactics.SaveObserver.Subscribe();
@@ -389,6 +391,7 @@ namespace CompanionAI_Pathfinder
                 Tactics.BurstWatch.Unsubscribe();   // ★ burst aim
                 Tactics.TimelineObserver.Unsubscribe();
                 MountPathHandler.Unsubscribe();
+                MountKeeper.Unsubscribe();
             }
 
             return true;

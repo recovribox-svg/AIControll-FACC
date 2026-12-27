@@ -174,6 +174,14 @@ namespace CompanionAI_Pathfinder.Tactics
             return critical;
         }
 
+        /// <summary>★ v1.0.3 review4: the negative levels one weapon hit of <paramref name="attacker"/>'s is expected to give
+        /// <paramref name="victim"/>; 0 for none or when it is immune.</summary>
+        internal static float OnHitNegativeLevels(UnitEntityData attacker, UnitEntityData victim)
+        {
+            if (attacker == null || victim == null || EnergyDrainImmune(victim) || !HasHitAfflictions(attacker)) return 0f;
+            return Math.Max(0f, OnHitAffliction(attacker, victim)?.NegativeLevels ?? 0f);
+        }
+
         /// <summary>
         /// ★ v0.5.0 roadmap (Batch 7D): expected per-round negative-level HP equivalent from <paramref name="attacker"/>'s
         /// weapon hits on <paramref name="victim"/> (for Death Ward / EnergyDrainImmunity protection pricing).

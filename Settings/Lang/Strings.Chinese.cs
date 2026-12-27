@@ -148,6 +148,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["AvoidFriendlyFireDesc"] = "开启：对友军的任何伤害都会否决施法。关闭：对友军的伤害会与战术收益权衡。永久死亡保护和被支配友军保护在任何情况下都有效。",
             ["NoAllyHealing"] = "不治疗友军",
             ["NoAllyHealingDesc"] = "开启：只为自己恢复生命值。不会对他人使用治疗法术、能力、卷轴、魔杖或药水，也不会救起倒下的友军。只有当自身获得的治疗或对不死敌人造成的伤害值得施放时，才会使用范围治疗。移除负面状态、恢复受损属性和增益效果仍可使用。何时治疗自己仍由上方的阈值决定。",
+            ["MountUpOutsideFights"] = "战斗外自动骑乘",
+            ["MountUpOutsideFightsDesc"] = "开启：战斗外队伍静止时，在游戏允许骑乘的地方，该角色会骑上自己的动物伙伴。绝不会取代已下达的命令；由你下马后会保持步行，直到你再次让其骑乘或进入其他区域。",
             ["PatchStatus_Pending"] = "等待中",
             ["PatchStatus_Success"] = "正常",
             ["PatchStatus_MissingTickBrain"] = "失败：未找到 TickBrain 方法",

@@ -148,6 +148,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["AvoidFriendlyFireDesc"] = "Attivo: qualsiasi danno a un alleato impedisce l'incantesimo. Disattivo: il danno agli alleati viene soppesato rispetto al vantaggio tattico. Le protezioni contro la morte permanente e per gli alleati dominati valgono in ogni caso.",
             ["NoAllyHealing"] = "Non curare gli alleati",
             ["NoAllyHealingDesc"] = "Attivo: ripristina punti ferita solo a sé stesso. Niente incantesimi, capacità, pergamene, bacchette o pozioni di cura per gli altri, e non rialza gli alleati a terra. Le cure ad area vengono usate solo se la propria cura o il danno ai non morti nemici le giustifica. Rimuovere condizioni, ripristinare caratteristiche ridotte e i potenziamenti restano consentiti. La soglia qui sopra decide ancora quando cura sé stesso.",
+            ["MountUpOutsideFights"] = "Monta in sella fuori dai combattimenti",
+            ["MountUpOutsideFightsDesc"] = "Attivo: fuori dai combattimenti questo personaggio monta sul proprio compagno animale quando il gruppo è fermo, dove il gioco permette di cavalcare. Non sostituisce mai un ordine e, dopo che lo hai fatto smontare, resta a piedi finché non lo fai rimontare o entri in un'altra area.",
             ["PatchStatus_Pending"] = "In attesa",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "Errore: metodo TickBrain non trovato",

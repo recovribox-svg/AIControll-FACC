@@ -1267,7 +1267,7 @@ namespace CompanionAI_Pathfinder.GameInterface
         /// ★ v0.3.28 test 11: true while a party member moves or moved within the last 2 s (sampled by the exploration
         /// updater every 0.5 s and by every out-of-combat check).
         /// </summary>
-        private static bool PartyOnTheMove()
+        internal static bool PartyOnTheMove()
         {
             float now = UnityEngine.Time.time;
             try

@@ -50,6 +50,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 if (toggle?.Blueprint == null || !Main.Enabled || toggle.IsOn == wasOn) return;
                 var unit = toggle.Owner?.Unit;
                 // The party's fight (a companion that has not joined it yet in real time is in it too).
+                MountKeeper.NotePlayerToggle(unit, toggle);   // ★ v1.0.3 review4: a dismount by the player stands
                 if (unit == null || !(unit.IsInCombat || (Kingmaker.Game.Instance?.Player?.IsInCombat ?? false))) return;
                 Tactics.CombatMemory.NotePlayerToggle(unit, toggle);
             }

@@ -309,12 +309,16 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <see cref="DebuffCap"/>; 0 for a debuff that takes nothing away. The engine's flat "plain debuff" share (0.25)
         /// is for debuffs whose penalties cannot be read.
         /// </summary>
-        public static float DebuffShare(float attack, float damage, float armor, float saves, float strength, float dexterity)
+        public static float DebuffShare(float attack, float damage, float armor, float saves, float strength, float dexterity) =>
+            DebuffShare(attack, damage, saves, strength, 0.04f * (Math.Max(0f, armor) + Math.Max(0f, dexterity) / 2f));
+
+        /// <summary>★ v1.0.3 review4: the same with the armour class's share already read from the party's hit chances
+        /// (CounterBuffRules.ArmorPenaltyShare).</summary>
+        public static float DebuffShare(float attack, float damage, float saves, float strength, float armorShare)
         {
             float a = Math.Max(0f, attack) + Math.Max(0f, strength) / 2f;
             float d = Math.Max(0f, damage) + Math.Max(0f, strength) / 2f;
-            float ac = Math.Max(0f, armor) + Math.Max(0f, dexterity) / 2f;
-            float share = 0.05f * a / 0.6f + 0.05f * d + 0.04f * ac + 0.02f * Math.Max(0f, saves);
+            float share = 0.05f * a / 0.6f + 0.05f * d + Math.Max(0f, armorShare) + 0.02f * Math.Max(0f, saves);
             return Clamp(share, 0f, DebuffCap);
         }
 

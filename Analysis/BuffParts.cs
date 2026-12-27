@@ -25,6 +25,9 @@ namespace CompanionAI_Pathfinder.Analysis
 {
     public enum BuffPartKind
     {
+        /// <summary>★ v1.0.3 review4: refuses spells or a buff by name from casters of an alignment (Protection from Evil against
+        /// Dominate Person) - <see cref="BuffPart.BlockedSpells"/>, <see cref="BuffPart.BlockedBuff"/>.</summary>
+        SpellBlock = -1,
         /// <summary>Attack rolls (AdditionalAttackBonus, weapon attack bonuses).</summary>
         Attack,
         /// <summary>Weapon damage per hit (AdditionalDamage, weapon damage bonuses).</summary>
@@ -203,6 +206,11 @@ namespace CompanionAI_Pathfinder.Analysis
         /// <summary>★ v0.3.19 (class audit B2): the amount is per character level of the recipient (TemporaryHitPointsPerLevel).</summary>
         public bool PerRecipientLevel;
         public float SaveShare = 1f;
+        /// <summary>★ v1.0.3 review4: an immunity to what <see cref="Against"/> names, counted as a large save bonus where no cast is read.</summary>
+        public bool Immunity;
+        public Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility[] BlockedSpells;
+        public BlueprintBuff BlockedBuff;
+        public AlignmentComponent BlocksFrom;
         /// <summary>★ v0.3.21: only with weapons this accepts (natural, a category); judged on the recipient's weapon in hand
         /// instead of counted at half. Null: any weapon.</summary>
         public Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool> Weapon;
@@ -225,6 +233,10 @@ namespace CompanionAI_Pathfinder.Analysis
         public BlueprintBuff HitBuff;
         public SavingThrowType HitSave = SavingThrowType.Unknown;
         public int HitDC;
+        /// <summary>★ v1.0.3 review4: rounds <see cref="HitBuff"/> lasts on the target (negative: not known), and the kind of effect a
+        /// target immune to it is spared (Isekai's Drow Poison asks for poison immunity itself).</summary>
+        public float HitRounds = -1f;
+        public Kingmaker.Blueprints.Classes.Spells.SpellDescriptor HitGuard;
         public float Chance = 1f;
         public bool CritOnly, FirstOnly;
         /// <summary>★ v0.3.21: the empty-hand weapon a <see cref="BuffPartKind.NaturalWeapon"/> part gives.</summary>
@@ -285,7 +297,9 @@ namespace CompanionAI_Pathfinder.Analysis
 
         public override string ToString() =>
             $"{Kind}{(Kind == BuffPartKind.Saves && SaveShare < 1f ? $"({Stat})" : "")}{(EnergyType.HasValue ? $"({EnergyType.Value})" : "")} " +
-            (EnergyImmunity ? "immune" : Value != null && Value.ValueType != ContextValueType.Simple ? $"{Value.ValueType}" : $"{Fixed + (Value?.Value ?? 0) * Multiplier}") +
+            // ★ v1.0.3 review4: an on-hit effect has no amount; "OnHitBuff 0" read as worth nothing.
+            (HitBuff != null ? HitBuff.name + (HitSave != SavingThrowType.Unknown ? $" ({HitSave})" : "") + (HitRounds > 0f ? $" {HitRounds:0.#}rd" : "") + (HitGuard != 0 ? $" not {HitGuard}-immune" : "") :
+             EnergyImmunity ? "immune" : Value != null && Value.ValueType != ContextValueType.Simple ? $"{Value.ValueType}" : $"{Fixed + (Value?.Value ?? 0) * Multiplier}") +
             (Descriptor != ModifierDescriptor.UntypedStackable ? $" {Descriptor}" : "") + (Conditional ? " (conditional)" : "") +
             (CasterFact != null ? " (caster's)" : "") + (Guards != null ? " (guarded)" : "");
     }
@@ -314,7 +328,7 @@ namespace CompanionAI_Pathfinder.Analysis
             var fresh = against & ~ImmuneTo;
             if (fresh == Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None) return;
             ImmuneTo |= fresh;
-            Parts.Add(new BuffPart { Kind = BuffPartKind.ConditionalSaves, Owner = owner, Fixed = saves, Against = fresh, Conditional = conditional });
+            Parts.Add(new BuffPart { Kind = BuffPartKind.ConditionalSaves, Owner = owner, Fixed = saves, Against = fresh, Conditional = conditional, Immunity = !conditional });
         }
     }
 
@@ -762,6 +776,17 @@ namespace CompanionAI_Pathfinder.Analysis
                     case BuffDescriptorImmunity immune when immune.Descriptor.Value != Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None:
                         list.AddImmunity(owner, immune.Descriptor.Value, ImmunitySaves, immune.CheckFact);
                         break;
+                    // ★ v1.0.3 review4: immunity to spells or a buff by name, as Protection from an alignment has to domination.
+                    case AddSpellImmunity named when named.Type == Kingmaker.UnitLogic.Parts.SpellImmunityType.Specific:
+                    {
+                        var spells = named.Exceptions.Where(s => s != null).ToArray();
+                        if (spells.Length > 0)
+                            list.Parts.Add(new BuffPart { Kind = BuffPartKind.SpellBlock, Owner = owner, Fixed = 1, BlockedSpells = spells, BlocksFrom = named.Alignment });
+                        break;
+                    }
+                    case SpecificBuffImmunity refused when refused.Buff != null && !ChecksCasterFact(refused):
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.SpellBlock, Owner = owner, Fixed = 1, BlockedBuff = refused.Buff, BlocksFrom = refused.Alignment });
+                        break;
                     case SpellImmunityToSpellDescriptor spellImmune when spellImmune.Descriptor.Value != Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None:
                         list.AddImmunity(owner, spellImmune.Descriptor.Value, ImmunitySaves, false);
                         break;
@@ -1157,6 +1182,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         found.Add(new BuffPart
                         {
                             Kind = BuffPartKind.OnHitBuff, Owner = owner, HitBuff = apply.Buff, HitSave = save, HitDC = customDc,
+                            HitRounds = CompanionAI_Pathfinder.Tactics.AbilityProfile.ExpectedRounds(apply),
                             Conditional = conditional, FactConditions = factConds, FactInverted = factInverted
                         });
                         break;
@@ -1209,6 +1235,14 @@ namespace CompanionAI_Pathfinder.Analysis
                             var arr = new[] { hasFact.Fact };
                             WalkOnHit(owner, branch.IfTrue?.Actions, found, conditional, save, customDc, arr, hasFact.Not, depth + 1, ref unknown);
                             WalkOnHit(owner, branch.IfFalse?.Actions, found, conditional, save, customDc, arr, !hasFact.Not, depth + 1, ref unknown);
+                        }
+                        else if (conds != null && conds.Length == 1 && ImmunityGuard(conds[0]) is var guard &&
+                                 guard != Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None)
+                        {
+                            // ★ v1.0.3 review4: "is the target immune to poison?" is asked of the target itself, not halved for all.
+                            int before = found.Count;
+                            WalkOnHit(owner, (conds[0].Not ? branch.IfTrue : branch.IfFalse)?.Actions, found, conditional, save, customDc, factConds, factInverted, depth + 1, ref unknown);
+                            for (int i = before; i < found.Count; i++) found[i].HitGuard |= guard;
                         }
                         else if (conds != null && conds.Length == 1 &&
                                  conds[0] is Kingmaker.UnitLogic.Mechanics.Conditions.ContextConditionCasterHasFact &&
@@ -1390,6 +1424,17 @@ namespace CompanionAI_Pathfinder.Analysis
 
         /// <summary>★ v0.3.21: an immunity reads as this many points of save bonus against its kind of effect.</summary>
         private const int ImmunitySaves = 10;
+
+        /// <summary>★ v1.0.3 review4: the immunity a mod's own condition asks its target for (Isekai's ContextConditionImmuneToPoison),
+        /// by name: the game has no such condition. None for any other.</summary>
+        private static Kingmaker.Blueprints.Classes.Spells.SpellDescriptor ImmunityGuard(Kingmaker.ElementsSystem.Condition condition) =>
+            condition?.GetType().Name == "ContextConditionImmuneToPoison"
+                ? Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.Poison : Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None;
+
+        private static readonly System.Reflection.FieldInfo CheckCasterFactField = HarmonyLib.AccessTools.Field(typeof(SpecificBuffImmunity), "m_CheckCasterFact");
+
+        private static bool ChecksCasterFact(SpecificBuffImmunity immunity) =>
+            CheckCasterFactField == null || (bool)CheckCasterFactField.GetValue(immunity);
         /// <summary>★ v0.3.21: the kind of effect that imposes a condition (for immunity to it).</summary>
         private static bool IsMovementProtection(BlueprintBuff owner) =>
             owner?.GetComponent<ManeuverImmunity>()?.Type == Kingmaker.RuleSystem.Rules.CombatManeuver.Grapple &&

@@ -148,6 +148,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["AvoidFriendlyFireDesc"] = "Ligado: qualquer dano a um aliado veta a magia. Desligado: o dano a aliados é pesado contra o ganho tático. As proteções contra morte permanente e para aliados dominados valem em ambos os casos.",
             ["NoAllyHealing"] = "Não curar aliados",
             ["NoAllyHealingDesc"] = "Ligado: restaura pontos de vida apenas em si mesmo. Nenhuma magia, habilidade, pergaminho, varinha ou poção de cura para os outros, e não levanta aliados caídos. Curas em área só são usadas quando a própria cura ou o dano a mortos-vivos inimigos compensa. Remover condições, restaurar atributos reduzidos e reforços continuam permitidos. O limite acima ainda decide quando ele cura a si mesmo.",
+            ["MountUpOutsideFights"] = "Montar fora dos combates",
+            ["MountUpOutsideFightsDesc"] = "Ligado: fora dos combates, este personagem monta no próprio companheiro animal quando o grupo está parado, onde o jogo permitir montaria. Nunca substitui uma ordem e, depois que você o faz desmontar, fica a pé até você montá-lo de novo ou entrar em outra área.",
             ["PatchStatus_Pending"] = "Pendente",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "Falha: método TickBrain não encontrado",

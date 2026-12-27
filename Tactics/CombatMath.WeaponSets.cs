@@ -23,7 +23,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// (ApplyEnchantmentsManually): its enhancement reaches attack (RuleCalculateAttackBonusWithoutTarget) and damage
         /// natively. F2 added it a second time.
         /// </summary>
-        internal static WeaponAttackEstimate EstimateWithWeapon(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon, bool full)
+        internal static WeaponAttackEstimate EstimateWithWeapon(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon, bool full, bool bothHands = false)
         {
             if (unit?.View is null || target?.View is null || weapon?.Blueprint == null) return null;
             try
@@ -44,6 +44,13 @@ namespace CompanionAI_Pathfinder.Tactics
                     iteratives = IterativeAttacks(unit);
                     var count = Rulebook.Trigger(new RuleCalculateAttacksCount(unit));
                     extra = Math.Max(0, count.Result.PrimaryHand.HasteAttacks);
+                    // ★ v1.0.3 review4: claws for empty hands: one attack at full bonus with each hand, iteratives only with the
+                    // feature for them (RuleCalculateAttacksCount: IsNatural and not unarmed).
+                    if (bothHands)
+                    {
+                        extra++;
+                        if (!unit.State.Features.IterativeNaturalAttacks) iteratives = 0;
+                    }
                 }
                 var est = new WeaponAttackEstimate
                 {

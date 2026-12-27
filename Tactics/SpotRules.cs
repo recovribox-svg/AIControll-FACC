@@ -135,6 +135,24 @@ namespace CompanionAI_Pathfinder.Tactics
             return distanceFromSpot <= BoxedInRadius && secondsSinceLast <= BoxedInWindow ? previous + 1 : 1;
         }
 
+        /// <summary>★ v1.0.3 review4: metres round the enemy a stuck walk was for that count as the same crowd.</summary>
+        public const float CrowdRadius = 4f;
+        /// <summary>Seconds after which a stuck walk at the same place starts the count afresh.</summary>
+        public const double CrowdWindow = 45d;
+
+        /// <summary>★ v1.0.3 review4: how many walks in a row the crowd at one place has kept a unit out.</summary>
+        public static int CrowdedInARow(int previous, float distanceFromPlace, double secondsSinceLast)
+        {
+            if (previous < 1 || float.IsNaN(distanceFromPlace) || double.IsNaN(secondsSinceLast) || secondsSinceLast < 0d) return 1;
+            return distanceFromPlace <= CrowdRadius && secondsSinceLast <= CrowdWindow ? previous + 1 : 1;
+        }
+
+        /// <summary>
+        /// ★ v1.0.3 review4: seconds without a walk into that crowd: none after the first stuck walk (another side may be
+        /// open), then a round more for each further one, four rounds at most.
+        /// </summary>
+        public static double CrowdedWait(int count) => count < 2 ? 0d : Math.Min(24d, 6d * (count - 1));
+
         /// <summary>The share of a command's approach radius a walk is taken to stop short of its point (WalkEnd).</summary>
         public const float WalkEndShare = 0.9f;
 

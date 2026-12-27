@@ -149,6 +149,8 @@ namespace CompanionAI_Pathfinder.Settings
             ["AvoidFriendlyFireDesc"] = "オン：味方に少しでも害が及ぶなら発動しません。オフ：味方への害を戦術上の利益と比べて判断します。永久的な死からの保護と、支配された味方の保護はどちらの場合も有効です。",
             ["NoAllyHealing"] = "味方を治癒しない",
             ["NoAllyHealingDesc"] = "オン：自分のHPだけを回復します。他の味方に治癒の呪文、能力、巻物、ワンド、ポーションを使わず、倒れた味方を起こすこともしません。範囲治癒は、自分の回復やアンデッドの敵に与えるダメージだけで使う価値がある場合にのみ使います。状態異常の除去、低下した能力値の回復、強化はこれまでどおり使います。自分を治癒するタイミングは上のしきい値で決まります。",
+            ["MountUpOutsideFights"] = "戦闘外で騎乗する",
+            ["MountUpOutsideFightsDesc"] = "オン：戦闘外でパーティーが立ち止まっているとき、ゲームが騎乗を許す場所で、このキャラクターは自分の動物の相棒に乗ります。出した命令を置き換えることはなく、あなたが降ろした後は、再び乗せるか別のエリアに入るまで徒歩のままです。",
             ["PatchStatus_Pending"] = "待機中",
             ["PatchStatus_Success"] = "OK",
             ["PatchStatus_MissingTickBrain"] = "失敗：TickBrain メソッドが見つかりません",
