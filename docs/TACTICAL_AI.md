@@ -9957,3 +9957,83 @@ review1, which was not played, and replaces it.
 
 **Limits:** the button's look and clicks are not tested outside the game. With AI Control on for real time, the button no longer
 gives a character to the game's own AI; that takes "Enable in Real-Time" off.
+
+## 282. Six content mods read by the engine; roles and ranges rechecked (27 December 2026, Claude)
+
+Author request. Code `48ad960`. Both modes. **Not played.**
+
+**How it was checked.** ProfileAudit's new `--mod-content` option runs a mod's own setup code outside the game, on the game's
+blueprints, and then runs AI Control's readers on every ability and toggle the mod made. No cast, unit or fight is simulated.
+
+| Mod | Valued before | Valued now | Guessed before | Guessed now | Worth nothing now |
+| --- | --- | --- | --- | --- | --- |
+| WorldCrawl | 64 | 80 | 7 | 0 | 1 |
+| Psionics | 89 + 7 toggles | 97 + 12 toggles | 13 + 3 toggles | 4 + 2 toggles | 1 |
+| ExpandedContent | 420 + 15 toggles | 529 + 24 toggles | 136 + 5 toggles | 15 + 2 toggles | 46 + 14 toggles |
+| Chronomancy | 10 | 10 | 9 | 9 | 12 |
+| Maiar | 408 + 51 toggles | 413 + 51 toggles | 5 | 0 | 4 |
+| Isekai | 107 + 49 toggles | 112 + 55 toggles | 1 | 0 | 51 + 9 toggles |
+
+"Before" is the first recorded run with the option. For Isekai that run came after the general readers were already in place. "Worth
+nothing" is mostly right: movement, light, skill checks and other effects without use in a fight. Skill-only buffs moved
+there from "guessed". Two mods did not set up fully outside the game: 5 of 37 steps of WorldCrawl and 11 of 428 of
+ExpandedContent failed, so the abilities those steps make were not checked.
+
+**1. Maiar's forged spells** (`Tactics/ForgedEffects.cs`, `Tactics/ForgedRules.cs`)
+- Its spells keep their effect in the mod's own table, behind one component. The table is read once per ability and turned into
+  the game's own actions, so damage, saves, spell resistance, control, summons and friendly fire go the usual way.
+- Dice, Charisma, storms, lasting zones, narrow cones and late impacts follow the mod's formulas (Maiar 1.6.1).
+- A layout that does not match is left unread and reported once.
+
+**2. Readers any mod gains from**, the game's own abilities too
+- Marks for the whole party (Aura of Justice, Aura of Absolution, Vanguard): worth the allies who attack that enemy, and the
+  attacks turned away from them.
+- Teleports on the game's delivery that are not typed as spells, and those that only give the caster a buff on arrival.
+- Buffs: evasion, fortification, pounce, reflected damage, better spell dice, the worse of two saves, denied Dexterity,
+  ignored concealment, healing each round, retaliation behind a save, extra summons.
+- Summons that are one of several creatures, or stand behind a condition.
+- One shot at each enemy of an area (Volley); one shot against touch armour class (Pinpoint Targeting); burn healed outright.
+- A knock-out counts as full control. The game's plain sleep counts the sleeper's Perception check each round.
+- Time out of the fight (Elude Time) counts the turns lost against the harm avoided.
+- Buffs that only help skill checks are worth nothing in a fight.
+
+**3. Isekai's own**: its four target conditions, and Chrono Surge (a new turn's actions), used once this turn's are spent.
+
+**4. Roles and ranges.** The weights were reviewed at every place they are used and stay as they are. Four uses were wrong:
+
+| Setting | Before | Now |
+| --- | --- | --- |
+| Mixed, nothing to fight with in melee | only a Support kept its distance; a Controller or a kineticist walked in | every role but Tank keeps its distance |
+| Melee or Ranged, the other weapon set in hand | never switched | switches to the weapon the setting asks for |
+| Charge, and the shot after a step back | without the range setting's weight | weighed like other attacks |
+| Unarmed fighters | counted as having no melee weapon | Improved Unarmed Strike and natural limbs count |
+
+**5. Suggested role and range.** Compared with AutoLevelUpPro 1.1.3's 40 builds. They agree for nearly all, so one thing was
+added: Power Attack with a melee weapon in hand counts as a weapon feat. Of its 12 full-caster builds, only the two that
+fight in melee take it. Left as they are: Regill's second build (a Tank without a shield), Camellia's first (suggested
+Balanced, not Support) and Galfrey (suggested Tank for her shield).
+
+**Left unread on purpose:**
+- Chronomancy's contingencies, anchors and loops: they act on later events the engine does not foresee.
+- Invoke Deity, Moment of Prescience and other abilities that hand the player a further choice.
+- Isekai's metamagic toggles that change a spell's damage type, its wishes and pacts; Psionics' martial toggles, which are
+  the player's choice.
+- Hexes and domain powers whose harm lies in the mod's own trigger code (Biting Frost, Sparking Aura, Lightning Domain).
+- Psionics' Power Word: Disintegrate has no legal target in the mod itself.
+- Isekai's Drow Poison is recognised, but still worth nothing. The cause was not found.
+
+**Against review2, on the game's own content:** 161 report lines differ, all read as intended. The Fusion matrix is
+byte-identical; item reading keeps 0 flat guesses; 26 lines of the summon detail change (more abilities read).
+
+**Checks** on `48ad960`: Release 0 warnings; 1,780 unit + 27/21/3 script tests; ProfileAudit exit 0 on the packaged DLL, new
+`V103-MODS` 12/12, `V103-FEEDBACK` 24/24, `RELEASE-GATE passed`; harnesses 98/14/10 (98 with the supplied Psionics DLL);
+SigDump 2,389 (+76, none removed). [Receipt](competence/V103_REVIEW3_CHECKS.json).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review3-48ad960-UMM-test.zip`, MVID `573df710-2685-4029-a63a-1c49269d4dc0`, UMM 1.0.3. It
+contains review1 and review2, which were not played, and replaces review2's package.
+
+**Replay** (after §280's and §281's):
+1. A character from each installed mod in one turn-based and one real-time fight. `[Coverage]` lists what the AI understands.
+2. A Maiar caster with area spells near allies: no ally in the blast, and the next decision waits for the late ones.
+3. A Controller on Mixed with empty hands stays back. An archer on Ranged starting with a sword in hand draws the bow.
+4. A Paladin's Aura of Justice against a strong evil enemy with several allies near.

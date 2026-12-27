@@ -1,0 +1,67 @@
+{
+ "review": "v1.0.3-dev review3: compatibility with six content mods; role and range recheck",
+ "date": "2026-12-27",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "b4a5a94",
+ "request": "Author: establish compatibility with WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar and Isekai; compare AutoLevelUpPro's builds with the suggested role and range; recheck role and range parameters.",
+ "commits": {
+  "code": "48ad960"
+ },
+ "checked_source": "48ad960",
+ "checked_source_full": "48ad9600b8f88a3a98b3bdbb0023872cf2d6f757",
+ "supplied_mods": {
+  "WorldCrawl": {
+   "mvid": "ce7941bf-5543-45b6-8970-180c0fbac90e"
+  },
+  "Psionics": {
+   "mvid": "0501ad1b-c557-4744-a473-b00b015a2fde"
+  },
+  "ExpandedContent": {
+   "mvid": "aad6bc24-a414-40dc-bf45-877ac9f7932c"
+  },
+  "Chronomancy": {
+   "mvid": "cb44fc0a-981d-4723-b8c1-93e0b7c3028b"
+  },
+  "Maiar": {
+   "mvid": "cf11bd35-28a1-4fbe-9de4-98508253880a"
+  },
+  "IsekaiMod": {
+   "mvid": "a020e9c7-9746-4e82-9af9-f07a7c6af4d6"
+  },
+  "AutoLevelUpPro": {
+   "mvid": "f2ceacfc-0a77-4e3f-984b-a3f25357e31a"
+  }
+ },
+ "mod_content": {
+  "WorldCrawl": "37 setup steps, 5 failed offline; 80 valued, 0 guessed, 1 nothing (first run: 64/7/10)",
+  "Psionics": "123 steps, 0 failed; 97 valued, 4 guessed, 1 nothing, 1 never offered; toggles 12 valued, 2 guessed, 164 not managed (first run: 89/13)",
+  "ExpandedContent": "428 steps, 11 failed offline; 529 valued, 15 guessed, 46 nothing, 1 never offered; toggles 24 valued, 2 guessed, 14 nothing, 41 not managed (first run: 420/136)",
+  "Chronomancy": "10 steps, 0 failed; 10 valued, 9 guessed, 12 nothing (unchanged)",
+  "Maiar": "1 step, 0 failed; 413 valued, 0 guessed, 4 nothing; toggles 51 valued, 27 not managed (first run: 408/5)",
+  "IsekaiMod": "19 steps, 0 failed; 112 valued, 0 guessed, 51 nothing; toggles 55 valued, 9 nothing, 22 not managed (first run, after the general readers: 107/1)"
+ },
+ "checks": {
+  "release_build": "0 warnings, 0 errors (clean rebuild from 48ad960)",
+  "unit_tests": "1,780 passed (27 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 50,135 blueprints loaded, 1 allowed failure; V103-MODS 12/12 (new), V103-FEEDBACK 24/24, RELEASE-GATE passed",
+  "report_vs_review2": "same inputs: 161 report lines and 26 summon-detail lines differ, all intended readings; Fusion matrix byte-identical",
+  "harnesses": "98/14/10 (ToggleCosts with the supplied Psionics DLL)",
+  "sigdump": "2,389 (+76 against review2, 0 removed; all compiled against the supplied assemblies)"
+ },
+ "not_checked_offline": [
+  "any mod ability cast in a running game",
+  "the abilities made by the 5 WorldCrawl and 11 ExpandedContent setup steps that need the running game",
+  "Isekai's Drow Poison: read, but worth 0, cause not found"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.3-dev-review3-48ad960-UMM-test.zip",
+  "mvid": "573df710-2685-4029-a63a-1c49269d4dc0",
+  "dll_sha256": "4ec5b235f148a4abce1bafe4db4074de7efa7e76baa0a52d782c8ce093961f30",
+  "zip_sha256": "acbd927e4813fdd4463d9df6d03df54d8f6b7ec58cdc5da511adb3702f097e8e",
+  "umm": "1.0.3",
+  "replaces": "review2 (unplayed; in git history at b4a5a94)"
+ },
+ "gameplay_status": "unplayed"
+}

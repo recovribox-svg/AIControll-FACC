@@ -76,6 +76,14 @@ blueprints no dump folder supplies (missing-only: a dump folder's blueprint is n
 names creature ids a code-built mod source summons, and `--summon-kit-report <file>` writes the detail rows. A reading
 there is reader recognition, not tactical competence.
 
+`--mod-content <mod.dll>` reads what another mod adds (`ModContentCheck.cs`, docs/TACTICAL_AI.md §282). It runs the mod's own
+blueprint setup on the loaded dumps, then the ability and toggle readers on every blueprint the mod added, and lists verdicts,
+failed setup steps and component types nobody reads. The mod's DLL must first go through RunnableStubs:
+`--private-access <in> <out> <game dll folder> <assemblies...>` for a mod compiled against publicized assemblies, and
+`--externals <in> <out>` for the engine DLLs its setup asks for icons and prefabs. It runs third-party code: only use it on a
+mod you would install, in a private work folder, and never commit the mod or its output. A verdict is reader recognition, not a
+cast. Steps that need the running game fail and are listed.
+
 ProfileAudit is strict by default: a failed/empty load returns 1 and replaces any stale report with INCOMPLETE.
 For a known small number of unrelated failures, pass `--allow-failures N` among the dump arguments (for example,
 `--allow-failures 1 <dump folders...>`). Every failure is listed; an allowed run returns 0 and prefixes

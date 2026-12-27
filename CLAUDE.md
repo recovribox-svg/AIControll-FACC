@@ -13,8 +13,25 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (27 December 2026, Claude): feature brief batch A (author-approved), on development as v1.0.3-dev review2.
-Not played.** Read `docs/TACTICAL_AI.md` §281 and the [receipt](docs/competence/V103_REVIEW2_CHECKS.json). Both modes.
+**Current handover (27 December 2026, Claude): compatibility with six content mods, and the role and range recheck (author
+request), on development as v1.0.3-dev review3. Not played.** Read `docs/TACTICAL_AI.md` §282 and the
+[receipt](docs/competence/V103_REVIEW3_CHECKS.json). Both modes.
+- **Commit range for review:** `48ad960` (code), then the docs and package commit.
+- **Mods:** WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar, Isekai. ProfileAudit `--mod-content` runs a mod's setup
+  offline and the readers on what it added; §282 has the counts and what stays unread on purpose.
+  - Maiar's forged spells are read from its own table (`ForgedEffects.cs`, `ForgedRules.cs`).
+  - The other readers are general (`BuffParts.Extras.cs`, `AbilityProfile.ModEffects.cs`, party marks in `TacticalEngine.Marks.cs`).
+- **Roles and ranges:** weights unchanged; four uses corrected (`RoleRules.PrefersBackline`, `WeaponSetRules.Offered`, charge and
+  step-back weights, unarmed fighters). Power Attack with a melee weapon is a weapon feat for the suggestion.
+- **Checks** on `48ad960`: Release 0 warnings; 1,780 unit + 27/21/3 script tests; ProfileAudit exit 0, `V103-MODS` 12/12,
+  `RELEASE-GATE passed`, Fusion matrix byte-identical; harnesses 98/14/10; SigDump 2,389 (+76).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review3-48ad960-UMM-test.zip`, MVID
+  `573df710-2685-4029-a63a-1c49269d4dc0`, UMM 1.0.3. It contains review1 and review2 and replaces review2's package.
+- **Next:** the author plays review3 (replays in §280 to §282). Batches B (counter-buff prices) and C (claws) of
+  [docs/FEATURE_BRIEF_PLAN.md](docs/FEATURE_BRIEF_PLAN.md) wait for the author's approval.
+
+**Earlier handover (27 December 2026, Claude): feature brief batch A (author-approved), on development as v1.0.3-dev review2.
+Not played; contained in review3 (above).** Read `docs/TACTICAL_AI.md` §281 and the [receipt](docs/competence/V103_REVIEW2_CHECKS.json). Both modes.
 - **Commit range for review:** `21e454f` (code), then the docs and package commit.
 - **"Do Not Heal Allies"** (`CharacterSettings.NoAllyHealing`, off by default, summons follow their summoner): hit points for
   anybody else count as nothing on every route. `TacticalEngine.MayHeal` is the one test; ask it in any new healing route.
@@ -24,8 +41,7 @@ Not played.** Read `docs/TACTICAL_AI.md` §281 and the [receipt](docs/competence
   `RELEASE-GATE passed`, everything else equal to review1; harnesses 90/14/10; SigDump 2,313 (+13).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review2-21e454f-UMM-test.zip`, MVID
   `5a8eb9d8-6db9-47f0-93a0-6c9040b09c6c`, UMM 1.0.3. It contains review1 and replaces its unplayed package.
-- **Next:** the author plays review2 (replays in §280 and §281). Batches B (counter-buff prices) and C (claws) of
-  [docs/FEATURE_BRIEF_PLAN.md](docs/FEATURE_BRIEF_PLAN.md) wait for the author's approval.
+- **Next:** done (review3, above).
 
 **Earlier handover (27 December 2026, Claude): fourteen player reports, the v1.0.2 playtest and a code review, on development
 as v1.0.3-dev review1. Not played; contained in review2 (above).** Read `docs/TACTICAL_AI.md` §280 and the [receipt](docs/competence/V103_REVIEW1_CHECKS.json).

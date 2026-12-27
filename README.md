@@ -216,7 +216,10 @@ What it does **not** change:
   settings. A "Do nothing" rule gives no order, so AI Control acts anyway.
 - **Buff It 2 The Limit:** the settings page reminds you when it is installed. If it manages toggles or buffs, switch
   off the matching AI Control setting.
-- **Psionics:** supported focus/trance mechanics are handled; this does not cover every added power or feature.
+- **WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar and IsekaiMod:** AI Control reads most of the combat spells,
+  abilities and toggles they add and uses them like the game's own. A few stay the player's choice, such as Chronomancy's
+  contingencies, wishes, and toggles that change a spell's damage type. Checked on the versions of December 2026.
+- **AutoLevelUpPro:** works alongside. It does not touch combat decisions.
 - Confused, dominated or panicked companions, and cutscenes, are left to the game.
 
 ---
