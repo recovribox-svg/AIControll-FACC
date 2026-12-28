@@ -1,0 +1,26 @@
+{
+  "build_label": "v1.0.3 stable",
+  "kind": "stable-release-package",
+  "version": "1.0.3",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "716627aaa7b3e377490ebe3a96d4c0c9cdf05a9e",
+  "integration_note": "v1.0.3-dev review6 (e0046f9, played) plus its playtest fixes: lasting areas the game never handles, and casters own spell damage bonuses. v1.0.2 was never released.",
+  "previous_release": "1.0.1",
+  "dll": {
+    "mvid": "6340ea6d-add9-41f4-a295-2b59ce031b8e",
+    "sha256": "2bbac1bdbf0afad35139af4162ac1083d1387d2f79ba3b1e9c84f241de198c15",
+    "size": 2123264
+  },
+  "manifest_sha256": "a3ee371e0a17f7affee2804d966861fd6e8c77ff0c71e72a806dc2b85cd4712c",
+  "zip_sha256": "a7699e4051384490011c99405bdd99c6a6a328e0e0c5faf621708449b5b82207",
+  "zip_size": 847865,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V103_RELEASE_CHECKS.json",
+  "gameplay_status": "review6 was played (11 fights, both modes, no AI Control error); the two fixes after it are not yet played. Not played without other mods.",
+  "scope": "Stable v1.0.3. The author creates tag v1.0.3 and the GitHub release. See release/CHANGELOG_v1.0.3.md.",
+  "release": true,
+  "public_release_published": false
+}

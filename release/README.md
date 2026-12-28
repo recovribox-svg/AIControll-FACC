@@ -1,34 +1,40 @@
-# AI Control v1.0.1 — UMM package
+# AI Control v1.0.3 — UMM package
 
-**[Download CompanionAI_Pathfinder_v1.0.1.zip](CompanionAI_Pathfinder_v1.0.1.zip?raw=true)**
+**[Download CompanionAI_Pathfinder_v1.0.3.zip](CompanionAI_Pathfinder_v1.0.3.zip?raw=true)**
 
-v1.0.0 with one change: companions keep metamagic rod charges for hard fights and big spells. Published by the author on
-GitHub as tag **v1.0.1** (asset `AIControll-FACC-1.0.1.zip`, byte-identical to this ZIP).
-
-`Info.json` is 1.0.1. [Release notes](CHANGELOG_v1.0.1.md). Coming from v0.6.70: also read the
-[v1.0.0 notes](CHANGELOG_v1.0.0.md); v1.0.1 contains everything in them.
+Everything since v1.0.1; v1.0.2 was never released. `Info.json` is 1.0.3. [Release notes](CHANGELOG_v1.0.3.md).
 
 ## Install
 
 1. Fully exit the game.
 2. Install/update the ZIP through Unity Mod Manager's **Mods** tab.
-3. UMM should display **1.0.1**. Existing settings remain under `CompanionAI_Pathfinder`.
+3. UMM should display **1.0.3**. Existing settings remain under `CompanionAI_Pathfinder`.
 4. The complete startup log identifies the package:
 
 ```text
-[Build] v1.0.1 module=1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2
+[Build] v1.0.3 module=6340ea6d-add9-41f4-a295-2b59ce031b8e
 ```
 
 The flat ZIP contains exactly `CompanionAI_Pathfinder.dll` and `Info.json`.
-- ZIP SHA-256: `bef044c7970248afd5b4509268c8e3b123efa9744f1dbb400c0a913e01c551d5`
-- DLL SHA-256: `02d10825547c117b5c1e93ed49655f05bba9eb158eb4319a61895a3d0f236c2b`
-- [Identity](CompanionAI_Pathfinder_v1.0.1.identity.json) · [Checksums](SHA256SUMS.txt) ·
-  [Checks](../docs/competence/V100_RODS1_CHECKS.json)
+- ZIP SHA-256: `a7699e4051384490011c99405bdd99c6a6a328e0e0c5faf621708449b5b82207`
+- DLL SHA-256: `2bbac1bdbf0afad35139af4162ac1083d1387d2f79ba3b1e9c84f241de198c15`
+- [Identity](CompanionAI_Pathfinder_v1.0.3.identity.json) · [Checksums](SHA256SUMS.txt) ·
+  [Checks](../docs/competence/V103_RELEASE_CHECKS.json)
 
-The rod change passed the automated checks and is not yet played. v1.0.0's release candidate was played in both modes
-without an error or a defect.
+The last test build (review6) was played in both modes without an AI Control error. The two fixes made after it passed the
+automated checks and are not yet played.
+
+## Publishing on GitHub (author)
+
+1. Open **Releases → Draft a new release**, create tag `v1.0.3` with target `main`.
+2. Title `AI Control v1.0.3`; paste [CHANGELOG_v1.0.3.md](CHANGELOG_v1.0.3.md) as the description.
+3. Attach `CompanionAI_Pathfinder_v1.0.3.zip` and publish.
 
 ## Previous releases
+
+- [v1.0.1](CompanionAI_Pathfinder_v1.0.1.zip?raw=true) (tag `v1.0.1`, startup
+  `[Build] v1.0.1 module=1ab7ba5f-87c2-46ad-aadf-b1fed0ad11b2`, [notes](CHANGELOG_v1.0.1.md),
+  [identity](CompanionAI_Pathfinder_v1.0.1.identity.json)).
 
 - [v1.0.0](CompanionAI_Pathfinder_v1.0.0.zip?raw=true) (startup
   `[Build] v1.0.0 module=77fef904-e0df-46f8-a5cb-a344a422d317`, [notes](CHANGELOG_v1.0.0.md),

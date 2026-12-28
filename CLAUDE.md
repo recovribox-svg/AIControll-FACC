@@ -13,8 +13,24 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (28 December 2026, Claude): review5 playtest reviewed (Rigor Mortis on undead) and Tabletop Tweaks compatibility
-(author requests), on development as v1.0.3-dev review6. Not played.** Read `docs/TACTICAL_AI.md` §285 and the
+**Current handover (28 December 2026, Claude): review6 playtest reviewed, two fixes, and stable v1.0.3 released to the repository at
+the author's request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §286, the
+[receipt](docs/competence/V103_RELEASE_CHECKS.json) and the [release notes](release/CHANGELOG_v1.0.3.md) (everything since v1.0.1). Both modes.
+- **Commit range for review:** `716627a` (code), then the release commit.
+- **Log** (review6, module `66dd5211`): 11 fights, 518 commands, no AI Control exception.
+- **Stalled areas** (`CastOutcome.Areas.cs`): the game updated no new lasting area in two fights. Spells that work only through one wait
+  until it does again. The area that stops the game is only in `GameLogFull.txt` or `Player.log`.
+- **Spell damage bonuses** (`CombatMath.SpellBonus.cs`): asked of the game's damage rule through `DamagePreview`, with the cast's context.
+  Kinetic blasts and shadow spells are left out.
+- **Checks** on `716627a`: Release 0 warnings; 1,855 unit + 27/21/3 script tests; ProfileAudit exit 0, `V103-RELEASE` 12/12,
+  `RELEASE-GATE passed`, everything else equal to review6; harnesses 98/14/10; SigDump 2,517 (+21).
+- **Release:** `release/CompanionAI_Pathfinder_v1.0.3.zip`, MVID `6340ea6d-add9-41f4-a295-2b59ce031b8e`, ZIP SHA-256 `a7699e40…`.
+- **Author action:** create tag `v1.0.3` on `main` and the GitHub release (steps in `release/README.md`).
+- **Next:** the author plays v1.0.3 (replay in §286). The two fixes are not yet seen in play; the author is not playtesting the base game
+  without mods for now.
+
+**Earlier handover (28 December 2026, Claude): review5 playtest reviewed (Rigor Mortis on undead) and Tabletop Tweaks compatibility
+(author requests), on development as v1.0.3-dev review6. Played (findings in §286); contained in v1.0.3 (above).** Read `docs/TACTICAL_AI.md` §285 and the
 [receipt](docs/competence/V103_REVIEW6_CHECKS.json). Both modes.
 - **Commit range for review:** `e0046f9` (code), then the docs and package commit.
 - **Spell damage:** each packet is asked of the target by the game's damage rule (`CombatMath.PacketFactor`): incorporeal creatures take
@@ -28,7 +44,7 @@ Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coo
   `RELEASE-GATE passed`, everything else equal to review5; harnesses 98/14/10; SigDump 2,496 (+31).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.zip`, MVID
   `66dd5211-abd3-40f1-80a8-f07155af4616`, UMM 1.0.3. The played review5 package is kept.
-- **Next:** the author plays review6 (replay in §285). No `main`, tag or release.
+- **Next:** done (v1.0.3, above).
 
 **Earlier handover (27 December 2026, Claude): review4 playtest reviewed; pit brief, Death from Above brief and a mod audit
 (author requests), on development as v1.0.3-dev review5. Played (findings in §285); contained in review6 (above).** Read `docs/TACTICAL_AI.md` §284, the

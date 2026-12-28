@@ -10292,3 +10292,50 @@ played review5 package is kept.
 3. A badly hurt caster among enemies: no burst over itself while a heal or a step away is there.
 4. A potion handed to an ally.
 5. The log's first estimate names Tabletop Tweaks: `[Interop] TabletopTweaks-Core: … pool method(s) kept out of damage estimates`.
+
+## 286. Review6 playtest, spell damage bonuses, stalled areas, and the v1.0.3 release (28 December 2026)
+
+One log of review6 (module `66dd5211`): 11 fights (turn-based 1 and 8-11, real time 2-7), 518 commands, no AI Control exception. Code
+`716627a`. Both modes. The two fixes are not played.
+
+**Seen working:** Rigor Mortis was cast six times, never on an incorporeal enemy; the older area over a pit was ended first; Death from
+Above; leaving a Bodak's gaze. Tripper died in fight 2. Slowest decision 1,359 ms, with 20 enemies.
+
+**1. Lasting areas the game never handled** (`AreaDeliveryRules.NeverHandled`, `CastOutcome.Areas.cs`)
+- **Seen.** In fights 1 and 2 four Greases and two Entangles took nobody. The same spells worked in fights 3 to 11.
+- **Cause, as far as the log shows.** The game updates all lasting areas in one loop. If one of them throws, those behind it in the list are not
+  updated that frame, nor in any later one. An area that has been updated carries the frame number; these did not. Which area threw
+  is in the game's own log, not in Unity Mod Manager's.
+- **Now.** Every new area is followed to its first update. When one has had none after a second and 30 frames, spells that work
+  only through a lasting area (Grease, Web, Entangle, Cloudkill, Stinking Cloud) are not cast. Ice Storm, Fireball and others that also
+  act at once still are. It ends by itself with the next area the game updates or removes. A miss while it lasts is not held against the
+  spell.
+- The log says once a fight `[Area] the game takes nobody into lasting areas now` and names the area where the game seems to stop. The
+  mod does not touch the game's areas.
+
+**2. A caster's own spell damage bonuses** (`CombatMath.SpellBonus.cs`, `SpellBonusRules.cs`)
+- **Seen.** Orvath's Ice Storm dealt 24 to 37 against an estimate of 17.5: +4 on each roll from Isekai's Signature Ability. No bonus of
+  this kind was read, the game's own included.
+- **Now.** The estimate asks the game's damage rule, as a preview with the cast's context, what the caster's facts and worn items add: extra
+  or better dice, flat bonuses, percentages, and what the target adds. Bonuses for the first projectile only are counted once per cast.
+  Empower counts them; Maximize does not.
+- **Cost.** It is asked only when the caster or the target carries such a component, read once a frame a unit; nothing is allocated for the
+  others. Weapon-only components are left out.
+- **Not asked:** kinetic blasts (they have their own reader) and shadow spells (the rule would roll their disbelief).
+
+**3. Log:** `[DmgCheck]` takes no sample from hits the game never calculated (creatures just summoned) or from shadow spells.
+
+**Limits**
+- A stalled area list is worked around, not repaired. `GameLogFull.txt` or `Player.log` from such a session would name the area.
+- The first area cast after the stall begins is still lost.
+
+**Checks** on `716627a`, on the packaged DLL: Release 0 warnings; 1,855 unit + 27/21/3 script tests; ProfileAudit exit 0, new
+`V103-RELEASE` 12/12, `RELEASE-GATE passed`; every other line, the Fusion matrix and the summon detail as review6; harnesses 98/14/10;
+the six mods read as before; SigDump 2,517 (+21). [Receipt](competence/V103_RELEASE_CHECKS.json).
+
+**Release:** `release/CompanionAI_Pathfinder_v1.0.3.zip`, MVID `6340ea6d-add9-41f4-a295-2b59ce031b8e`, UMM 1.0.3.
+[Notes](../release/CHANGELOG_v1.0.3.md), everything since v1.0.1.
+
+**Replay**
+1. A caster with a damage bonus (draconic bloodline, Signature Ability): `[DmgCheck]` rows stay near 100 %.
+2. Grease and Entangle in several fights in a row. If an `[Area] the game takes nobody` row appears, keep the game's own log too.

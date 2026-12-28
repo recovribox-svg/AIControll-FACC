@@ -5,7 +5,7 @@
 [UMM ZIP](AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.sha256)
  · Design log §285 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW6_CHECKS.json).
 
-UMM **1.0.3**, checked source `e0046f9` on development, startup module `66dd5211-abd3-40f1-80a8-f07155af4616`, **unplayed**. It contains
+UMM **1.0.3**, checked source `e0046f9` on development, startup module `66dd5211-abd3-40f1-80a8-f07155af4616`, **played** (findings in §286; v1.0.3 is this build plus two fixes). It contains
 review5, whose played package is kept. Release 0 warnings; 1,841 unit + 27/21/3 script tests; ProfileAudit exit 0,
 `V103-REVIEW6` 18/18 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,496.
 

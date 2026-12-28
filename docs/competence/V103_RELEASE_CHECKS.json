@@ -1,0 +1,42 @@
+{
+ "review": "v1.0.3 release: review6 playtest (lasting areas the game never handles, casters' spell damage bonuses)",
+ "date": "2026-12-28",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "a8aa2fd",
+ "request": "Author: review and bugfix the review6 logs; no base game playtest for now; prepare the v1.0.3 release.",
+ "commits": {
+  "code": "716627a"
+ },
+ "checked_source": "716627a",
+ "checked_source_full": "716627aaa7b3e377490ebe3a96d4c0c9cdf05a9e",
+ "played_input": {
+  "module": "66dd5211-abd3-40f1-80a8-f07155af4616",
+  "build": "v1.0.3-dev review6",
+  "fights": "11 (turn-based 1 and 8-11, real time 2-7)",
+  "commands": "518: 335 succeeded, 85 interrupted after acting, 93 interrupted before acting, 5 failed concentration",
+  "ai_control_errors": "none"
+ },
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,855 passed (14 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 1 allowed load failure; V103-RELEASE 12/12 (new, with IsekaiMod.dll), RELEASE-GATE passed",
+  "report_vs_review6": "same inputs: every other line equal (timings apart); Fusion matrix and summon detail byte-identical",
+  "mod_content": "WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar, IsekaiMod: readings identical to review6",
+  "harnesses": "98/14/10 on the packaged DLL",
+  "sigdump": "2,517 (+21 against review6; compiled against the supplied assemblies)"
+ },
+ "not_checked_offline": [
+  "either fix in a running game",
+  "which area stopped the game's area updates in fights 1 and 2 (the UMM log does not hold the game's own exceptions)"
+ ],
+ "package": {
+  "zip": "release/CompanionAI_Pathfinder_v1.0.3.zip",
+  "mvid": "6340ea6d-add9-41f4-a295-2b59ce031b8e",
+  "dll_sha256": "2bbac1bdbf0afad35139af4162ac1083d1387d2f79ba3b1e9c84f241de198c15",
+  "zip_sha256": "a7699e4051384490011c99405bdd99c6a6a328e0e0c5faf621708449b5b82207",
+  "umm": "1.0.3"
+ },
+ "gameplay_status": "review6 played; the two fixes after it are not"
+}
