@@ -44,5 +44,5 @@
   "umm": "1.0.4",
   "replaces": "nothing (choices1 was played and is kept)"
  },
- "gameplay_status": "unplayed"
+ "gameplay_status": "played (findings in docs/TACTICAL_AI.md section 289); contained in v1.0.5"
 }

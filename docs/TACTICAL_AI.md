@@ -10462,3 +10462,49 @@ shape; harnesses 98/14/10; the six mods load without a failure; SigDump 2,613 (+
 2. Orvath in melee reach, held, or hurt, with Dimension Door ready; a Vrock or another teleporting summon far from the enemy casters.
 3. Bandit Alchemists: an `[Area] CorrosionBombArea ... removed` row, and Grease and Inspire Courage that work after it.
 4. One caster on each spell use, in an easy and in a hard fight.
+
+## 289. choices2 playtest: damage buffs on impossible hits, short teleports, repeated reads; v1.0.5 released (28 December 2026)
+
+Played: v1.0.4-dev choices2, module `fe4ee335`, 13 fights (fights 1 and 11 to 13 turn-based, 2 to 10 real time), 1,205 commands. No AI Control exception,
+no companion died. Code `f251dde`. Both modes. The fixes are not played.
+
+**1. A damage buff worth more than any attack** (`CombatMath.HitCount.cs`)
+- **Seen.** Lann cast Bull's Strength on a summoned Coloxus, valued 36.6 and 89.9, and walked after it three times. The row said "damage +2 x38.1 hits" and
+  "x68.5 hits" a round.
+- **Cause.** Hits were read as expected damage divided by one hit of the *first* weapon. Damage reduction left that weapon next to nothing while the other
+  limbs did the work, so the quotient exploded. Sneak dice raised it too.
+- **Now.** Hits come from the routine's own attack lines: chance to be made, to hit, and the critical extra. What +N damage adds is priced on each line through its own
+  damage reduction, so a bonus that is still absorbed adds nothing. Used for buffs and for a warpriest's sacred weapon dice; no rule is asked again.
+
+**2. Dimensional Slide for one to three metres** (`ValueModel.WalkServesCast`, `AddTeleportApproach`)
+- **Seen.** Orvath, real time: slides of 1.2 to 3.4 m with his standard action still recovering, 2.8 s each and a daily use, before spells he could have walked to.
+- **Now.** No teleport to a casting spot within one free walk when the cast has to wait for its action. A walk that provokes, crosses an area or is
+  too long still loses to the teleport, as do attacks and escapes.
+
+**3. Repeated work in crowds** (same numbers)
+- **Seen.** 73 slow decisions, mean 342 ms, most of them summons and pets in a crowd planning 26 to 40 approaches.
+- **Cause.** Every approach prices up to 16 spots, each walk every 0.75 m against every enemy. Each time the game searched the enemy's threatening hand and
+  concealment again, and an area's saves and immunities were worked out again.
+- **Now.** What does not depend on the spot is read once a decision (`TacticalEngine.ThreatReads.cs`, `AoeDangerAnalyzer.EvaluateEffectDanger`) and forgotten with
+  `CombatMath.ClearAttackCache`. Distance, sight and area coverage are still asked at each spot. The gain in play is not measured yet.
+
+**Seen working:** the Corrosive Bomb area was removed and no lasting area stalled; a Vrock's Greater Teleport to a distant enemy; Quiver of Cold Iron Ammunition switched on and off by target;
+Seelah's bond as Flaming in a hard fight; Color Spray only four times. **Not seen:** Hampered.
+
+**Traced, not changed**
+- 259 commands ended before acting: mostly their target had died, or summons stood in each other's way in a corridor. No loop.
+- Idle turns had no option worth anything.
+- A Coloxus casts its at-will Invisibility often (a free action it had no other use for).
+- One Cure Critical Wounds potion or scroll of the Drow Magus "did nothing": the cause was not found.
+
+**Checks** on `f251dde`, on the packaged DLL: Release 0 warnings; 1,904 unit (3 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V105-REVIEW` 9/9 (in
+the gate), `RELEASE-GATE passed`; every other line equal to choices2, Fusion matrix and summon detail byte-identical; harnesses 98/14/10; the six mods load
+without a failure; SigDump 2,613 (one game reference replaced by another). [Receipt](competence/V105_RELEASE_CHECKS.json).
+
+**Release:** `release/CompanionAI_Pathfinder_v1.0.5.zip`, MVID `4832af3a-bd8d-4f02-9eba-4d421eaad9e1`, UMM 1.0.5. [Notes](../release/CHANGELOG_v1.0.5.md).
+
+**Replay**
+1. Summons in melee with a caster who knows Bull's Strength or Magic Fang: the buff row should show single-digit hits and seldom beat an attack.
+2. Orvath with Dimensional Slide in real time: no slides of a few metres; still slides out of melee.
+3. A crowded fight with several summons: fewer and shorter `slow decision` rows.
+4. A rogue flanking an enemy that walks to somebody else: Hampered.

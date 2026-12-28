@@ -5,7 +5,7 @@
 [UMM ZIP](AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.sha256)
  · Design log §288 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V104_CHOICES2_CHECKS.json).
 
-UMM **1.0.4**, checked source `ec1e09e` on development, startup module `fe4ee335-6828-4efb-ab05-5b7dc996e69c`, **not played**. It contains
+UMM **1.0.4**, checked source `ec1e09e` on development, startup module `fe4ee335-6828-4efb-ab05-5b7dc996e69c`, **played** (findings in design log §289); contained in v1.0.5. It contains
 choices1, whose played package is kept. Release 0 warnings; 1,901 unit + 27/21/3 script tests; ProfileAudit exit 0, `V104-CHOICES2` 17/17 and
 `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,613.
 
