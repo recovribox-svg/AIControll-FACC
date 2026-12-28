@@ -2554,10 +2554,9 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static bool Threatens(UnitEntityData enemy, UnitEntityData unit, Vector3 at)
         {
-            if (!enemy.Descriptor.State.CanAct) return false;
-            var hand = enemy.GetThreatHand();
-            if (hand == null || !enemy.IsReach(unit, hand, at)) return false;
-            return Kingmaker.UnitLogic.Parts.UnitPartConcealment.Calculate(enemy, unit) != Kingmaker.Enums.Concealment.Total;
+            // ★ v1.0.5 (performance): what does not depend on the spot is read once (TacticalEngine.ThreatReads.cs).
+            float reach = ThreatReach(enemy, unit);
+            return reach > 0f && Owlcat.Runtime.Core.Utils.GeometryUtils.MechanicsDistance(enemy.Position, at) < reach && enemy.HasLOS(enemy.Position, at);
         }
 
         /// <summary>
@@ -2732,7 +2731,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 float body = unit.Corpulence;
                 int far = 0, taken = 0, inArea = 0, inSwarm = 0, unwalkable = 0, noCloser = 0, dearer = 0, noCell = 0;
                 Vector3 eye = unit.EyePosition - unit.Position;
-                var others = ctx.Allies.Concat(ctx.Enemies).Where(u => u != unit && u != target).ToList();
+                var others = spotClaims ? null : ctx.Allies.Concat(ctx.Enemies).Where(u => u != unit && u != target).ToList();
                 // Attacks only: one ring of spots in reach of the target (16) - efficient, and the spots that matter.
                 var rings = new List<float> { Math.Max(0.6f, range * 0.85f) };
                 if (directArea != null || directSwarm != null) rings.Add(Math.Max(0.6f, range * 0.6f));

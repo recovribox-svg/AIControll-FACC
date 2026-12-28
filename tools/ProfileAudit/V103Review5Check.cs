@@ -78,7 +78,7 @@ namespace ProfileAudit
                 // Death from Above.
                 var danger = typeof(AoeDangerAnalyzer);
                 Check(Uses(engine, "GriffonLandingClear", "EnteringDanger", "PitOf") && Uses(danger, "EnteringDangerCore", "EvaluateEffectDanger", "PendingOnWay") && Uses(danger, "PendingOnWay", "PendingSpares") &&
-                      Uses(danger, "EvaluateEffectDanger", "IsEffectHarmfulToUnit") && Uses(danger, "IsEffectHarmfulToUnit", "Admits", "LiveAreaAffectsAllies", "ImmuneToAreaEffects"),
+                      Uses(danger, "EvaluateEffectDangerCore", "IsEffectHarmfulToUnit") && Uses(danger, "IsEffectHarmfulToUnit", "Admits", "LiveAreaAffectsAllies", "ImmuneToAreaEffects"),
                     "leap: a landing is judged by what the area does to the leaper; one it is immune to, or that spares it (Selective), is free");
                 Check(Uses(danger, "PendingSpares", "Admits", "ImmuneToEffects"),
                     "leap: an area still being cast spares a unit by the same questions");

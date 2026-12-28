@@ -1063,6 +1063,26 @@ namespace CompanionAI_Pathfinder.Analysis
         /// </summary>
         private static DangerousEffect EvaluateEffectDanger(UnitEntityData unit, AreaEffectEntityData aoe, bool quiet = false)
         {
+            if (!quiet) return EvaluateEffectDangerCore(unit, aoe, false);
+            // ★ v1.0.5 (performance): asked for every spot a walk is priced at, though only whether the area covers the spot
+            // depends on it. Its danger to this unit (save, immunities, control, time left) is worked out once a decision.
+            if (s_DangerFrame != Time.frameCount) { s_DangerFrame = Time.frameCount; s_DangerReads.Clear(); }
+            if (!s_DangerReads.TryGetValue(unit, out var known)) s_DangerReads[unit] = known = new Dictionary<AreaEffectEntityData, DangerousEffect>();
+            if (!known.TryGetValue(aoe, out var danger)) known[aoe] = danger = EvaluateEffectDangerCore(unit, aoe, true);
+            return danger;
+        }
+
+        /// <summary>★ v1.0.5: per unit and area, what <see cref="EvaluateEffectDangerCore"/> found this decision (null: no danger).
+        /// Callers only read it.</summary>
+        private static readonly Dictionary<UnitEntityData, Dictionary<AreaEffectEntityData, DangerousEffect>> s_DangerReads =
+            new Dictionary<UnitEntityData, Dictionary<AreaEffectEntityData, DangerousEffect>>();
+        private static int s_DangerFrame = -1;
+
+        /// <summary>Forget them: a new decision, or a state changed for a preview (CombatMath.ClearAttackCache).</summary>
+        internal static void ClearDangerReads() => s_DangerReads.Clear();
+
+        private static DangerousEffect EvaluateEffectDangerCore(UnitEntityData unit, AreaEffectEntityData aoe, bool quiet)
+        {
             if (!IsEffectHarmfulToUnit(unit, aoe))
                 return null;
 

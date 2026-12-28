@@ -184,6 +184,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (aims++ >= 2 * SpotRules.PricedSpots) break;
                     // ★ v0.5.50 review: a strike lands beside the enemy it is aimed at, never at a casting spot.
                     if (strikes && (!approach.Offensive || !unit.IsEnemy(approach.Target))) continue;
+                    // ★ v1.0.5: nor to a casting spot one free walk away, when the cast has to wait for its action anyway.
+                    if (approach.Kind == CandidateKind.Ability && !nextAttackNow && !strikes && !flashStep &&
+                        ValueModel.WalkServesCast(ctx.Permissions.CanWalk && ctx.HasMove, HorizontalDistance(unit.Position, approach.RiskAt.Value),
+                                                  ctx.MoveRange, approach.Risk?.Cost ?? 0f)) continue;
                     float here = approach.Offensive ? fromHere : fromHereAny;
                     float alternative = nextAttackNow ? Math.Max(here, Affordable(ctx, approach) ? approach.Value : 0f) : ctx.StayValue;
                     if (approach.Kind == CandidateKind.Move && nextAttackNow)

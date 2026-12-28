@@ -261,6 +261,23 @@ namespace CompanionAI_Pathfinder.Tactics
             return damagePerRound * delta / h;
         }
 
+        /// <summary>
+        /// ★ v1.0.5: the hits one attack counts for a bonus on every hit: its chance to be made (<paramref name="made"/>) and to hit,
+        /// with the extra a confirmed critical adds past the target's fortification (<paramref name="keep"/>).
+        /// </summary>
+        public static float LineHits(float hit, float made, float threat, int critMultiplier, float keep)
+        {
+            if (!(hit > 0f) || !(made > 0f)) return 0f;
+            return Math.Min(1f, made) * hit * (1f + Math.Max(0f, CritFactor(threat, hit, critMultiplier) - 1f) * Clamp(keep, 0f, 1f));
+        }
+
+        /// <summary>
+        /// ★ v1.0.5 (choices2 log: three Dimensional Slides of 1.2 to 3.4 m, 2.8 s and a daily use each): one move action's walk
+        /// reaches the casting spot as surely as a teleport that also leaves no action for the cast this turn, and costs nothing.
+        /// </summary>
+        public static bool WalkServesCast(bool canWalk, float distance, float moveRange, float walkRisk) =>
+            canWalk && moveRange > 0f && distance <= moveRange && !(walkRisk > 0f);
+
         /// <summary>Extra damage a round from <paramref name="bonus"/> damage on each of <paramref name="hitsPerRound"/>.</summary>
         public static float DamageBonusGain(float hitsPerRound, float bonus) => Math.Max(0f, hitsPerRound) * bonus;
 

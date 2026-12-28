@@ -701,7 +701,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 float d = oneAttack ? off.FirstAttack : off.DamagePerRound;
                 float hits = oneAttack ? off.HitChance : off.HitsPerRound;
                 float weaponGain = ValueModel.AttackBonusGain(d, off.HitChance, attack) +
-                                   ValueModel.DamageBonusGain(hits, damage * off.PhysicalFactor);
+                                   CombatMath.PhysicalDamageGain(off.WeaponQuote, damage, oneAttack);   // ★ v1.0.5
                 if (!oneAttack && TryAppraiseHeldWeaponLoss(ally, off, buffs, parts, out float heldWeaponLoss))
                     weaponGain = heldWeaponLoss;
                 offencePerRound = weaponGain +
@@ -1816,7 +1816,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         off.HitChance = Mathf.Clamp(est.FirstHitChance, 0.05f, 0.95f);
                         off.PerHit = est.FirstPerHit;
                         off.FirstAttack = est.FirstHitChance * est.FirstPerHit;
-                        off.HitsPerRound = est.FirstPerHit > 0f ? est.ExpectedDamage / est.FirstPerHit : est.Attacks * off.HitChance;
+                        off.HitsPerRound = CombatMath.HitsPerRound(est);   // ★ v1.0.5: from its attack lines
                         off.Ranged = est.IsRanged;
                         off.TwoHanded = est.Weapon?.HoldInTwoHands ?? false;
                         off.SizeUpDice = SizeUpDiceGain(est.Weapon);
