@@ -88,7 +88,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (buff == null || !buff.Active || !buff.IsEnabled || buff.IsSuppressed || buff.Context == null) continue;
                 if (!Riders.TryGetValue(buff.Blueprint, out var parts))
                 {
-                    parts = buff.Blueprint.GetComponents<AdditionalDiceOnAttack>().Where(IsEnergyRider).ToArray();
+                    parts = Analysis.StockComponents.All<AdditionalDiceOnAttack>(buff.Blueprint).Where(IsEnergyRider).ToArray();
                     Riders[buff.Blueprint] = parts;
                 }
                 foreach (var part in parts)

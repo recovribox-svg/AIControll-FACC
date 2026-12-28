@@ -502,7 +502,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     case BuffPartKind.WeaponAlignment:
                     {
-                        float through = AlignmentBypass(off, p.DamageAlignment);
+                        float through = AlignmentBypass(ally, off, p.DamageAlignment);
                         if (through > 0f) { energyDamage += through; notes.Add($"gets through DR {through:0.#}"); }
                         else notes.Add("no damage reduction it gets through");
                         break;
@@ -1176,7 +1176,8 @@ namespace CompanionAI_Pathfinder.Tactics
             if (profile.WeaponEnchants.Count > 0) return true;
             // List's concrete enumerator avoids the boxed LINQ enumeration in this now-hot metadata predicate.
             foreach (var buff in buffs)
-                if (Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.FactLogic.BuffEnchantArmor>(buff) != null)
+                if (Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.FactLogic.BuffEnchantArmor>(buff) != null ||
+                    BuffPartsReader.VestmentOf(buff) != null)
                     return true;
             return false;
         }
@@ -1232,6 +1233,28 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly System.Reflection.FieldInfo ArmorItemTypeField =
             HarmonyLib.AccessTools.Field(typeof(Kingmaker.UnitLogic.FactLogic.BuffEnchantArmor), "m_ItemType");
 
+        /// <summary>★ v1.0.3 review6: Tabletop Tweaks' Magical Vestment (MagicalVestmentComponent): the bonus of the caster's level on
+        /// the armor worn or the shield, over its own enhancement; without armor, an armor bonus to AC (cloth counts as armor).</summary>
+        private static void VestmentPart(MechanicsContext abilityCtx, BlueprintBuff buff, Kingmaker.Blueprints.BlueprintComponent vestment, UnitEntityData ally, List<BuffPart> parts)
+        {
+            var part = new BuffPart { Kind = BuffPartKind.ArmorClass, Owner = buff };
+            try
+            {
+                int most = Analysis.StockComponents.Field<Kingmaker.Blueprints.BlueprintItemEnchantmentReference[]>(vestment, "m_EnchantmentBlueprints")?.Length ?? 0;
+                int bonus = Math.Min(most, CombatMath.EvaluateValue(Analysis.StockComponents.Field<ContextValue>(vestment, "EnchantLevel"), abilityCtx, 1));
+                bool shield = Analysis.StockComponents.Field<bool>(vestment, "Shield");
+                Kingmaker.Items.ItemEntity worn = shield ? ally.Body.SecondaryHand.MaybeShield?.ArmorComponent : ally.Body.Armor.MaybeArmor;
+                if (worn != null) part.Fixed = Math.Max(0, bonus - Kingmaker.Designers.GameHelper.GetItemEnhancementBonus(worn));
+                else if (!shield)
+                {
+                    part.Fixed = Math.Max(0, bonus);
+                    part.Descriptor = Kingmaker.Enums.ModifierDescriptor.Armor;
+                }
+            }
+            catch { part.Fixed = 0; }
+            parts.Add(part);
+        }
+
         /// <summary>
         /// ★ v0.3.25 (potions): Magical Vestment (BuffEnchantArmor) puts an armor enhancement on the recipient's body armor
         /// or on its shields (BuffEnchantArmor.OnActivate). An item's enhancement is the highest of its ArmorEnhancementBonus
@@ -1242,6 +1265,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static void ArmorEnchantParts(MechanicsContext abilityCtx, List<BlueprintBuff> buffs, UnitEntityData ally, List<BuffPart> parts)
         {
+            foreach (var buff in buffs)
+            {
+                var vestment = BuffPartsReader.VestmentOf(buff);
+                if (vestment != null) VestmentPart(abilityCtx, buff, vestment, ally, parts);
+            }
             if (ArmorEnchantmentsField == null || ArmorScalingField == null || ArmorItemTypeField == null) return;
             foreach (var buff in buffs)
                 foreach (var component in Kingmaker.Blueprints.BlueprintExtenstions.GetComponents<Kingmaker.UnitLogic.FactLogic.BuffEnchantArmor>(buff))
@@ -1286,7 +1314,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// up to the hit's damage. Nothing when the weapon has that alignment already, or the enemy's "or" reduction falls to
         /// the weapon's enhancement anyway.
         /// </summary>
-        private static float AlignmentBypass(Offence off, Kingmaker.Enums.Damage.DamageAlignment alignment)
+        private static float AlignmentBypass(UnitEntityData ally, Offence off, Kingmaker.Enums.Damage.DamageAlignment alignment)
         {
             var enemy = off.Enemy;
             var weapon = off.Weapon;
@@ -1296,7 +1324,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var enchantment in weapon.Enchantments)
                     if (enchantment.SelectComponents<Kingmaker.Designers.Mechanics.Facts.WeaponAlignment>().Any(a => (a.Alignment & alignment) != 0)) return 0f;
                 var reduction = enemy.Get<Kingmaker.UnitLogic.Parts.UnitPartDamageReduction>();
-                if (reduction == null) return 0f;
+                // ★ v1.0.3 review6: with Tabletop Tweaks the reduction is in its own part: two readings of the damage rule.
+                if (reduction == null)
+                    return CombatMath.DamagePropertyGain(ally, enemy, weapon, new Kingmaker.UnitLogic.FactLogic.AddOutgoingPhysicalDamageProperty
+                    {
+                        AddAlignment = true, Alignment = alignment
+                    });
                 int enhancement = Kingmaker.Designers.GameHelper.GetItemEnhancementBonus(weapon);
                 float best = 0f;
                 foreach (var source in reduction.AllSources)
@@ -2026,6 +2059,18 @@ namespace CompanionAI_Pathfinder.Tactics
                     float remaining = part.EstimateDamage(probe, damage, null);
                     result.Resistance = Math.Max(0f, probe - remaining);
                     result.Covered = remaining <= 0f;
+                }
+                // ★ v1.0.3 review6: the same question to Tabletop Tweaks' own part, which then stands in for the game's.
+                else
+                {
+                    float probe = Math.Max(1f, Math.Max(defence.PerHit, defence.Incoming));
+                    var type = new Kingmaker.RuleSystem.Rules.Damage.DamageTypeDescription { Type = Kingmaker.RuleSystem.Rules.Damage.DamageType.Energy, Energy = energy };
+                    if (ModdedDamageReduction.TryEstimate(unit, type, probe, out float remaining, out bool immune))
+                    {
+                        result.Immune |= immune;
+                        result.Resistance = Math.Max(0f, probe - remaining);
+                        result.Covered = remaining <= 0f;
+                    }
                 }
             }
             catch (Exception ex)

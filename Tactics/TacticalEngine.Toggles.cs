@@ -478,8 +478,9 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (current == null || depth > 4) return false;
                 possible.Add(current);
-                foreach (var component in current.ComponentsArray)
+                foreach (var own in current.ComponentsArray)
                 {
+                    var component = Analysis.StockComponents.Of(own);
                     if (component == null || component.GetType().Assembly != typeof(BlueprintBuff).Assembly) return false;
                     if (component is AddFactContextActions actions)
                     {
@@ -509,8 +510,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (current == null || depth > 4 || !path.Add(current)) return false;
                 if (current.Stacking == StackingType.Ignore && Has(current)) { path.Remove(current); return true; }
                 added.Add(current); // Native Activated actions run after the buff has joined the owner's facts.
-                foreach (var component in current.ComponentsArray)
+                foreach (var own in current.ComponentsArray)
                 {
+                    var component = Analysis.StockComponents.Of(own);
                     if (component == null || component.GetType().Assembly != typeof(BlueprintBuff).Assembly) return false;
                     if (component is AddFactContextActions actions)
                     {

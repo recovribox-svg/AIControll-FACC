@@ -174,7 +174,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float value = profile.VitalStrike != null ? VitalStrikeValue(ctx, profile.VitalStrike, target)
                         : profile.RangedShot != null || profile.TouchShot ? RangedShotValue(ctx, ability, profile, target)
                         : profile.DevastatingBlow ? DevastatingBlowValue(ctx, target)
-                        : profile.Cleave != null ? CleaveValue(ctx, profile.Cleave, target, out why)
+                        : profile.Cleave != null ? CleaveValue(ctx, profile, target, out why)
                         : MeleeAttackValue(ctx, ability, profile, target, out why);
             if (value > 0f) ctx.AimCounted = true;
             else why = "nothing to gain";
@@ -349,8 +349,28 @@ namespace CompanionAI_Pathfinder.Tactics
             return value;
         }
 
-        private static float CleaveValue(TacticalContext ctx, AbilityCustomCleave cleave, UnitEntityData target, out string why)
+        /// <summary>AbilityCustomCleaveTTT.Deliver: the nearest conscious enemy to the last one hit, while one is beside it.</summary>
+        private static void AddAdjacentChain(List<UnitEntityData> chain, List<UnitEntityData> others, float step, int most)
         {
+            while (chain.Count <= most)
+            {
+                var last = chain[chain.Count - 1];
+                UnitEntityData next = null;
+                float best = float.MaxValue;
+                foreach (var e in others)
+                {
+                    if (chain.Contains(e) || !e.Descriptor.State.IsConscious) continue;
+                    float gap = e.DistanceTo(last);
+                    if (gap <= e.Corpulence + last.Corpulence + step && gap < best) { best = gap; next = e; }
+                }
+                if (next == null) return;
+                chain.Add(next);
+            }
+        }
+
+        private static float CleaveValue(TacticalContext ctx, AbilityProfile profile, UnitEntityData target, out string why)
+        {
+            var cleave = profile.Cleave;
             why = "dmg";
             var unit = ctx.Unit;
             var hand = unit.GetThreatHandMelee();
@@ -372,7 +392,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 .OrderBy(e => (e.Position - target.Position).sqrMagnitude)
                 .ToList();
             var chain = new List<UnitEntityData> { target };
-            chain.AddRange(others.Take(greater ? others.Count : 1));
+            // ★ v1.0.3 review6: Tabletop Tweaks: each next enemy has to stand beside the one before.
+            if (profile.CleaveStep > 0f && (profile.CleaveAnywhere == null || !unit.Descriptor.HasFact(profile.CleaveAnywhere)))
+                AddAdjacentChain(chain, others, profile.CleaveStep, greater ? others.Count : 1);
+            else chain.AddRange(others.Take(greater ? others.Count : 1));
 
             float value = 0f, reached = 1f;
             int counted = 0;

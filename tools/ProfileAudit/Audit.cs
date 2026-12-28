@@ -229,7 +229,8 @@ namespace ProfileAudit
             {
                 var valued = Kingmaker.UnitLogic.Abilities.Metamagic.Empower | Kingmaker.UnitLogic.Abilities.Metamagic.Maximize |
                              Kingmaker.UnitLogic.Abilities.Metamagic.Persistent | Kingmaker.UnitLogic.Abilities.Metamagic.Extend |
-                             Kingmaker.UnitLogic.Abilities.Metamagic.Intensified | Kingmaker.UnitLogic.Abilities.Metamagic.Quicken;
+                             Kingmaker.UnitLogic.Abilities.Metamagic.Intensified | Kingmaker.UnitLogic.Abilities.Metamagic.Quicken |
+                             (Kingmaker.UnitLogic.Abilities.Metamagic)MetamagicRodRules.AnyPiercing;
                 // ★ M4 follow-up: Selective, Reach and Bolstered by scoring the cast as the rod makes it (TacticalEngine.AddRodProbes).
                 row.Verdict = (rod.Metamagic & valued) != 0 ? "metamagic rod: switched on for the cast it improves"
                     : (rod.Metamagic & TacticalEngine.ProbeMetamagic) != 0
@@ -548,7 +549,7 @@ namespace ProfileAudit
             var all = read.SelectMany(r => r.Parts).ToList();
             all.AddRange(EnchantmentPartObjects(p));
             bool hasParts = all.Any(x => x.Kind != BuffPartKind.ForbidsSpells);
-            bool armorEnchant = buffs.Any(b => b.GetComponent<Kingmaker.UnitLogic.FactLogic.BuffEnchantArmor>() != null);
+            bool armorEnchant = buffs.Any(b => b.GetComponent<Kingmaker.UnitLogic.FactLogic.BuffEnchantArmor>() != null || BuffPartsReader.VestmentOf(b) != null);
             if (!armorEnchant && all.Count > 0 && all.All(x => x.Kind == BuffPartKind.NoCombatValue))   // ★ v1.0.3 (mods)
             {
                 zeroBuff = "only helps outside a fight (worth 0)";

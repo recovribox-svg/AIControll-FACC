@@ -109,7 +109,7 @@ namespace CompanionAI_Pathfinder.Tactics
             Unit = unit; Form = form;
             armor = unit.Body.Armor?.MaybeArmor;
             shield = unit.Body.SecondaryHand?.MaybeShield;
-            foreach (var component in buff.GetComponents<SuppressBuffs>())
+            foreach (var component in Analysis.StockComponents.All<SuppressBuffs>(buff))
             {
                 // The exported Shifter forms suppress explicit buffs (notably Enlarge Person). Other suppression
                 // contracts cannot be priced by this scalar projection; do not retain a vanished bonus silently.

@@ -70,7 +70,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (bp.Group != ActivatableAbilityGroup.None && bp.Group != ActivatableAbilityGroup.Rage)
             { excluded = "a choice of its group, left to the player"; return InstantKind.None; }
             foreach (var c in buff.ComponentsArray)
-                switch (c)
+                switch (Analysis.StockComponents.Of(c))
                 {
                     case AddCondition held when held.Condition == UnitCondition.MovementBan || held.Condition == UnitCondition.CantMove:
                         excluded = "it holds the unit in place"; return InstantKind.None;

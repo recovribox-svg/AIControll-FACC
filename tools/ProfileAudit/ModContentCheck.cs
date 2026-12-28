@@ -229,6 +229,16 @@ namespace ProfileAudit
         private static void MakeContext(Assembly mod, object entry, List<string> errors)
         {
             entry.GetType().GetField("mAssembly", All)?.SetValue(entry, mod);
+            // An installed mod has its texts beside its DLL; here they come from the copy inside it.
+            const string texts = ".Localization.";
+            foreach (var resource in mod.GetManifestResourceNames().Where(n => n.Contains(texts) && n.EndsWith(".json", StringComparison.Ordinal)))
+            {
+                var folder = Path.Combine((string)entry.GetType().GetField("Path").GetValue(entry), "Localization");
+                Directory.CreateDirectory(folder);
+                using (var from = mod.GetManifestResourceStream(resource))
+                using (var to = File.Create(Path.Combine(folder, resource.Substring(resource.LastIndexOf(texts, StringComparison.Ordinal) + texts.Length))))
+                    from.CopyTo(to);
+            }
             foreach (var field in (TypesOf(mod).FirstOrDefault(t => t.Name == "Main")?.GetFields(All) ?? new FieldInfo[0]).Where(f => f.IsStatic && !f.IsLiteral))
             {
                 Type type;
@@ -277,9 +287,70 @@ namespace ProfileAudit
             return found;
         }
 
-        public static int Run(string dll, string output)
+        // ★ v1.0.3 review6: a mod may also change the game's own blueprints (Tabletop Tweaks - Base does little else). What the readers
+        // make of every ability and toggle is read before and after the mod's setup, and the component types it swapped are listed.
+        private sealed class Snapshot
         {
+            public readonly Dictionary<SimpleBlueprint, string> Verdicts = new Dictionary<SimpleBlueprint, string>();
+            public readonly Dictionary<SimpleBlueprint, List<string>> Components = new Dictionary<SimpleBlueprint, List<string>>();
+
+            public static Snapshot Take(IEnumerable<SimpleBlueprint> blueprints)
+            {
+                var s = new Snapshot();
+                foreach (var bp in blueprints)
+                {
+                    Audit.Row row = null;
+                    if (bp is BlueprintAbility ability && !ability.HasVariants) row = Audit.VerdictOf(ability);
+                    else if (bp is BlueprintActivatableAbility toggle) row = Audit.VerdictOf(toggle);
+                    if (row != null) s.Verdicts[bp] = $"{row.Verdict} | {row.Detail}";
+                    if (bp is BlueprintScriptableObject o)
+                        s.Components[bp] = (o.ComponentsArray ?? new BlueprintComponent[0]).Where(c => c != null).Select(c => c.GetType().Name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+                }
+                return s;
+            }
+        }
+
+        /// <summary>What the readers remember of a blueprint was read before the mod changed it.</summary>
+        private static void ForgetReadings()
+        {
+            foreach (var type in typeof(CompanionAI_Pathfinder.Tactics.AbilityProfile).Assembly.GetTypes().Where(t => !t.ContainsGenericParameters))
+                foreach (var field in type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
+                {
+                    var args = field.FieldType.IsGenericType ? field.FieldType.GetGenericArguments() : new Type[0];
+                    if (args.Length != 2 || !typeof(System.Collections.IDictionary).IsAssignableFrom(field.FieldType)) continue;
+                    if (typeof(SimpleBlueprint).IsAssignableFrom(args[0]) || field.Name.IndexOf("cache", StringComparison.OrdinalIgnoreCase) >= 0)
+                        (field.GetValue(null) as System.Collections.IDictionary)?.Clear();
+                }
+        }
+
+        private static List<string> Changes(Snapshot before, Snapshot after)
+        {
+            var lines = new List<string>();
+            var swaps = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var pair in before.Components)
+            {
+                if (!after.Components.TryGetValue(pair.Key, out var now) || pair.Value.SequenceEqual(now)) continue;
+                var gone = new List<string>(pair.Value);
+                var come = now.Where(n => !gone.Remove(n)).ToList();
+                var key = $"-[{string.Join(",", gone.Distinct())}] +[{string.Join(",", come.Distinct())}]";
+                if (!swaps.TryGetValue(key, out var names)) swaps[key] = names = new List<string>();
+                names.Add(pair.Key.name);
+            }
+            foreach (var s in swaps.OrderByDescending(s => s.Value.Count))
+                lines.Add($"components {s.Key}: {s.Value.Count} ({string.Join(", ", s.Value.Take(4))})");
+            foreach (var pair in before.Verdicts.OrderBy(p => p.Key.name, StringComparer.Ordinal))
+                if (after.Verdicts.TryGetValue(pair.Key, out var now) && now != pair.Value)
+                    lines.Add($"reading {pair.Key.name}\n    was {pair.Value}\n    now {now}");
+            return lines;
+        }
+
+        public static int Run(string dll, string output, IEnumerable<SimpleBlueprint> loaded = null)
+        {
+            var known = loaded?.Where(b => b != null).ToList();
+            var before = known == null ? null : Snapshot.Take(known);
             var result = Build(dll, true, Prepare);
+            ForgetReadings();
+            var changes = known == null ? new List<string>() : Changes(before, Snapshot.Take(known));
             var rows = new List<Audit.Row>();
             foreach (var bp in result.Added)
             {
@@ -301,6 +372,9 @@ namespace ProfileAudit
                 foreach (var g in rows.GroupBy(r => r.Verdict.Split(':')[0]).OrderByDescending(g => g.Count())) w.WriteLine($"{g.Count(),6}  {g.Key}");
                 w.WriteLine();
                 foreach (var r in rows.OrderBy(r => r.Verdict).ThenBy(r => r.Name)) w.WriteLine($"{r.Verdict} | {r.Name} | {r.Detail}");
+                w.WriteLine();
+                w.WriteLine($"CHANGED {changes.Count(c => c.StartsWith("reading"))} reading(s) of existing abilities, {changes.Count(c => c.StartsWith("components"))} kind(s) of component swap");
+                foreach (var c in changes) w.WriteLine(c);
             }
             Console.WriteLine(File.ReadLines(output).First());
             foreach (var g in rows.GroupBy(r => r.Verdict.Split(':')[0]).OrderByDescending(g => g.Count())) Console.WriteLine($"{g.Count(),6}  {g.Key}");

@@ -403,8 +403,9 @@ namespace CompanionAI_Pathfinder.Analysis
             var list = new BuffPartList();
             try
             {
-                foreach (var c in enchantment.ComponentsArray ?? new BlueprintComponent[0])
+                foreach (var component in enchantment.ComponentsArray ?? new BlueprintComponent[0])
                 {
+                    var c = StockComponents.Of(component);
                     switch (c)
                     {
                         case null:
@@ -487,9 +488,10 @@ namespace CompanionAI_Pathfinder.Analysis
         private static void ReadInto(BlueprintBuff owner, BlueprintComponent[] components, BuffPartList list, int depth)
         {
             if (components == null || depth > 2) return;
-            foreach (var c in components)
+            foreach (var component in components)
             {
-                if (c == null) continue;
+                if (component == null) continue;
+                var c = StockComponents.Of(component);   // ★ v1.0.3 review6: Tabletop Tweaks' replacements as the game's own
                 switch (c)
                 {
                     case AddStatBonus s:
@@ -504,6 +506,14 @@ namespace CompanionAI_Pathfinder.Analysis
                     case AddStatBonusAbilityValue a:
                         AddStat(list, owner, a.Stat, a.Descriptor, 0, a.Value, 1, false);
                         break;
+                    // ★ v1.0.3 review6: a bonus that asks whether the bearer has some facts.
+                    case AddStatBonusIfHasFact asks when asks.Value != null:
+                    {
+                        int before = list.Parts.Count;
+                        AddStat(list, owner, asks.Stat, asks.Descriptor, 0, asks.Value, 1, false);
+                        for (int i = before; i < list.Parts.Count; i++) list.Parts[i].Bearer = u => GivesFactBonus(asks, u);
+                        break;
+                    }
                     case BuffAllSavesBonus saves:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.Saves, Owner = owner, Descriptor = saves.Descriptor, Fixed = saves.Value });
                         break;

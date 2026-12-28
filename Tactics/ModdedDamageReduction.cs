@@ -73,6 +73,35 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        /// <summary>The unit has a Tabletop Tweaks damage reduction part (the game's own is then never made).</summary>
+        internal static bool Has(UnitEntityData target)
+        {
+            try { return target != null && Api.Value?.Get(target) != null; }
+            catch { return false; }
+        }
+
+        /// <summary>★ v1.0.3 review6: what the target's highest reduction takes from a hit with this weapon damage (its materials,
+        /// alignments and enchantment as the game prepared them); 0 without the mod's part.</summary>
+        internal static int ReductionAgainst(UnitEntityData target, PhysicalDamage damage, ItemEntityWeapon weapon)
+        {
+            if (target == null || damage == null) return 0;
+            try
+            {
+                var api = Api.Value;
+                var part = api?.Get(target);
+                if (part == null) return 0;
+                api.Initialize(part);
+                const float probe = 1000f;   // more than any reduction: what is missing afterwards is the reduction
+                float remaining = api.Estimate(part, probe, damage, weapon);
+                return Finite(remaining) ? (int)Math.Round(Math.Max(0f, probe - remaining)) : 0;
+            }
+            catch (Exception ex)
+            {
+                Report("weapon|" + ex.GetType().Name, $"[Math] TTT damage reduction against a weapon not read ({ex.GetType().Name}: {ex.Message})");
+                return 0;
+            }
+        }
+
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         private static Binding Bind()

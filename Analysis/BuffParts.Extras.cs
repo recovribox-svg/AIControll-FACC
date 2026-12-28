@@ -301,10 +301,91 @@ namespace CompanionAI_Pathfinder.Analysis
 
         // ---------------------------------------------------------------- components of other mods, by name
 
+        /// <summary>AddStatBonusIfHasFact.ShouldApplyBonus: with one fact, or all of them asked for, every one; else any.</summary>
+        internal static bool GivesFactBonus(AddStatBonusIfHasFact c, UnitEntityData unit)
+        {
+            if (unit == null) return false;
+            var facts = c.CheckedFacts;
+            bool all = c.RequireAllFacts || facts.Length == 1, any = false;
+            foreach (var fact in facts)
+            {
+                bool has = fact != null && unit.Descriptor.HasFact(fact);
+                if (has && !all) return !c.InvertCondition;
+                if (!has && all) return c.InvertCondition;
+                any |= has;
+            }
+            return !c.InvertCondition;
+        }
+
+        /// <summary>Tabletop Tweaks' Magical Vestment on a buff; null for any other.</summary>
+        public static BlueprintComponent VestmentOf(BlueprintBuff buff)
+        {
+            foreach (var c in buff?.ComponentsArray ?? new BlueprintComponent[0])
+                if (c != null && c.GetType().Name == "MagicalVestmentComponent") return c;
+            return null;
+        }
+
+        /// <summary>★ v1.0.3 review6: Tabletop Tweaks' components the game has none like (its replacements: StockComponents).</summary>
+        private static bool TryReadTweaks(BlueprintBuff owner, BlueprintComponent c, string name, BuffPartList list)
+        {
+            switch (name)
+            {
+                // Lead Blades and the like: the weapon hits as if larger.
+                case "WeaponSizeChangeTTT" when Field(c, "SizeChange") is ContextValue sizes:
+                {
+                    var range = Is(c, "CheckRangeType") && Field(c, "RangeType") is WeaponRangeType r ? r : (WeaponRangeType?)null;
+                    var group = Is(c, "CheckWeaponGroup") && Field(c, "WeaponGroup") is Kingmaker.Blueprints.Items.Weapons.WeaponFighterGroup g
+                        ? g : (Kingmaker.Blueprints.Items.Weapons.WeaponFighterGroup?)null;
+                    var categories = Is(c, "CheckWeaponCategory") ? Field(c, "Categories") as WeaponCategory[] ?? new WeaponCategory[0] : null;
+                    var one = Is(c, "CheckSpecificWeapon") ? (Field(c, "m_Weapon") as BlueprintItemWeaponReference)?.Get() : null;
+                    if (Is(c, "CheckSpecificWeapon") && one == null) return false;
+                    list.Parts.Add(new BuffPart
+                    {
+                        Kind = BuffPartKind.WeaponDiceUp, Owner = owner, Value = sizes,
+                        Weapon = w => w != null && (range == null || range.Value.IsSuitableWeapon(w)) && (group == null || w.FighterGroup.Contains(group.Value)) &&
+                                      (categories == null || categories.Contains(w.Category)) && (one == null || one.AssetGuid == w.AssetGuid)
+                    });
+                    return true;
+                }
+                // Cloak of Winds: whoever attacks the bearer (here: with a ranged weapon) takes the modifier.
+                case "AttackBonusAgainstTargetTTT" when Field(c, "Value") is ContextValue value && !Is(c, "CheckCaster") && !Is(c, "CheckCasterFriend"):
+                    list.Parts.Add(new BuffPart
+                    {
+                        Kind = BuffPartKind.ArmorClass, Owner = owner, Value = value, Multiplier = -1, Conditional = Is(c, "CheckRangeType")
+                    });
+                    return true;
+                case "MagicalVestmentComponent":   // priced by the recipient's own armor (TacticalEngine.ArmorEnchantParts)
+                    return true;
+                // Energy attunement of a Black Blade: the enchantment on the blade in hand.
+                case "BlackBladeEffect":
+                {
+                    var enchantment = (Field(c, "Enchantment") as BlueprintWeaponEnchantmentReference)?.Get();
+                    if (enchantment == null) return false;
+                    // Black Blade: Strike: +1 to +5 damage by the wielder's level (WeaponBlackBladeStrike.CalculateModifier).
+                    var strike = enchantment.ComponentsArray.FirstOrDefault(e => e?.GetType().Name == "WeaponBlackBladeStrike");
+                    if (strike != null && Field(strike, "WeilderProperty") is BlueprintUnitPropertyReference level)
+                    {
+                        list.Parts.Add(new BuffPart
+                        {
+                            Kind = BuffPartKind.Damage, Owner = owner, Weapon = w => w != null && !w.IsNatural && w.IsMelee,
+                            BearerAmount = u => BuffExtraRules.BlackBladeStrike(level.Get()?.GetInt(u) ?? 0)
+                        });
+                        return true;
+                    }
+                    var read = ReadEnchantment(enchantment);
+                    foreach (var part in read.Parts) list.Parts.Add(part.ForWeapons(w => w != null && !w.IsNatural && w.IsMelee, owner));
+                    foreach (var unread in read.Unread) list.Unread.Add(unread);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static bool TryReadModComponent(BlueprintBuff owner, BlueprintComponent c, BuffPartList list)
         {
             var type = c.GetType();
             string space = type.Namespace ?? "";
+            if (space.StartsWith("TabletopTweaks.Core.", StringComparison.Ordinal)) return TryReadTweaks(owner, c, type.Name, list);
             if (space.StartsWith("ExpandedContent.", StringComparison.Ordinal))
                 switch (type.Name)
                 {

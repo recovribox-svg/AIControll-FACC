@@ -560,24 +560,21 @@ namespace CompanionAI_Pathfinder.Tactics
             var hit = new HitOnTarget { Frame = frame };
             try
             {
-                using (ContextData<Kingmaker.UI.Models.Log.GameLogDisabled>.Request())
+                var reality = WeaponRealityOf(weapon);
+                int? least = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Minimized, out _, extra);
+                int? most = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Maximized, out var rule, extra);
+                if (least.HasValue && most.HasValue && rule != null)
                 {
-                    var reality = WeaponRealityOf(weapon);
-                    int? least = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Minimized, out _, extra);
-                    int? most = FakeWeaponDamage(unit, target, weapon, stats, reality, Kingmaker.RuleSystem.Rules.Damage.DamageCalculationType.Maximized, out var rule, extra);
-                    if (least.HasValue && most.HasValue && rule != null)
-                    {
-                        hit.Damage = (least.Value + most.Value) / 2f;
-                        // ★ v0.8.0 review: an incorporeal target (GhostCriticalAndPrecisionImmunity) takes no critical from a
-                        // weapon that is not ghost touch: the component clears each damage's CriticalModifier and never sets
-                        // the rule's CritImmunity flag, so the flag alone gave Shadow Demons full critical value.
-                        hit.CritImmune = (rule.CritImmunity && !rule.IgnoreCritImmunity) || GhostStripsCriticals(target, reality);
-                        var physical = rule.CalculatedDamage.Select(v => v.Source)
-                            .FirstOrDefault(d => d is Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage);
-                        if (physical != null)
-                            hit.PhysicalFactor = physical.Immune ? 0f : DeclineFactor(physical.Decline.Value) * physical.Vulnerability;
-                        hit.Read = true;
-                    }
+                    hit.Damage = (least.Value + most.Value) / 2f;
+                    // ★ v0.8.0 review: an incorporeal target (GhostCriticalAndPrecisionImmunity) takes no critical from a
+                    // weapon that is not ghost touch: the component clears each damage's CriticalModifier and never sets
+                    // the rule's CritImmunity flag, so the flag alone gave Shadow Demons full critical value.
+                    hit.CritImmune = (rule.CritImmunity && !rule.IgnoreCritImmunity) || GhostStripsCriticals(target, reality);
+                    var physical = rule.CalculatedDamage.Select(v => v.Source)
+                        .FirstOrDefault(d => d is Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage);
+                    if (physical != null)
+                        hit.PhysicalFactor = physical.Immune ? 0f : DeclineFactor(physical.Decline.Value) * physical.Vulnerability;
+                    hit.Read = true;
                 }
             }
             catch (Exception ex)
@@ -611,8 +608,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (reality != 0 && bundle.WeaponDamage != null) bundle.WeaponDamage.Reality |= reality;
             // ★ v1.0.3 review5: and its materials and alignments, with those of the wielder's own facts (PrepareWeaponDamage).
             PrepareWeaponDamage(bundle.WeaponDamage as Kingmaker.RuleSystem.Rules.Damage.PhysicalDamage, unit, target, weapon, extra);
-            var deal = new Kingmaker.RuleSystem.Rules.Damage.RuleDealDamage(unit, target, bundle) { IsFake = true, DisableBattleLogSelf = true };
-            rule = Rulebook.Trigger(new Kingmaker.RuleSystem.Rules.Damage.RuleCalculateDamage(deal));
+            rule = DamagePreview.Calculate(unit, target, bundle);   // ★ v1.0.3 review6: takes nothing from the target's protections
             return rule.CalculatedDamage.Sum(v => v.FinalValue);
         }
 
@@ -738,6 +734,9 @@ namespace CompanionAI_Pathfinder.Tactics
             for (int i = 0; i < frames.Length && i < 2; i++)
             {
                 string line = frames[i].Trim();
+                // ★ v1.0.3 review6: a patched method's frame starts "at (wrapper dynamic-method) ": its name comes after that.
+                int wrapper = line.StartsWith("at (wrapper", StringComparison.Ordinal) ? line.IndexOf(')') : -1;
+                if (wrapper > 0) line = line.Substring(wrapper + 1).Trim();
                 int end = line.IndexOf('(');
                 if (line.Length == 0) continue;
                 text += (text.Length > 0 ? " < " : "") + (end > 0 ? line.Substring(0, end) : line).Replace("at ", "").Trim();
@@ -747,6 +746,8 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public static AbilityExecutionContext CreateContext(AbilityData ability, TargetWrapper target)
         {
+            // ★ v1.0.3 review6: an ability whose owner has left the game (a potion's holder) has no parameters to read.
+            if (ability?.Caster == null) return null;
             ContextsMade++;
             try
             {
@@ -1062,10 +1063,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         // adds the bow's damage modifiers to each of its damage actions (ContextActionDealDamage.GetDamageInfo).
                         if (extraWeaponDamage != 0f) avg += extraWeaponDamage;
                         if (dmg.Half) avg *= 0.5f;
-                        avg *= ArcherBlastDecline(ability, dmg, target);
+                        // ★ v1.0.3 review6: ignoring damage reduction does not make an incorporeal target take it (PacketFactor).
                         parts.Add(new KeyValuePair<GameAction, float>(dmg,
                             (physicalBypass && dmg.DamageType?.Type == Kingmaker.RuleSystem.Rules.Damage.DamageType.Physical
-                                ? avg : AfterTargetReduction(target, dmg, avg, ability)) * swarmArea *
+                                ? avg * PacketFactor(ability, dmg, target) : AfterTargetReduction(target, dmg, avg, ability)) * swarmArea *
                             FusionDamageFactor(profile, dmg, fusionFail, fusionEvasion, fusionImproved) *
                             NestedSaveFactor(ability, profile, dmg, target)));
                         break;
@@ -1277,43 +1278,6 @@ namespace CompanionAI_Pathfinder.Tactics
             return bonus;
         }
 
-        /// <summary>
-        /// ★ v0.3.20 (playtest 1): what <paramref name="target"/> keeps of a kinetic archer's physical blast. The blast is shot
-        /// through the bow, which is the damage's weapon, so a swarm declines it as weapon damage (SwarmDamageResistance
-        /// exempts only kinetic-blast weapons: an earth blast keeps all of it, being bludgeoning; a metal blast against a
-        /// Tiny swarm half). Read from the game's damage rule with the bow and the blast's damage type, as the weapon
-        /// estimate reads a hit (ReadHitOnTarget); only the decline, the rest is the blast estimate's. 1 otherwise.
-        /// </summary>
-        private static float ArcherBlastDecline(AbilityData ability, ContextActionDealDamage dmg, UnitEntityData target)
-        {
-            if (target == null || dmg?.DamageType == null || dmg.DamageType.Type != Kingmaker.RuleSystem.Rules.Damage.DamageType.Physical) return 1f;
-            var caster = ability?.Caster?.Unit;
-            try
-            {
-                if (caster == null || !Kingmaker.UnitLogic.Class.Kineticist.AbilityKineticist.IsArcherBlast(ability)) return 1f;
-                var bow = caster.Body?.PrimaryHand?.MaybeWeapon;
-                if (bow == null) return 1f;
-                var form = dmg.DamageType.Physical?.Form;
-                return FrameCached($"archer|{caster.UniqueId}|{target.UniqueId}|{bow.UniqueId}|{form}", () =>
-                {
-                    var damage = dmg.DamageType.CreateDamage(new DiceFormula(1, DiceType.D6), 0);
-                    var deal = new Kingmaker.RuleSystem.Rules.Damage.RuleDealDamage(caster, target,
-                        new Kingmaker.RuleSystem.Rules.Damage.DamageBundle(bow, damage)) { IsFake = true, DisableBattleLogSelf = true };
-                    Kingmaker.RuleSystem.Rules.Damage.RuleCalculateDamage rule;
-                    using (ContextData<Kingmaker.UI.Models.Log.GameLogDisabled>.Request())
-                        rule = Rulebook.Trigger(new Kingmaker.RuleSystem.Rules.Damage.RuleCalculateDamage(deal));
-                    var source = rule.CalculatedDamage.Count > 0 ? rule.CalculatedDamage[0].Source : null;
-                    float factor = source == null ? 1f : source.Immune ? 0f : DeclineFactor(source.Decline.Value);
-                    return (int)Math.Round(factor * 1000f);
-                }) / 1000f;
-            }
-            catch (Exception ex)
-            {
-                Main.Verbose($"[Math] archer blast decline of {ability?.Name}: {ex.Message}");
-                return 1f;
-            }
-        }
-
         private static readonly Dictionary<string, KeyValuePair<int, int>> FrameValues = new Dictionary<string, KeyValuePair<int, int>>();
 
         /// <summary>★ v0.3.19 (test5): a value read once per frame (a decision asks for every ability and enemy).</summary>
@@ -1419,6 +1383,13 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (target == null || value <= 0f || dmg?.DamageType == null) return value;
             var seen = DamageObserver.Lookup(target, DamageObserver.KeyOf(dmg.DamageType));
+            // ★ v1.0.3 review6: the share the target's facts take of it (incorporeal, vulnerable): an observed hit has it already.
+            if (seen == null)
+            {
+                float share = PacketFactor(sourceAbility, dmg, target);
+                if (share <= 0f) return TraceEnergyRead(target, dmg, sourceAbility, infusion, value, 0f, null, "damage rule", 0f);
+                value *= share;
+            }
             float observed = seen?.Apply(value) ?? value;
             // A successful observed hit can prove a caster-specific bypass of visible resistance/immunity.
             // Preserve that evidence; only a fully absorbed packet leaves its reduction as a lower bound.
@@ -1454,7 +1425,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (energy && part.IsImmune(type.Energy))
                     return TraceEnergyRead(target, dmg, sourceAbility, infusion, value, 0f, seen, "native part immunity", 0f);
                 _ = part.AllSources.Count();                       // initialises the part's resistance chunks
-                var damage = type.CreateDamage(new DiceFormula(0, DiceType.Zero), 0);
+                var damage = PreparedPacket(sourceAbility?.Caster?.Unit, target, null, type, new DiceFormula(0, DiceType.Zero));
                 float native = part.EstimateDamage(value * (seen?.Factor ?? 1f), damage, null);
                 return TraceEnergyRead(target, dmg, sourceAbility, infusion, value, Math.Min(observed, native), seen, "native estimate", native);
             }
@@ -1737,6 +1708,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 using (ContextData<Kingmaker.UI.Models.Log.GameLogDisabled>.Request())
                 using (ctx.GetDataScope(new TargetWrapper(target)))
                 {
+                    using var preview = DamagePreview.Begin();   // ★ v1.0.3 review6: takes nothing from the target's protections
                     var low = provider.GetDamageRule(caster, target);
                     var high = provider.GetDamageRule(caster, target);
                     if (low == null || high == null) return 0f;

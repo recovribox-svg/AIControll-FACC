@@ -81,12 +81,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (c is AddIncomingDamageWeaponProperty taken) AddTaken(damage, taken, weapon);
         }
 
-        /// <summary>AddOutgoingPhysicalDamageProperty.OnEventAboutToTrigger and ApplyProperties, for a weapon hit.</summary>
+        /// <summary>AddOutgoingPhysicalDamageProperty.OnEventAboutToTrigger and ApplyProperties, for a weapon hit. ★ v1.0.3 review6: and,
+        /// without a weapon, for a spell's packet (a property that affects any physical damage).</summary>
         private static void AddProperty(PhysicalDamage damage, AddOutgoingPhysicalDamageProperty p, UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon)
         {
-            var type = weapon.Blueprint?.Type;
-            if (type == null || p.NaturalAttacks && (!type.IsNatural || p.NotUnarmed && type.IsUnarmed) ||
-                p.CheckWeaponType && type != p.WeaponType || p.CheckRange && p.IsRanged != type.IsRanged ||
+            var type = weapon?.Blueprint?.Type;
+            if (type == null && (weapon != null || p.NaturalAttacks || p.CheckWeaponType || p.CheckRange)) return;
+            if (type != null && (p.NaturalAttacks && (!type.IsNatural || p.NotUnarmed && type.IsUnarmed) ||
+                p.CheckWeaponType && type != p.WeaponType || p.CheckRange && p.IsRanged != type.IsRanged) ||
                 p.AgainstFactOwner && (target == null || p.UnitFact == null || !target.Descriptor.HasFact(p.UnitFact))) return;
             if (p.AddMagic && damage.Enchantment < 1)
             {
@@ -136,7 +138,7 @@ namespace CompanionAI_Pathfinder.Tactics
         internal static float DamagePropertyGain(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon, AddOutgoingPhysicalDamageProperty extra)
         {
             if (unit == null || target == null || weapon == null || extra == null ||
-                target.Get<Kingmaker.UnitLogic.Parts.UnitPartDamageReduction>() == null) return 0f;
+                target.Get<Kingmaker.UnitLogic.Parts.UnitPartDamageReduction>() == null && !ModdedDamageReduction.Has(target)) return 0f;
             try
             {
                 var stats = Rulebook.Trigger(new RuleCalculateWeaponStats(unit, weapon));

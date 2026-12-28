@@ -158,7 +158,7 @@ namespace ProfileAudit
             foreach (var kv in loaded) ResourcesLibrary.BlueprintsCache.AddCachedBlueprint(kv.Key, kv.Value);
             foreach (var bp in loaded.Values)
                 try { bp.OnEnable(); } catch { }
-            if (options.ModContent != null) return ModContentCheck.Run(options.ModContent, output);
+            if (options.ModContent != null) return ModContentCheck.Run(options.ModContent, output, loaded.Values);
             Audit.Run(loaded.Values.ToList(), output);
             // ★ user-ability-blacklist: the mod's matching on these blueprints, at the head of the report.
             int blocklistFailures = 0;
@@ -720,6 +720,11 @@ namespace ProfileAudit
             foreach (var line in review5Lines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, review5Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += review5Failures;
+
+            var review6Lines = V103Review6Check.Run(loaded.Values, out int review6Failures);
+            foreach (var line in review6Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, review6Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += review6Failures;
 
             var reasonLines = UnreadReasons.Run(File.ReadAllText(output), options.UnreadDocument, out int reasonFailures);
             foreach (var line in reasonLines) Console.WriteLine(line);

@@ -165,7 +165,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (buff.ComponentsArray == null || AbilityProfile.IsHarmfulBuff(buff)) return false;
             foreach (var component in buff.ComponentsArray)
             {
-                switch (component)
+                switch (Analysis.StockComponents.Of(component))
                 {
                     case ContextRankConfig _:
                     case AddDamageResistanceEnergy _:

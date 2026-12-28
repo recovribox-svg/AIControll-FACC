@@ -55,9 +55,11 @@ namespace CompanionAI_Pathfinder.Tactics
             try
             {
                 var part = recipient.Get<UnitPartBuffSuppress>();
-                if (part == null || !CanRead()) return buffs;
+                if (part != null && !CanRead()) part = null;
+                var modded = ModdedSuppression.PartOf(recipient);
+                if (part == null && modded == null) return buffs;
                 return Filter(part, buffs, ability?.Blueprint?.SpellDescriptor ?? SpellDescriptor.None,
-                              ability?.SpellSchool ?? SpellSchool.None, out firstSuppressed);
+                              ability?.SpellSchool ?? SpellSchool.None, out firstSuppressed, modded);
             }
             catch (Exception ex)
             {
@@ -69,14 +71,14 @@ namespace CompanionAI_Pathfinder.Tactics
 
         // Also exercised by the actor-free audit with a part filled through the native PrepareForSuppression API.
         private static List<BlueprintBuff> Filter(UnitPartBuffSuppress part, List<BlueprintBuff> buffs,
-                                                  SpellDescriptor parent, SpellSchool school, out BlueprintBuff first)
+                                                  SpellDescriptor parent, SpellSchool school, out BlueprintBuff first, object modded = null)
         {
             first = null;
             List<BlueprintBuff> kept = null;
             for (int i = 0; i < buffs.Count; i++)
             {
                 var buff = buffs[i];
-                if (buff != null && Suppresses(part, buff, ContextDescriptor(buff, parent), ContextSchool(buff, school)))
+                if (buff != null && SuppressedBy(part, modded, buff, ContextDescriptor(buff, parent), ContextSchool(buff, school)))
                 {
                     if (kept == null)
                     {
@@ -128,13 +130,18 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (buff == null || recipient == null) return false;
             UnitPartBuffSuppress part;
-            try { part = recipient.Get<UnitPartBuffSuppress>(); }
-            catch { return false; }
-            if (part == null) return false;
-            if (!CanRead()) return false;
+            object modded;
             try
             {
-                return Suppresses(part, buff, ContextDescriptor(buff, parentDescriptor), ContextSchool(buff, parentSchool));
+                part = recipient.Get<UnitPartBuffSuppress>();
+                modded = ModdedSuppression.PartOf(recipient);
+            }
+            catch { return false; }
+            if (part != null && !CanRead()) part = null;
+            if (part == null && modded == null) return false;
+            try
+            {
+                return SuppressedBy(part, modded, buff, ContextDescriptor(buff, parentDescriptor), ContextSchool(buff, parentSchool));
             }
             catch (Exception ex)
             {
@@ -160,6 +167,10 @@ namespace CompanionAI_Pathfinder.Tactics
             return school;
         }
 
+        private static bool SuppressedBy(UnitPartBuffSuppress part, object modded, BlueprintBuff buff, SpellDescriptor descriptor, SpellSchool school) =>
+            part != null && Suppresses(part, buff, descriptor, school) ||
+            modded != null && ModdedSuppression.Suppresses(modded, buff, descriptor, school);
+
         /// <summary>The native test (UnitPartBuffSuppress.IsSuppressed) for a buff with this blueprint, descriptor and school.</summary>
         private static bool Suppresses(UnitPartBuffSuppress part, BlueprintBuff buff, SpellDescriptor descriptor, SpellSchool school)
         {
@@ -181,7 +192,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var fact in unit.Facts.List)
             {
                 if (!(fact?.Blueprint is BlueprintScriptableObject blueprint) || !fact.Active) continue;
-                foreach (var component in blueprint.GetComponents<SuppressBuffs>())
+                foreach (var component in Analysis.StockComponents.All<SuppressBuffs>(blueprint))
                 {
                     if (component.ExcludedBuffs.Contains(buff)) continue;
                     bool hits = component.Buffs.Contains(buff) ||

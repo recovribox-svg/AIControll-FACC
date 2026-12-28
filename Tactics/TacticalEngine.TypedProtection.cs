@@ -115,7 +115,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var existing = ally.Get<UnitPartSpellResistance>();
             // Read plain max-SR replacement only. The native bypass/penetration read below also checks immunities.
-            if (resistance <= 0 || cast.HasMetamagic(Metamagic.Piercing) ||
+            if (resistance <= 0 || cast.HasMetamagic(Metamagic.Piercing) || cast.HasMetamagic((Metamagic)MetamagicRodRules.TweaksPiercing) ||
                 existing != null && (existing.AllSRPenalty != 0 || existing.Bonuses.Count != 0)) return 0f;
             var roll = HitChanceCalculator.CalculateSpellResistance(enemy, ally, cast, null, readPenetrationWithoutResistance: true);
             if (!roll.AllowsSR || roll.IsImmune || roll.TargetSR >= resistance) return 0f;

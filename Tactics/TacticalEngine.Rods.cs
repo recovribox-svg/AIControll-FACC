@@ -17,7 +17,7 @@
 // switched on where the game would switch another rod off to make room (rods share a group of one).
 //
 // Valued: Empower, Maximize, Persistent, Extend (MetamagicFlagsGain, the next-spell boosts' own reading), Intensified
-// (the damage dice a caster-level rank capped by its maximum gains, ContextRankConfig.ApplyMinMax: +5 to the cap) and
+// (the damage dice a caster-level rank capped by its maximum gains, ContextRankConfig.ApplyMinMax: +5 to the cap), Piercing (the chance to pass spell resistance) and
 // Quicken (the standard action it leaves for the best other action, QuickenFlagGain). Reach, Selective and Bolstered change
 // what the cast is rather than a share of its value; they are scored on a copy of the spell cast as the game makes it with
 // the rod on (TacticalEngine.RodProbes.cs).
@@ -264,7 +264,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!RodSuits(pair.Value, c.Ability)) continue;
                     var flags = pair.Value.Metamagic;
                     var parts = new List<string>();
-                    float gain = c.Value * (MetamagicFlagsGain(ctx, flags, c, profile, parts) + IntensifiedGain(c, flags, profile, parts)) +
+                    float gain = c.Value * (MetamagicFlagsGain(ctx, flags, c, profile, parts) + IntensifiedGain(c, flags, profile, parts) + PiercingGain(ctx, c, flags, parts)) +
                                  QuickenFlagGain(ctx, flags, c, Second, parts);
                     if (!(gain > 0f)) continue;
                     float keep = RodChargeKeep(ctx, boss, pair.Key, pair.Value, c.Ability);
@@ -330,6 +330,19 @@ namespace CompanionAI_Pathfinder.Tactics
             if (best <= 0f) return 0f;
             parts.Add($"intensified: +{best:P0} damage dice");
             return 0.7f * best;   // the damage part of a damage spell's value
+        }
+
+        /// <summary>★ v1.0.3 review6: Piercing: the target's spell resistance counts 5 less.</summary>
+        private static float PiercingGain(TacticalContext ctx, Candidate main, Metamagic flags, List<string> parts)
+        {
+            if (((int)flags & MetamagicRodRules.AnyPiercing) == 0 || main.Target == null || main.Target == ctx.Unit ||
+                main.Ability.HasMetamagic(Metamagic.Piercing) || main.Ability.HasMetamagic((Metamagic)MetamagicRodRules.TweaksPiercing)) return 0f;
+            var now = Analysis.HitChanceCalculator.CalculateSpellResistance(ctx.Unit, main.Target, main.Ability);
+            if (now == null || !now.AllowsSR || now.IsImmune || now.TargetSR <= 0) return 0f;
+            float pierced = ResistanceRule.PassChance(false, false, true, false, now.TargetSR - MetamagicRodRules.PiercingResistance, now.SpellPenetration);
+            float gain = MetamagicRodRules.PiercingShare(now.PenetrationChance, pierced);
+            if (gain > 0f) parts.Add($"piercing: resistance passed {now.PenetrationChance:P0} -> {pierced:P0}");
+            return gain;
         }
 
         /// <summary>

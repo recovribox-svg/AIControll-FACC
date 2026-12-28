@@ -273,6 +273,20 @@ namespace CompanionAI_Pathfinder.Tactics
         /// and Cleave (attacks along the enemies in reach until one misses).</summary>
         public AbilityCustomVitalStrike VitalStrike { get; private set; }
         public AbilityCustomCleave Cleave { get; private set; }
+        /// <summary>★ v1.0.3 review6: Tabletop Tweaks' Cleave goes on only to an enemy within this many metres of the last one
+        /// (their bodies on top), unless the wielder has the mythic feat; 0: the game's own rule, any enemy in reach.</summary>
+        internal float CleaveStep { get; private set; }
+        internal Kingmaker.Blueprints.Facts.BlueprintUnitFact CleaveAnywhere { get; private set; }
+
+        private void ReadCleaveChain()
+        {
+            foreach (var c in Blueprint.ComponentsArray)
+                if (c != null && StockComponents.Of(c) == Cleave && c != Cleave)
+                {
+                    CleaveStep = StockComponents.Field<Kingmaker.Utility.Feet>(c, "CleaveRadius").Meters;
+                    CleaveAnywhere = StockComponents.Field<BlueprintFeatureReference>(c, "m_MythicFeature")?.Get();
+                }
+        }
         /// <summary>★ v0.3.21: Devastating Blow (AbilityCustomMeleeAttack, its only type): one attack with the melee hand at
         /// -5 that always threatens a critical hit.</summary>
         public bool DevastatingBlow { get; private set; }
@@ -656,7 +670,8 @@ namespace CompanionAI_Pathfinder.Tactics
             SpendsDailyResource = Blueprint.GetComponents<AbilityResourceLogic>().Any(l => l.IsSpendResource && l.RequiredResource != null);
             ThrowsDailyBomb = Blueprint.GetComponent<AbilityIsBomb>() != null && SpendsDailyResource;
             VitalStrike = Blueprint.GetComponent<AbilityCustomVitalStrike>();
-            Cleave = Blueprint.GetComponent<AbilityCustomCleave>();
+            Cleave = StockComponents.Get<AbilityCustomCleave>(Blueprint);
+            if (Cleave != null) ReadCleaveChain();
             DevastatingBlow = IsDevastatingBlow(Blueprint.GetComponent<AbilityCustomMeleeAttack>());
             RangedShot = ReadRangedShot(Blueprint);
             RangedVolley = ReadRangedVolley(Blueprint);
@@ -1469,7 +1484,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var written in actions)
             {
                 if (written == null) continue;
-                var action = ForgedEffects.ActionOf(written);   // ★ mod compatibility: Maiar's form strikes
+                var action = StockComponents.ActionOf(ForgedEffects.ActionOf(written));   // ★ mod compatibility: Maiar's form strikes
                 if (Fusion != null) fusionActionOrdinal++;
                 m_ActionTypes.Add(action.GetType().Name);
                 if (SummonCaps.Count < 4 && action.GetType().FullName == TacticalEngine.IsekaiSummonCapType && !SummonCaps.Contains(action))
@@ -3226,7 +3241,7 @@ namespace CompanionAI_Pathfinder.Tactics
             try
             {
                 // true = helps only the caster, false = helps the caster's friends too
-                var casterOnly = buff.GetComponents<Kingmaker.Designers.Mechanics.Buffs.AttackBonusAgainstTarget>()
+                var casterOnly = StockComponents.All<Kingmaker.Designers.Mechanics.Buffs.AttackBonusAgainstTarget>(buff)
                                      .Select(c => c.CheckCaster && !c.CheckCasterFriend)
                                      .Concat(buff.GetComponents<Kingmaker.Designers.Mechanics.Buffs.DamageBonusAgainstTarget>()
                                                  .Select(c => c.CheckCaster && !c.CheckCasterFriend))

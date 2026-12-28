@@ -41,6 +41,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public float Lead;
             public bool RealTime;
             public bool AvoidFriendlyFire;
+            /// <summary>★ v1.0.3 review6: the rounds the decision expected the fight to last (what an ally it knocks out is worth).</summary>
+            public float Rounds;
             /// <summary>The candidate's final value, set when the candidate is built.</summary>
             public float Value;
             /// <summary>The largest damage estimate of one recipient (the re-check's fallback for an ally's cost).</summary>
@@ -154,7 +156,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 Delay = profile.DeliverDelaySeconds,
                 Wait = ReadySeconds(ctx.Unit, ability),
                 RealTime = realTime,
-                AvoidFriendlyFire = ctx.Settings?.AvoidFriendlyFire ?? true
+                AvoidFriendlyFire = ctx.Settings?.AvoidFriendlyFire ?? true,
+                Rounds = ctx.ExpectedRounds
             };
             var eye = ctx.Unit.EyePosition;
             var route = realTime ? RouteOf(ctx, target) : null;

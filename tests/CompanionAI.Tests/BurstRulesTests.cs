@@ -168,9 +168,13 @@ namespace CompanionAI.Tests
         [Fact]
         public void AllyCostMatchesTheScoring()
         {
-            Assert.Equal(20f, BurstRules.AllyCost(10f, 30f));
-            Assert.Equal(12f, BurstRules.AllyCost(10f, 6f));   // at most its hit points, twice
-            Assert.Equal(0f, BurstRules.AllyCost(0f, 30f));
+            Assert.Equal(20f, BurstRules.AllyCost(10f, 30f, 60f, 30f));
+            Assert.Equal(12f, BurstRules.AllyCost(10f, 6f, 0f, 6f));   // at most its hit points, twice
+            // ★ v1.0.3 review6: and its worth, by the chance that it goes down; temporary hit points delay that.
+            Assert.Equal(12f + 60f * 0.9f, BurstRules.AllyCost(10f, 6f, 60f, 6f), 3);
+            Assert.Equal(12f, BurstRules.AllyCost(10f, 6f, 60f, 16f), 3);
+            Assert.True(BurstRules.AllyCost(10f, 4f, 60f, 4f) > BurstRules.AllyCost(10f, 40f, 60f, 40f));   // the hurt one costs more
+            Assert.Equal(0f, BurstRules.AllyCost(0f, 30f, 60f, 30f));
         }
     }
 }

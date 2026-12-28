@@ -196,7 +196,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var component in buff.ComponentsArray)
             {
                 bool caster;
-                switch (component)
+                switch (Analysis.StockComponents.Of(component))
                 {
                     case AttackBonusAgainstTarget a when a.CheckCasterFriend && read.Attack == null: read.Attack = a; caster = a.CheckCaster; break;
                     case DamageBonusAgainstTarget d when d.CheckCasterFriend && read.Damage == null: read.Damage = d; caster = d.CheckCaster; break;
@@ -224,6 +224,12 @@ namespace CompanionAI_Pathfinder.Tactics
             return true;
         }
 
+        /// <summary>The bonus adds to any other. ★ v1.0.3 review6: also with a descriptor the game does not know: Tabletop Tweaks
+        /// names an untyped bonus after what gives it (3126: from Charisma, on every smite), so only one copy of it counts.</summary>
+        private static bool IsUntyped(Kingmaker.Enums.ModifierDescriptor descriptor) =>
+            descriptor == Kingmaker.Enums.ModifierDescriptor.UntypedStackable ||
+            !Enum.IsDefined(typeof(Kingmaker.Enums.ModifierDescriptor), descriptor);
+
         private bool TryReadOwnAttackMark(BlueprintBuff buff, out OwnAttackMark mark)
         {
             mark = null;
@@ -231,12 +237,12 @@ namespace CompanionAI_Pathfinder.Tactics
             AttackBonusAgainstTarget attack = null;
             DamageBonusAgainstTarget damage = null;
             bool bypass = false, confirms = false;
-            foreach (var component in buff.ComponentsArray)
+            foreach (var own in buff.ComponentsArray)
             {
+                var component = Analysis.StockComponents.Of(own);
                 if (component is AttackBonusAgainstTarget a)
                 {
-                    if (attack != null || !a.CheckCaster || a.CheckCasterFriend ||
-                        a.Descriptor != Kingmaker.Enums.ModifierDescriptor.UntypedStackable) return false;
+                    if (attack != null || !a.CheckCaster || a.CheckCasterFriend || !IsUntyped(a.Descriptor)) return false;
                     attack = a;
                 }
                 else if (component is DamageBonusAgainstTarget d)
@@ -306,8 +312,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>The second buff gives the caster's friends the attack and damage bonuses the first gives the caster.</summary>
         private static bool SameMarkForFriends(BlueprintBuff own, BlueprintBuff friends)
         {
-            var a = own.GetComponent<AttackBonusAgainstTarget>();
-            var b = friends?.GetComponent<AttackBonusAgainstTarget>();
+            var a = Analysis.StockComponents.Get<AttackBonusAgainstTarget>(own);
+            var b = Analysis.StockComponents.Get<AttackBonusAgainstTarget>(friends);
             var c = own.GetComponent<DamageBonusAgainstTarget>();
             var d = friends?.GetComponent<DamageBonusAgainstTarget>();
             return (a == null) == (b == null) && (c == null) == (d == null) && (a != null || c != null) &&

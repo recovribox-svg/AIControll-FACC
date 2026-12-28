@@ -71,6 +71,10 @@ namespace CompanionAI_Pathfinder.Tactics
         public static int PsionicStep(int classLevel) =>
             classLevel < 3 ? 0 : Math.Min(5, 1 + (classLevel - 3) / 4);
 
+        /// <summary>Tabletop Tweaks' Black Blade: Strike: +1 damage, one more from the 5th blade level and every 4 after, 5 at most.</summary>
+        public static int BlackBladeStrike(int bladeLevel) =>
+            bladeLevel < 5 || bladeLevel > 20 ? 1 : 2 + (bladeLevel - 5) / 4;
+
         /// <summary>The damage Isekai's Reflect sends back a round, of <paramref name="incoming"/> damage a round.</summary>
         public static float Reflected(float incoming, int level, bool fullCounter) =>
             Math.Max(0f, incoming) * (fullCounter ? (level >= 15 ? 0.75f : 0.5f) : (level >= 15 ? 0.5f : 0.25f));

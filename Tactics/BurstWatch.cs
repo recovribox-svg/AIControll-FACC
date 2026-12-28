@@ -476,7 +476,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     s_UnpricedControl++;
                 if (!(damage > 0f) && !(control > 0f)) continue;
                 newAllies++;
-                if (damage > 0f) newCost += u.HPLeft <= 0 ? Math.Max(0f, plan.Value) + 1f : BurstRules.AllyCost(damage, u.HPLeft);
+                if (damage > 0f) newCost += u.HPLeft <= 0 ? Math.Max(0f, plan.Value) + 1f : TacticalEngine.AllyFireCost(u, damage, plan.Rounds);
                 newCost += control;
                 (caught ?? (caught = new List<string>())).Add(u.CharacterName);
             }

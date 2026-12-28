@@ -181,7 +181,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (buff == null) continue;
                 if (!s_Suppressors.TryGetValue(buff, out bool suppresses))
                 {
-                    try { suppresses = buff.GetComponent<SuppressBuffs>() != null; } catch { suppresses = false; }
+                    try { suppresses = Analysis.StockComponents.Get<SuppressBuffs>(buff) != null; } catch { suppresses = false; }
                     if (s_Suppressors.Count > 2048) s_Suppressors.Clear();
                     s_Suppressors[buff] = suppresses;
                 }
@@ -220,7 +220,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 var applied = occurrence.Buff;
                 if (applied == null || !profile.TargetBuffs.Contains(applied)) continue;
-                var suppressors = applied.GetComponents<SuppressBuffs>();
+                var suppressors = Analysis.StockComponents.All<SuppressBuffs>(applied);
                 bool any = false;
                 foreach (var _ in suppressors) { any = true; break; }
                 if (!any) continue;

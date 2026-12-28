@@ -249,6 +249,10 @@ namespace CompanionAI_Pathfinder.Analysis
                 }
 
                 result.TargetSR = srPart == null ? 0 : srContext != null ? srPart.GetValue(srContext) : srPart.GetValue(ability.Blueprint, caster);
+                // ★ v1.0.3 review6: Tabletop Tweaks' own Piercing Spell takes 5 off in the check itself, which the part does not know.
+                if (srContext != null && srContext.HasMetamagic((Kingmaker.UnitLogic.Abilities.Metamagic)Tactics.MetamagicRodRules.TweaksPiercing) &&
+                    !srContext.HasMetamagic(Kingmaker.UnitLogic.Abilities.Metamagic.Piercing))
+                    result.TargetSR -= Tactics.MetamagicRodRules.PiercingResistance;
                 if (result.TargetSR <= 0 && !readPenetrationWithoutResistance)
                 {
                     result.PenetrationChance = 1.0f;
@@ -289,7 +293,7 @@ namespace CompanionAI_Pathfinder.Analysis
         /// (RuleSpellResistanceCheck handlers): SpellPenetrationBonus (Spell Penetration, Greater, items, buffs; typed
         /// bonuses do not stack, by the game's own stacking rule), SpellPenetrationMythicBonus and AlliedSpellcaster.
         /// v0.2.76 matched feat names ("spellpenetration") and gave +2 for any buff whose name contained it.
-        /// Bonuses from other mods' own component types (e.g. Tabletop Tweaks' Piercing Spell) are not seen.
+        /// Bonuses from other mods' own component types are not seen, but for Tabletop Tweaks' replacements (StockComponents).
         /// </summary>
         public static int GetSpellPenetrationBonus(UnitEntityData caster, AbilityData ability = null)
         {
@@ -306,7 +310,7 @@ namespace CompanionAI_Pathfinder.Analysis
                     if (fact?.Blueprint == null || !fact.Active) continue;
                     foreach (var component in fact.Blueprint.ComponentsArray)
                     {
-                        switch (component)
+                        switch (StockComponents.Of(component))
                         {
                             case Kingmaker.Designers.Mechanics.Facts.SpellPenetrationBonus pen:
                             {
@@ -393,6 +397,16 @@ namespace CompanionAI_Pathfinder.Analysis
                 if (drPart == null)
                 {
                     result.DamageEfficiency = 1.0f;
+                    // ★ v1.0.3 review6: Tabletop Tweaks keeps damage reduction in a part of its own; asked with the same weapon damage.
+                    int modded = Tactics.ModdedDamageReduction.ReductionAgainst(target, weaponDamage, weapon ?? attacker?.GetFirstWeapon());
+                    if (modded > 0)
+                    {
+                        result.DRValue = modded;
+                        result.DRType = "Tabletop Tweaks";
+                        result.CanBypass = false;
+                        result.EstimatedReduction = Math.Min(modded, estimatedDamage);
+                        if (estimatedDamage > 0) result.DamageEfficiency = Math.Max(0f, estimatedDamage - modded) / estimatedDamage;
+                    }
                     return result;
                 }
 

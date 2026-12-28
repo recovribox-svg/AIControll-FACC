@@ -174,7 +174,7 @@ namespace ProfileAudit
                 var filter = Method(reader, "Filter");
                 List<BlueprintBuff> Filter(UnitPartBuffSuppress part, List<BlueprintBuff> source, out BlueprintBuff first)
                 {
-                    object[] args = { part, source, SpellDescriptor.None, SpellSchool.Transmutation, null };
+                    object[] args = { part, source, SpellDescriptor.None, SpellSchool.Transmutation, null, null };
                     var result = (List<BlueprintBuff>)filter.Invoke(null, args);
                     first = (BlueprintBuff)args[4];
                     return result;

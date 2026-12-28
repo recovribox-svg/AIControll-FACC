@@ -218,9 +218,10 @@ namespace CompanionAI_Pathfinder.Analysis
                 float maxCombatValue = 0f;
                 int unrecognized = 0, meta = 0, valued = 0;
 
-                foreach (var component in components)
+                foreach (var own in components)
                 {
-                    if (component == null) continue;
+                    if (own == null) continue;
+                    var component = StockComponents.Of(own);
 
                     int before = result.DetectedComponents.Count;
                     float componentValue = AnalyzeComponent(component, result);

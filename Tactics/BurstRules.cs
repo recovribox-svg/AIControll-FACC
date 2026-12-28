@@ -143,7 +143,14 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Another cancel is allowed after <paramref name="recentCancels"/> within the window.</summary>
         public static bool MayCancel(int recentCancels) => recentCancels < MaxCancels;
 
-        /// <summary>The cost of hurting an ally, as the scoring counts it: twice the damage it takes, at most its HP.</summary>
-        public static float AllyCost(float damage, float hpLeft) => damage > 0f ? 2f * Math.Min(damage, Math.Max(0f, hpLeft)) : 0f;
+        /// <summary>
+        /// The cost of hurting an ally, as the scoring counts it: twice the damage it takes, at most its HP.
+        /// ★ v1.0.3 review6: and the chance that it goes down, times what it is worth in the fight. Capped at the HP alone, the
+        /// fewer hit points an ally had left the less it cost to knock it out: at 20 % HP arcan priced its own Incendiary Runes above
+        /// a heal, itself inside them.
+        /// </summary>
+        /// <param name="hpBeforeDown">The HP it loses before it goes down (temporary ones too).</param>
+        public static float AllyCost(float damage, float hpLeft, float worth, float hpBeforeDown) =>
+            damage > 0f ? 2f * Math.Min(damage, Math.Max(0f, hpLeft)) + Math.Max(0f, worth) * RiskMath.ChanceAtLeast(damage, hpBeforeDown) : 0f;
     }
 }

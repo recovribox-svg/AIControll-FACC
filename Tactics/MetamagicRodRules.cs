@@ -17,6 +17,14 @@ namespace CompanionAI_Pathfinder.Tactics
 {
     public static class MetamagicRodRules
     {
+        /// <summary>★ v1.0.3 review6: Piercing lowers the target's spell resistance by 5: the game's own flag, and the one Tabletop
+        /// Tweaks gives its feat and the rods (the game's rods carry Intensified by mistake).</summary>
+        public const int TweaksPiercing = 0x80000, AnyPiercing = 0x400 | TweaksPiercing, PiercingResistance = 5;
+
+        /// <summary>What Piercing adds to a cast, as a share of its value: the chance to pass the resistance, over the chance now.</summary>
+        public static float PiercingShare(float passNow, float passPierced) =>
+            passNow > 0f && passPierced > passNow ? (passPierced - passNow) / passNow : 0f;
+
         /// <summary>A rod charge is spent only for at least this many points...</summary>
         public const float MinGain = 1f;
         /// <summary>...and at least this share of the cast's own value (a charge is one of three a day).</summary>

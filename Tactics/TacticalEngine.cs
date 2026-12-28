@@ -2787,23 +2787,30 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <remarks>★ v0.3.11: a summon is temporary and replaceable: half (the summoned Cambion's heal outscored Camellia's own).
         /// ★ v0.3.18: the formula is ValueModel.AllyWorth.</remarks>
         private static float AllyWorth(TacticalContext ctx, UnitEntityData ally) =>
-            ValueModel.AllyWorth(Level(ally), RoundsInFight(ctx, ally), IsSummon(ally));
+            ValueModel.AllyWorth(Level(ally), RoundsInFight(ctx.ExpectedRounds, ally), IsSummon(ally));
+
+        /// <summary>★ v1.0.3 review6: what an area's <paramref name="damage"/> to a standing ally costs (BurstRules.AllyCost).</summary>
+        internal static float AllyFireCost(UnitEntityData ally, float damage, float expectedRounds) =>
+            BurstRules.AllyCost(damage, ally.HPLeft, ValueModel.AllyWorth(Level(ally), RoundsInFight(expectedRounds, ally), IsSummon(ally)),
+                                CombatMath.HpBeforeDown(ally));
 
         /// <summary>
         /// ★ v0.3.27 (0.3.26 log): the rounds of this fight the ally can still fight - a summon only until it vanishes (the
         /// game's SummonedUnitBuff, added by RuleSummonUnit with the summon's duration). Camellia spent Cure Light Wounds on
         /// Orvath's summoned demon twice, valued for the whole fight.
         /// </summary>
-        private static float RoundsInFight(TacticalContext ctx, UnitEntityData ally)
+        private static float RoundsInFight(TacticalContext ctx, UnitEntityData ally) => RoundsInFight(ctx.ExpectedRounds, ally);
+
+        private static float RoundsInFight(float expectedRounds, UnitEntityData ally)
         {
-            if (!IsSummon(ally)) return ctx.ExpectedRounds;
+            if (!IsSummon(ally)) return expectedRounds;
             try
             {
                 var buff = ally.Buffs.GetBuff(Game.Instance.BlueprintRoot.SystemMechanics.SummonedUnitBuff);
-                if (buff == null || buff.IsPermanent) return ctx.ExpectedRounds;
-                return Math.Min(ctx.ExpectedRounds, (float)buff.TimeLeft.TotalSeconds / 6f);
+                if (buff == null || buff.IsPermanent) return expectedRounds;
+                return Math.Min(expectedRounds, (float)buff.TimeLeft.TotalSeconds / 6f);
             }
-            catch { return ctx.ExpectedRounds; }
+            catch { return expectedRounds; }
         }
 
         private static int Level(UnitEntityData unit) => Math.Max(1, unit.Descriptor?.Progression?.CharacterLevel ?? 1);
@@ -6238,7 +6245,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         // ★ Fusion coverage C1: and the damage over time the cast leaves on it (burning, acid).
                         dmg += PeriodicAllyDamage(ability, profile, a, PeriodicHorizon(ctx));
                         if (dmg <= 0f) continue;
-                        allyCost += a.HPLeft <= 0 ? AllyWorth(ctx, a) : Math.Min(dmg, a.HPLeft) * 2f;
+                        allyCost += a.HPLeft <= 0 ? AllyWorth(ctx, a) : AllyFireCost(a, dmg, ctx.ExpectedRounds);
                         (caughtNames ?? (caughtNames = new List<string>())).Add(a.CharacterName + WalkingInTag(walkingIn, a));
                     }
                     if (ctx.Settings.AvoidFriendlyFire && allyCost > 0f)

@@ -150,9 +150,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 else
                 {
                     bool mobility = false;
-                    foreach (var c in buff.ComponentsArray ?? new BlueprintComponent[0])
+                    foreach (var component in buff.ComponentsArray ?? new BlueprintComponent[0])
                     {
-                        if (c == null || ModeHelperComponents.Contains(c.GetType())) continue;
+                        if (component == null || ModeHelperComponents.Contains(component.GetType())) continue;
+                        var c = Analysis.StockComponents.Of(component);
                         switch (c)
                         {
                             case AcrobaticMovement _:
@@ -171,6 +172,9 @@ namespace CompanionAI_Pathfinder.Tactics
                             case AddStatBonus s when IsModeStat(s.Stat):
                             case AddContextStatBonus cs when IsModeStat(cs.Stat):
                             case AddStatBonusAbilityValue sv when IsModeStat(sv.Stat):
+                            // ★ v1.0.3 review6: a bonus that asks for a fact (Tabletop Tweaks: Combat Expertise gives its dodge
+                            // bonus unless Stalwart turns it into damage reduction).
+                            case AddStatBonusIfHasFact sf when IsModeStat(sf.Stat) && sf.Value != null:
                                 p.StatParts.Add(c);
                                 break;
                             case AttackTypeAttackBonus tb:   // ★ v0.3.21
@@ -487,6 +491,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     case AddStatBonusAbilityValue sv:
                         stat = sv.Stat;
                         value = sv.Value.Calculate(ctxOf(c));
+                        break;
+                    case AddStatBonusIfHasFact sf:
+                        stat = sf.Stat;
+                        value = Analysis.BuffPartsReader.GivesFactBonus(sf, unit) ? sf.Value.Calculate(ctxOf(c)) : 0;
                         break;
                     default:
                         continue;
