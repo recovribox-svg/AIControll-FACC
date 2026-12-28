@@ -1,0 +1,37 @@
+{
+ "review": "v1.0.4-dev choices1: special arrows, bonded weapons and armour, Hampered, the free switches that were left to the player",
+ "date": "2026-12-28",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "404d4be",
+ "request": "Author: the AI chooses the property of a weapon bond, reads every special arrow and decides which, against whom and when to keep them; Hampered for rogues; find and cover other choices left to the player.",
+ "commits": {
+  "code": "923ebc2",
+  "harness_rule": "the ToggleCosts.Native change is in the docs commit after it (test code only)"
+ },
+ "checked_source": "923ebc2",
+ "checked_source_full": "923ebc2b71dd509e205a06bbddd9cdd54e42dc4e",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,876 passed (21 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 1 allowed load failure; V104-CHOICES 14/14 (new, in the gate), RELEASE-GATE passed",
+  "report_vs_v103": "Fusion matrix byte-identical; the summon detail and the other lines change by the new toggle readings; toggles and abilities left unread, guessed or to the player 1,043 -> 820",
+  "mod_content": "WorldCrawl, Chronomancy, Maiar: no reading worse; Psionics 24, Expanded Content 5 and Isekai 4 more toggles valued",
+  "harnesses": "98/14/10; first run 2 failures in ToggleCosts: its rule kept Perfect Strike out of every admission. The rule now allows it only as a choice made with its attack",
+  "sigdump": "2,607 (+90 against v1.0.3; compiled against the supplied assemblies)"
+ },
+ "not_checked_offline": [
+  "any new behaviour in a running game",
+  "that a property switched just before the cast is active in the same frame (read from the game's code)"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.zip",
+  "mvid": "f638e42d-f93b-4f9a-a964-a679867966ef",
+  "dll_sha256": "666d7e9bf328260cef9e422f9fd23b1ec4a6aff52b906e80c21ce61e04d43ec2",
+  "zip_sha256": "cc77f4b95eafa497ade6a4a53441450332a9f7522d98cb66f847a1912aba5669",
+  "umm": "1.0.4",
+  "replaces": "nothing"
+ },
+ "gameplay_status": "unplayed"
+}

@@ -13,7 +13,22 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (28 December 2026, Claude): review6 playtest reviewed, two fixes, and stable v1.0.3 released to the repository at
+**Current handover (28 December 2026, Claude): the AI chooses special arrows, bond properties, Hampered and the free switches that were left
+to the player (author requests), on development as v1.0.4-dev choices1. Not played.** Read `docs/TACTICAL_AI.md` §287, the
+[receipt](docs/competence/V104_CHOICES1_CHECKS.json) and [what stays with the player and why](docs/UNREAD_ABILITIES.md). Both modes.
+- **Commit range for review:** `923ebc2` (code), then the docs and package commit.
+- **Weapon switches** (`TacticalEngine.WeaponToggles.cs`): quivers and other weapon toggles are priced per attack and target; `ArrowRules.Share`
+  keeps charges. New weapon components go into `CombatMath.WeaponEffects.cs`.
+- **Bonds** (`TacticalEngine.WeaponBond.cs`): the set is chosen for the points and switched before the cast (`Candidate.Modes`, `Execute`).
+- **Standing switches** (`TacticalEngine.StandingToggles.cs`): an empty place is filled; an unpriced choice never replaces a read one.
+- **Spell elements** (`CombatMath.ElementChange.cs`): `AfterTargetReduction` asks about the element a spell arrives with.
+- **Unread reasons:** the catch-all reasons are gone; a new unread toggle fails `UNREAD-REASONS`.
+- **Checks** on `923ebc2`: Release 0 warnings; 1,876 unit + 27/21/3 script tests; ProfileAudit exit 0, `V104-CHOICES` 14/14, `RELEASE-GATE passed`,
+  Fusion matrix byte-identical to v1.0.3; harnesses 98/14/10; SigDump 2,607 (+90).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.zip`, MVID `f638e42d-f93b-4f9a-a964-a679867966ef`, UMM 1.0.4.
+- **Next:** the author plays it (replay in §287). No `main`, tag or release.
+
+**Earlier handover (28 December 2026, Claude): review6 playtest reviewed, two fixes, and stable v1.0.3 released to the repository at
 the author's request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §286, the
 [receipt](docs/competence/V103_RELEASE_CHECKS.json) and the [release notes](release/CHANGELOG_v1.0.3.md) (everything since v1.0.1). Both modes.
 - **Commit range for review:** `716627a` (code), then the release commit.

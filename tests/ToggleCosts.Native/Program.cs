@@ -278,7 +278,9 @@ namespace ToggleCostsNative
             foreach (var name in new[] { "SwordSaintPerfectStrikeAbility", "SwordSaintPerfectStrikeCritAbility", "DestructionDomainBaseActivateableAbility", "DestructionDomainBaseActivateableAbilitySeparatist" })
             {
                 var bp = Find<BlueprintActivatableAbility>(name); var p = profile.Invoke(null,new object[]{bp});
-                Check((string)p.GetType().GetField("Excluded").GetValue(p) != null, name + " remains outside command-toggle admission");
+                // ★ v1.0.4: a perfect strike is chosen with the attack it improves (InstantKind.Weapon), never started on its own.
+                bool withAttack = p.GetType().GetField("Instant").GetValue(p).ToString() == "Weapon";
+                Check((string)p.GetType().GetField("Excluded").GetValue(p) != null || withAttack, name + " remains outside command-toggle admission");
             }
             var cloned = (ActivatableAbilityResourceLogic)typeof(object).GetMethod("MemberwiseClone", Instance).Invoke(blackBlade,null);
             cloned.SpendType = (ActivatableAbilityResourceLogic.ResourceSpendType)65538;

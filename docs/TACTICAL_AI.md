@@ -10339,3 +10339,67 @@ the six mods read as before; SigDump 2,517 (+21). [Receipt](competence/V103_RELE
 **Replay**
 1. A caster with a damage bonus (draconic bloodline, Signature Ability): `[DmgCheck]` rows stay near 100 %.
 2. Grease and Entangle in several fights in a row. If an `[Area] the game takes nobody` row appears, keep the game's own log too.
+
+## 287. Choices the AI now makes itself: special arrows, bonds, injuries, free switches (28 December 2026)
+
+Author requests: choose the property of a divine weapon bond; read every kind of special arrow and decide which, against whom and when to keep
+them; use Hampered for rogues; and look for further choices that were left to the player. Code `923ebc2`. Both modes. Not played.
+
+**1. Special arrows** (`TacticalEngine.WeaponToggles.cs`, `WeaponEffectRules.cs`, `CombatMath.WeaponEffects.cs`, `TacticalEngine.WeaponRiders.cs`)
+- All 25 quivers of the game are read completely: enhancement, energy, alignment and bane dice against this enemy's defences and immunities, materials
+  against its damage reduction, and what a hit sets off (holds, curses, marks, chains) with its save.
+- The best four weapon attacks of a decision are priced with each quiver, with none, and with the one that is on. The choice belongs to the attack:
+  another target can get another quiver, also within a round.
+- **Keeping them** (`ArrowRules.Share`). A quiver spends a charge on every shot, hit or miss. A boss gets everything. Arrows that come back on rest are
+  held back in easy fights, less while the quiver is full; arrows that never come back are kept for hard fights. A quiver that adds
+  nothing against the target is switched off.
+- The same reader covers other switches that change a weapon's attacks: Thug's Brutal Beating (weighed against the sneak die it costs), a sword saint's
+  perfect strikes, the Numerian greatsword's modes, the dwarven full helm.
+
+**2. Bonded weapons and armour** (`TacticalEngine.WeaponBond.cs`, `BondRules`)
+- Divine Weapon Bond, Arcane Pool, Spirit Weapon, Sacred Weapon and the armour versions (13 abilities).
+- The game reads the properties at the moment of the cast; points not spent become a plain bonus. So the best set for the points is chosen first, over the
+  enemies the character is likely to fight: 17 weapon properties by the attacks they change, 24 armour ones as protection.
+- The properties are switched, then the ability is cast; if the cast is refused they go back. The bond is worth what that set adds over the rounds
+  that count, so it is no longer cast for a set that adds little.
+
+**3. Hampered** (`InstantToggleRules.SlowedTurnShare`)
+- Half speed is worth the part of a turn the enemy loses: most when it must still cross ground to its victim, little when it shoots or already
+  has somebody in reach, a little more when that would let it turn on the back line.
+- It competes with Disoriented and Bewildered on every sneak attack.
+
+**4. Other choices found** (`TacticalEngine.StandingToggles.cs`, `StandingToggleRules.cs`, `CombatMath.ElementChange.cs`)
+- *Free and lasting:* demon aspects, fighting styles, Raging Tactician feats, feral transformations, Withering Life, wings, Angel Halo, the angel sword,
+  Seer's Cards, Ring of Circumstances, the transmuter's enhancement, a warpriest's sacred weapon dice (only where they beat the weapon's own). An empty
+  place is filled; a choice that was read is replaced only by a clearly better one, never by one the AI cannot price.
+- *Spell elements:* Elementalist, the elemental bloodlines, Snowcaster, Stormlord's Resolve. Every damage estimate now asks the target about the element
+  the spell arrives with (the limit found in §279), and the element is changed when the caster's best spells gain by it.
+- *Fast Bombs:* all throws while the bombs last or the fight needs them, one in an easy fight.
+- *Shield Bash:* the game's own attack routine is read with and without it.
+
+**5. What stays with the player, and why.** Every such ability has its reason in [UNREAD_ABILITIES.md](UNREAD_ABILITIES.md); the broad reasons ("free and
+permanent", "a choice among equals") are gone, so a new unread switch fails the audit.
+- They cost something the AI cannot weigh: Duelist's Parry (an attack for each parry), items that trade the wearer's own defences.
+- They are not decisions of a fight: familiars, mounts, which ally a guardian protects for good, preparation outside combat.
+- They only help and are on already, or have nothing to compare.
+
+**Limits**
+- A bond for the second hand or a shield as a weapon is not planned.
+- Balanced, Shadow and Arrow Deflection have no worth in a fight's numbers.
+- A bond is planned when it is cast; it is not cast again for another enemy while it lasts.
+- Aspects and styles the readers do not value are only switched on in an empty place. Which of them is best is then a guess.
+- `Respect player toggles` holds: a switch you set yourself in a fight is left alone for that fight.
+
+**Checks** on `923ebc2`, on the packaged DLL: Release 0 warnings; 1,876 unit (21 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V104-CHOICES`
+14/14 (in the gate), `RELEASE-GATE passed`; Fusion matrix as v1.0.3, other lines and the summon detail change only by the new toggle readings; harnesses
+98/14/10 (one ToggleCosts rule updated: a perfect strike is chosen with its attack); the six mods read as before or better (Psionics 24 more toggles, Expanded
+Content 5, Isekai 4); SigDump 2,607 (+90). [Receipt](competence/V104_CHOICES1_CHECKS.json).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.zip`, MVID `f638e42d-f93b-4f9a-a964-a679867966ef`, UMM 1.0.4.
+
+**Replay**
+1. An archer with two or three quivers against different enemies (undead, demons, a boss) and in an easy fight. The attack row ends with
+   `{<quiver> on +N}`; easy fights should spend few charges.
+2. A paladin's bond, a magus' pool and a warpriest: the properties should fit the enemies, and the cast should follow at once.
+3. A rogue flanking an enemy that is walking to somebody else: Hampered; against one that stands and fights: Disoriented or Bewildered.
+4. An elemental sorcerer against an enemy immune to its element. An alchemist with Fast Bombs in an easy and in a hard fight.
