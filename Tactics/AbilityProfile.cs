@@ -1862,7 +1862,8 @@ namespace CompanionAI_Pathfinder.Tactics
         private void WalkAreaEffect(BlueprintAbilityAreaEffect area, HashSet<BlueprintAbility> visited, int abilityDepth,
                                     EffectSubject subject, int depth, EffectGuard[] guards, float areaRounds = -1f)
         {
-            if (area == null || subject != EffectSubject.Target || !m_VisitedAreas.Add(area)) return;
+            // ★ v1.0.4 choices2: an area the game cannot build a shape for holds nobody (Corrosive Bomb): the spell does nothing by it.
+            if (area == null || subject != EffectSubject.Target || !AreaEntry.CanHoldUnits(area) || !m_VisitedAreas.Add(area)) return;
             bool wasInArea = m_InArea;
             m_InArea = true;
             int partsBefore = EffectParts;

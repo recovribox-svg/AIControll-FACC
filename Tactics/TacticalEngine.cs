@@ -207,6 +207,9 @@ namespace CompanionAI_Pathfinder.Tactics
         internal List<KeyValuePair<Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility, Kingmaker.Designers.Mechanics.Facts.MetamagicRodMechanics>> ProbeRods;
         internal bool ProbeRodsRead;
         internal Dictionary<Kingmaker.Designers.Mechanics.Facts.MetamagicRodMechanics, int[]> RodCastLevels; // ★ v1.0.2
+        /// <summary>★ v1.0.4 choices2: how hard the fight is for what comes back only with a rest (ValueModel.RestraintDifficulty;
+        /// at least an even fight against a boss the game marks).</summary>
+        internal float SlotDifficulty = 1f;
         /// <summary>★ user-ability-blacklist: the "Abilities AI must not use" lists for this unit (taken once per decision),
         /// and <see cref="DiscoveredAbilities"/> without what they block (the same list when nothing is blocked).
         /// Discovery itself stays unfiltered; every choice and prediction of the unit's own actions reads this view.</summary>
@@ -1100,6 +1103,22 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v1.0.4 choices2 (author request): the share of its worth an ability that spends a slot or a daily use gives up in an easy
+        /// fight - damage, control, summons, teleports. A book spell by the slot's level in its book and the caster's spell use
+        /// (ValueModel.SpellSlotDiscount), anything else as before. Aggressive saves no slot: it still held its summons and
+        /// teleports back.
+        /// </summary>
+        private static float RestDiscount(TacticalContext ctx, AbilityData ability)
+        {
+            var book = ability.SourceItem == null ? ability.Spellbook : null;
+            if (book == null) return ValueModel.LimitedUseDiscount(ctx.SlotDifficulty);
+            var policy = ctx.Settings?.SpellPolicy ?? SpellResourcePolicy.Standard;
+            if (policy == SpellResourcePolicy.Aggressive) return 0f;
+            return ValueModel.SpellSlotDiscount(ctx.SlotDifficulty, policy == SpellResourcePolicy.Progressive ? ValueModel.ConservativeRestraint : 1f,
+                                                ProgressiveGate.EffectiveSlotLevel(ability), book.MaxSpellLevel);
+        }
+
+        /// <summary>
         /// ★ v0.3.7: Progressive spell-resource policy (docs/PROGRESSIVE_SPELLS.md), applied to the already-eligible
         /// options: legality, targeting, immunity, action economy and repeat prevention have all run.
         /// </summary>
@@ -1123,7 +1142,8 @@ namespace CompanionAI_Pathfinder.Tactics
             // only the complete TB list can describe boss-presence transitions. Neither flag changes spell scores.
             bool realTime = CombatMemory.IsRealTime;
             var held = ProgressiveGate.HeldBack(ctx.Unit, ctx.Enemies, items, realTime ? "RT" : "TB",
-                enemiesComplete: !realTime, diagnostics: diagnostics);
+                enemiesComplete: !realTime, diagnostics: diagnostics,
+                neededShare: SpellTierPolicy.NeededShare(ctx.SlotDifficulty));
             return held.Count == 0 ? usable : usable.Where(c => !held.Contains(c)).ToList();
         }
 
@@ -1353,11 +1373,14 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.18 (B2): the party's damage per round from its levels (1.5 per level, measured in the 0.3.17 test logs;
             // it was 4, and fights lasted about twice the expected rounds), moving towards what it really dealt in the
             // completed rounds of this fight. Enemies that join mid-fight add their HP here as they appear.
-            FightStats.PartyObserved(ctx.Round, out float partyDealt, out int roundsSeen);
-            ctx.PartyDamagePerRound = ValueModel.PartyDamagePerRound(partyLevels, partyDealt, roundsSeen);
+            // ★ v1.0.4 choices2: the later rounds weigh more, and damage to a last enemy that lasts counts the rounds it spares.
+            FightStats.PartyObserved(ctx.Round, out float partyDealt, out float roundsSeen, out float priorShare);
+            ctx.PartyDamagePerRound = ValueModel.PartyDamagePerRound(partyLevels, partyDealt, roundsSeen, priorShare);
             ctx.ExpectedRounds = ValueModel.ExpectedRounds(enemyHp, ctx.PartyDamagePerRound);
+            s_ProgressShare = ValueModel.ProgressShare(s_ActiveEnemies.Count, ctx.ExpectedRounds);
             s_GrappleHorizon = Math.Min(ctx.ExpectedRounds, 3f);   // ★ G1: as the control horizon (effectRounds)
             ctx.Difficulty = Mathf.Clamp(enemyThreat / Math.Max(1f, partyPower), 0.1f, 2f);
+            ctx.SlotDifficulty = ValueModel.RestraintDifficulty(BossFight(ctx) ? Math.Max(1f, ctx.Difficulty) : ctx.Difficulty, ctx.ExpectedRounds);
             // ★ v0.3.18 (N5): the enemies' real damage to the party against the engine's prediction for the same rounds.
             FightStats.DangerObserved(ctx.Round, out float enemyDealt, out float predicted, out int roundsPredicted);
             ctx.DangerScale = ValueModel.DangerScale(enemyDealt, predicted, roundsPredicted);
@@ -1473,6 +1496,9 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>★ v0.3.18 (test10): the enemies not disabled in the decision being made (BuildContext).</summary>
         private static List<UnitEntityData> s_ActiveEnemies;
+
+        /// <summary>★ v1.0.4 choices2: what damage short of a kill is worth in this decision (ValueModel.ProgressShare).</summary>
+        private static float s_ProgressShare = ValueModel.MinProgressShare;
 
         /// <summary>Vanilla Coup de Grace (Tabletop Tweaks keeps the blueprint and replaces its effect component).</summary>
         private static readonly BlueprintGuid CoupDeGraceGuid = BlueprintGuid.Parse("32280b137ca642c45be17e2d92898758");
@@ -2915,7 +2941,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float kill = landChance > 0f && expectedDamage > 0f ? ValueModel.KillChance(landChance, expectedDamage / landChance, hp) : 0f;
             kill = ValueModel.RegeneratingKill(kill, RegenerationRuns(enemy), endsRegeneration);
             float raw = ValueModel.DamageWithConsequences(expectedDamage + Math.Max(0f, laterDamage), hp,
-                CombatMath.TargetWorth(enemy), kill, onHitUtility);
+                CombatMath.TargetWorth(enemy), kill, onHitUtility, s_ProgressShare);
             // ★ v0.5.0 roadmap (Batch 7B): incremental terminal-harm valuation for enemies carrying active DeathActions
             // (docs/DEATH_TRIGGER_SAFETY_PROPOSAL.md). Nonlethal chip (kill == 0) incurs zero blast penalty.
             float deathPenalty = ComputeDeathTriggerPenalty(enemy, kill);
@@ -3969,7 +3995,6 @@ namespace CompanionAI_Pathfinder.Tactics
             float crowd = ValueModel.SummonCrowdShare(ownSummons);
             float summonRole = RoleWeight(ctx, RoleCategory.Summon) *
                                RoleRules.OpeningSummonFactor(ctx.Settings.Role, ctx.Round, ownSummons);
-            float limitedDiscount = 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty);
             float fallbackHorizon = Math.Min(ctx.ExpectedRounds, 4f);
             float fallbackEnemyFactor = ctx.Enemies.Count >= 2 ? 1f : 0.6f;
 
@@ -3985,7 +4010,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 var first = tier[0];
                 bool dailyTier = (Math.Max(0, first.Ability.SpellLevel) > 0 && first.Ability.Spellbook != null ||
                                   first.Profile.SpendsDailyResource) && !unitResourcesEnd;
-                float easy = dailyTier ? limitedDiscount : 1f;
+                float easy = dailyTier ? 1f - RestDiscount(ctx, first.Ability) : 1f;
 
                 TargetWrapper tierUnitAim = null;
                 bool tierHasAim;
@@ -6190,7 +6215,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         float pk = CombatMath.EffectChance(unit, enemy, ability, profile, damage: false) *
                                    CombatMath.KillNestedFactor(ability, profile, enemy);
                         float hp = Math.Max(1, enemy.HPLeft);
-                        float killValue = ValueModel.DamageValue(hp * pk, hp, CombatMath.TargetWorth(enemy), pk);
+                        float killValue = ValueModel.DamageValue(hp * pk, hp, CombatMath.TargetWorth(enemy) * Math.Max(1f, s_ProgressShare), pk);
                         // ★ v0.5.0 roadmap (Batch 7B): instant-kill actions trigger DeathActions on the killed enemy.
                         float killDeathPenalty = ComputeDeathTriggerPenalty(enemy, pk);
                         killValue = DeathTriggerRules.ApplyTerminalHarm(killValue, killDeathPenalty);
@@ -7263,7 +7288,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         float crowd = ValueModel.SummonCrowdShare(ownSummons);
                         bool daily = ability.SourceItem == null && (level > 0 && ability.Spellbook != null || profile.SpendsDailyResource) &&
                                      !ResourcesEndWithUnit(unit);
-                        float easy = daily ? 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty) : 1f;
+                        float easy = daily ? 1f - RestDiscount(ctx, ability) : 1f;
                         float summonRole = RoleWeight(ctx, RoleCategory.Summon) *
                                            RoleRules.OpeningSummonFactor(ctx.Settings.Role, ctx.Round, ownSummons);
                         value += DecisionMemoRules.SummonRawValue(baseWorth, CombatMath.ShadowShare(ability, null),
@@ -7332,8 +7357,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!consumable && ability.SourceItem == null && ability.StickyTouch == null && slotSensitive > 0f &&
                 (level > 0 && ability.Spellbook != null || dailyUse) && !ResourcesEndWithUnit(ctx.Unit))
             {
-                float kept = slotSensitive * ValueModel.OffensiveSlotDiscount(ctx.Difficulty,
-                    ctx.Settings.SpellPolicy == SpellResourcePolicy.Aggressive, ability.Spellbook != null, ability.SourceItem != null);
+                float kept = slotSensitive * RestDiscount(ctx, ability);
                 value -= kept;
                 if (dailyUse && kept >= 0.05f) reasons.Add(profile.ThrowsDailyBomb ? $"daily bomb -{kept:0.#}" : $"daily use -{kept:0.#}");
             }

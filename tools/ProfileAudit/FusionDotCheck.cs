@@ -249,7 +249,7 @@ namespace ProfileAudit
                 // --- 3. compiled routes ---
                 var values = Body(engine, "TryFusionValuesOf");
                 Check(Calls(values, engine, "TryPeriodicDamage") && Calls(values, engine, "PeriodicHorizon") &&
-                      values.Any(m => m is MethodInfo mi && mi.DeclaringType == typeof(ValueModel) && mi.Name == "FusionValue" && mi.GetParameters().Length == 19),
+                      values.Any(m => m is MethodInfo mi && mi.DeclaringType == typeof(ValueModel) && mi.Name == "FusionValue" && mi.GetParameters().Length == 20),
                     "the joint value takes each outcome's damage over time");
                 Check(values.Any(m => m.Name == "FailedHitPoints") && values.Any(m => m.Name == "PassedHitPoints"),
                     "the joint value receives actual HP separately from drain-equivalent utility");

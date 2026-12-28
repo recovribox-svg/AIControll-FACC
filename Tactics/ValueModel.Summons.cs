@@ -17,6 +17,82 @@ namespace CompanionAI_Pathfinder.Tactics
                 : AdvanceWorth(followUp, Math.Max(0f, alternative), advanceShare);
         }
 
+        /// <summary>★ v1.0.4 choices2: the share of what a teleport makes possible from the next round on that is counted: its
+        /// enemy may fall, walk off or be held by then.</summary>
+        public const float TeleportNextShare = 0.5f;
+
+        /// <summary>
+        /// ★ v1.0.4 choices2 (author report: no teleport ever closed a distance): the rounds of attacks a walk loses against a
+        /// teleport that lands beside the enemy this turn and attacks from the next one. <paramref name="beyondReach"/> is the way
+        /// left to the weapon's reach, <paramref name="moveRange"/> one move action, <paramref name="singleShare"/> a single
+        /// attack's share of the full attack. Turn-based, a walker spends both moves this turn too; what is left next turn
+        /// costs it the full attack (one move left) or the whole turn. Real time, the teleport's action cooldown is a round,
+        /// during which the walker walks.
+        /// </summary>
+        public static float WalkAttackLoss(float beyondReach, float moveRange, float singleShare, bool realTime)
+        {
+            if (!(beyondReach > 0f)) return 0f;
+            if (!(moveRange > 0f)) return float.PositiveInfinity;
+            // Two move actions a round in both modes (real time: a move action is three seconds of walking).
+            float left = beyondReach - 2f * moveRange;
+            if (left <= 0f) return 0f;
+            if (realTime) return left / (2f * moveRange);
+            int whole = (int)(left / (2f * moveRange));
+            float rest = left - whole * 2f * moveRange;
+            return whole + (rest <= 0f ? 0f : rest <= moveRange ? 1f - Clamp(singleShare, 0f, 1f) : 1f);
+        }
+
+        /// <summary>
+        /// ★ v1.0.4 choices2: a teleport beside an enemy that takes this turn's main action, by the attacks of the rounds after
+        /// it: the teleporter's full attacks there, less what the unit does without it in those rounds - its best action where it
+        /// stands, or a walk to the same enemy with the attacks it loses on the way and its own risk. The main action itself
+        /// competes in the decision. <paramref name="rounds"/>: what the unit still fights, this round included.
+        /// </summary>
+        public static float TeleportArrivalWorth(float fullAttack, float bestHere, float walkLoss, float walkRisk, float rounds)
+        {
+            float after = Math.Min(Math.Max(0f, rounds - 1f), 2f);
+            if (!(fullAttack > 0f) || !(after > 0f)) return 0f;
+            float walked = Math.Max(0f, after - Math.Max(0f, walkLoss)) * fullAttack - Math.Max(0f, walkRisk);
+            float without = Math.Max(after * Math.Max(0f, bestHere), walked);
+            return Math.Max(0f, after * fullAttack - without) * TeleportNextShare;
+        }
+
+        /// <summary>The chance an enemy the unit teleports away from is on it again the round after (it walks over, or another does).</summary>
+        public const float PressureReturns = 0.5f;
+
+        /// <summary>
+        /// ★ v1.0.4 choices2: what standing under <paramref name="now"/> damage this round and <paramref name="later"/> in each of the
+        /// next two costs a unit worth <paramref name="worthPerRound"/> a round: the chance it is down after each round
+        /// (RiskMath.RoundDropChance on the damage taken so far) times the rounds, up to three, it then no longer fights.
+        /// </summary>
+        public static float PressureLoss(float hp, float now, float later, float worthPerRound, float rounds)
+        {
+            if (!(worthPerRound > 0f) || !(rounds > 0f)) return 0f;
+            float loss = 0f, down = 0f, taken = 0f;
+            int horizon = (int)Math.Ceiling(Math.Min(3f, rounds));
+            for (int r = 0; r < horizon; r++)
+            {
+                taken += Math.Max(0f, r == 0 ? now : later);
+                float by = Math.Max(down, RiskMath.RoundDropChance(hp, taken));
+                loss += (by - down) * Math.Min(3f, Math.Max(0f, rounds - r));
+                down = by;
+            }
+            return loss * worthPerRound;
+        }
+
+        /// <summary>
+        /// ★ v1.0.4 choices2 (author report: no teleport ever escaped pressure): what getting away from the enemies on the unit is
+        /// worth, over the rounds a defence is counted for too. A withdrawal counted one round's drop chance: Orvath, at 38 %
+        /// of his HP in a Babau Eliminator's reach, was in 3 % danger every round and lost his HP over eight of them. Away, half
+        /// of the danger is back each round (<see cref="PressureReturns"/>).
+        /// </summary>
+        public static float PressureRelief(float hp, float here, float there, float worthPerRound, float rounds)
+        {
+            if (!(here > there)) return 0f;
+            float back = Math.Max(0f, there) + PressureReturns * (here - Math.Max(0f, there));
+            return Math.Max(0f, PressureLoss(hp, here, here, worthPerRound, rounds) - PressureLoss(hp, there, back, worthPerRound, rounds));
+        }
+
         /// <summary>
         /// ★ v0.3.70 F1 (author request): what moving a ranged unit with its move action left, after its main action, to a
         /// safer spot is worth: the lower chance to go down before its next turn times its worth, and the HP-reserve price of

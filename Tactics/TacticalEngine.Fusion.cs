@@ -385,7 +385,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 Math.Max(1f, enemy.HPLeft), CombatMath.TargetWorth(enemy), CombatMath.ControlWorth(enemy), controlRounds, passRounds,
                 RegenerationRuns(enemy), CombatMath.AbilityEndsRegeneration(profile, enemy), damageRead.KillOnFailure,
                 damageRead.KillOnPass, out damage, out control,
-                Math.Max(0f, damageRead.FailedHitPoints - giftFailed), Math.Max(0f, damageRead.PassedHitPoints - giftPassed));
+                Math.Max(0f, damageRead.FailedHitPoints - giftFailed), Math.Max(0f, damageRead.PassedHitPoints - giftPassed), s_ProgressShare);
             // The share of delivered casts that leave some control behind: the failed outcome, the passed one or both.
             controlShare = ValueModel.FusionOutcomeShare(damageRead.FailChance, controlRounds > 0f, passRounds > 0f);
             if (!profile.FusionValueQualifiedReported)

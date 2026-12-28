@@ -57,13 +57,37 @@ namespace CompanionAI_Pathfinder.Tactics
         /// The party's damage per round: the prior from its levels, blended with the damage it dealt in the completed
         /// rounds of this fight (<paramref name="observedDamage"/> over <paramref name="roundsObserved"/>).
         /// </summary>
-        public static float PartyDamagePerRound(float partyLevels, float observedDamage, float roundsObserved)
+        public static float PartyDamagePerRound(float partyLevels, float observedDamage, float roundsObserved, float priorShare = 1f)
         {
             float prior = Math.Max(4f, PartyDamagePerLevel * Math.Max(1f, partyLevels));
             if (roundsObserved <= 0f) return prior;
-            float blended = (prior * PriorRounds + Math.Max(0f, observedDamage)) / (PriorRounds + roundsObserved);
+            float priorRounds = PriorRounds * Clamp(priorShare, 0f, 1f);
+            float blended = (prior * priorRounds + Math.Max(0f, observedDamage)) / (priorRounds + roundsObserved);
             return Math.Max(1f, blended);
         }
+
+        /// <summary>
+        /// ★ v1.0.4 choices2: how much less an earlier completed round of the fight says about the next one than the round after
+        /// it (<see cref="FightStats.PartyObserved"/>). The whole fight's average took the opening against a crowd for the
+        /// party's pace against its last enemy: turn-based fight 2 of the choices1 log expected 1.1-1.8 more rounds through
+        /// fifteen rounds in which a Deep Shadow Demon took 5-12 damage each ("used at the end 116").
+        /// </summary>
+        public const float RoundMemory = 0.75f;
+
+        /// <summary>
+        /// ★ v1.0.4 choices2: the share of an enemy's worth that damage taking all its HP, short of a kill now, earns as progress
+        /// (<see cref="DamageValue"/>). A quarter as always; against the last enemy able to act, the rounds of it that the
+        /// damage spares the party - its worth is per round, and its HP are the rounds the fight still lasts beyond this one -
+        /// and half of them while two are. An ordinary last enemy is one round's work and stays at the quarter; in a stalled
+        /// fight damage is worth what it shortens, which a control that only holds the enemy for a round does not.
+        /// </summary>
+        public static float ProgressShare(int activeEnemies, float expectedRounds)
+        {
+            if (activeEnemies < 1 || activeEnemies > 2 || float.IsNaN(expectedRounds)) return MinProgressShare;
+            return Math.Max(MinProgressShare, Clamp(expectedRounds - 1f, 0f, 5f) / activeEnemies);
+        }
+
+        public const float MinProgressShare = 0.25f;
 
         /// <summary>Rounds the fight is expected to last from now: 1 + the enemies' HP over the party's damage per round, 1..6.</summary>
         public static float ExpectedRounds(float enemyHp, float partyDamagePerRound) =>
@@ -183,18 +207,22 @@ namespace CompanionAI_Pathfinder.Tactics
         /// (progress towards a kill). 0.3.17 and earlier gave the whole threat as soon as the expected damage reached the
         /// HP and a quarter of the share below: a fourfold jump at one point, whatever the chance to kill.
         /// </summary>
-        public static float DamageValue(float expectedDamage, float hp, float threat, float killChance)
+        /// <remarks>★ v1.0.4 choices2: <paramref name="progress"/> is that quarter, more against a last enemy that lasts
+        /// (<see cref="ProgressShare"/>); a kill is then worth at least the rounds it spares.</remarks>
+        public static float DamageValue(float expectedDamage, float hp, float threat, float killChance, float progress = MinProgressShare)
         {
             if (expectedDamage <= 0f) return 0f;
             hp = Math.Max(1f, hp);
             float kill = Clamp(killChance, 0f, 1f);
-            return Math.Min(expectedDamage, hp) + threat * (kill + 0.25f * (1f - kill) * Math.Min(1f, expectedDamage / hp));
+            return Math.Min(expectedDamage, hp) +
+                   threat * (kill * Math.Max(1f, progress) + progress * (1f - kill) * Math.Min(1f, expectedDamage / hp));
         }
 
         /// <summary>On-hit stat damage, control and future ticks are utility, not immediate lethal HP.
         /// They cannot manufacture an HP kill and retain value only while the victim stays in the fight.</summary>
-        public static float DamageWithConsequences(float expectedDamage, float hp, float threat, float hpKillChance, float utility) =>
-            DamageValue(expectedDamage, hp, threat, hpKillChance) +
+        public static float DamageWithConsequences(float expectedDamage, float hp, float threat, float hpKillChance, float utility,
+                                                   float progress = MinProgressShare) =>
+            DamageValue(expectedDamage, hp, threat, hpKillChance, progress) +
             Math.Max(0f, utility) * (1f - Clamp(hpKillChance, 0f, 1f));
 
         #endregion

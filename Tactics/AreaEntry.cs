@@ -25,6 +25,13 @@ namespace CompanionAI_Pathfinder.Tactics
 {
     public static class AreaEntry
     {
+        /// <summary>
+        /// ★ v1.0.4 choices2: the game builds a shape for the area outside the crusade battles (AreaEffectView.InitShape). Without one
+        /// it never holds anybody: CorrosionBombArea, the crusade rangers' traps, a few auras.
+        /// </summary>
+        public static bool CanHoldUnits(BlueprintAbilityAreaEffect area) =>
+            area != null && (area.Shape == AreaEffectShape.Cylinder || area.Shape == AreaEffectShape.Wall || area.Shape == AreaEffectShape.AllArea);
+
         /// <summary>The game keeps a flying creature out of a ground area.</summary>
         internal static bool FliesOver(UnitEntityData unit, SpellDescriptor descriptor) =>
             (descriptor & SpellDescriptor.Ground) != 0 && (unit?.Descriptor?.State?.Features.Flying ?? false);

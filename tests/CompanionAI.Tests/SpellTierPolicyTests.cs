@@ -35,10 +35,31 @@ public class SpellTierPolicyTests
         Assert.Contains("lower not viable", d.Notes.Single());
     }
 
-    [Fact] // T3b
-    public void WeakButWorkingLowTierStillBlocksStrongerHighTier()
+    [Fact] // T3b (choices2: "does the job" is measured against the best level, by how hard the fight is)
+    public void WeakButWorkingLowTierBlocksOnlyWhileItDoesTheJob()
     {
-        var d = SpellTierPolicy.Gate(new[] { Spell("mm", 1, 3, chance: 0.95f), Spell("fireball", 3, 60) });
+        var options = new[] { Spell("mm", 1, 9, chance: 0.95f), Spell("scorch", 2, 30), Spell("fireball", 3, 60) };
+        Assert.Equal(new[] { "fireball", "scorch" }, SpellTierPolicy.Gate(options).HeldBack.OrderBy(k => k));
+        Assert.Equal(new[] { "fireball" }, SpellTierPolicy.Gate(options, SpellTierPolicy.NeededShare(0.75f)).HeldBack);
+        var hard = SpellTierPolicy.Gate(options, SpellTierPolicy.NeededShare(1.2f));
+        Assert.Empty(hard.HeldBack);
+        Assert.Contains("needed", hard.Notes.Single());
+        Assert.Empty(SpellTierPolicy.Gate(new[] { Spell("mm", 1, 3), Spell("fireball", 3, 60) }).HeldBack);   // next to nothing
+    }
+
+    [Fact]
+    public void NeededShareRisesWithTheFightAndStaysBounded()
+    {
+        Assert.Equal(0.1f, SpellTierPolicy.NeededShare(0.1f), 3);
+        Assert.Equal(0.1f, SpellTierPolicy.NeededShare(float.NaN), 3);
+        Assert.Equal(0.55f, SpellTierPolicy.NeededShare(1f), 3);
+        Assert.Equal(0.7f, SpellTierPolicy.NeededShare(2f), 3);
+    }
+
+    [Fact]
+    public void ACastAtABossDoesNotRaiseWhatTheOthersNeed()
+    {
+        var d = SpellTierPolicy.Gate(new[] { Spell("mm", 1, 8), Spell("boss", 3, 90, bypass: true), Spell("fireball", 3, 20) }, 0.4f);
         Assert.Equal(new[] { "fireball" }, d.HeldBack);
     }
 
@@ -112,7 +133,7 @@ public class SpellTierPolicyTests
     {
         var low = Spell("w1", 1, 0.5f);
         low.Threshold = 0.5f;
-        var d = SpellTierPolicy.Gate(new[] { low, Spell("w3", 3, 30) });
+        var d = SpellTierPolicy.Gate(new[] { low, Spell("w3", 3, 4) });
         Assert.Equal(new[] { "w3" }, d.HeldBack);
     }
 

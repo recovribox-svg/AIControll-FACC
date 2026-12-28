@@ -159,7 +159,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <param name="enemiesComplete">The enemy list is the whole fight (turn-based); real-time lists are distance-filtered,
         /// so boss on/off transitions are only logged from turn-based decisions.</param>
         public static HashSet<object> HeldBack(UnitEntityData unit, List<UnitEntityData> enemies, List<GateItem> items, string mode,
-                                               bool enemiesComplete, bool diagnostics = true)
+                                               bool enemiesComplete, bool diagnostics = true, float neededShare = SpellTierPolicy.EasyShare)
         {
             var held = new HashSet<object>();
             try
@@ -206,7 +206,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
                 if (diagnostics) LogLadderOnce(unit, items, options, mode);
 
-                var decision = SpellTierPolicy.Gate(options);
+                var decision = SpellTierPolicy.Gate(options, neededShare);
                 foreach (var key in decision.HeldBack)
                     held.Add(items[int.Parse(key)].Source);
                 if (!diagnostics) return held;

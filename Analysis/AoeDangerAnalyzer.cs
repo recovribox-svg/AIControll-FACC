@@ -657,7 +657,7 @@ namespace CompanionAI_Pathfinder.Analysis
         {
             try
             {
-                return aoe != null && aoe.IsInGame && !aoe.IsEnded &&
+                return aoe != null && aoe.IsInGame && !aoe.IsEnded && CompanionAI_Pathfinder.Tactics.AreaEntry.CanHoldUnits(aoe.Blueprint) &&
                        (aoe.View != null || aoe.Blueprint?.Shape == AreaEffectShape.AllArea);
             }
             catch
