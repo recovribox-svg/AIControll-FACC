@@ -469,6 +469,36 @@ namespace CompanionAI_Pathfinder.Analysis
             return list;
         }
 
+        /// <summary>★ v1.0.4: what an armour enchantment gives its wearer: the feature it grants, its own stat bonuses.</summary>
+        public static BuffPartList ReadArmorEnchantment(Kingmaker.Blueprints.Items.Ecnchantments.BlueprintItemEnchantment enchantment)
+        {
+            if (enchantment == null) return new BuffPartList();
+            string key = "worn:" + enchantment.AssetGuid;
+            if (EnchantmentCache.TryGetValue(key, out var cached)) return cached;
+            var list = new BuffPartList();
+            try
+            {
+                foreach (var component in enchantment.ComponentsArray ?? new BlueprintComponent[0])
+                    switch (StockComponents.Of(component))
+                    {
+                        case null: break;
+                        case Kingmaker.Designers.Mechanics.EquipmentEnchants.AddUnitFeatureEquipment granted:
+                            ReadInto(null, granted.Feature?.ComponentsArray, list, 1);
+                            break;
+                        case Kingmaker.Designers.Mechanics.EquipmentEnchants.AddStatBonusEquipment stat:
+                            AddStat(list, null, stat.Stat, stat.Descriptor, stat.Value, null, 1, false);
+                            break;
+                        case Kingmaker.Designers.Mechanics.Facts.AdvanceArmorStats _: break;   // check penalty only
+                        case var other:
+                            if (!IsBookkeeping(other)) list.Unread.Add(other.GetType().Name);
+                            break;
+                    }
+            }
+            catch (Exception ex) { list.Unread.Add(ex.GetType().Name); }
+            EnchantmentCache[key] = list;
+            return list;
+        }
+
         public static BuffPartList Read(BlueprintBuff buff)
         {
             if (buff == null) return new BuffPartList();
@@ -497,6 +527,20 @@ namespace CompanionAI_Pathfinder.Analysis
                     case AddStatBonus s:
                         AddStat(list, owner, s.Stat, s.Descriptor, fixedValue: s.Value, value: null, multiplier: 1, byBab: s.ScaleByBasicAttackBonus);
                         break;
+                    // ★ v1.0.4: a bonus that grows with the bearer's level (a transmuter's physical enhancement, BuffScaling.ScaleBuff).
+                    case Kingmaker.Designers.Mechanics.Buffs.AddStatBonusScaled scaled when scaled.Scaling != null && scaled.Scaling.Modifier != 0:
+                    {
+                        int first = list.Parts.Count;
+                        AddStat(list, owner, scaled.Stat, scaled.Descriptor, scaled.Value, null, 1, false);
+                        for (int i = first; i < list.Parts.Count; i++)
+                        {
+                            var part = list.Parts[i];
+                            float share = scaled.Value == 0 ? 0f : part.Fixed / (float)scaled.Value;
+                            part.Fixed = 0;
+                            part.BearerAmount = u => (int)Math.Round(ScaledBonus(scaled, u) * share);
+                        }
+                        break;
+                    }
                     case AddContextStatBonus cs:
                         AddStat(list, owner, cs.Stat, cs.Descriptor, 0, cs.Value, cs.Multiplier, false);
                         break;
@@ -1904,6 +1948,16 @@ namespace CompanionAI_Pathfinder.Analysis
         private static bool IsMeleeType(WeaponRangeType type) => type == WeaponRangeType.Melee || type == WeaponRangeType.MeleeNormal;
 
         /// <summary>Components with no combat effect of their own (descriptors, ranks, bookkeeping, self-removal, visuals).</summary>
+        private static int ScaledBonus(Kingmaker.Designers.Mechanics.Buffs.AddStatBonusScaled bonus, Kingmaker.EntitySystem.Entities.UnitEntityData unit)
+        {
+            var how = bonus.Scaling;
+            int level = unit?.Descriptor?.Progression == null ? 1
+                : how.TypeOfScaling == BuffScaling.ScalingType.ByClassLevel ? unit.Descriptor.Progression.GetClassLevel(how.ChosenClass)
+                : how.TypeOfScaling == BuffScaling.ScalingType.ByBasicAttackBonus ? unit.Stats.BaseAttackBonus.ModifiedValue
+                : unit.Descriptor.Progression.CharacterLevel;
+            return Math.Max(bonus.Value * (how.StartingMod + level / how.Modifier), how.Minimum);
+        }
+
         private static bool IsBookkeeping(BlueprintComponent c)
         {
             string name = c.GetType().Name;
@@ -1947,6 +2001,8 @@ namespace CompanionAI_Pathfinder.Analysis
                 // ★ v0.3.21: visual only (the model's bones, where a spell visibly leaves from)
                 case "ReplaceSourceBone":
                 case "ReplaceCastSource":
+                // ★ v1.0.4: and what the bearer looks like (wings, a half-dragon's scales)
+                case "AddEquipmentEntity":
                 // ★ v0.3.21 (gaps): the aura a buff carries is read by its area (AbilityProfile.Auras, toggles' grants)
                 case "AddAreaEffect":
                     return true;

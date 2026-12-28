@@ -50,6 +50,9 @@ namespace CompanionAI_Pathfinder.Tactics
             return list;
         }
 
+        /// <summary>★ v1.0.4: enchantments and facts a hit is read without (what a weapon property that is on is worth).</summary>
+        [ThreadStatic] private static HashSet<BlueprintScriptableObject> s_LeftOut;
+
         /// <summary>
         /// Gives <paramref name="damage"/> (the weapon damage of an estimate) what RulePrepareDamage would, and
         /// <paramref name="extra"/>, a property the wielder does not have yet.
@@ -63,7 +66,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var enchantment in enchantments)
                 {
                     var components = enchantment?.Blueprint?.ComponentsArray;
-                    if (components == null) continue;
+                    if (components == null || s_LeftOut?.Contains(enchantment.Blueprint) == true) continue;
                     foreach (var c in components)
                         switch (c)
                         {
@@ -74,7 +77,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             if (unit != null)
                 foreach (var c in DamagePropertiesOf(unit))
-                    if (c is AddOutgoingPhysicalDamageProperty own) AddProperty(damage, own, unit, target, weapon);
+                    if (c is AddOutgoingPhysicalDamageProperty own && s_LeftOut?.Contains(own.OwnerBlueprint) != true) AddProperty(damage, own, unit, target, weapon);
             if (extra != null && unit != null) AddProperty(damage, extra, unit, target, weapon);
             if (target != null)
                 foreach (var c in DamagePropertiesOf(target))

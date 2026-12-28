@@ -86,6 +86,12 @@ namespace CompanionAI_Pathfinder.Tactics
         public float GrappleFreeDamage;
         /// <summary>★ G1: attacks the routine is expected to make, when a grapple can cut it short.</summary>
         public float ExpectedAttacks;
+        /// <summary>★ v1.0.4: each attack line's chance of a confirmed critical (quotes repriced for weapon effects only).</summary>
+        internal float[] LineCrits;
+        /// <summary>★ v1.0.4: weapon effects this quote prices itself: their on-hit parts are not read again (OnHitHp).</summary>
+        internal HashSet<Kingmaker.Blueprints.BlueprintScriptableObject> WithoutSources;
+
+        internal WeaponAttackEstimate Copy() => (WeaponAttackEstimate)MemberwiseClone();
     }
 
     public static partial class CombatMath
@@ -259,6 +265,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public float BladeBlast;
             public int DamageReduction;
             public float ThreatChance;
+            /// <summary>★ v1.0.4: the critical range is doubled already (keen, Improved Critical).</summary>
+            public bool DoubledRange;
             public int CritMultiplier;
             public bool EndsRegeneration;
             /// <summary>★ sneak attack (slice D1): the share of sneak and critical extra damage the target's fortification
@@ -370,6 +378,8 @@ namespace CompanionAI_Pathfinder.Tactics
             NewSwarmDecision(); // Dynamic source/availability snapshots must also expire between same-frame decisions.
             ClearOffensiveRiderReads(); // Target facts and source state may change between decisions in the same frame.
             Routines.Clear();
+            ClearWeaponEffectReads();   // ★ v1.0.4
+            ClearSpellElements();
             ClearGrappleReads();    // ★ G1: the grab and its odds are read with the routines, forgotten with them
             HitsOnTarget.Clear();   // ★ v0.3.20 (test3): read with the routines, forgotten with them
             ParamsCache.Clear();    // ★ v0.3.25 (test2 logs)
@@ -503,6 +513,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         DamageReduction = reduction,
                         ThreatChance = hit.CritImmune ? 0f : Mathf.Clamp01(stats.CriticalRange / 20f),
                         CritMultiplier = stats.CriticalMultiplier,
+                        DoubledRange = stats.DoubleCriticalEdge,
                         EndsRegeneration = Regenerates(target) &&
                                            EndsRegenerationOf(target, stats.DamageDescription.Select(x => x.TypeDescription),
                                                               stats.EnhancementTotal > 0 || weapon.EnchantmentValue > 0, WeaponAlignments(weapon)),
@@ -1385,6 +1396,7 @@ namespace CompanionAI_Pathfinder.Tactics
             AbilityData sourceAbility = null, bool infusion = false)
         {
             if (target == null || value <= 0f || dmg?.DamageType == null) return value;
+            if (sourceAbility != null) dmg = AsDealt(sourceAbility, dmg);   // ★ v1.0.4: with the element the caster gives its spells
             var seen = DamageObserver.Lookup(target, DamageObserver.KeyOf(dmg.DamageType));
             // ★ v1.0.3 review6: the share the target's facts take of it (incorporeal, vulnerable): an observed hit has it already.
             if (seen == null)
@@ -2218,7 +2230,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var enchantment in enchantments)
                 {
                     var components = enchantment?.Blueprint?.ComponentsArray;
-                    if (components == null) continue;
+                    if (components == null || s_LeftOut?.Contains(enchantment.Blueprint) == true) continue;
                     foreach (var c in components)
                         if (c is Kingmaker.Designers.Mechanics.Facts.WeaponReality wr) reality |= wr.Reality;
                 }

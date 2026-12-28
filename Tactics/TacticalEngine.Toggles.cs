@@ -59,6 +59,10 @@ namespace CompanionAI_Pathfinder.Tactics
             public bool ForbidsSpells, ForbidsItems;
             public BlueprintUnitFactRefs ForbidIgnore;
             public string Excluded;
+            /// <summary>★ v1.0.4: with its bearer's animal companion alive it helps that one instead (a hunter's animal focus).</summary>
+            public bool OnPet;
+            /// <summary>★ v1.0.4: it works only while its bearer has this buff (BuffExtraEffects).</summary>
+            public BlueprintBuff While;
             /// <summary>★ v1.0.3: started at once, without a command (TacticalEngine.InstantToggles.cs).</summary>
             public InstantKind Instant;
         }
@@ -99,6 +103,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v1.0.3 (user reports 5 and 6): one that is off never starts; the AI may switch it on (InstantToggles.cs).
                 if (!bp.ActivateWithUnitCommand)
                     p.Instant = InstantKindOf(bp, out p.Excluded);
+                else if (!bp.IsTargeted && IsElementChange(buff) && SpendsOf(bp).Length == 0) p.Instant = InstantKind.Element;   // ★ v1.0.4
                 // ★ v0.3.18 (review): ActivatableAbilityUnitCommand spends that action every round, and the game switches
                 // the toggle off when the unit runs another command of that type: the AI's next attack or swift ability
                 // would end it, and it would start it again next round.
@@ -109,6 +114,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 else if (buff == null) p.Excluded = "no buff";
                 else if (buff.GetComponent<Kingmaker.UnitLogic.FactLogic.AcrobaticMovement>() != null) p.Excluded = "movement modifier (AA-3)";
                 else if (buff.GetComponent<Kingmaker.Designers.Mechanics.Facts.ShareFeaturesWithPet>() != null) p.Excluded = "mounting";
+                // ★ v1.0.4: a switch for what another effect brings (a demon's aspects and a skald's teamwork feats while raging).
+                if (buff?.GetComponent<BuffExtraEffects>() is BuffExtraEffects extra && extra.ExtraEffectBuff != null &&
+                    BuffPartsReader.Read(buff).Parts.Count == 0)
+                {
+                    p.While = extra.CheckedBuff;
+                    buff = extra.ExtraEffectBuff;
+                }
                 if (buff != null)
                 {
                     var forbid = buff.GetComponent<Kingmaker.UnitLogic.FactLogic.ForbidSpellCasting>();
@@ -147,6 +159,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         p.SelfBuff = buff;
                         p.Grants.AddRange(handedOn);
+                        p.OnPet = handedOn.Count > 0 && buff.GetComponents<AddFactContextActions>().Any(a =>
+                            (a.Activated?.Actions ?? Array.Empty<Kingmaker.ElementsSystem.GameAction>()).OfType<Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional>()
+                                .Any(c => (c.IfFalse?.Actions ?? Array.Empty<Kingmaker.ElementsSystem.GameAction>()).Any(HelpsPet)));
                         foreach (var g in handedOn)
                             if (!p.AreaBuffs.Contains(g.Buff)) p.AreaBuffs.Add(g.Buff);
                     }
@@ -159,6 +174,11 @@ namespace CompanionAI_Pathfinder.Tactics
             ToggleProfiles[bp] = p;
             return p;
         }
+
+        private static bool HelpsPet(Kingmaker.ElementsSystem.GameAction action) =>
+            action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionsOnPet ||
+            action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRepeatedActions repeat &&
+            (repeat.Actions?.Actions ?? Array.Empty<Kingmaker.ElementsSystem.GameAction>()).Any(HelpsPet);
 
         /// <summary>The buffs a toggle's own buff gives its bearer: buffs among its facts, and those applied when it starts.</summary>
         private static void ReadHandedOn(BlueprintBuff buff, List<AreaGrant> grants)
@@ -284,7 +304,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (toggle?.Blueprint == null) return "no blueprint";
             if (!(ModSettings.Instance?.AiManagesToggles ?? true)) return "switched off in the settings";
-            if (toggle.Blueprint.HiddenInUI) return "hidden";
+            if (toggle.Blueprint.HiddenInUI && !(toggle.Blueprint.ActivateImmediately && IsShownChoice(unit, toggle))) return "hidden";
             return ProfileOf(toggle.Blueprint).Excluded;
         }
 
@@ -304,7 +324,13 @@ namespace CompanionAI_Pathfinder.Tactics
         private static List<UnitEntityData> ToggleRecipients(TacticalContext ctx, ToggleProfile p, bool enemies)
         {
             var units = enemies ? ctx.Enemies : ctx.Allies;
-            if (p.Area == null) return enemies ? new List<UnitEntityData>() : new List<UnitEntityData> { ctx.Unit };
+            if (p.Area == null)
+            {
+                if (enemies) return new List<UnitEntityData>();
+                var pet = p.OnPet ? ctx.Unit.GetPet(Kingmaker.Enums.PetType.AnimalCompanion) : null;
+                return pet?.Descriptor?.State != null && !pet.Descriptor.State.IsDead
+                    ? new List<UnitEntityData> { ctx.Unit, pet } : new List<UnitEntityData> { ctx.Unit };
+            }
             if (enemies ? !p.AreaEnemies : !p.AreaAllies) return new List<UnitEntityData>();
             return UnitsAround(units, ctx.Unit.Position, p.Radius);
         }
@@ -732,19 +758,22 @@ namespace CompanionAI_Pathfinder.Tactics
             var details = new List<string>();
             // ★ v0.9.0 M4.1: a lingering song about to run out: what it still gives counts as gone (started again now).
             bool lingerDue = !toggle.IsStarted && LingerRestartDue(unit, toggle);
+            bool asAbsent = s_ToggleAsAbsent == toggle;   // ★ v1.0.4: a choice that is on, weighed against another
             bool Holds(UnitEntityData holder, BlueprintBuff buff) =>
-                holder.Buffs.HasFact(buff) && !(lingerDue && GrantEndsWithLinger(holder, buff, unit, toggle));
+                !asAbsent && holder.Buffs.HasFact(buff) && !(lingerDue && GrantEndsWithLinger(holder, buff, unit, toggle));
             foreach (var ally in ToggleRecipients(ctx, p, enemies: false))
             {
                 // What reaches this ally: a self buff, or the area's grants whose conditions hold for it.
                 var reaching = new List<(BlueprintBuff Buff, float Weight, AreaGrant Grant)>();
                 if (p.Area == null)
                 {
-                    reaching.Add((p.SelfBuff, 1f, null));
+                    if (ally == unit) reaching.Add((p.SelfBuff, 1f, null));
                     // What it hands on behind conditions, only when they surely hold (a rage stance while raging); what it
                     // hands on without any is read as part of the buff itself (BuffPartsReader).
                     foreach (var grant in p.Grants)
-                        if (grant.Guards.Length > 0 && GrantReaches(grant, toggleCtx, ally) >= 1f) reaching.Add((grant.Buff, 1f, null));
+                        // ★ v1.0.4: what the bearer does not get goes to its animal companion (HelpsPet).
+                        if (grant.Guards.Length > 0 && (ally == unit ? GrantReaches(grant, toggleCtx, unit) >= 1f
+                                                                     : GrantReaches(grant, toggleCtx, unit) <= 0f)) reaching.Add((grant.Buff, 1f, null));
                 }
                 else
                     foreach (var grant in p.Grants)
@@ -754,14 +783,21 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                 // ★ v0.3.21 (audit review): harmful by what it does too (AbilityProfile.IsHarmfulBuff), not only the flag.
                 var useful = reaching.Where(r => r.Buff != null && !AbilityProfile.IsHarmfulBuff(r.Buff) && !Holds(ally, r.Buff) &&
-                                                 BuffStackingAnalyzer.Analyze(r.Buff, ally).IsEffective &&
+                                                 (asAbsent || BuffStackingAnalyzer.Analyze(r.Buff, ally).IsEffective) &&
                                                  // ★ suppressed buffs (slice C1): a grant the bearer's form suppresses does nothing.
                                                  !BuffSuppression.OnArrival(r.Buff, ally, grantDescriptor, grantSchool)).ToList();
                 if (useful.Count == 0) continue;
                 float weight = useful.Max(r => r.Weight);
-                var appraisal = toggleCtx != null
-                    ? AppraiseToggleBuffs(ctx, toggleCtx, key, useful.Select(r => r.Buff).Distinct().ToList(), ally, usefulRounds)
-                    : new BuffAppraisal();
+                BuffAppraisal appraisal;
+                var without = s_AppraiseWithout;
+                if (asAbsent) s_AppraiseWithout = useful.Select(r => HeldFact(ally, r.Buff)).FirstOrDefault(f => f != null);
+                try
+                {
+                    appraisal = toggleCtx != null
+                        ? AppraiseToggleBuffs(ctx, toggleCtx, key, useful.Select(r => r.Buff).Distinct().ToList(), ally, usefulRounds)
+                        : new BuffAppraisal();
+                }
+                finally { s_AppraiseWithout = without; }
                 if (appraisal.Modelled)
                 {
                     // ★ v0.3.70 P2 (author-approved): a summon AI Control drives declines an effect it loses by (its own
@@ -842,6 +878,15 @@ namespace CompanionAI_Pathfinder.Tactics
             return Math.Max(0f, value);
         }
 
+        /// <summary>The fact <paramref name="buff"/> gives its numbers through on <paramref name="holder"/>: a fact it adds, or itself.</summary>
+        private static Kingmaker.EntitySystem.EntityFact HeldFact(UnitEntityData holder, BlueprintBuff buff)
+        {
+            foreach (var facts in buff.GetComponents<Kingmaker.UnitLogic.FactLogic.AddFacts>())
+                foreach (var given in facts.Facts)
+                    if (given != null && holder.Descriptor.GetFact(given) is Kingmaker.EntitySystem.EntityFact held) return held;
+            return holder.Buffs.GetBuff(buff);
+        }
+
         private static void AddToggleCandidates(TacticalContext ctx, List<Candidate> list, bool preview)
         {
             if (!(ModSettings.Instance?.AiManagesToggles ?? true)) return;
@@ -865,9 +910,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (CombatMemory.ToggleSwitchedThisRound(unit, toggle)) continue;
                 // ★ v0.3.19: switched by the player during this fight.
                 if (CombatMemory.PlayerOwnsToggle(unit, toggle)) continue;
+                // ★ v1.0.4: chosen with the attack, or with the ability that enchants the weapon.
+                if (p.Instant == InstantKind.Weapon || p.Instant == InstantKind.Property) continue;
+                // ★ v1.0.4: chosen with the bomb, or against the shield attack it adds.
+                if (p.Instant == InstantKind.Bombs || p.Instant == InstantKind.ShieldBash) continue;
                 if (toggle.IsOn || toggle.IsStarted)
                 {
-                    if (!preview) StopIfPointless(ctx, toggle, p);
+                    if (!preview && p.Instant == InstantKind.Element) AddElementOff(ctx, toggle, p, others, list);
+                    else if (!preview) StopIfPointless(ctx, toggle, p);
                     continue;
                 }
                 // ★ user-ability-blacklist: never started by the AI (switching off above stays as it was).
@@ -884,7 +934,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup)) continue;
                 // The game's group rule (ActivatableAbility.TryStart): the weights of the group's toggles that are on,
                 // this one included, may not exceed the group's size. Otherwise it would not start, or replace another.
-                if (toggle.Blueprint.Group != ActivatableAbilityGroup.None && p.Instant != InstantKind.Injury)
+                if (toggle.Blueprint.Group != ActivatableAbilityGroup.None && !WeighsSiblings(p.Instant))
                 {
                     long activeWeight = 0L;
                     foreach (var t in toggles)
@@ -896,8 +946,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 string note;
                 bool helpfulOnly = false;
-                float value = p.Instant == InstantKind.Metamagic || p.Instant == InstantKind.Injury
-                    ? InstantValue(ctx, toggle, p, others, toggles, out note)
+                ActivatableAbility replaces = null;
+                float value = p.Instant == InstantKind.Metamagic || p.Instant == InstantKind.Element || WeighsSiblings(p.Instant)
+                    ? InstantValue(ctx, toggle, p, others, toggles, out note, out replaces)
                     : ToggleValue(ctx, toggle, p, others, out note, out helpfulOnly);
                 if (value <= 0f) continue;
                 list.Add(new Candidate
@@ -905,10 +956,11 @@ namespace CompanionAI_Pathfinder.Tactics
                     Kind = CandidateKind.Toggle,
                     Slot = ToggleSlot(toggle),
                     Toggle = toggle,
+                    Replaces = replaces,
                     Value = value,
                     // ★ v0.3.19 (class audit B1): a toggle that only helps allies is a buff for the restraint rule (Decide).
                     PureBuff = helpfulOnly,
-                    Label = $"Start {toggle.Name} ({note})",
+                    Label = $"Start {toggle.Name} ({note}{(replaces != null ? $", instead of {replaces.Name}" : "")})",
                     Key = $"tgl:{toggle.Blueprint.AssetGuid}"
                 });
             }
@@ -1021,6 +1073,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v1.0.3: the game may switch another toggle of the group off for it (OnDidTurnOn): kept for the fight's end.
                 var group = toggle.Blueprint.Group == ActivatableAbilityGroup.None ? null
                     : unit.ActivatableAbilities.Enumerable.Where(t => t != toggle && t?.Blueprint?.Group == toggle.Blueprint.Group && t.IsOn).ToList();
+                // ★ v1.0.4: the least useful of the group goes off by name; the game would drop the one switched on first.
+                if (c.Replaces != null && (c.Replaces.IsOn || c.Replaces.IsStarted)) c.Replaces.IsOn = false;
                 toggle.IsOn = true;
                 if (group != null)
                     foreach (var other in group)

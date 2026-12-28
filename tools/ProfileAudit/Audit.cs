@@ -245,7 +245,47 @@ namespace ProfileAudit
             if (modeExcluded == null) { row.Verdict = "toggle valued: attack/move mode " + Field(mode, "Kind"); return; }
             var toggle = profileOf.Invoke(null, new object[] { bp });
             var excluded = Field(toggle, "Excluded") as string;
-            if (excluded != null) { row.Verdict = "toggle not managed: " + excluded; row.Detail = "as a mode: " + modeExcluded; return; }
+            if (excluded != null)
+            {
+                row.Verdict = "toggle not managed: " + excluded;
+                row.Detail = "as a mode: " + modeExcluded;
+                // ★ v1.0.4: which part keeps it out of the AI's hands.
+                if (bp.Buff != null)
+                {
+                    var own = AllUnread(BuffPartsReader.Read(bp.Buff)).Distinct().ToList();
+                    row.Detail += own.Count > 0 ? " / not read: " + string.Join(", ", own.Take(6)) : " / read: " + BuffPartsReader.Read(bp.Buff).Parts.Count + " parts";
+                }
+                return;
+            }
+            // ★ v1.0.4 (author request): arrows, bond properties and weapon choices are priced on the attack they change.
+            string instant = Field(toggle, "Instant")?.ToString();
+            if (instant == "Weapon" || instant == "Property")
+            {
+                var property = bp.Buff.GetComponent<Kingmaker.UnitLogic.FactLogic.AddBondProperty>()?.Enchant;
+                var source = (Kingmaker.Blueprints.BlueprintScriptableObject)property ?? bp.Buff;
+                bool worn = property != null && (property is Kingmaker.Blueprints.Items.Ecnchantments.BlueprintArmorEnchantment);
+                if (worn)
+                {
+                    var worth = BuffPartsReader.ReadArmorEnchantment(property);
+                    row.Verdict = worth.Parts.Count > 0 ? "toggle valued: a property chosen before the bond is cast" : "toggle nothing: armour property not read";
+                    row.Detail = $"{property.name} (cost {property.EnchantmentCost}), parts: " + string.Join("; ", worth.Parts.Select(x => x.ToString()).Take(6)) +
+                                 (worth.Unread.Count > 0 ? " | unread: " + string.Join(",", worth.Unread.Distinct()) : "");
+                    return;
+                }
+                string effect = CombatMath.DescribeWeaponEffect(source, out var effectUnread);
+                row.Verdict = effect == null ? "toggle nothing: weapon effect not read"
+                    : instant == "Property" ? "toggle valued: a property chosen before the bond is cast" : "toggle valued: on the attacks it improves";
+                row.Detail = (property != null ? $"{property.name} (cost {property.EnchantmentCost}), " : "") + effect +
+                             (effectUnread.Count > 0 ? " | unread: " + string.Join(",", effectUnread.Distinct()) : "");
+                return;
+            }
+            // ★ v1.0.4 (author request): TacticalEngine.StandingToggles.cs.
+            string standing = instant == "Element" ? "the element its caster's spells do most with"
+                : instant == "Bombs" ? "with the bomb, by the bombs left and the fight"
+                : instant == "ShieldBash" ? "by the attack routine with and without it"
+                : instant == "Injury" ? "with the sneak attack that carries it, one of its group"
+                : instant == "Standing" ? "free, on where it can work (what is read of it priced)" : null;
+            if (standing != null) { row.Verdict = "toggle valued: " + standing; row.Detail = instant; return; }
             var buffs = new List<BlueprintBuff>();
             if (Field(toggle, "SelfBuff") is BlueprintBuff self) buffs.Add(self);
             if (Field(toggle, "AreaBuffs") is List<BlueprintBuff> area) buffs.AddRange(area);

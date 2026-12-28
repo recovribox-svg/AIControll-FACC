@@ -127,6 +127,8 @@
     <Compile Include="..\..\Tactics\MountRules.cs" Link="MountRules.cs" />
     <Compile Include="..\..\Tactics\PushRules.cs" Link="PushRules.cs" />
     <Compile Include="..\..\Tactics\CounterBuffRules.cs" Link="CounterBuffRules.cs" />
+    <Compile Include="..\..\Tactics\WeaponEffectRules.cs" Link="WeaponEffectRules.cs" />
+    <Compile Include="..\..\Tactics\StandingToggleRules.cs" Link="StandingToggleRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

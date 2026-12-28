@@ -91,7 +91,7 @@ namespace ProfileAudit
                 Each("5/6/9: toggles started without a command are read by what they are",
                     Is("BloodragerStandartRageActivateableAbility", "Effect"), Is("StandartRageActivateableAbility", "Effect"),
                     Is("DemonRageAbility", "Effect"), Is("DemonClawsAbility", "Effect"), Is("WitchHexNailsAbility", "Effect"),
-                    Is("FlamingArrowsQuiverAbility", "Arrows"), Is("DebilitatingInjuryDisorientedAbility", "Injury"),
+                    Is("FlamingArrowsQuiverAbility", "Weapon"), Is("DebilitatingInjuryDisorientedAbility", "Injury"),
                     Is("MetakinesisEmpowerAbility", "Metakinesis"));
                 Each("6: choices that are the player's stay so", Is("PointBlankShotAbility", "None"), Is("InspiredRageAllyToggleSwitch", "None"));
 

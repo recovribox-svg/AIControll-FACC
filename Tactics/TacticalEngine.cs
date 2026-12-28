@@ -146,6 +146,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.3.18 (AA-3): how much of a change in the attack's damage value reaches this option's value (its
         /// weights and risks); 0 for options that are not weapon attacks.</summary>
         public float ModeFactor;
+        /// <summary>★ v1.0.4: what the attack modes in the state this option will be made in change on each attack
+        /// (ChooseAttackModes), for the weapon choices priced after them.</summary>
+        internal Func<Kingmaker.Items.ItemEntityWeapon, int, KeyValuePair<int, float>> ModeDelta;
+        /// <summary>★ v1.0.4: the choice this toggle takes the place of; it goes off first.</summary>
+        internal Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility Replaces;
         /// <summary>Cast-disruption timing and survival weight used by this weapon option, also for its mode alternatives.</summary>
         internal float DisruptWalkSeconds, DisruptFactor;
         /// <summary>★ v0.3.18 (AA-3): where the attack is made from (a move's end), for the AC a mode adds there.</summary>
@@ -182,6 +187,10 @@ namespace CompanionAI_Pathfinder.Tactics
         public TurnController Turn;
         public CharacterSettings Settings;
         internal bool PureMageWeapon = true;
+        /// <summary>★ v1.0.4: the unit's choices of how a weapon attack is made, read once a decision.</summary>
+        internal List<TacticalEngine.WeaponOption> WeaponOptions;
+        /// <summary>★ v1.0.4: the best properties for each ability that enchants a weapon or armour, planned once a decision.</summary>
+        internal Dictionary<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, TacticalEngine.BondPlan> BondPlans;
         public ModSettings Global;
         internal List<TacticalEngine.InfusionHit> ScoredInfusionHits;
         internal readonly List<Candidate> InfusionProspects = new List<Candidate>();
@@ -614,6 +623,9 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.18 (AA-3): each weapon option with its best attack modes.
             try { foreach (var c in candidates.Where(c => c.Kind == CandidateKind.WeaponAttack).ToList()) ChooseAttackModes(ctx, c); }
             catch (Exception ex) { Main.Error($"[Tactics] attack modes: {ex}"); }
+            // ★ v1.0.4 (author request): then with the best arrows, critical feat and other weapon choices for its target.
+            try { ChooseWeaponToggles(ctx, candidates); }
+            catch (Exception ex) { Main.Error($"[Tactics] weapon choices: {ex}"); }
             KeepOutOfMelee(ctx, candidates);
             // ★ v0.3.70 F2 (author request): a mixed-range unit's other weapon set (bow or blade), against the weapon options above.
             if (!preview)
@@ -655,6 +667,12 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             // ★ v0.3.18 (AA-2): after the others, so a toggle that forbids spells is priced against the best spell.
             try { AddToggleCandidates(ctx, candidates, preview); } catch (Exception ex) { Main.Error($"[Tactics] toggle candidates: {ex}"); }
+            // ★ v1.0.4 (author request): a shield's attack, and bombs thrown as a full attack.
+            if (!preview)
+            {
+                try { AddShieldBashChoice(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] shield bash: {ex.Message}"); }
+                try { ChooseFastBombs(ctx, candidates); } catch (Exception ex) { Main.Error($"[Bombs] {unit.CharacterName}: {ex.Message}"); }
+            }
             try { AddShifterFuryCandidates(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] Shifter Fury candidates: {ex}"); }
             // ★ v0.3.18 (AA-3): Mobility before a move that would provoke.
             try { AddMobilityCandidate(ctx, candidates, memory, preview); } catch (Exception ex) { Main.Error($"[Tactics] mobility: {ex}"); }
@@ -5398,6 +5416,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     ControlAims = controlAims,
                     DeferredBookCopy = deferBookCopy,
                     Witness = witness,
+                    Modes = BondModesOf(ctx, profile, ability),   // ★ v1.0.4: the properties to switch before it
                     Offensive = IsOffensive(why),
                     // ★ v0.3.25: getting a held state back (psionic focus) is a buff for the restraint rule too.
                     PureBuff = IsPureBuff(why),
@@ -5798,6 +5817,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 float bondValue = ScoreSoulBond(ctx, ability, profile, soulBond, target, out why);
                 ctx.AimCounted = bondValue > 0f;
                 return bondValue;
+            }
+            // ★ v1.0.4 (author request): an ability that puts chosen properties on a weapon or armour (TacticalEngine.WeaponBond.cs).
+            if (profile.BondPools.Count > 0 && target == unit && BondPlanOf(ctx, ability, profile) is BondPlan bondPlan)
+            {
+                why = bondPlan.Note;
+                return bondPlan.Value;
             }
             // ★ coverage3 review: a Coup de Grace kills; an ally under an enemy's control is stopped, not killed.
             if (IsCoupDeGrace(ability) && ctx.TurnedAllies.Contains(target))
@@ -8386,6 +8411,10 @@ namespace CompanionAI_Pathfinder.Tactics
             }
 
             // ★ v0.3.18 (test10): a 5-foot step must be one (CommandDispatcher refuses a longer path).
+            // ★ v1.0.4: a bond puts on the properties that are on as it is cast (ContextActionWeaponEnchantPool): switched first.
+            bool bond = c.Kind == CandidateKind.Ability && c.Modes != null && AbilityProfile.Get(c.Ability)?.BondPools.Count > 0;
+            var before = bond ? BondStates(c) : null;
+            if (bond) ApplyModes(unit, c);
             bool issued = CommandDispatcher.Run(unit, command, c.Label, out failure, avoidAreas: c.CheckPath,
                                                 fiveFootOnly: IsFiveFootStepKey(c.Key) && !CombatMemory.IsRealTime,
                                                 pathAttackers: c.CountPathAttackers, pricedAttacks: PricedAttacks(c),
@@ -8397,7 +8426,8 @@ namespace CompanionAI_Pathfinder.Tactics
             if (issued && c.Kind == CandidateKind.WeaponAttack) ApplyModes(unit, c);
             // ★ v0.3.28 test 6: a kinetic archer's blast with its attack modes (ChooseBlastAttackModes); the bow attack rolls
             // when the projectile leaves, after the cast.
-            if (issued && c.Kind == CandidateKind.Ability && c.Modes != null) ApplyModes(unit, c);
+            if (issued && c.Kind == CandidateKind.Ability && c.Modes != null && !bond) ApplyModes(unit, c);
+            if (bond && !issued) RestoreBondStates(unit, before);
             if (issued && c.Reveals != null) HiddenEnemies.NoteTried(c.Reveals);   // ★ v0.3.30 competence3: once per vanishing
             if (issued && c.Kind == CandidateKind.Ability)
             {

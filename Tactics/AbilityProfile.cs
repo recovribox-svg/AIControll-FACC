@@ -122,6 +122,8 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         public readonly List<WeaponEnchantEffect> WeaponEnchants = new List<WeaponEnchantEffect>();
+        /// <summary>★ v1.0.4: the pools of chosen properties it puts on a weapon or armour (TacticalEngine.WeaponBond.cs).</summary>
+        internal readonly List<BondPool> BondPools = new List<BondPool>();
 
         /// <summary>★ v0.3.8: the item enchantments it applies (ContextActionEnchantWornItem) and on whom.</summary>
         private readonly List<KeyValuePair<ContextActionEnchantWornItem, bool>> m_Enchantments =
@@ -1748,6 +1750,13 @@ namespace CompanionAI_Pathfinder.Tactics
                             OnCaster = toCaster || subject == EffectSubject.Caster, Duration = enhance.DurationValue
                         });
                         break;
+                    // ★ v1.0.4 (author request): Divine Weapon Bond, Arcane Pool, Spirit Weapon, Sacred Weapon and Armor.
+                    case ContextActionWeaponEnchantPool _:
+                    case ContextActionShieldWeaponEnchantPool _:
+                    case ContextActionArmorEnchantPool _:
+                    case ContextActionShieldArmorEnchantPool _:
+                        BondPool.Add(BondPools, action);
+                        break;
                     case ContextActionRemoveBuff remove:
                         RemovesBuffs = true;
                         // ★ v0.3.24 (Psionics): a buff taken off the caster itself, whatever the ability is aimed at
@@ -2339,7 +2348,7 @@ namespace CompanionAI_Pathfinder.Tactics
             typeof(ContextConditionIsAlly), typeof(ContextConditionIsEnemy), typeof(ContextConditionIsCaster),
             typeof(ContextConditionTargetIsYourself), typeof(ContextConditionAlive), typeof(ContextConditionIsUnconscious),
             typeof(ContextConditionIsHelpless), typeof(ContextConditionIsPartyMember), typeof(ContextConditionCharacterClass),
-            typeof(ContextConditionSize), typeof(ContextConditionIsAnimalCompanion),
+            typeof(ContextConditionSize), typeof(ContextConditionIsAnimalCompanion), typeof(ContextConditionIsPetDead),
             // ★ v0.3.18 (AA-1): more of the game's conditions whose check only reads the target or caster (each checked
             // in the decompiled game for side effects): HP share, flanked / flat-footed / engaged, equipment, buffs by
             // school, rank or uniqueness, stats, caster kind, blueprint, sight, main target, distance, combat state.

@@ -544,6 +544,8 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var rider in riders)
             {
                 if (rider.Fact == null || !rider.Fact.Active) continue;
+                if (est.WithoutSources != null && rider.Fact.Blueprint is Kingmaker.Blueprints.BlueprintScriptableObject own &&
+                    est.WithoutSources.Contains(own)) continue;   // ★ v1.0.4: a weapon effect priced by the quote itself
                 if ((rider.Trigger.OnlyOnFirstAttack || rider.Trigger.OnlyOnFirstHit) && routine.Lines[0].Index != 0) continue;
                 suits.Clear();
                 foreach (var line in routine.Lines) suits.Add(RiderSuitsWeapon(rider.Trigger, rider.Fact, line.Weapon));

@@ -650,7 +650,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // the enemies roll against) - a mode's changes count by whether it will apply at this attack and whether it
             // applies now. "Keep everything as it is" is valued the same way: a Fighting Defensively that is on but not
             // started (it restarts on the attack) was missing its -4 there.
-            Func<HashSet<UnitMode>, KeyValuePair<float, float>> valueOf = set =>
+            Func<HashSet<UnitMode>, Func<ItemEntityWeapon, int, KeyValuePair<int, float>>> deltaOf = set =>
             {
                 KeyValuePair<int, float> Delta(ItemEntityWeapon weapon, int index)
                 {
@@ -668,14 +668,19 @@ namespace CompanionAI_Pathfinder.Tactics
                         Kingmaker.Blueprints.Root.BlueprintRoot.Instance.SystemMechanics.MagusSpellCombatBuff, weapon, out int penalty)) ab += penalty;
                     return new KeyValuePair<int, float>(ab, dmg);
                 }
+                return Delta;
+            };
+            Func<HashSet<UnitMode>, KeyValuePair<float, float>> valueOf = set =>
+            {
+                var delta = deltaOf(set);
                 // ★ G2: a Grabber changes the routine itself (the grapple cuts it short) and adds the hold: the set is priced
                 // with its grab on or off. Leap alternatives reuse the cached native routine through the same kernel.
                 var assumed = grabMode != null
                     ? CombatMath.AssumeGrab(unit, set.Contains(grabMode) ? grabMode.Grab : null) : (CombatMath.GrabAssumption?)null;
                 try
                 {
-                    var estimate = griffon ? CombatMath.RepriceGriffonModes(unit, c.Target, full, griffonQuote, Delta)
-                                           : CombatMath.EstimateWeaponAttack(unit, c.Target, full, Delta);
+                    var estimate = griffon ? CombatMath.RepriceGriffonModes(unit, c.Target, full, griffonQuote, delta)
+                                           : CombatMath.EstimateWeaponAttack(unit, c.Target, full, delta);
                     int ac = modes.Sum(m => ((set.Contains(m) ? 1 : 0) - (m.InEstimate ? 1 : 0)) * m.AC);
                     // Disruption depends on this set's hit chances, damage and (Grabber) routine length. It has its own
                     // survival/walk weight: ModeFactor also includes damage-role and wake weights that do not apply here.
@@ -689,6 +694,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var current = new HashSet<UnitMode>(modes.Where(m => m.On));
             var baseline = valueOf(current);
             if (baseline.Key < 0f) return;
+            c.ModeDelta = deltaOf(current);
             // ★ v0.3.19 (test2): the option's own value comes from the rules as they stand, which lack a mode that is on but
             // not started (Fighting Defensively between attacks: its -4 and its AC come back with the attack). Brought to
             // the state the attack will really be made in, before any switch is weighed: kept on, the attack was valued
@@ -757,6 +763,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (bestGain < Math.Max(0.5f, 0.1f * Math.Abs(c.Value))) return;
             c.Modes = modes.Where(m => best.Contains(m) != m.On).Select(m => new KeyValuePair<ActivatableAbility, bool>(m.Toggle, !m.On)).ToList();
             c.Value += bestGain;
+            c.ModeDelta = deltaOf(best);
             c.Label += " [" + string.Join(", ", c.Modes.Select(m => $"{m.Key.Name} {(m.Value ? "on" : "off")}")) + $" +{bestGain:F1}]";
         }
 

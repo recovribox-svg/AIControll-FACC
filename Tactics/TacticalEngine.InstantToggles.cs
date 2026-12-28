@@ -30,15 +30,23 @@ namespace CompanionAI_Pathfinder.Tactics
     // switches it off as the character gets both (ActivatableAbility.OnDidTurnOn). Read here:
     //   - a self buff or aura that costs rounds or uses (Bloodrage, Rage, Demon Rage, Spirit of the Warrior), or nothing and
     //     is understood completely: valued by ToggleValue like any other toggle;
-    //   - special arrows (group MagicArrows, charges that come back on rest): the same, one quiver at a time;
+    //   - ★ v1.0.4: a choice of how a weapon attack is made (special arrows, critical feats, style strikes): chosen with each
+    //     attack against its target (TacticalEngine.WeaponToggles.cs);
+    //   - ★ v1.0.4: any other choice of a group whose effect is read (a wizard's physical enhancement, a hunter's animal focus):
+    //     the best one, the one that is on priced as if it were not there;
+    //   - ★ v1.0.4: the properties of a bonded weapon or armour, switched just before the ability that puts them on
+    //     (TacticalEngine.WeaponBond.cs);
     //   - a free automatic metamagic (Isekai's Overpowered Abilities, Metakinesis without its burn);
     //   - Metakinesis with a burn cost: compared with the blast it changes, as a substance infusion is;
     //   - a rogue's debilitating injury: the one that is worth most against the enemy it attacks.
-    // Choices that only matter when another ability is used (Divine Weapon Bond, Arcane Pool properties, animal focus) stay
-    // the player's.
+    // What stays the player's, and why: tools/ProfileAudit/UnreadReasons.cs.
     public static partial class TacticalEngine
     {
-        internal enum InstantKind { None, Effect, Arrows, Metamagic, Metakinesis, Injury }
+        internal enum InstantKind { None, Effect, Weapon, Choice, Standing, Property, Metamagic, Metakinesis, Injury, Element, Bombs, ShieldBash }
+
+        /// <summary>Kinds of which a group holds one: the best is chosen, the one that is on weighed against it.</summary>
+        private static bool WeighsSiblings(InstantKind kind) =>
+            kind == InstantKind.Injury || kind == InstantKind.Choice || kind == InstantKind.Standing;
 
         private static readonly HashSet<Type> QuietAuraParts = new HashSet<Type>
         {
@@ -49,12 +57,27 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>What an instant toggle is to the AI, or None with the reason it is left to the player.</summary>
         private static InstantKind InstantKindOf(BlueprintActivatableAbility bp, out string excluded)
         {
+            var kind = InstantCoreKindOf(bp, out excluded);
+            if (kind != InstantKind.None) return kind;
+            if (IsWeaponToggle(bp)) kind = InstantKind.Weapon;
+            else if (bp.Buff?.GetComponent<AddBondProperty>() != null) kind = InstantKind.Property;
+            else if (IsElementChange(bp.Buff)) kind = InstantKind.Element;
+            else if (bp.Buff?.GetComponent<FastBombs>() != null) kind = InstantKind.Bombs;
+            else if (IsShieldBash(bp.Buff)) kind = InstantKind.ShieldBash;
+            else if (IsStanding(bp)) kind = InstantKind.Standing;
+            else if (IsReadChoice(bp)) kind = InstantKind.Choice;
+            if (kind != InstantKind.None) excluded = null;
+            return kind;
+        }
+
+        private static InstantKind InstantCoreKindOf(BlueprintActivatableAbility bp, out string excluded)
+        {
             excluded = null;
             if (!bp.ActivateImmediately) { excluded = "started by an attack, not by a command"; return InstantKind.None; }
             var buff = bp.Buff;
             if (buff == null) { excluded = "no buff"; return InstantKind.None; }
             if (bp.IsTargeted) { excluded = "needs a target"; return InstantKind.None; }
-            if (bp.Group == ActivatableAbilityGroup.MagicArrows) return InstantKind.Arrows;
+            if (bp.Group == ActivatableAbilityGroup.MagicArrows) { excluded = "its arrows were not read completely"; return InstantKind.None; }
             if (bp.Group == ActivatableAbilityGroup.DebilitatingStrike)
             {
                 if (InjuryOf(buff) != null) return InstantKind.Injury;
@@ -64,28 +87,20 @@ namespace CompanionAI_Pathfinder.Tactics
             if (ModifierGroups.Contains(bp.Group)) { excluded = "a modifier of another action (AA-4)"; return InstantKind.None; }
             if (ModeOf(bp).Excluded == null) { excluded = "a combat mode, switched with the attack"; return InstantKind.None; }
             if (MagusMechanics.Kind(bp) != MagusMechanics.Mode.None) { excluded = "a Magus mode"; return InstantKind.None; }
-            var spends = bp.ComponentsArray.OfType<IActivatableAbilitySpendResourceLogic>().ToArray();
+            var spends = SpendsOf(bp);
             if (IsMetakinesis(bp, out int burn)) return burn > 0 ? InstantKind.Metakinesis : InstantKind.Metamagic;
             if (bp.Group == ActivatableAbilityGroup.None && spends.Length == 0 && IsFreeMetamagic(buff)) return InstantKind.Metamagic;
             if (bp.Group != ActivatableAbilityGroup.None && bp.Group != ActivatableAbilityGroup.Rage)
             { excluded = "a choice of its group, left to the player"; return InstantKind.None; }
-            foreach (var c in buff.ComponentsArray)
-                switch (Analysis.StockComponents.Of(c))
-                {
-                    case AddCondition held when held.Condition == UnitCondition.MovementBan || held.Condition == UnitCondition.CantMove:
-                        excluded = "it holds the unit in place"; return InstantKind.None;
-                    case AddFamiliar _: excluded = "a familiar"; return InstantKind.None;
-                    case SuppressBuffs _: excluded = "it suppresses other buffs"; return InstantKind.None;
-                    case Kingmaker.UnitLogic.Buffs.Polymorph _: excluded = "a change of shape"; return InstantKind.None;
-                    case ShareFeaturesWithPet _: excluded = "mounting"; return InstantKind.None;
-                }
+            if (NotAChoice(buff, out excluded)) return InstantKind.None;
             if (spends.Length == 0)
             {
                 // It costs nothing, so the player may have left it off for a reason: only when nothing about it is unknown.
                 var read = BuffPartsReader.Read(buff);
                 bool aura = buff.GetComponent<AddAreaEffect>() != null;
                 bool known = aura
-                    ? buff.ComponentsArray.All(c => c == null || QuietAuraParts.Contains(c.GetType()))
+                    ? buff.ComponentsArray.All(c => c == null || QuietAuraParts.Contains(c.GetType()) || c is AddFactContextActions) &&
+                      !AbilityProfile.HasHarmfulFactActions(buff)
                     : read.Parts.Count > 0 && !read.UnreadFor(null).Any() && !AbilityProfile.HasHarmfulFactActions(buff);
                 if (!known) { excluded = "started without a command and not read completely"; return InstantKind.None; }
                 return InstantKind.Effect;
@@ -104,6 +119,60 @@ namespace CompanionAI_Pathfinder.Tactics
                     return InstantKind.None;
             }
         }
+
+        /// <summary>A buff whose worth is not in its numbers: it holds the unit, brings a familiar, changes its shape.</summary>
+        private static bool NotAChoice(BlueprintBuff buff, out string why)
+        {
+            why = null;
+            foreach (var c in buff.ComponentsArray)
+                switch (Analysis.StockComponents.Of(c))
+                {
+                    case AddCondition held when held.Condition == UnitCondition.MovementBan || held.Condition == UnitCondition.CantMove:
+                        why = "it holds the unit in place"; return true;
+                    case AddFamiliar _: why = "a familiar"; return true;
+                    case SuppressBuffs _: why = "it suppresses other buffs"; return true;
+                    case Kingmaker.UnitLogic.Buffs.Polymorph _: why = "a change of shape"; return true;
+                    case ShareFeaturesWithPet _: why = "mounting"; return true;
+                }
+            return false;
+        }
+
+        /// <summary>
+        /// ★ v1.0.4: one of a group of free choices whose whole effect is read: its own buff's numbers, or those it hands to its
+        /// bearer or animal companion.
+        /// </summary>
+        internal static bool IsReadChoice(BlueprintActivatableAbility bp)
+        {
+            var buff = bp?.Buff;
+            if (buff == null || !bp.ActivateImmediately || bp.IsTargeted || bp.Group == ActivatableAbilityGroup.None ||
+                bp.Group == ActivatableAbilityGroup.MagicArrows || bp.Group == ActivatableAbilityGroup.DebilitatingStrike ||
+                bp.Group == ActivatableAbilityGroup.MetamagicRod || ModifierGroups.Contains(bp.Group) || ModeOf(bp).Excluded == null ||
+                MagusMechanics.Kind(bp) != MagusMechanics.Mode.None || NotAChoice(buff, out _) || AbilityProfile.HasHarmfulFactActions(buff) ||
+                SpendsOf(bp).Any(s => !PaidByTime(s))) return false;
+            var read = BuffPartsReader.Read(buff);
+            if (read.UnreadFor(null).Any()) return false;
+            if (read.Parts.Count > 0) return true;
+            var given = new List<AreaGrant>();
+            ReadHandedOn(buff, given);
+            return given.Count > 0 && given.All(g =>
+            {
+                var parts = BuffPartsReader.Read(g.Buff);
+                return parts.Parts.Count > 0 && !parts.UnreadFor(null).Any() && !AbilityProfile.IsHarmfulBuff(g.Buff);
+            });
+        }
+
+        /// <summary>What a toggle really costs: a resource logic that never spends only shows a counter.</summary>
+        private static IActivatableAbilitySpendResourceLogic[] SpendsOf(BlueprintActivatableAbility bp) =>
+            bp.ComponentsArray.OfType<IActivatableAbilitySpendResourceLogic>()
+              .Where(s => !(s is ActivatableAbilityResourceLogic r) || r.SpendType != ActivatableAbilityResourceLogic.ResourceSpendType.Never).ToArray();
+
+        /// <summary>Paid by the round or as it starts: ToggleValue counts how long that lasts.</summary>
+        private static bool PaidByTime(IActivatableAbilitySpendResourceLogic spend) =>
+            spend is ActivatableAbilityResourceLogic logic &&
+            (logic.SpendType == ActivatableAbilityResourceLogic.ResourceSpendType.NewRound ||
+             logic.SpendType == ActivatableAbilityResourceLogic.ResourceSpendType.Start ||
+             logic.SpendType == ActivatableAbilityResourceLogic.ResourceSpendType.TurnOn ||
+             logic.SpendType == ActivatableAbilityResourceLogic.ResourceSpendType.OncePerMinute);
 
         /// <summary>Its buff gives only metamagic the AI values, to every suitable spell (no school, descriptor or book limit,
         /// not once).</summary>
@@ -159,13 +228,22 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>Automatic metamagic and injuries: valued here, not by the buff appraisal.</summary>
         private static float InstantValue(TacticalContext ctx, ActivatableAbility toggle, ToggleProfile p, List<Candidate> others,
-                                          List<ActivatableAbility> toggles, out string note)
+                                          List<ActivatableAbility> toggles, out string note, out ActivatableAbility replaces)
         {
             note = "";
+            replaces = null;
             if (p.Instant == InstantKind.Metamagic) return AutoMetamagicValue(p.SelfBuff, others, out note);
-            if (p.Instant != InstantKind.Injury) return 0f;
-            float value = InjuryValue(ctx, p.SelfBuff, out note);
+            if (p.Instant == InstantKind.Element) return ElementValue(ctx, toggle, p.SelfBuff, others, true, out note);
+            if (!WeighsSiblings(p.Instant)) return 0f;
+            float Worth(ActivatableAbility t, ToggleProfile of, bool on, out string what)
+            {
+                if (p.Instant == InstantKind.Injury) return InjuryValue(ctx, of.SelfBuff, out what);
+                float read = on ? HeldToggleValue(ctx, t, of, out what) : ToggleValue(ctx, t, of, others, out what, out _);
+                return of.Instant == InstantKind.Standing ? StandingValue(ctx, t, of, read, toggles, ref what) : read;
+            }
+            float value = Worth(toggle, p, false, out note);
             if (!(value > 0f)) return 0f;
+            if (toggle.Blueprint.Group == ActivatableAbilityGroup.None) return value;
             // One at a time (two with Double Debilitation): the least useful one that is on is replaced for a clear gain.
             float worst = float.MaxValue;
             long weight = 0L;
@@ -174,12 +252,30 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (t == toggle || t.Blueprint.Group != toggle.Blueprint.Group || !(t.IsOn || t.IsStarted)) continue;
                 if (CombatMemory.PlayerOwnsToggle(ctx.Unit, t) || CombatMemory.ToggleSwitchedThisRound(ctx.Unit, t)) return 0f;
                 weight += t.Blueprint.WeightInGroup;
-                worst = Math.Min(worst, InjuryValue(ctx, t.Blueprint.Buff, out _));
+                var held = ProfileOf(t.Blueprint);
+                // A choice that was not read stays: nobody knows what it would cost to lose it.
+                float now = held.Instant != p.Instant ? float.MaxValue : Worth(t, held, true, out _);
+                if (!(now < worst)) continue;
+                worst = now;
+                replaces = t;
             }
             int size = ctx.Unit.Descriptor.Get<Kingmaker.UnitLogic.Parts.UnitPartActivatableAbility>()?.GetGroupSize(toggle.Blueprint.Group) ?? 1;
-            if (ToggleLockRules.FitsGroupWeight(weight, toggle.Blueprint.WeightInGroup, size)) return value;
-            // The game drops the one switched on first; with two on that need not be the worst, so only a single choice moves.
-            return size == 1 && InstantToggleRules.WorthSwitching(value, worst) ? value - worst : 0f;
+            if (ToggleLockRules.FitsGroupWeight(weight, toggle.Blueprint.WeightInGroup, size)) { replaces = null; return value; }
+            // The game drops the one switched on first, which need not be the worst: that one goes off by name.
+            if (replaces == null || !ToggleLockRules.CanSwitchOff(replaces.Blueprint.WeightInGroup) ||
+                !ToggleLockRules.FitsGroupWeight(weight - replaces.Blueprint.WeightInGroup, toggle.Blueprint.WeightInGroup, size)) return 0f;
+            return InstantToggleRules.WorthSwitching(value, worst) ? value - worst : 0f;
+        }
+
+        /// <summary>The toggle whose own effect the appraisal leaves out (<see cref="HeldToggleValue"/>).</summary>
+        private static ActivatableAbility s_ToggleAsAbsent;
+
+        /// <summary>What a choice that is on gives, priced as if it were not there.</summary>
+        private static float HeldToggleValue(TacticalContext ctx, ActivatableAbility toggle, ToggleProfile p, out string note)
+        {
+            s_ToggleAsAbsent = toggle;
+            try { return ToggleValue(ctx, toggle, p, new List<Candidate>(), out note, out _); }
+            finally { s_ToggleAsAbsent = null; }
         }
 
         private static float AutoMetamagicValue(BlueprintBuff buff, List<Candidate> others, out string note)
@@ -249,10 +345,43 @@ namespace CompanionAI_Pathfinder.Tactics
                         value += Math.Max(0, -(attack.Value?.Calculate(source) ?? 0)) * 0.05f * CombatMath.ControlWorth(enemy) *
                                  EnemyThreat.AttackThreatShare(enemy);
                         break;
+                    // ★ v1.0.4 (author request): Hampered, by what the halved speed keeps this enemy from.
+                    case AddCondition slowed when slowed.Condition == UnitCondition.Slowed:
+                        value += SlowShare(ctx, enemy) * CombatMath.ControlWorth(enemy);
+                        break;
                 }
             value *= off.HitChance * RoleWeight(ctx, RoleCategory.Control);
             note = $"{injury.Name} on {enemy.CharacterName}";
             return value;
+        }
+
+        /// <summary>
+        /// ★ v1.0.4 (author request): the share of <paramref name="enemy"/>'s next turn it loses at half speed
+        /// (UnitCondition.Slowed): most when it must cross ground to its next victim, little while it has one in reach.
+        /// </summary>
+        internal static float SlowShare(TacticalContext ctx, UnitEntityData enemy)
+        {
+            var state = enemy?.Descriptor?.State;
+            if (state == null || state.HasCondition(UnitCondition.Slowed) || state.HasConditionImmunity(UnitCondition.Slowed) ||
+                state.HasCondition(UnitCondition.CantMove) || state.HasCondition(UnitCondition.MovementBan) || state.IsHelpless) return 0f;
+            float speed = Math.Max(enemy.CurrentSpeedMps, enemy.CombatSpeedMps);
+            var weapon = enemy.GetThreatHandMelee()?.MaybeWeapon;
+            var hand = enemy.Body?.PrimaryHand?.MaybeWeapon;
+            bool melee = weapon != null && !(hand?.Blueprint?.IsRanged ?? false) && EnemyThreat.AttackThreatShare(enemy) >= 0.5f;
+            float reach = enemy.Corpulence + (weapon?.AttackRange.Meters ?? 1.8f), nearest = float.MaxValue, move = speed * 3f;
+            bool softTarget = false;
+            foreach (var ally in ctx.Allies)
+            {
+                if (ally?.Descriptor?.State == null || ally.Descriptor.State.IsDead || !ally.Descriptor.State.IsConscious) continue;
+                float gap = HorizontalDistance(enemy.Position, ally.Position) - reach - ally.Corpulence;
+                nearest = Math.Min(nearest, gap);
+                // Somebody it could turn to at full speed but not at half: a caster, an archer, a badly hurt companion.
+                if (gap > move * 0.5f && gap <= move &&
+                    (CombatMath.HpPercent(ally) < 0.4f || (ally.Body?.PrimaryHand?.MaybeWeapon?.Blueprint?.IsRanged ?? false) ||
+                     (ally.Descriptor.Spellbooks?.Any(b => b.MaxSpellLevel >= 6) ?? false))) softTarget = true;
+            }
+            if (nearest == float.MaxValue) return 0f;
+            return InstantToggleRules.SlowedTurnShare(melee, nearest <= 0f, nearest, move, softTarget, CombatMemory.IsRealTime);
         }
 
         /// <summary>

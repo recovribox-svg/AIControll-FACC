@@ -61,6 +61,22 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly FieldInfo BranchAction = HarmonyLib.AccessTools.Field(RandomBranches?.FieldType.GetElementType(), "Action");
         private static readonly FieldInfo BranchWeight = HarmonyLib.AccessTools.Field(RandomBranches?.FieldType.GetElementType(), "Weight");
 
+        /// <summary>★ v1.0.4: the branches of a random choice, each with its share.</summary>
+        internal static List<KeyValuePair<ActionList, float>> RandomBranchesOf(ContextActionRandomize random)
+        {
+            var read = new List<KeyValuePair<ActionList, float>>();
+            if (!(RandomBranches?.GetValue(random) is Array branches) || BranchAction == null || BranchWeight == null) return read;
+            float total = 0f;
+            foreach (var branch in branches)
+                if (branch != null && BranchWeight.GetValue(branch) is int weight && weight > 0)
+                {
+                    read.Add(new KeyValuePair<ActionList, float>(BranchAction.GetValue(branch) as ActionList, weight));
+                    total += weight;
+                }
+            for (int i = 0; i < read.Count; i++) read[i] = new KeyValuePair<ActionList, float>(read[i].Key, read[i].Value / total);
+            return read;
+        }
+
         private static bool NoActions(ActionList list) => list?.Actions == null || list.Actions.All(a => a == null);
 
         private void ReadSummonDebuffs()
