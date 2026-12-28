@@ -1,11 +1,20 @@
 # Test builds
 
+## v1.0.4-dev choices2: fixes from the choices1 playtest, on top of choices1 (28 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.sha256)
+ · Design log §288 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V104_CHOICES2_CHECKS.json).
+
+UMM **1.0.4**, checked source `ec1e09e` on development, startup module `fe4ee335-6828-4efb-ab05-5b7dc996e69c`, **not played**. It contains
+choices1, whose played package is kept. Release 0 warnings; 1,901 unit + 27/21/3 script tests; ProfileAudit exit 0, `V104-CHOICES2` 17/17 and
+`RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,613.
+
 ## v1.0.4-dev choices1: arrows, bonds, injuries and free switches chosen by the AI, on top of v1.0.3 (28 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.sha256)
  · Design log §287 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V104_CHOICES1_CHECKS.json).
 
-UMM **1.0.4**, checked source `923ebc2` on development, startup module `f638e42d-f93b-4f9a-a964-a679867966ef`, **not played**. It contains
+UMM **1.0.4**, checked source `923ebc2` on development, startup module `f638e42d-f93b-4f9a-a964-a679867966ef`, **played** (findings in §288). It contains
 v1.0.3. Release 0 warnings; 1,876 unit + 27/21/3 script tests; ProfileAudit exit 0, `V104-CHOICES` 14/14 and `RELEASE-GATE passed`;
 harnesses 98/14/10; SigDump 2,607.
 

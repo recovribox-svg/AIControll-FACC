@@ -10403,3 +10403,62 @@ Content 5, Isekai 4); SigDump 2,607 (+90). [Receipt](competence/V104_CHOICES1_CH
 2. A paladin's bond, a magus' pool and a warpriest: the properties should fit the enemies, and the cast should follow at once.
 3. A rogue flanking an enemy that is walking to somebody else: Hampered; against one that stands and fights: Disoriented or Bewildered.
 4. An elemental sorcerer against an enemy immune to its element. An alchemist with Fast Bombs in an easy and in a hard fight.
+
+## 288. choices1 playtest: damage on a last enemy, teleports, spell uses, dead areas, Magic Fang (28 December 2026)
+
+Played: v1.0.4-dev choices1, module `f638e42d`, 11 fights (2 turn-based, 9 real time), no AI Control exception. The author also supplied the game's
+own `GameLogFull.txt`. Code `ec1e09e`. Both modes unless noted. Not played.
+
+**1. Color Spray on the last Deep Shadow Demon** (fight 2, rounds 5 to 20)
+- **Cause.** The engine expected 6 rounds, later under 2, from the whole fight's damage (116 a round). The last, incorporeal demon took 5 to 12 a round; it
+  stood for 20 rounds. A damage spell was worth 5 to 12, a one-round stun 12 to 18, every round again. Metakinesis stayed on for the same reason, and
+  units with small options ended their turns.
+- **Now.** The party's pace follows its last rounds (`ValueModel.RoundMemory`, `FightStats.PartyObserved`). With one or two enemies left, damage is also worth
+  the rounds it spares (`ValueModel.ProgressShare`); a crowd is priced as before. Good damage beats a one-round stun, and control that lasts beats both.
+
+**2. Teleports** (`TacticalEngine.TeleportPressure.cs`, `TacticalEngine.Teleport.cs`)
+- **Cause.** An escape was worth one round of safety. A caster in melee was offered none until badly hurt, a held one never. A Standard-action approach was worth
+  a third of one attack and saw three targets. Real time refused every enemy that was walking. Easy fights took their share off.
+- **Now.**
+  - *Escape:* back-liners an enemy can strike, badly hurt units and held ones get spots out of reach, worth the danger taken off over the next rounds
+    and the attacks of opportunity their casts then avoid. A healthy front-liner stays.
+  - *Closing in:* also to enemies past this turn's walk, or behind the one in reach, by the full attacks saved.
+  - *Real time:* a walking enemy is met where its walk ends.
+  - Summons use the same code.
+
+**3. The three spell uses** ([PROGRESSIVE_SPELLS.md](PROGRESSIVE_SPELLS.md), "Review of the three uses")
+- *Standard:* every slot level paid the same easy-fight price. The highest levels now pay most, the lowest least, none in a hard, long or boss fight.
+- *Conservative:* any low spell that worked at all held every higher level back, in hard fights too. A low level must now do a tenth of the best spell's worth in an
+  easy fight, up to 0.7 of it in a hard one.
+- *Aggressive:* freed only damage and control; now also summons and teleports.
+
+**4. Lasting areas that did nothing, in 10 of 11 fights** (`GameInterface/AreaTickGuardPatch.cs`; corrects §286, which left the game's areas alone)
+- **Cause.** `CorrosionBombArea`, thrown by Bandit Alchemists, has no valid shape in the game's data. The game fails each time it asks who is inside, also when
+  the area should end, so it never goes. All areas are updated in one loop that stops at the failure: Grease, Entangle, Inspire Courage and auras behind it took
+  nobody in. The game logged 87,890 errors in the session.
+- **Now.** An area without a shape is removed at its first update; it could never hold anybody. Any other area that fails no longer stops the rest, and is named once in the
+  log. The AI walks through such an area and no longer throws that bomb. 13 of 638 area blueprints have no shape.
+
+**5. Magic Fang** (`GameInterface/MagicFangPatch.cs`)
+- **Cause.** The game's Magic Fang buffs use a component made for items. On a creature it adds its bonus, then fails, and the game writes the error with its stack. Each
+  reading of a natural weapon did so: 30,064 errors, 29,913 of them from AI Control's estimates, 1.5 million log lines.
+- **Now.** The same bonus without the error. Numbers do not change.
+
+**Seen working:** bond sets fit the fight. **Not seen in this log:** special arrows, Hampered, an AI teleport. **Left alone:** 12 errors of Vrock spores and 38 of a
+buff's removal are the game's own.
+
+**Limits**
+- How much damage on a last enemy counts, and the slot prices by level, are calibrations, not game rules.
+- An escape is judged by the enemies' present positions; they may follow.
+
+**Checks** on `ec1e09e`, on the packaged DLL: Release 0 warnings; 1,901 unit (25 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V104-CHOICES2` 17/17 (in
+the gate), `RELEASE-GATE passed`; Fusion matrix byte-identical to choices1; the other lines change only for Corrosive Bomb and six crusade traps, whose areas have no
+shape; harnesses 98/14/10; the six mods load without a failure; SigDump 2,613 (+6). [Receipt](competence/V104_CHOICES2_CHECKS.json).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.zip`, MVID `fe4ee335-6828-4efb-ab05-5b7dc996e69c`, UMM 1.0.4.
+
+**Replay**
+1. A last tough enemy with a caster set to Controller: damage or lasting control instead of a short stun every round.
+2. Orvath in melee reach, held, or hurt, with Dimension Door ready; a Vrock or another teleporting summon far from the enemy casters.
+3. Bandit Alchemists: an `[Area] CorrosionBombArea ... removed` row, and Grease and Inspire Courage that work after it.
+4. One caster on each spell use, in an easy and in a hard fight.

@@ -1,0 +1,48 @@
+{
+ "review": "v1.0.4-dev choices2: choices1 playtest (last enemy, teleports), the three spell uses, lasting areas that stalled, Magic Fang",
+ "date": "2026-12-28",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "f20c87c",
+ "request": "Author: review the choices1 logs and fix; prefer damage or better control over repeated Color Spray on a last enemy; use teleports to close in, get away and escape pressure; check and improve Standard, Conservative and Aggressive.",
+ "evidence": {
+  "module": "f638e42d-f93b-4f9a-a964-a679867966ef",
+  "fights": "11 (2 turn-based, 9 real time)",
+  "ai_control_exceptions": 0,
+  "game_log": {
+   "area_without_shape_errors": 87890,
+   "corrosion_bomb_areas": 34,
+   "magic_fang_errors": 30064,
+   "magic_fang_errors_from_ai_control_estimates": 29913
+  }
+ },
+ "commits": {
+  "code": "ec1e09e"
+ },
+ "checked_source": "ec1e09e",
+ "checked_source_full": "ec1e09eee5574337a8bd1a7fdf6a29edd6b330d0",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,901 passed (25 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 1 allowed load failure; V104-CHOICES2 17/17 (new, in the gate), RELEASE-GATE passed",
+  "report_vs_choices1": "Fusion matrix byte-identical; CorrosionBombAbility and six crusade traps read as doing nothing (their areas have no shape); one summon kit line (Mutasafen) by the same bomb",
+  "lockstep": "FUSION-DOT and HD-POOL bind FusionValue with its new last parameter; ITEM-READING and UNREAD-REASONS name the shapeless area",
+  "mod_content": "all six mods: no step failed",
+  "harnesses": "98/14/10",
+  "sigdump": "2,613 (+6 against choices1; compiled against the supplied assemblies)"
+ },
+ "not_checked_offline": [
+  "any new behaviour in a running game",
+  "that the two patches of the game apply in play (their targets, signatures and access are checked)"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.zip",
+  "mvid": "fe4ee335-6828-4efb-ab05-5b7dc996e69c",
+  "dll_sha256": "fb0e974dd32e0ab67dd256efe2c614ae7bad8003856a0190e7b88ca1ac93753a",
+  "zip_sha256": "6bf6c78eb026f469512704cbc8b3850c1df58ce42c8c9257ee4f59f7bdf62c00",
+  "umm": "1.0.4",
+  "replaces": "nothing (choices1 was played and is kept)"
+ },
+ "gameplay_status": "unplayed"
+}
