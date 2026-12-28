@@ -1,11 +1,20 @@
 # Test builds
 
+## v1.0.3-dev review6: spell damage a target declines, Tabletop Tweaks compatibility, on top of review5 (28 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.sha256)
+ · Design log §285 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW6_CHECKS.json).
+
+UMM **1.0.3**, checked source `e0046f9` on development, startup module `66dd5211-abd3-40f1-80a8-f07155af4616`, **unplayed**. It contains
+review5, whose played package is kept. Release 0 warnings; 1,841 unit + 27/21/3 script tests; ProfileAudit exit 0,
+`V103-REVIEW6` 18/18 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,496.
+
 ## v1.0.3-dev review5: pits, Death from Above, unread abilities, on top of review4 (27 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.sha256)
  · Design log §284 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V103_REVIEW5_CHECKS.json).
 
-UMM **1.0.3**, checked source `38241e4` on development, startup module `da144c68-3b6c-47d8-86c3-77d891a27234`, **unplayed**. It contains
+UMM **1.0.3**, checked source `38241e4` on development, startup module `da144c68-3b6c-47d8-86c3-77d891a27234`, **played** (findings in §285). It contains
 review4, whose played package is kept. Release 0 warnings; 1,831 unit + 27/21/3 script tests; ProfileAudit exit 0,
 `V103-REVIEW5` 19/19 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,465.
 

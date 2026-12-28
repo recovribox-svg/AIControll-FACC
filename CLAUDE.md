@@ -13,8 +13,25 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (27 December 2026, Claude): review4 playtest reviewed; pit brief, Death from Above brief and a mod audit
-(author requests), on development as v1.0.3-dev review5. Not played.** Read `docs/TACTICAL_AI.md` §284, the
+**Current handover (28 December 2026, Claude): review5 playtest reviewed (Rigor Mortis on undead) and Tabletop Tweaks compatibility
+(author requests), on development as v1.0.3-dev review6. Not played.** Read `docs/TACTICAL_AI.md` §285 and the
+[receipt](docs/competence/V103_REVIEW6_CHECKS.json). Both modes.
+- **Commit range for review:** `e0046f9` (code), then the docs and package commit.
+- **Spell damage:** each packet is asked of the target by the game's damage rule (`CombatMath.PacketFactor`): incorporeal creatures take
+  nothing from physical damage that is not magical.
+- **Estimates spend nothing:** trigger a fake `RuleCalculateDamage` only through `DamagePreview`; the rule itself empties Stoneskin and the
+  like (`GameInterface/DamagePreviewPatch.cs`).
+- **Friendly fire** also costs the chance that the ally, or the caster, goes down (`BurstRules.AllyCost`).
+- **Tabletop Tweaks:** its replacement components are read as the game's through `Analysis/StockComponents.cs`; use `Of`, `Get` and `All`
+  there in any new component reader. §285 lists what stays unread and why.
+- **Checks** on `e0046f9`: Release 0 warnings; 1,841 unit + 27/21/3 script tests; ProfileAudit exit 0, `V103-REVIEW6` 18/18,
+  `RELEASE-GATE passed`, everything else equal to review5; harnesses 98/14/10; SigDump 2,496 (+31).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.zip`, MVID
+  `66dd5211-abd3-40f1-80a8-f07155af4616`, UMM 1.0.3. The played review5 package is kept.
+- **Next:** the author plays review6 (replay in §285). No `main`, tag or release.
+
+**Earlier handover (27 December 2026, Claude): review4 playtest reviewed; pit brief, Death from Above brief and a mod audit
+(author requests), on development as v1.0.3-dev review5. Played (findings in §285); contained in review6 (above).** Read `docs/TACTICAL_AI.md` §284, the
 [receipt](docs/competence/V103_REVIEW5_CHECKS.json) and [what stays unread and why](docs/UNREAD_ABILITIES.md). Both modes.
 - **Commit range for review:** `38241e4` (code), then the docs and package commit.
 - **Pits:** `AreaEntry.cs` holds the game's entry rule for lasting areas; ask it in any new area code. `DismissPointFor` ends an older
@@ -26,7 +43,7 @@ Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coo
   `RELEASE-GATE passed`, Fusion matrix byte-identical; harnesses 98/14/10; SigDump 2,465 (+62).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review5-38241e4-UMM-test.zip`, MVID
   `da144c68-3b6c-47d8-86c3-77d891a27234`, UMM 1.0.3. The played review4 package is kept.
-- **Next:** the author plays review5 (replay in §284). Open: the potion hand-over error. No `main`, tag or release.
+- **Next:** done (review6, above).
 
 **Earlier handover (27 December 2026, Claude): review3 playtest reviewed; feedback brief 2, feature brief batches B and C, and
 Isekai's Drow Poison (author requests), on development as v1.0.3-dev review4. Played (findings in §284); contained in review5 (above).** Read `docs/TACTICAL_AI.md` §283 and

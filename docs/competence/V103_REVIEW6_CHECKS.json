@@ -1,0 +1,42 @@
+{
+ "review": "v1.0.3-dev review6: review5 playtest (damage a target declines), Tabletop Tweaks compatibility",
+ "date": "2026-12-28",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "b41fb76",
+ "request": "Author: review the v1.0.3 review5 logs; Rigor Mortis cast on undead; check that AI Control accounts for Tabletop Tweaks Core and Base.",
+ "commits": {
+  "code": "e0046f9"
+ },
+ "checked_source": "e0046f9",
+ "checked_source_full": "e0046f98ec140c936719f93cfec32fc2f40eb8b2",
+ "played_input": {
+  "module": "da144c68-3b6c-47d8-86c3-77d891a27234",
+  "build": "v1.0.3-dev review5",
+  "ai_control_errors": "one, the potion hand-over (cause found, fixed)"
+ },
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,841 passed (10 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 1 allowed load failure; V103-REVIEW6 18/18 (new, with TabletopTweaks-Core.dll), RELEASE-GATE passed",
+  "report_vs_review5": "same inputs: every other line equal (timings apart); Fusion matrix, summon detail and unread list byte-identical",
+  "tabletop_tweaks": "TabletopTweaks-Base run offline on the game's blueprints: 169 kinds of component swap; abilities read differently 79 -> 45",
+  "mod_content": "WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar, IsekaiMod: the same or better (three more toggles valued)",
+  "harnesses": "98/14/10",
+  "sigdump": "2,496 (+31 against review5; compiled against the supplied assemblies)"
+ },
+ "not_checked_offline": [
+  "any new behaviour in a running game",
+  "the Harmony patches that keep pools from being spent during estimates (their targets are checked, not their effect)"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.zip",
+  "mvid": "66dd5211-abd3-40f1-80a8-f07155af4616",
+  "dll_sha256": "279822064e93242ea30c1e31fc471b2ede96c511bd35e975d25be6bb89a12a68",
+  "zip_sha256": "ba9b04b7a560e3bcb7fa3cee947ce06ef14d58775026f174d3581d8265794668",
+  "umm": "1.0.3",
+  "replaces": "nothing; the played review5 package is kept"
+ },
+ "gameplay_status": "unplayed"
+}

@@ -10212,3 +10212,83 @@ played review4 package is kept.
 3. Orvath against flying or incorporeal enemies: no pits, Grease or Entangle on them.
 4. The last enemies in a pit that lies in an older Entangle: Entangle is ended, then the pit.
 5. A potion handed to an ally (Camellia).
+
+## 285. v1.0.3-dev review6: damage a target declines, and Tabletop Tweaks (28 December 2026)
+
+One log of review5 (module `da144c68`), 14 fights in both modes, 997 commands, and the author's question whether AI Control follows what
+Tabletop Tweaks changes. No AI Control exception except the potion error below. Not played.
+
+**1. Rigor Mortis on undead** (author report; `CombatMath.PacketDefences.cs`)
+
+The spell (ExpandedContent): 1d6 damage a caster level, plain physical, Fortitude for half, and on a failed save -4 Dexterity and slower
+movement. It has no creature-type limit, so it does work on a corporeal undead.
+
+| Target | Damage | Priced |
+| --- | --- | --- |
+| Captain; Baphomet's Runeblade | 26; 36 | - |
+| Ghoul Cleric (undead, saved) | 13 | - |
+| Corpulent Spectre (incorporeal), twice | 0; 0 | 41.4; 20.9 |
+| Fallen (incorporeal) | 0 | 12.9 |
+
+- **Cause.** Incorporeal creatures take nothing from physical damage that is not magical and half of most other damage. The game's damage
+  rule decides that; the mod asked it for weapon hits only. Every damage spell was priced in full on ghosts (Orvath's Earth Blast too).
+- **Fix.** Each kind of damage a spell deals is asked of the target through the game's own rule, once a frame. It covers incorporeal,
+  vulnerable and immune creatures and whatever a mod adds. Cast on a Spectre, only the spell's penalty is left to count.
+
+**2. Found on the way**
+
+| Found | Now |
+| --- | --- |
+| **Damage estimates used up protections.** The game's rule spends Stoneskin, Protection from Arrows and Protection from Energy even when asked "what if", so thinking about a hit wore them down, on both sides (26 buffs of the game) | nothing is spent while an estimate runs (`DamagePreview`, `DamagePreviewPatch`); one-time damage bonuses of Tabletop Tweaks and ExpandedContent are kept too |
+| A blast on the caster itself or an ally cost at most the hit points left, so it got *cheaper* the closer to death: arcan at 20 % HP stood in its own Incendiary Runes | the chance of going down counts, times what the ally is worth (`BurstRules.AllyCost`) |
+| Potion error (Cure Moderate Wounds handed over): the game reads the item's DC from a caster, and there was none | no cast context without a caster |
+
+**3. Tabletop Tweaks Core and Base** (`StockComponents.cs`)
+
+- **Method.** Tabletop Tweaks was run offline on the game's own blueprints, and every ability was read before and after.
+- **Cause.** Where it fixes a buff, spell or feat it often swaps the game's component for its own type, which the mod's readers did not know:
+  169 kinds of swap, 79 abilities read differently, some of them as guesses (template smites, Cloak of Winds).
+- **Fix.** Seventeen replacement types are read as the game's own with the same settings. 45 differences are left. Apart from those in the
+  second table they follow Tabletop Tweaks' own changes.
+
+| Tabletop Tweaks | AI Control |
+| --- | --- |
+| Damage reduction and energy resistance rework | its part is asked for reduction, immunity, protection and bypass (alignment, material) |
+| Buffs that suppress others (Remove Fear, Unbreakable Heart, Death Ward) | its suppression part is asked |
+| Cleave only to adjacent enemies, unless mythic | the chain follows its distance |
+| Piercing Spell and rods (its own flag; the game's rods carry Intensified by mistake) | 5 less spell resistance, in pricing the cast and choosing the rod; also with the game's own flag |
+| Magical Vestment, Lead Blades, Black Blade: Strike, Allied Spellcaster, extra weapon dice | read |
+| Coup de Grace, stacking, flanking, concealment, mounted rules, immunities | already asked through the game's functions, which it patches, or read since v1.0.2 |
+
+Left as they are, with the reason:
+
+| Ability | Why |
+| --- | --- |
+| Arcane Metamastery, Quick Study, Shadow Enchantment, Warrior Spirit | they change what is cast or enchanted later; valuing them means planning that cast |
+| Black Blade: Energy Attunement and Life Drinker | a change of damage type and a trade of points: worth nothing by themselves |
+| Divine Commander's and Team Leader's tactician feats, Destiny Realized, Hex of Retribution, Aeon's Power of Law | no reader yet; the first are left alone, the hex keeps a small flat value |
+| Tristan's ring | with Tabletop Tweaks it suppresses other buffs; such toggles are the player's |
+| Dazing, Rime, Burning, Flaring and Elemental metamagic | a spell prepared with them is cast, but the extra is not counted; their rods are not switched on |
+
+**What else the log showed**
+- The pit under an older area was ended as planned (Dismiss on Ice Storm, then on the Acid Pit); lone enemies in pits were let out.
+- Wenduag could leap in four fights and leapt once; the other times something else was worth more. In two decisions no landing was free.
+- Median decision 40 ms, slowest 604 ms.
+
+**Limits**
+- "Cannot be killed" is not read: the game caps such damage by maximum hit points, so it changes nothing here.
+- The extra splash of Bolstered spells on allies still uses the old cost.
+
+**Checks** on `e0046f9`, on the packaged DLL: Release 0 warnings; 1,841 unit + 27/21/3 script tests; ProfileAudit exit 0, new
+`V103-REVIEW6` 18/18 (with the real Tabletop Tweaks Core DLL), `RELEASE-GATE passed`; every other line, the Fusion matrix and the summon
+detail as review5; harnesses 98/14/10; SigDump 2,496 (+31). [Receipt](competence/V103_REVIEW6_CHECKS.json).
+
+**Package:** `test-builds/AI-Control-FACC-v1.0.3-dev-review6-e0046f9-UMM-test.zip`, MVID `66dd5211-abd3-40f1-80a8-f07155af4616`, UMM 1.0.3. The
+played review5 package is kept.
+
+**Replay**
+1. Camellia against Spectres, Shadows or the Fallen: no Rigor Mortis for its damage. On zombies, ghouls and wights it may still be cast.
+2. Stoneskin or Protection from Energy on a party member or an enemy: it lasts for the damage it says.
+3. A badly hurt caster among enemies: no burst over itself while a heal or a step away is there.
+4. A potion handed to an ally.
+5. The log's first estimate names Tabletop Tweaks: `[Interop] TabletopTweaks-Core: … pool method(s) kept out of damage estimates`.
