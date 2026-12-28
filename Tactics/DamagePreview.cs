@@ -22,12 +22,16 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>What the game's damage rule makes of <paramref name="bundle"/> on <paramref name="target"/>: nothing is dealt, logged
         /// or spent.</summary>
-        internal static RuleCalculateDamage Calculate(UnitEntityData initiator, UnitEntityData target, DamageBundle bundle)
+        /// <param name="reason">★ v1.0.3: the cast the damage would come from; the caster's spell damage bonuses ask for it</param>
+        internal static RuleCalculateDamage Calculate(UnitEntityData initiator, UnitEntityData target, DamageBundle bundle,
+                                                      Kingmaker.UnitLogic.Mechanics.MechanicsContext reason = null)
         {
             var deal = new RuleDealDamage(initiator, target, bundle) { IsFake = true, DisableBattleLogSelf = true };
+            var rule = new RuleCalculateDamage(deal);
+            if (reason != null) deal.Reason = rule.Reason = new RuleReason(reason);
             using (Begin())
             using (ContextData<Kingmaker.UI.Models.Log.GameLogDisabled>.Request())
-                return Rulebook.Trigger(new RuleCalculateDamage(deal));
+                return Rulebook.Trigger(rule);
         }
 
         /// <summary>The damage rules triggered until this is disposed are previews (for the game's own estimates).</summary>

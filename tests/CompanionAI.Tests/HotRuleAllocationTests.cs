@@ -45,6 +45,7 @@ namespace CompanionAI.Tests
             {
                 ("ActionRules", () => s_Object = ActionRules.Refusal(permissions, false, true, true)),
                 ("AreaDeliveryRules", () => s_Int = (int)AreaDeliveryRules.Judge(true, false, 1.2, 0.6, 2)),
+                ("AreaDeliveryRules.NeverHandled", () => s_Bool = AreaDeliveryRules.NeverHandled(-10, 60, 1.5)),
                 ("AreaQuoteRules", () => s_Bool = AreaQuoteRules.PathWithinBudget(12, 9f, 6f) &&
                                                   AreaQuoteRules.CoversActualRisk(2f, 0.2f, 1.5f, 0.1f)),
                 ("CoupDeGraceRules", () => { s_Bool = CoupDeGraceRules.TryRadius(1.5f, 2.1f, out float r); s_Float = r; }),
@@ -85,6 +86,7 @@ namespace CompanionAI.Tests
                 ("SoulBondRules", () => s_Float = SoulBondRules.Value(0.45f, 0.55f, SoulBondRules.GuardPerRound(20f, 0.6f, 6, 0.5f),
                                                                      3f, 17.9f, 0f, 2f, 23.8f, 1f)),
                 ("SpellDanceRules", () => s_Float = SpellDanceRules.LaterShare(3f)),
+                ("SpellBonusRules", () => s_Float = SpellBonusRules.Apply(17.5f, 0f, 4, 5, 5, true, SpellBonusRules.Percent(25, 0.2f))),
                 ("SpotRules", () => s_Bool = SpotRules.Applies(1.5f, false)),
                 ("SummonCapRules", () => s_Int = SummonCapRules.CountToDismiss(3, 2, true) + SummonCapRules.ResolveCap(2, 12)),
                 ("SummonRules", () => { s_Int = (int)SummonRules.OnBrainTick(true, true, false, true, false, false);
@@ -97,7 +99,7 @@ namespace CompanionAI.Tests
                 ("WeaponSetRules", () => s_Bool = WeaponSetRules.Fresh(3, 3, false)),
             };
 
-            Assert.Equal(35, rules.Count);
+            Assert.Equal(37, rules.Count);
             var failures = new StringBuilder();
             foreach (var (name, call) in rules)
             {

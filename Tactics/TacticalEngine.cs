@@ -986,7 +986,9 @@ namespace CompanionAI_Pathfinder.Tactics
             if (c.Target != null && ctx.Unit.IsEnemy(c.Target) && CombatMemory.OutOfWalkingReach(c.Target) && WalksIntoMelee(ctx, c)) return true;
             if (c.Kind != CandidateKind.Ability || c.Ability == null) return false;
             return CastOutcome.IsBlocked(ctx.Unit, c.Ability, aimed) || CastOutcome.WouldReplaceHeldCharge(ctx.Unit, c.Ability, c.Target) ||
-                   CastOutcome.AreaBlocked(ctx.Unit, c.Ability);   // ★ v0.8.0 review2
+                   CastOutcome.AreaBlocked(ctx.Unit, c.Ability) ||   // ★ v0.8.0 review2
+                   // ★ v1.0.3 (review6 playtest): the game takes nobody into lasting areas at the moment (CastOutcome.Areas.cs).
+                   CastOutcome.AreasStalled && (AbilityProfile.Get(c.Ability)?.OnlyThroughArea ?? false);
         }
 
         /// <summary>★ v0.3.24: the option has to walk into melee or touch reach of its target: a weapon attack of a unit

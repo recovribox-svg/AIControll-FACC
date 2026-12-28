@@ -1015,6 +1015,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float fusionFail = profile.Fusion != null && target != null && profile.Save != SavingThrowType.Unknown
                 ? SaveFailChance(ability, profile.Save, target) : 1f;
             bool fusionEvasion = false, fusionImproved = false;
+            int deliveries = oneProjectile ? 1 : ProjectileDeliveries(profile, ctx);
             if (profile.Fusion != null && target != null && profile.Damage.OfType<ContextActionDealDamage>().Any(d => d.HalfIfSaved))
                 EvasionOf(target, profile.Save, out fusionEvasion, out fusionImproved);
             foreach (var action in profile.Damage)
@@ -1059,6 +1060,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         avg += KineticDamageBonus(ability, dmg, profile.NeedsAttackRoll || bladeWeapon != null, bladeWeapon);
                         // ★ v0.3.30 competence3: what the game adds at the roll (Throw Anything's cast-time buff, Point-Blank Shot).
                         avg += CastDamageBonus(ability, target);
+                        // ★ v1.0.3 (review6 playtest): and what the caster's own feats, items and buffs add (Signature Ability's +4,
+                        // the draconic bloodline, Intense Spells), by the game's damage rule (CombatMath.SpellBonus.cs).
+                        avg = WithSpellBonuses(avg, ability, ctx, dmg, target, Math.Min(cl, 10), maximize, empower, profile.IsAoE, deliveries);
                         // ★ v0.3.28 test 6: an attack mode's weapon damage (Deadly Aim) on a kinetic archer's blast - the game
                         // adds the bow's damage modifiers to each of its damage actions (ContextActionDealDamage.GetDamageInfo).
                         if (extraWeaponDamage != 0f) avg += extraWeaponDamage;
@@ -1093,7 +1097,6 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             RememberFusionDamageChance(ability, target, profile, parts, fusionFail, fusionEvasion, fusionImproved);
             // Mitigation and per-roll bonuses above apply to every delivery separately, before their sum.
-            int deliveries = oneProjectile ? 1 : ProjectileDeliveries(profile, ctx);
             ReadFusionDamageOutcomes(profile, parts, fusionFail, fusionEvasion, fusionImproved, deliveries, fusionRead,
                 target != null ? Math.Max(1, target.HPLeft) : 0f);
             return SumAlternatives(profile, parts) * deliveries;

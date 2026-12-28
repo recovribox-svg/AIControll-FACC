@@ -199,7 +199,9 @@ namespace CompanionAI_Pathfinder.Tactics
             // against an estimate of 1 - the estimate already takes the resistance off - and the ratio of what is left
             // after a flat reduction says nothing about the blast: Orvath's Fire Blast was reported at 0 % and its learned
             // share fell (0.3.20-test4 log). A hit with any reduced, declined, raised or resisted roll is left out whole.
-            bool clean = CleanRoll(evt);
+            // ★ v1.0.3 (review6 playtest): nor is a hit the game never calculated one (a creature just summoned: "deals 0 damage"),
+            // or a shadow spell's: whoever disbelieves it takes a fraction.
+            bool clean = CleanRoll(evt) && evt.ResultList.Count > 0 && !(evt.Reason?.Context?.IsShadow ?? false);
             if (LastHit.TryGetValue(hitKey, out var open) && now - open.Time <= OneHit &&
                 (!projectileRolls || ReferenceEquals(open.AttackRoll, evt.AttackRoll)))
             {

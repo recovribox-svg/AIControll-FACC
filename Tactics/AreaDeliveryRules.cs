@@ -18,6 +18,20 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>At most this many casts followed at once (the oldest is dropped unjudged).</summary>
         public const int MaxWatches = 16;
 
+        /// <summary>
+        /// ★ v1.0.3 (review6 playtest): the game's area controller has never handled an area that has been there for a second
+        /// (AreaEffectEntityData.LastTickFrame stays negative until its first tick). It handles its areas one after the other
+        /// without a guard, so one that fails keeps every area behind it from taking anybody in, frame after frame. In the
+        /// review6 playtest four Grease and two Entangle did nothing in two fights that way; the same spells worked in the
+        /// other nine. Both a time and a frame count: game time stands still in a pause, frames do not, and a new
+        /// round can move the time at once.
+        /// </summary>
+        public const double FirstTickSeconds = 1d;
+        public const int FirstTickFrames = 30;
+
+        public static bool NeverHandled(int lastTickFrame, int framesSinceSpawn, double secondsSinceSpawn) =>
+            lastTickFrame < 0 && framesSinceSpawn >= FirstTickFrames && secondsSinceSpawn >= FirstTickSeconds;
+
         public enum Step : byte { Wait, Drop, Reached, Missed }
 
         public static Step Judge(bool spawned, bool destroyed, double sinceIssued, double sinceSpawn, int enemiesAffected)

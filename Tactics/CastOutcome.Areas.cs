@@ -31,8 +31,86 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>"caster|ability" → lingering areas of it that reached no enemy this fight.</summary>
         private static readonly Dictionary<string, int> AreaFailures = new Dictionary<string, int>();
 
+        private sealed class SpawnedArea
+        {
+            public AreaEffectEntityData Area;
+            public double At;
+            public int Frame;
+            public bool Stalled;
+        }
+
+        /// <summary>★ v1.0.3: areas the game has yet to handle for the first time (AreaDeliveryRules.NeverHandled), whoever cast them.</summary>
+        private static readonly List<SpawnedArea> Unhandled = new List<SpawnedArea>();
+        private const int MaxUnhandled = 32;
+        private static bool s_StallReported;
+
+        /// <summary>
+        /// ★ v1.0.3 (review6 playtest): the game takes nobody into lasting areas at the moment. An ability whose whole effect
+        /// is in the area it leaves behind (AbilityProfile.OnlyThroughArea) would be spent for nothing. Ends by itself when the
+        /// game handles one of those areas again.
+        /// </summary>
+        public static bool AreasStalled { get; private set; }
+
+        private static void CheckUnhandled()
+        {
+            if (Unhandled.Count == 0) return;
+            double now = Now;
+            int frame = Time.frameCount;
+            bool stalled = false;
+            for (int i = Unhandled.Count - 1; i >= 0; i--)
+            {
+                var s = Unhandled[i];
+                if (s.Area.LastTickFrame >= 0) { Unhandled.RemoveAt(i); continue; }
+                if (!s.Stalled) s.Stalled = AreaDeliveryRules.NeverHandled(s.Area.LastTickFrame, frame - s.Frame, now - s.At);
+                stalled |= s.Stalled;
+            }
+            if (stalled == AreasStalled) return;
+            AreasStalled = stalled;
+            if (!stalled) Main.Log("[Area] the game handles lasting areas again");
+            else if (!s_StallReported)
+            {
+                s_StallReported = true;
+                ReportStall(now);
+            }
+        }
+
+        /// <summary>Once a fight: the areas that wait, and the first one the game no longer gets through (the areas before it are up to date).</summary>
+        private static void ReportStall(double now)
+        {
+            try
+            {
+                string waiting = "";
+                foreach (var s in Unhandled)
+                    if (s.Stalled) waiting += (waiting.Length > 0 ? ", " : "") + $"{s.Area.Blueprint?.name} ({now - s.At:0.#} s)";
+                int newest = -1;
+                string suspect = null;
+                var areas = Game.Instance?.State?.AreaEffects;
+                if (areas != null)
+                {
+                    foreach (var area in areas) if (area != null && area.LastTickFrame > newest) newest = area.LastTickFrame;
+                    foreach (var area in areas)
+                    {
+                        if (area == null || (area.LastTickFrame >= newest - 5 && area.LastTickFrame >= 0 && area.View != null)) continue;
+                        suspect = $"{area.Blueprint?.name} of {area.Context?.MaybeCaster?.CharacterName ?? "nobody"}" +
+                                  (area.View == null ? ", which has no view any more" : "");
+                        break;
+                    }
+                }
+                Main.Log($"[Area] the game takes nobody into lasting areas now: {waiting} never handled" +
+                         (suspect != null ? $"; it seems to stop at {suspect}" : "") +
+                         ". Spells that work only through such an area are not cast until it does (the game's own log names the error)");
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[Area] stall report: {ex.Message}");
+            }
+        }
+
         private static void ClearAreas()
         {
+            Unhandled.Clear();
+            AreasStalled = false;
+            s_StallReported = false;
             AreaWatches.Clear();
             AreaFailures.Clear();
         }
@@ -75,7 +153,10 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public void HandleAreaEffectSpawned(AreaEffectEntityData area)
         {
-            if (AreaWatches.Count == 0 || area?.Blueprint == null) return;
+            if (area?.Blueprint == null) return;
+            if (Unhandled.Count >= MaxUnhandled) Unhandled.RemoveAt(0);
+            Unhandled.Add(new SpawnedArea { Area = area, At = Now, Frame = Time.frameCount });
+            if (AreaWatches.Count == 0) return;
             try
             {
                 var caster = area.Context?.MaybeCaster;
@@ -94,7 +175,9 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public void HandleAreaEffectDestroyed(AreaEffectEntityData area)
         {
-            if (AreaWatches.Count == 0 || area == null) return;
+            if (area == null) return;
+            for (int i = Unhandled.Count - 1; i >= 0; i--)
+                if (Unhandled[i].Area == area) Unhandled.RemoveAt(i);
             foreach (var w in AreaWatches)
                 if (w.Area == area) w.Destroyed = true;
         }
@@ -126,6 +209,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static void SettleAreas()
         {
+            CheckUnhandled();
             if (AreaWatches.Count == 0) return;
             double now = Now;
             for (int i = AreaWatches.Count - 1; i >= 0; i--)
@@ -142,6 +226,8 @@ namespace CompanionAI_Pathfinder.Tactics
                                  (w.AlliesAffected > 0 ? $" and {w.AlliesAffected} allies" : ""));
                     continue;
                 }
+                // ★ v1.0.3: the game never handled the area: no word on the spell (AreasStalled holds such casts back).
+                if (w.Area != null && w.Area.LastTickFrame < 0) continue;
                 AreaFailures.TryGetValue(w.Key, out int n);
                 AreaFailures[w.Key] = ++n;
                 string now3 = "";

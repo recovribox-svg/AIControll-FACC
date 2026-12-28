@@ -80,6 +80,7 @@
     <Compile Include="..\..\Tactics\WrathHandoff.cs" Link="WrathHandoff.cs" />
     <Compile Include="..\..\Tactics\ObserverRules.cs" Link="ObserverRules.cs" />
     <Compile Include="..\..\Tactics\AreaDeliveryRules.cs" Link="AreaDeliveryRules.cs" />
+    <Compile Include="..\..\Tactics\SpellBonusRules.cs" Link="SpellBonusRules.cs" />
     <Compile Include="..\..\Tactics\DelayedBurstRules.cs" Link="DelayedBurstRules.cs" />
     <Compile Include="..\..\Tactics\MetamagicRodRules.cs" Link="MetamagicRodRules.cs" />
     <Compile Include="..\..\Tactics\ModdedImmunityRules.cs" Link="ModdedImmunityRules.cs" />
