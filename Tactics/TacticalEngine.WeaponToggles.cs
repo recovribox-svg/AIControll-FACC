@@ -178,7 +178,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (changes.Count == 0) return;
             c.Modes = c.Modes == null ? changes : c.Modes.Concat(changes).ToList();
             c.Value += gained;
-            c.Label += " {" + string.Join(", ", changes.Select(m => $"{m.Key.Name} {(m.Value ? "on" : "off")}")) + $" {gained:+0.0;-0.0}}}";
+            c.Label += " {" + string.Join(", ", changes.Select(m => $"{m.Key.Name} {(m.Value ? "on" : "off")}")) + $" {gained:+0.0;-0.0}" + "}";
         }
 
         /// <summary>None, each one alone, and pairs where the group holds two (a monk's style strikes at higher levels).</summary>

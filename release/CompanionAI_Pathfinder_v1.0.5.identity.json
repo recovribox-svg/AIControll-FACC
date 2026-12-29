@@ -1,0 +1,26 @@
+{
+  "build_label": "v1.0.5 stable",
+  "kind": "stable-release-package",
+  "version": "1.0.5",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "f251dde3c8f03e282c3f262cccc9a949f63425d7",
+  "integration_note": "v1.0.4-dev choices2 (ec1e09e, played) plus its playtest fixes. v1.0.4 was never released.",
+  "previous_release": "1.0.3",
+  "dll": {
+    "mvid": "4832af3a-bd8d-4f02-9eba-4d421eaad9e1",
+    "sha256": "b9de116937daec946d44523db77296c9b1e1c6ce211b535e0e63049646c6a99c",
+    "size": 2210304
+  },
+  "manifest_sha256": "f36bc1c73b40bd1fc2d067eb995eb91528dbe5de2d42bb8851f481bd9629f5d2",
+  "zip_sha256": "42ab312fb498015bcc83aadfd48cbde42f0b0a41b6131fedbd63fe572ee2112d",
+  "zip_size": 884407,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V105_RELEASE_CHECKS.json",
+  "gameplay_status": "choices2 was played (13 fights, both modes, no AI Control error); the fixes after it are not yet played. Not played without other mods.",
+  "scope": "Stable v1.0.5. The author creates tag v1.0.5 and the GitHub release. See release/CHANGELOG_v1.0.5.md.",
+  "release": true,
+  "public_release_published": false
+}

@@ -483,3 +483,21 @@ v0.3.12 scope corrections that affect Progressive:
 | "Offensive" is the exact reason tokens `dmg`, `cc`, `debuff` (`TacticalEngine.IsOffensive`), not substrings | none for current reasons; no accidental matches later |
 | `HasCCImmunity` tests each CC flag (spells carry `Sleep \| MindAffecting` etc.) | immune targets no longer offer viable control options |
 
+---
+
+## Review of the three uses (v1.0.4-dev choices2, 28 December 2026)
+
+Author request: check Standard, Conservative (`Progressive` in the code and in settings files) and Aggressive, and improve them where needed.
+
+| Use | What was wrong | Now |
+|---|---|---|
+| Standard | The easy-fight price was the same for a first-level and a ninth-level slot, and applied against bosses | The price follows the slot: 0.6 of it for the lowest level, 1.4 for the caster's highest (`ValueModel.SpellSlotDiscount`) |
+| Conservative | Any low spell worth half a point with a quarter chance held every higher level back, in hard fights too | A level counts only when its best spell is worth a share of the book's best: 0.1 up to difficulty 0.25, rising to 0.7 (`SpellTierPolicy.NeededShare`). It pays 1.25 times Standard's price |
+| Aggressive | Only damage and control were freed of the price | Also summons and teleports |
+
+- **How hard a fight is** (`RestraintDifficulty`): the encounter's difficulty, or how long it still lasts when that is more. A boss counts as an even fight at least. From
+  there on no slot pays anything.
+- **At difficulty 0.1**, a first-level slot keeps 0.76 of its worth and a ninth-level one 0.43 (Conservative 0.29, Aggressive all).
+- **Unchanged:** the boss bypass by the game's own flag, cantrips, buffs, heals, items, and resistance, immunity, overkill and friendly fire in all three.
+- The log's Conservative row now says `value x of y needed` for a level that was passed over.
+- This replaces the "difficulty >= 1.25" evidence row of §2.3: difficulty now acts through the share.

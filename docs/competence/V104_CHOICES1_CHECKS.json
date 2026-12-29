@@ -33,5 +33,5 @@
   "umm": "1.0.4",
   "replaces": "nothing"
  },
- "gameplay_status": "unplayed"
+ "gameplay_status": "played, findings in TACTICAL_AI.md section 288"
 }

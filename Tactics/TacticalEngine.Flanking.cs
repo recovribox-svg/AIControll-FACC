@@ -22,7 +22,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float gain = CombatMath.FlankPartnerGain(partner, enemy, est.Attacker);
             if (!(gain > 0f)) return 0f;
             tag = $" [flanks with {partner.CharacterName} +{gain:0.#}]";
-            return ValueModel.DamageValue(gain, Math.Max(1, enemy.HPLeft), CombatMath.TargetWorth(enemy), 0f);
+            return ValueModel.DamageValue(gain, Math.Max(1, enemy.HPLeft), CombatMath.TargetWorth(enemy), 0f, s_ProgressShare);
         }
     }
 }

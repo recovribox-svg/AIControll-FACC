@@ -184,6 +184,8 @@ namespace ProfileAudit
         /// Identifies items that must remain unread/unspent on purpose, strictly by component type and action graph
         /// (never by item name or GUID). Returns null when the item does not match a keep-unread mechanism.
         /// </summary>
+        private const string ShapelessArea = "only a lasting area the game has no shape for";
+
         internal static string KeepUnreadMechanism(BlueprintItemEquipment item, BlueprintAbility ability)
         {
             if (ability == null)
@@ -224,6 +226,7 @@ namespace ProfileAudit
                 bool hasDealDamage = false;
                 bool hasRandomize = false;
                 bool hasNonBuffMechanicalAction = false;
+                bool hasShapelessArea = false;
                 var appliedBuffs = new List<BlueprintBuff>();
 
                 void WalkActions(ActionList list)
@@ -272,6 +275,8 @@ namespace ProfileAudit
                         WalkActions(onPet.Actions);
                         return;
                     }
+                    if (action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionSpawnAreaEffect spawn &&
+                        !CompanionAI_Pathfinder.Tactics.AreaEntry.CanHoldUnits(spawn.AreaEffect)) { hasShapelessArea = true; return; }
                     if (action is ContextActionApplyBuff apply)
                     {
                         if (apply.Buff != null) appliedBuffs.Add(apply.Buff);
@@ -287,6 +292,7 @@ namespace ProfileAudit
                 if (hasAddFeature) return "permanent feature grant (ContextActionAddFeature)";
                 if (hasDecreaseCorruption) return "rest/corruption action (DecreaseCorruptionLevelAction)";
                 if (hasResetAlignment) return "alignment reset (ContextActionResetAlignment)";
+                if (hasShapelessArea && appliedBuffs.Count == 0 && !hasDealDamage && !hasNonBuffMechanicalAction) return ShapelessArea;
                 if (hasGainExp) return "experience grant (GainExp)";
 
                 bool selfOnlyNoAoE = !ability.CanTargetPoint && !ability.CanTargetEnemies && !ability.CanTargetFriends &&
@@ -736,6 +742,7 @@ namespace ProfileAudit
                     if (usedEntries.Contains(e)) continue;
                     if (e.Ability == null && e.KeepMechanism == null) continue; // ordinary 111 no-combat-action usables
                     if (IsReadVerdict(e.Verdict)) continue;
+                    if (e.KeepMechanism == ShapelessArea) continue; // ★ v1.0.4 choices2: the item does nothing in the game
                     untracked.Add(e);
                 }
                 if (untracked.Count > 0)

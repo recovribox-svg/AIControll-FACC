@@ -388,6 +388,8 @@ namespace CompanionAI_Pathfinder.Tactics
             Rolls.Clear();
             CritStats.Clear();
             CritFactors.Clear();
+            TacticalEngine.ClearThreatReads();                   // ★ v1.0.5
+            Analysis.AoeDangerAnalyzer.ClearDangerReads();       // ★ v1.0.5
             ClearEstimateMemo();    // ★ v0.3.70 features review: damage and effect chances read in the state before
         }
 

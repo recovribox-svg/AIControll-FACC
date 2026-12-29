@@ -110,7 +110,7 @@ namespace CompanionAI_Pathfinder.Tactics
             catch { return 0f; }
             var dice = weapon.BaseDamage;
             float own = dice.Rolls * (dice.Dice.Sides() + 1) / 2f;
-            return (StandingToggleRules.SacredDice(level) - own) * off.HitsPerRound * off.PhysicalFactor;
+            return CombatMath.PhysicalDamageGain(off.WeaponQuote, StandingToggleRules.SacredDice(level) - own, false);
         }
 
         private static Kingmaker.Blueprints.Classes.Selection.BlueprintParametrizedFeature SacredFocus(BlueprintBuff buff) =>

@@ -89,23 +89,23 @@ namespace CompanionAI_Pathfinder.Settings
             // ★ v0.3.7: Progressive spell-resource policy
             ["SpellPolicy"] = new() { { Language.English, "Spell Use" }, { Language.Korean, "주문 사용" } },
             ["SpellPolicyDescHeader"] = new() {
-                { Language.English, "How this character spends spell slots on damage and control spells" },
-                { Language.Korean, "피해/제어 주문에 주문 슬롯을 쓰는 방식" }
+                { Language.English, "How this character spends spell slots in fights" },
+                { Language.Korean, "전투에서 주문 슬롯을 쓰는 방식" }
             },
             ["SpellPolicy_Standard"] = new() { { Language.English, "Standard" }, { Language.Korean, "기본" } },
             ["SpellPolicy_Progressive"] = new() { { Language.English, "Conservative" }, { Language.Korean, "절약" } },
             ["SpellPolicy_Aggressive"] = new() { { Language.English, "Aggressive" }, { Language.Korean, "적극적" } },
             ["SpellPolicyDesc_Aggressive"] = new() {
-                { Language.English, "Chooses damage and control spells without saving spell slots for later fights. Still accounts for resistance, immunity, overkill, friendly fire and casting risks. Buffs, heals, items and non-spell resources keep their normal rules. Uses the shared tactical engine in both combat modes." },
-                { Language.Korean, "다음 전투를 위해 주문 슬롯을 아끼지 않고 피해/제어 주문을 선택합니다. 저항, 면역, 초과 피해, 아군 피해 및 시전 위험은 계속 고려합니다. 버프, 치유, 아이템 및 주문 외 자원은 기존 규칙을 따릅니다. 두 전투 모드 모두 공통 전술 엔진을 사용합니다." }
+                { Language.English, "Chooses damage, control, summoning and teleport spells without saving spell slots for later fights. Still accounts for resistance, immunity, overkill, friendly fire and casting risks. Buffs, heals, items and non-spell resources keep their normal rules. Uses the shared tactical engine in both combat modes." },
+                { Language.Korean, "다음 전투를 위해 주문 슬롯을 아끼지 않고 피해, 제어, 소환, 순간이동 주문을 선택합니다. 저항, 면역, 초과 피해, 아군 피해 및 시전 위험은 계속 고려합니다. 버프, 치유, 아이템 및 주문 외 자원은 기존 규칙을 따릅니다. 두 전투 모드 모두 공통 전술 엔진을 사용합니다." }
             },
             ["SpellPolicyDesc_Standard"] = new() {
-                { Language.English, "Picks the most valuable spell, with a mild preference for weapons and cantrips in easy fights." },
-                { Language.Korean, "가장 가치 있는 주문을 선택합니다. 쉬운 전투에서는 무기와 캔트립을 약간 선호합니다." }
+                { Language.English, "Picks the most valuable spell. In easy fights it prefers weapons and cantrips and keeps the highest spell levels the most; in hard or long fights every level counts in full." },
+                { Language.Korean, "가장 가치 있는 주문을 선택합니다. 쉬운 전투에서는 무기와 캔트립을 선호하고 높은 주문 레벨일수록 더 아낍니다. 어렵거나 긴 전투에서는 모든 레벨을 온전히 사용합니다." }
             },
             ["SpellPolicyDesc_Progressive"] = new() {
-                { Language.English, "Uses the lowest spell level that has a damage or control spell with a real chance to work; higher levels only when lower ones cannot, or against bosses. Cantrips, buffs, heals and items are unaffected." },
-                { Language.Korean, "효과가 있을 가능성이 충분한 피해/제어 주문이 있는 가장 낮은 주문 레벨을 사용합니다. 높은 레벨은 낮은 레벨로 안 될 때나 보스에게만 사용합니다. 캔트립, 버프, 치유, 아이템은 영향받지 않습니다." }
+                { Language.English, "Uses the lowest spell level that has a damage or control spell good enough for the fight: in an easy fight almost any that works, in a hard one only a spell close to the best. Higher levels when lower ones are not enough, or against bosses. Cantrips, buffs, heals and items are unaffected." },
+                { Language.Korean, "전투에 충분한 피해/제어 주문이 있는 가장 낮은 주문 레벨을 사용합니다. 쉬운 전투에서는 통하는 주문이면 거의 충분하고, 어려운 전투에서는 최선에 가까운 주문이어야 합니다. 높은 레벨은 낮은 레벨로 부족할 때나 보스에게만 사용합니다. 캔트립, 버프, 치유, 아이템은 영향받지 않습니다." }
             },
             ["ProgressiveBossBypass"] = new() { { Language.English, "Conservative: allow higher spell levels against bosses" }, { Language.Korean, "절약: 보스에게 높은 레벨 주문 허용" } },
             ["ProgressiveBossBypassDesc"] = new() {

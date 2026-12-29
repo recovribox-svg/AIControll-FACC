@@ -36,6 +36,8 @@ namespace ProfileAudit
             R("Shadow spell: the container casts one of its variants, which are the options the AI prices", "Shades|ShadowConjuration|ShadowConjurationGreater|ShadowEvocation|ShadowEvocationGreater"),
             R("Kineticist: priced with the blast it changes (Metakinesis, gather power, blades, quiver: TacticalEngine.InstantToggles and .Kinetic)",
               "Metakinesis.*|GatherPower.*|KineticBlade.*|KineticSharpshooterCreateQuiverAbility"),
+            // ★ v1.0.4 choices2: CorrosionBombArea has no valid shape in the game's data (GameInterface/AreaTickGuardPatch).
+            R("Does nothing in the game: its only effect is a lasting area the game has no shape for, so nobody is ever inside it", "CorrosionBombAbility"),
             R("Magus mode: chosen with the spell and the attack it joins (TacticalEngine.Magus)", "SpellCombatAbility|SpellStrikeAbility"),
             R("Shifter's Fury: chosen by the shifter code, one weapon at a time (TacticalEngine.Shifter)", "ShifterFury.*"),
             R("Combines aspects the player has picked for the shifter: the player's choice", "ShifterChim.*Acitvatable.*"),

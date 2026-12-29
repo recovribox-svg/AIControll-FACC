@@ -101,7 +101,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         }
                     }
                     var slot = SlotOf(ability);
-                    float reserve = CostsNothing(ability) || ResourcesEndWithUnit(unit) ? 1f : 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty);
+                    float reserve = CostsNothing(ability) || ResourcesEndWithUnit(unit) ? 1f : 1f - RestDiscount(ctx, ability);
                     float gross = SpellDanceRules.OptionValue(values.ToArray(), rounds);
                     float value = gross * reserve;
                     if (value < QuickBar(slot, ability)) { ctx.Unused?.Record(witness, UnusedReason.NoGain, value); continue; }

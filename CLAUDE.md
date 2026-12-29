@@ -13,8 +13,39 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (28 December 2026, Claude): the AI chooses special arrows, bond properties, Hampered and the free switches that were left
-to the player (author requests), on development as v1.0.4-dev choices1. Not played.** Read `docs/TACTICAL_AI.md` §287, the
+**Current handover (28 December 2026, Claude): choices2 playtest reviewed, three fixes, and stable v1.0.5 released to the repository at
+the author's request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §289, the
+[receipt](docs/competence/V105_RELEASE_CHECKS.json) and the [release notes](release/CHANGELOG_v1.0.5.md) (everything since v1.0.3). Both modes.
+- **Commit range for review:** `f251dde` (code), then the release commit.
+- **Log** (choices2, module `fe4ee335`): 13 fights, 1,205 commands, no AI Control exception.
+- **Damage buffs** (`CombatMath.HitCount.cs`): hits and what +N damage adds come from the routine's attack lines (`HitsPerRound`, `PhysicalDamageGain`). Never
+  divide expected damage by `FirstPerHit`.
+- **Short teleports:** `ValueModel.WalkServesCast` in `AddTeleportApproach`.
+- **Performance:** `ThreatReach` and `EvaluateEffectDanger` keep spot-independent reads for a decision; `CombatMath.ClearAttackCache` forgets them. The gain in
+  play is not measured yet.
+- **Checks** on `f251dde`: Release 0 warnings; 1,904 unit + 27/21/3 script tests; ProfileAudit exit 0, `V105-REVIEW` 9/9, `RELEASE-GATE passed`,
+  everything else equal to choices2; harnesses 98/14/10; SigDump 2,613.
+- **Release:** `release/CompanionAI_Pathfinder_v1.0.5.zip`, MVID `4832af3a-bd8d-4f02-9eba-4d421eaad9e1`, ZIP SHA-256 `42ab312f…`.
+- **Author action:** create tag `v1.0.5` on `main` and the GitHub release (steps in `release/README.md`).
+- **Next:** the author plays v1.0.5 (replay in §289). Hampered is not yet seen in play.
+
+**Earlier handover (28 December 2026, Claude): choices1 playtest reviewed; the three spell uses checked and improved (author request), on
+development as v1.0.4-dev choices2. Played (findings in §289); contained in v1.0.5 (above).** Read `docs/TACTICAL_AI.md` §288, the [receipt](docs/competence/V104_CHOICES2_CHECKS.json) and
+[the spell uses](docs/PROGRESSIVE_SPELLS.md#review-of-the-three-uses-v104-dev-choices2-28-december-2026). Both modes.
+- **Commit range for review:** `ec1e09e` (code), then the docs and package commit.
+- **Last enemies:** the party's pace follows its last rounds; with one or two enemies left damage counts the rounds it spares (`ValueModel.ProgressShare`).
+- **Teleports** (`TacticalEngine.TeleportPressure.cs`): escapes for pressed back-liners, hurt and held units; more landing targets; walking enemies in real time.
+- **Slot prices:** every rest-bound cost goes through `TacticalEngine.RestDiscount` (level, spell use, fight); use it in any new route.
+- **Areas** (`AreaTickGuardPatch.cs`): an area without a shape (Bandit Alchemists' Corrosive Bomb) is removed; a failing area no longer stops the others. Ask
+  `AreaEntry.CanHoldUnits` in new area code.
+- **Magic Fang** (`MagicFangPatch.cs`): same numbers, no error on each natural-weapon reading.
+- **Checks** on `ec1e09e`: Release 0 warnings; 1,901 unit + 27/21/3 script tests; ProfileAudit exit 0, `V104-CHOICES2` 17/17, `RELEASE-GATE passed`,
+  Fusion matrix byte-identical; harnesses 98/14/10; SigDump 2,613 (+6). The audit needs the DLL under its real file name.
+- **Package:** `test-builds/AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.zip`, MVID `fe4ee335-6828-4efb-ab05-5b7dc996e69c`, UMM 1.0.4. The played choices1 package is kept.
+- **Next:** done (v1.0.5, above).
+
+**Earlier handover (28 December 2026, Claude): the AI chooses special arrows, bond properties, Hampered and the free switches that were left
+to the player (author requests), on development as v1.0.4-dev choices1. Played (findings in §288); contained in choices2 (above).** Read `docs/TACTICAL_AI.md` §287, the
 [receipt](docs/competence/V104_CHOICES1_CHECKS.json) and [what stays with the player and why](docs/UNREAD_ABILITIES.md). Both modes.
 - **Commit range for review:** `923ebc2` (code), then the docs and package commit.
 - **Weapon switches** (`TacticalEngine.WeaponToggles.cs`): quivers and other weapon toggles are priced per attack and target; `ArrowRules.Share`
@@ -26,7 +57,7 @@ to the player (author requests), on development as v1.0.4-dev choices1. Not play
 - **Checks** on `923ebc2`: Release 0 warnings; 1,876 unit + 27/21/3 script tests; ProfileAudit exit 0, `V104-CHOICES` 14/14, `RELEASE-GATE passed`,
   Fusion matrix byte-identical to v1.0.3; harnesses 98/14/10; SigDump 2,607 (+90).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.zip`, MVID `f638e42d-f93b-4f9a-a964-a679867966ef`, UMM 1.0.4.
-- **Next:** the author plays it (replay in §287). No `main`, tag or release.
+- **Next:** done (choices2, above).
 
 **Earlier handover (28 December 2026, Claude): review6 playtest reviewed, two fixes, and stable v1.0.3 released to the repository at
 the author's request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §286, the

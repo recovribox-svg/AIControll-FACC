@@ -1,0 +1,46 @@
+{
+ "review": "v1.0.5 release: choices2 playtest (damage buffs on impossible hit counts, short teleports, repeated danger reads)",
+ "date": "2026-12-28",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "6bf812b",
+ "request": "Author: review the choices2 logs and fix; then release.",
+ "played_input": {
+  "module": "fe4ee335-6828-4efb-ab05-5b7dc996e69c",
+  "build": "v1.0.4-dev choices2",
+  "fights": "13 (turn-based 1 and 11-13, real time 2-10)",
+  "log_sha256": "2d35b4a778bc27510743e8c53f2d8a5b76f2aa8872be286fe102dd6391e90f35",
+  "combat_log_sha256": "87736281f466b62c54edc2b61ef5551de5a7a1acc6facdc70a5cd688c24283c3",
+  "commands": "1,205 issued: 770 succeeded, 170 interrupted after acting, 259 interrupted before acting, 3 failed",
+  "ai_control_errors": "none",
+  "slow_decisions": 73
+ },
+ "commits": {
+  "code": "f251dde"
+ },
+ "checked_source": "f251dde",
+ "checked_source_full": "f251dde3c8f03e282c3f262cccc9a949f63425d7",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,904 passed (3 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 1 allowed load failure; V105-REVIEW 9/9 (new, in the gate), RELEASE-GATE passed",
+  "report_vs_choices2": "same inputs: every other line equal (timings apart); Fusion matrix, summon detail and unread list byte-identical",
+  "lockstep": "V103-REVIEW5 names the renamed EvaluateEffectDangerCore",
+  "mod_content": "all six mods: no step failed",
+  "harnesses": "98/14/10 on the packaged DLL",
+  "sigdump": "2,613 (UnitEngagementExtension.IsReach with a position replaced by UnitEntityData.HasLOS; both in the supplied game assembly)"
+ },
+ "not_checked_offline": [
+  "any of the three fixes in a running game",
+  "the speed gained in play"
+ ],
+ "package": {
+  "zip": "release/CompanionAI_Pathfinder_v1.0.5.zip",
+  "mvid": "4832af3a-bd8d-4f02-9eba-4d421eaad9e1",
+  "dll_sha256": "b9de116937daec946d44523db77296c9b1e1c6ce211b535e0e63049646c6a99c",
+  "zip_sha256": "42ab312fb498015bcc83aadfd48cbde42f0b0a41b6131fedbd63fe572ee2112d",
+  "umm": "1.0.5"
+ },
+ "gameplay_status": "choices2 played; the fixes after it are not"
+}

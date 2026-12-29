@@ -37,6 +37,8 @@ namespace CompanionAI_Pathfinder.Tactics
             /// <summary>The unit the landing must be in reach of; null for an escape (★ v0.3.70 P1).</summary>
             internal UnitEntityData Anchor;
             internal Vector3 Origin, AnchorAt;
+            /// <summary>★ v1.0.4 choices2: where it stands when the unit arrives (TeleportAnchorAt).</summary>
+            internal Vector3 AnchorTo;
             internal float AnchorFacing, WeaponReach;
             internal int Frame;
             internal bool RealTime;
@@ -66,7 +68,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ Flash Step: its weapon attack is made whatever the order says, which a Pure Mage forbids.
             if (AbilityProfile.Get(ability)?.FlashStep != null && PureMagePolicy.IsActive(ctx.Settings)) return UnusedReason.PureMage;
             bool offered = !SpendsMaterial(ability) && BurnOf(ability) == 0 &&
-                ctx.Permissions.CanWalk && ctx.Unit.View != null &&
+                (ctx.Permissions.CanWalk || !TeleportNeedsWalking(ability)) && ctx.Unit.View != null &&
                 ctx.Unit.RiderPart == null && CastOutcome.HeldChargeOf(ctx.Unit) == null &&
                 ArmedRangedSpell(ctx.Unit) == null && !CombatMath.OnlyDisabledEnemiesLeft &&
                 ctx.Allies.Count + ctx.Enemies.Count + ctx.DownedAllies.Count <= MaxTeleportCombatants;
@@ -80,7 +82,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static float TeleportReserve(TacticalContext ctx, AbilityData ability) =>
             CostsNothing(ability) || ResourcesEndWithUnit(ctx.Unit) && ability.SourceItem == null
-                ? 1f : 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty);
+                ? 1f : 1f - RestDiscount(ctx, ability);
 
         /// <summary>★ v0.3.70 P3: a used-up item (a scroll, a wand charge) needs the item bar; others only a positive value.</summary>
         private static bool BelowItemBar(AbilityData ability, float value) => IsSpentItem(ability) && value < MinSpentItemValue;
@@ -126,6 +128,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 c.RiskAt.HasValue && c.Target != null && !ctx.TurnedAllies.Contains(c.Target) &&
                 !CombatMath.IsDisabled(c.Target))
                 .OrderByDescending(c => Math.Max(c.TeleportPayoff, c.TeleportFullPayoff)).Take(SpotRules.PricedSpots).ToArray();
+            // ★ v1.0.4 choices2: and the enemies no walk was offered to.
+            approaches = approaches.Concat(TeleportTargets(ctx, approaches))
+                .OrderByDescending(c => Math.Max(c.TeleportPayoff, c.TeleportFullPayoff)).ToArray();
             if (approaches.Length == 0)
             {
                 if (ctx.Unused != null)
@@ -176,9 +181,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 bool? needLos = null;
                 foreach (var approach in approaches)
                 {
-                    if (aims++ >= SpotRules.PricedSpots) break;
+                    if (aims++ >= 2 * SpotRules.PricedSpots) break;
                     // ★ v0.5.50 review: a strike lands beside the enemy it is aimed at, never at a casting spot.
                     if (strikes && (!approach.Offensive || !unit.IsEnemy(approach.Target))) continue;
+                    // ★ v1.0.5: nor to a casting spot one free walk away, when the cast has to wait for its action anyway.
+                    if (approach.Kind == CandidateKind.Ability && !nextAttackNow && !strikes && !flashStep &&
+                        ValueModel.WalkServesCast(ctx.Permissions.CanWalk && ctx.HasMove, HorizontalDistance(unit.Position, approach.RiskAt.Value),
+                                                  ctx.MoveRange, approach.Risk?.Cost ?? 0f)) continue;
                     float here = approach.Offensive ? fromHere : fromHereAny;
                     float alternative = nextAttackNow ? Math.Max(here, Affordable(ctx, approach) ? approach.Value : 0f) : ctx.StayValue;
                     if (approach.Kind == CandidateKind.Move && nextAttackNow)
@@ -186,23 +195,32 @@ namespace CompanionAI_Pathfinder.Tactics
                     float payoffWorth = keepsFullAttack && approach.TeleportFullPayoff > approach.TeleportPayoff
                         ? approach.TeleportFullPayoff : approach.TeleportPayoff;
                     float unpriced = ValueModel.TeleportApproachWorth(payoffWorth, alternative, nextAttackNow, AdvanceShare) * reserve;
+                    // ★ v1.0.4 choices2: a main-action teleport by the rounds of attacks it saves against the walk, or gains over
+                    // what the unit can do where it stands; the share of one attack above knew neither.
+                    if (!nextAttackNow) unpriced = Math.Max(unpriced, TeleportArrival(ctx, approach, fromHere) * reserve);
                     // ★ v0.5.50 review: and what a strike (Demonic Charge) does on its way, whatever follows it.
                     if (strikes) unpriced += TeleportStrikeValue(ctx, ability, approach.Target, out _) * reserve;
+                    // ★ v1.0.4 choices2: beside where a walking enemy stops; not when it walks up to this unit by itself.
+                    var enemy = approach.Target;
+                    var stands = TeleportAnchorAt(enemy, ability.CanTargetPoint && approach.Kind != CandidateKind.Ability);
+                    if (!stands.HasValue || stands.Value != enemy.Position &&
+                        HorizontalDistance(unit.Position, stands.Value) <= approach.TeleportReach + unit.CurrentSpeedMps * 3f)
+                    { if (why != null) why[ability] = UnusedReason.NoTarget; continue; }
+                    var spot = approach.RiskAt.Value + (stands.Value - enemy.Position);
                     // ★ Flash Step: and its attack on the enemy the game picks there (priced again at the relaxed landing).
                     float attack = 0f;
                     if (flashStep)
                     {
-                        var part = FlashStepPart(ctx, ability, approach.RiskAt.Value, out _, out _);
+                        var part = FlashStepPart(ctx, ability, spot, out _, out _);
                         if (!part.HasValue) { if (why != null) why[ability] = UnusedReason.FriendlyFire; continue; }
                         attack = part.Value * reserve;
                         unpriced += attack;
                     }
                     if (unpriced <= bestUnpriced) continue;
 
-                    var enemy = approach.Target;
-                    var aim = ability.CanTargetPoint ? new TargetWrapper(approach.RiskAt.Value) : new TargetWrapper(enemy);
+                    var aim = ability.CanTargetPoint ? new TargetWrapper(spot) : new TargetWrapper(enemy);
                     if (!TryTeleportAnchor(unit, aim, out var beforeRelaxation) ||
-                        HorizontalDistance(unit.Position, beforeRelaxation) < 0.5f || MovingForTeleport(enemy))
+                        HorizontalDistance(unit.Position, beforeRelaxation) < 0.5f)
                     { if (why != null) why[ability] = UnusedReason.NoTarget; continue; }
                     if (!needLos.HasValue) needLos = new UnitUseAbility(ability, aim).NeedLoS;
                     if (!InRangeNow(unit, aim.Point, ability.GetApproachDistance(aim.Unit), needLos.Value) ||
@@ -320,8 +338,13 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static void AddTeleportEscape(TacticalContext ctx, List<Candidate> candidates, TurnMemory memory)
         {
-            if (ctx.TeleportAbilities == null || ctx.EscapeQuotes == null || ctx.EscapeQuotes.Count == 0) return;
+            if (ctx.TeleportAbilities == null || !ctx.TeleportAbilities.Exists(a => a.CanTargetPoint)) return;
             var unit = ctx.Unit;
+            // ★ v1.0.4 choices2: a caster or archer with enemies on it, at any HP, whether or not it can walk.
+            bool pressed = false;
+            try { pressed = AddPressureEscapes(ctx, candidates); }
+            catch (Exception ex) { Main.Verbose($"[Teleport] {unit.CharacterName}: pressure: {ex.Message}"); }
+            if (ctx.EscapeQuotes == null || ctx.EscapeQuotes.Count == 0) return;
             // A main-action teleport gives up the best main action this turn; the walk keeps it.
             float bestMain = candidates.Where(c => (c.Slot == ActionSlot.Standard || c.Slot == ActionSlot.FullRound) &&
                                                    c.Teleport == null && Affordable(ctx, c))
@@ -331,13 +354,16 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (c.Kind == CandidateKind.Move && c.Key != null && (!walks.TryGetValue(c.Key, out float v) || c.Value > v))
                     walks[c.Key] = c.Value;
             // ★ v0.3.70 F4 (author request): safe spots farther than a walk reaches, within the teleport's own range.
-            try { AddFarEscapes(ctx); }
+            try { if (!pressed) AddFarEscapes(ctx); }
             catch (Exception ex) { Main.Verbose($"[Teleport] {unit.CharacterName}: far escape spots: {ex.Message}"); }
             var quotes = ctx.EscapeQuotes.OrderByDescending(q => q.Gross - q.WalkGivenUp).ToArray();
             // ★ v0.5.50 review: the best escape walk the unit can still take after its main action (ValueModel.TeleportEscapeWorth).
             float bestEscapeWalk = 0f;
             foreach (var quote in quotes)
                 if (walks.TryGetValue(quote.Key, out float w) && w > bestEscapeWalk) bestEscapeWalk = w;
+            if (pressed)
+                foreach (var walk in walks)
+                    if (walk.Key.StartsWith(FiveFootStepKey, StringComparison.Ordinal) && walk.Value > bestEscapeWalk) bestEscapeWalk = walk.Value;
 
             Candidate best = null;
             EscapeQuote bestQuote = null;
@@ -351,7 +377,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 var slot = SlotOf(ability);
                 bool spendsMain = slot == ActionSlot.Standard || slot == ActionSlot.FullRound;
                 float bar = spendsMain ? MinMainValue : QuickBar(slot, ability);
-                float reserve = TeleportReserve(ctx, ability);
+                // ★ v1.0.4 choices2: a badly hurt unit saves itself as it heals itself: no easy-fight restraint on the slot.
+                float reserve = BadlyHurt(ctx) ? 1f : TeleportReserve(ctx, ability);
                 var delivery = AbilityProfile.Get(ability).TeleportDelivery;
                 bool flashStep = AbilityProfile.Get(ability).FlashStep != null;
                 bool? needLos = null;
@@ -551,13 +578,26 @@ namespace CompanionAI_Pathfinder.Tactics
         private static bool MovingForTeleport(UnitEntityData unit) =>
             CombatMemory.IsRealTime && unit.View?.MovementAgent?.IsReallyMoving != false;
 
+        /// <summary>
+        /// ★ v1.0.4 choices2: where a landing's anchor stands when the unit arrives: where it is, or in real time where its walk ends
+        /// (WalkClaim) for a teleport aimed at a point. Null when that is not known: no landing beside a walking enemy was ever
+        /// offered in real time, where most enemies walk in the rounds a teleport is for. One aimed at the enemy itself lands before
+        /// its face, which turns as it walks.
+        /// </summary>
+        private static Vector3? TeleportAnchorAt(UnitEntityData anchor, bool aimsAtPoint)
+        {
+            if (!MovingForTeleport(anchor)) return anchor.Position;
+            return aimsAtPoint ? WalkClaim(anchor) : null;
+        }
+
         /// <param name="anchor">The unit the landing must be within <paramref name="reach"/> of; null for an escape.</param>
         /// <param name="keeps">What the landing must keep besides (★ v0.3.70 P1).</param>
         private static TeleportPlan QuoteTeleportLanding(TacticalContext ctx, TargetWrapper aim, BlueprintComponent delivery,
                                                           UnitEntityData anchor, float reach, Func<Vector3, bool> keeps)
         {
             var unit = ctx.Unit;
-            if (anchor != null && MovingForTeleport(anchor) || !TryTeleportAnchor(unit, aim, out var basePoint)) return null;
+            var anchorTo = anchor == null ? Vector3.zero : TeleportAnchorAt(anchor, aim.Unit == null);
+            if (!anchorTo.HasValue || !TryTeleportAnchor(unit, aim, out var basePoint)) return null;
             var travellers = TeleportTravellers(unit, delivery);
             if (travellers == null) return null;
             var landings = new Vector3[travellers.Count];
@@ -575,7 +615,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
             var plan = new TeleportPlan
             {
-                Anchor = anchor, Origin = unit.Position, AnchorAt = anchor?.Position ?? Vector3.zero,
+                Anchor = anchor, Origin = unit.Position, AnchorAt = anchor?.Position ?? Vector3.zero, AnchorTo = anchorTo.Value,
                 AnchorFacing = anchor?.Orientation ?? 0f, AnchorEnemy = anchor != null && unit.IsEnemy(anchor), Keeps = keeps,
                 WeaponReach = reach, Delivery = delivery, Frame = Time.frameCount,
                 RealTime = CombatMemory.IsRealTime, Travellers = travellers, Starts = starts, Landings = landings,
@@ -590,7 +630,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var anchor = plan.Anchor;
             var eye = unit.EyePosition - unit.Position;
             if (HorizontalDistance(unit.Position, at) < 0.5f ||
-                anchor != null && !UnitCommand.IsUnitCloseEnough(anchor.Position, at, at + eye, plan.WeaponReach, true, 0f) ||
+                anchor != null && !UnitCommand.IsUnitCloseEnough(plan.AnchorTo, at, at + eye, plan.WeaponReach, true, 0f) ||
                 plan.Keeps != null && !plan.Keeps(at)) return false;
 
             bool Taken(UnitEntityData by, Vector3 point, float radius)
@@ -647,12 +687,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 bool anchorHolds = anchor == null
                     ? candidate.Target == null
                     : anchor.View != null && anchor.Position == plan.AnchorAt &&
-                      (aim.Unit == null || anchor.Orientation == plan.AnchorFacing) && !MovingForTeleport(anchor) &&
+                      (aim.Unit == null || anchor.Orientation == plan.AnchorFacing) && TeleportAnchorAt(anchor, aim.Unit == null) == plan.AnchorTo &&
                       !CombatMath.IsDisabled(anchor) && unit.IsEnemy(anchor) == plan.AnchorEnemy && !IsTurnedAlly(anchor);
                 if (candidate.Kind == CandidateKind.Ability && !candidate.NeedsMove && !candidate.MoveFirst &&
                     plan.Frame == Time.frameCount && plan.RealTime == CombatMemory.IsRealTime &&
                     unit.Position == plan.Origin && anchorHolds && unit.IsInCombat &&
-                    unit.State.CanMove &&
+                    (unit.State.CanMove || !TeleportNeedsWalking(ability)) &&
                     CastOutcome.HeldChargeOf(unit) == null && ArmedRangedSpell(unit) == null &&
                     ability?.Caster?.Unit == unit && ability.IsAvailable && SlotOf(ability) == candidate.Slot &&
                     TeleportSlotAvailable(unit, candidate.Slot) &&

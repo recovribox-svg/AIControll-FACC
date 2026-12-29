@@ -91,7 +91,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float laterOnFailure, float laterOnPass, float hp, float damageWorth, float controlWorth,
             float controlRoundsOnFailure, float controlRoundsOnPass, bool regenerating, bool endsRegeneration,
             bool killOnFailure, bool killOnPass, out float damage, out float control,
-            float? hitPointsOnFailure = null, float? hitPointsOnPass = null)
+            float? hitPointsOnFailure = null, float? hitPointsOnPass = null, float progress = MinProgressShare)
         {
             float fail = Clamp(failChance, 0f, 1f), delivery = Clamp(deliveryChance, 0f, 1f);
             if (killOnFailure) failedDamage = Math.Max(failedDamage, Math.Max(1f, hp));
@@ -99,9 +99,9 @@ namespace CompanionAI_Pathfinder.Tactics
             float failedKill = killOnFailure ? 1f : KillChance(1f, hitPointsOnFailure ?? failedDamage, hp);
             float passedKill = killOnPass ? 1f : KillChance(1f, hitPointsOnPass ?? passedDamage, hp);
             damage = delivery * (fail * DamageValue(failedDamage + Math.Max(0f, laterOnFailure), hp, damageWorth,
-                                     killOnFailure ? 1f : RegeneratingKill(failedKill, regenerating, endsRegeneration)) +
+                                     killOnFailure ? 1f : RegeneratingKill(failedKill, regenerating, endsRegeneration), progress) +
                                 (1f - fail) * DamageValue(passedDamage + Math.Max(0f, laterOnPass), hp, damageWorth,
-                                     killOnPass ? 1f : RegeneratingKill(passedKill, regenerating, endsRegeneration)));
+                                     killOnPass ? 1f : RegeneratingKill(passedKill, regenerating, endsRegeneration), progress));
             // A recipient downed by this outcome cannot also lose the same future actions to its failed-save control.
             control = delivery * fail * (1f - failedKill) * Math.Max(0f, controlWorth) * Math.Max(0f, controlRoundsOnFailure);
             // Added only when present, so a fusion without such an effect keeps its value to the last bit.

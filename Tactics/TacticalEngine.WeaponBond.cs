@@ -200,7 +200,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float covered = present.Count == 0 ? 0f : Math.Min(rounds, left);
             float value = (with - now) * covered + (with - bare) * (rounds - covered);
             if (covered > 0f && with <= now * 1.1f + 0.5f && covered >= rounds) value = 0f;
-            if (SpendsLimitedUse(ability) && !ResourcesEndWithUnit(unit) && !BossFight(ctx)) value *= 1f - ValueModel.LimitedUseDiscount(ctx.Difficulty);
+            if (SpendsLimitedUse(ability) && !ResourcesEndWithUnit(unit) && !BossFight(ctx)) value *= 1f - RestDiscount(ctx, ability);
             string what = string.Join(", ", chosen.Select(o => o.Toggle.Name).Concat(spare > 0 ? new[] { $"+{spare}" } : new string[0]));
             var plan = new BondPlan
             {

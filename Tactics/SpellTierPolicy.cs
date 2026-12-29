@@ -53,7 +53,22 @@ namespace CompanionAI_Pathfinder.Tactics
         public static bool IsViable(TierOption o) =>
             o.Value > 0f && o.Value >= o.Threshold && o.SuccessChance >= MinSuccessChance;
 
-        public static TierDecision Gate(IEnumerable<TierOption> options)
+        /// <summary>
+        /// ★ v1.0.4 choices2 (author request): the share of the book's best spell a lower level must be worth to do the job, by how
+        /// hard the fight is. Until now any level with a spell worth half a point blocked every higher one, in every fight the
+        /// game does not mark as a boss's: a Magic Missile for 3 held a Fireball for 60 back while the party went down. A tenth
+        /// in an easy fight (difficulty 0.25 and below: the lowest level, as before, unless it does next to nothing), more than
+        /// half in an even one, 0.7 at the most.
+        /// </summary>
+        public static float NeededShare(float difficulty)
+        {
+            if (float.IsNaN(difficulty)) return EasyShare;
+            return Math.Max(EasyShare, Math.Min(0.7f, EasyShare + 0.6f * (difficulty - 0.25f)));
+        }
+
+        public const float EasyShare = 0.1f;
+
+        public static TierDecision Gate(IEnumerable<TierOption> options, float neededShare = EasyShare)
         {
             var decision = new TierDecision();
             var gated = options.Where(o => o != null && o.InScope && o.Level > 0).ToList();
@@ -64,11 +79,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 var viable = book.Where(IsViable).ToList();
                 if (viable.Count == 0) continue;   // nothing in this book is worth a slot now: leave it to normal scoring
 
-                int floor = viable.Min(o => o.Level);
+                // ★ choices2: the lowest level that does enough of what the best one would (casts at a boss compete anyway).
+                float needed = neededShare * viable.Where(o => !o.Bypass).Select(o => o.Value).DefaultIfEmpty(0f).Max();
+                int floor = viable.Where(o => o.Value >= needed).Min(o => o.Level);
                 // ★ v0.3.12: lower tiers that are not viable do not set the floor, but they are never held back either:
                 // they still compete in normal scoring (the gate only removes options above the floor).
-                var skipped = book.Where(o => o.Level < floor && !IsViable(o))
-                                  .Select(o => $"{o.Label} L{o.Level} {Reason(o)}").ToList();
+                var skipped = book.Where(o => o.Level < floor)
+                                  .Select(o => $"{o.Label} L{o.Level} {Reason(o, needed)}").ToList();
 
                 foreach (var o in book.Where(o => o.Level > floor))
                 {
@@ -83,9 +100,10 @@ namespace CompanionAI_Pathfinder.Tactics
             return decision;
         }
 
-        private static string Reason(TierOption o)
+        private static string Reason(TierOption o, float needed)
         {
             if (o.SuccessChance < MinSuccessChance) return $"{o.SuccessChance:P0} chance";
+            if (IsViable(o) && o.Value < needed) return $"value {o.Value:F1} of {needed:F1} needed";
             return $"value {o.Value:F1}";
         }
     }

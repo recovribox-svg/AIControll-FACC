@@ -103,13 +103,21 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>
         /// ★ v0.3.18: the party's damage in the completed rounds of this fight (before <paramref name="round"/>), and how
         /// many rounds that is. Nothing before the fight's first decision.
+        /// ★ v1.0.4 choices2: the last completed round counts whole and each one before it <see cref="ValueModel.RoundMemory"/> as
+        /// much, the prior too (<paramref name="priorShare"/>): the pace the party keeps now, not the fight's average.
         /// </summary>
-        public static void PartyObserved(int round, out float damage, out int rounds)
+        public static void PartyObserved(int round, out float damage, out float rounds, out float priorShare)
         {
-            damage = 0f;
-            rounds = _started ? Math.Max(0, round - _firstRound) : 0;
-            foreach (var pair in PartyByRound)
-                if (pair.Key < round) damage += pair.Value;
+            damage = rounds = 0f;
+            priorShare = 1f;
+            if (!_started) return;
+            for (int r = Math.Max(_firstRound, round - 40); r < round; r++)
+            {
+                damage *= ValueModel.RoundMemory;
+                rounds = rounds * ValueModel.RoundMemory + 1f;
+                priorShare *= ValueModel.RoundMemory;
+                if (PartyByRound.TryGetValue(r, out float dealt)) damage += dealt;
+            }
         }
 
         /// <summary>

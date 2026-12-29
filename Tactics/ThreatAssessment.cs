@@ -64,8 +64,6 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (cr >= partyLevel + 3f && !IsBoss(e))
                     yield return new KeyValuePair<string, string>("cr:" + e.UniqueId, $"{e.CharacterName} CR {cr} vs party level {partyLevel:F0}");
             }
-            if (ctx.Difficulty >= 1.25f)
-                yield return new KeyValuePair<string, string>("difficulty", $"encounter difficulty {ctx.Difficulty:F2} (>= 1.25)");
         }
 
         public static void ClearCache() => BossBlueprints.Clear();

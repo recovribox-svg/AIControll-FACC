@@ -52,6 +52,37 @@ namespace CompanionAI_Pathfinder.Tactics
         public static float OffensiveSlotDiscount(float difficulty, bool aggressive, bool bookSpell, bool item) =>
             aggressive && bookSpell && !item ? 0f : LimitedUseDiscount(difficulty);
 
+        /// <summary>The restraint on a caster's lowest and highest slots against its middle ones.</summary>
+        public const float LowestSlotRestraint = 0.6f, HighestSlotRestraint = 1.4f;
+
+        /// <summary>How much more the Conservative spell use holds back than the Standard one; Aggressive holds nothing back.</summary>
+        public const float ConservativeRestraint = 1.25f;
+
+        /// <summary>
+        /// ★ v1.0.4 choices2 (author request: the three spell uses): the share of a book spell's worth an easy fight takes off, by the
+        /// slot it spends. <see cref="LimitedUseDiscount"/> took the same share from a first-level slot as from the caster's
+        /// highest one, so a ninth-level spell a little better than a first-level one was cast at an all but beaten enemy. The
+        /// lowest level now pays 0.6 of it, the highest <paramref name="topLevel"/> 1.4, the middle as before (and a book with one
+        /// level). <paramref name="weight"/>: 0 Aggressive, 1 Standard, <see cref="ConservativeRestraint"/> Conservative. Nothing
+        /// in a hard fight, whatever the level.
+        /// </summary>
+        public static float SpellSlotDiscount(float difficulty, float weight, int level, int topLevel)
+        {
+            if (!(weight > 0f)) return 0f;
+            int top = Math.Max(level, topLevel);
+            float height = top <= 1 ? 0.5f : (Math.Max(1, level) - 1f) / (top - 1f);
+            return Clamp(LimitedUseDiscount(difficulty) * weight *
+                         (LowestSlotRestraint + (HighestSlotRestraint - LowestSlotRestraint) * height), 0f, 0.8f);
+        }
+
+        /// <summary>
+        /// ★ v1.0.4 choices2: how hard the fight is for the restraint on what comes back only with a rest: its difficulty, or how
+        /// long it still lasts when that is more - a fight against one weak enemy that nobody can finish is not an easy one.
+        /// Six more rounds count as an even fight, one as none.
+        /// </summary>
+        public static float RestraintDifficulty(float difficulty, float expectedRounds) =>
+            float.IsNaN(expectedRounds) ? difficulty : Math.Max(difficulty, Clamp((expectedRounds - 1f) / 5f, 0f, 1f));
+
         /// <summary>
         /// ★ v0.3.25 (test1 logs): a used-up healing item's worth - its HP-restoring part (<paramref name="restoring"/>) with
         /// the easy-fight restraint of <see cref="LimitedUseDiscount"/>, what else it does (<paramref name="other"/>: the
