@@ -1,9 +1,12 @@
-# Audit of AI Control Changes Since `v1.0.0` (`311a9ad..f20c87c`)
+# Audit of AI Control Changes Since `v1.0.0` (`311a9ad..4e4ddb5`, `v1.0.0` → `v1.0.5`)
 
 - **Repository:** `recovribox-svg/CombatAIPWOTR`
 - **Target Branch:** `claude/dreamy-pasteur-b9h3rn`
-- **Reviewed Range:** `311a9ad..f20c87c` (tag `v1.0.0` to `v1.0.4-dev choices1`, 33 commits)
-- **Checked Source:** `923ebc2` (`test-builds/AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.zip`, SHA-256 `666d7e9b...`, MVID `f638e42d-f93b-4f9a-a964-a679867966ef`)
+- **Reviewed Range:** `311a9ad..4e4ddb5` (tag `v1.0.0` through `v1.0.4-dev choices1`, `v1.0.4-dev choices2`, and tag `v1.0.5`, 38 commits)
+- **Checked Sources:**
+  - `923ebc2` (`test-builds/AI-Control-FACC-v1.0.4-dev-choices1-923ebc2-UMM-test.zip`, SHA-256 `666d7e9b...`, DLL MVID `f638e42d-f93b-4f9a-a964-a679867966ef`)
+  - `ec1e09e` (`test-builds/AI-Control-FACC-v1.0.4-dev-choices2-ec1e09e-UMM-test.zip`, SHA-256 `6bf6c78e...`, DLL MVID `fe4ee335-6828-4efb-ab05-5b7dc996e69c`)
+  - `f251dde` (`release/CompanionAI_Pathfinder_v1.0.5.zip`, SHA-256 `42ab312f...`, DLL SHA-256 `b9de1169...`, MVID `4832af3a-bd8d-4f02-9eba-4d421eaad9e1` — verified byte-identical to the author-supplied `CompanionAI_Pathfinder.dll`)
 - **Scope:** Review only; zero mod code modified.
 
 ---
@@ -14,29 +17,27 @@
 
 | Check | Scope / Inputs | Outcome |
 | --- | --- | --- |
-| Release build | `dotnet build CompanionAI_Pathfinder.csproj -c Release` against WotR 2.7.0w `Managed` reference set | **Pass** — `0` warnings, `0` errors |
-| Signature parity (`SigDump`) | Local `Release` `CompanionAI_Pathfinder.dll` vs packaged `923ebc2` test-build DLL (`MVID f638e42d-f93b-4f9a-a964-a679867966ef`) | **Pass** — `2,607` signatures, `0` diff lines |
-| Game-independent unit tests | `dotnet test tests/CompanionAI.Tests -c Release` | **Pass** — `1,876` passed, `0` failed |
-| Python script tests | `BlueprintInventory/test_inventory.py`, `InvocationLedger/test_ledger.py`, `ProfileAudit/test_audit.py` | **Pass** — `27`, `21`, and `3` tests passed (`0` failures) |
-| `ProfileAudit` (stock + mod DLLs) | `44,822` stock blueprints + `185` stock supplements + `TabletopTweaks-Core.dll` (`0.7.15`) + updated `IsekaiMod.dll` (`MVID a020e9c7-9746-4e82-9af9-f07a7c6af4d6`) | **Pass** on `V100-RC` (`12/0`), `V101-REVIEW` (`31/0`, live TTT-Core & updated IsekaiMod immunity layouts verified), `V103-FEEDBACK` (`24/0`), `V103-MODS` (`12/0`), `V103-REVIEW4` (`15/0`), `V103-REVIEW5` (`19/0`), `V103-REVIEW6` (`18/0`), `V104-CHOICES` (`14/0`), `ITEM-READING` (`61/0`, `0` flat guesses), `FUSION-COVERAGE` (`14,789 / 15,494`, `0` reader errors), `BLOCKLIST`; exposed **Findings T1–T4** below (`V103-RELEASE` passes `13/0` and `UNREAD-REASONS` passes `2/0` once T1/T2 harness defects are accounted for) |
-| `ToggleCosts.Native` | Stock blueprints + `Psionics.dll` (`--mod-dlls`) | **Pass at `f20c87c`** (`98/0`) after bypassing T1; **fails `96/2` at literal `checked_source` `923ebc2`** (**Finding T4**) |
-| `TomeBurn.Native` | Stock blueprints + `TabletopTweaks-Core.dll` + `TomeOfTheFirebird.dll` | **Pass** (`14/0`) after bypassing T1 |
-| `ToyBoxSpend.Native` | Stock blueprints + `ToyBox.dll` | **Pass** (`10/0`) after bypassing T1 |
-| `ProfileAudit --mod-content` | `Psionics.dll` (`977` added blueprints) | **Ran** after fixing T3 (`--externals` on `UnityEngine.*Module.dll`): `96` valued, `36` toggle valued, `140` toggle not managed, `4` GUESSED, `2` toggle GUESSED (**Finding 13b**), `1` nothing, `1` NEVER OFFERED |
+| Release build | `dotnet build CompanionAI_Pathfinder.csproj -c Release` against WotR 2.7.0w `Managed` reference set (`4e4ddb5`) | **Pass** — `0` warnings, `0` errors |
+| Signature & package parity (`SigDump`) | Local `Release` `CompanionAI_Pathfinder.dll` vs packaged `v1.0.5` DLL (`MVID 4832af3a-bd8d-4f02-9eba-4d421eaad9e1`) and author-uploaded `CompanionAI_Pathfinder.dll` | **Pass** — `2,613` signatures, `0` diff lines; packaged and uploaded `v1.0.5` DLLs are byte-identical (`b9de1169...`) |
+| Game-independent unit tests | `dotnet test tests/CompanionAI.Tests -c Release` (`v1.0.5` `4e4ddb5`) | **Pass** — `1,904` passed, `0` failed |
+| Python script tests | `BlueprintInventory` (`test_*.py`), `InvocationLedger` (`test_*.py`), `ProfileAudit` (`test_*.py`) | **Pass** — `27`, `21`, and `3` tests passed (`0` failures) |
+| `ProfileAudit` (stock + mod DLLs) | `44,822` stock blueprints + `185` stock supplements + `TabletopTweaks-Core.dll` (`0.7.15`) + updated `IsekaiMod.dll` (`MVID a020e9c7-9746-4e82-9af9-f07a7c6af4d6`) + `dnlib.dll` | **Pass** on `V100-RC` (`12/0`), `V101-REVIEW` (`31/0`, live TTT-Core & IsekaiMod immunity layouts verified), `V103-FEEDBACK` (`24/0`), `V103-MODS` (`12/0`), `V103-REVIEW4` (`15/0`), `V103-REVIEW5` (`19/0`), `V103-REVIEW6` (`18/0`), `V104-CHOICES` (`14/0`), `V104-CHOICES2` (`17/0`), `V105-REVIEW` (`9/0`), `ITEM-READING` (`61/0`, `0` flat guesses), `FUSION-COVERAGE` (`14,789 / 15,494`, `0` reader errors), `BLOCKLIST`; exposed **Findings T1–T4** below (`V103-RELEASE` passes `13/0` including all 10 game + 3 IsekaiMod spell damage handlers and `UNREAD-REASONS` passes `2/0` once T1/T2 harness defects are accounted for) |
+| `ToggleCosts.Native` | Stock blueprints + `Psionics.dll` (`--mod-dlls`) on `v1.0.5` DLL | **Pass at `4e4ddb5`** (`98/0`) after bypassing T1; fails `96/2` at literal `923ebc2` (**Finding T4**, noted by `6bf812b` in `V104_CHOICES1_CHECKS.json`) |
+| `TomeBurn.Native` | Stock blueprints + `TabletopTweaks-Core.dll` + `TomeOfTheFirebird.dll` on `v1.0.5` DLL | **Pass** (`14/0`) after bypassing T1 |
+| `ToyBoxSpend.Native` | Stock blueprints + `ToyBox.dll` on `v1.0.5` DLL | **Pass** (`10/0`) after bypassing T1 |
+| `ProfileAudit --mod-content` & IL audit across all 8 third-party content/tweak mods | `IsekaiMod.dll` (+ `dnlib.dll`), `Chronomancy.dll`, `ExpandedContent.dll`, `WorldCrawl.dll`, `Maiar.dll`, `AutoLevelUpPro.dll`, `Psionics.dll`, `TabletopTweaks-Base.dll` | **All 8 executed** after applying T3 stub fixes (`--externals` on `UnityEngine.*Module.dll`, `--private-access` on `TabletopTweaks-Core.dll`, `RefStubGen` for `UnityEngine.ImageConversionModule`):<br>• `IsekaiMod.dll`: `17/19` steps (`1,750` blueprints added; `22` valued, `15` toggle valued, `1` toggle not managed, `34` nothing [non-combat books/ambrosias/store], `0` GUESSED)<br>• `Chronomancy.dll`: `10/10` steps (`58` blueprints added; `10` valued, `12` nothing, `9` GUESSED — exposed **Finding 6**)<br>• `ExpandedContent.dll`: `428` steps (`3,291` blueprints added; `529` valued, `31` toggle valued, `36` toggle not managed, `46` nothing, `14` toggle nothing, `15` GUESSED, `1` NEVER OFFERED)<br>• `WorldCrawl.dll`: `350` blueprints added, `21` changed stock readings, `31` component swap kinds (`0` reader errors)<br>• `Maiar.dll`: `1/1` step (`44` blueprints added) + direct IL verification of `SpellForge`, `MaiarFormStrike`, and `MaiarDevastationStrike`<br>• `AutoLevelUpPro.dll`: `0` blueprints added; `BuildsDatabase` verified in IL against `SuggestedSettings.cs`<br>• `Psionics.dll`: `123/123` steps (`979` blueprints added; `97` valued, `36` toggle valued, `140` toggle not managed, `4` GUESSED, `2` toggle GUESSED — **Finding 17b**)<br>• `TabletopTweaks-Base.dll`: `170` blueprints added, `32` changed stock readings, `73` component swap kinds — exposed TTT-Base exacerbation of **Finding 1** |
 
 ### Checks That Could Not Be Run
 
-- **Live Unity / in-game execution:** Not available in the headless review environment. All runtime interactions were verified against decompiled `Assembly-CSharp.dll` (WotR 2.7.0w), stock `.jbp` blueprint dumps, and the native rulebook harnesses above.
-- **Offline `--mod-content` blueprint generation for updated `IsekaiMod.dll`:** `IsekaiMod`'s `ModContext` / `BlueprintsCache.Init` patch requires `dnlib.dll` (`3.1.0.0`, shipped with UnityModManager in a full game install) which is absent from the compile reference pack; `18/19` runtime blueprint-injection steps skipped with `FileNotFoundException: dnlib`. All `46` `IsekaiMod.Components.*` types in the updated `IsekaiMod.dll` were instead inspected directly via IL decompilation and checked via `V101-REVIEW` and `V103-RELEASE`.
-- **Unprovided third-party mod DLLs:** Binaries for `WorldCrawl`, `ExpandedContent`, `Chronomancy`, `Maiar 1.6.1`, and `AutoLevelUpPro` were not present in the environment; changes touching them (`48ad960`) were reviewed by static inspection against decompiled game types and AI Control's reflection/blueprint contracts only.
+- **Live Unity / in-game execution:** Not available in the headless review environment. All runtime interactions were verified against decompiled `Assembly-CSharp.dll` (WotR 2.7.0w), stock `.jbp` blueprint dumps, all user-supplied third-party mod DLLs, and the native rulebook harnesses above.
 
 ---
 
 ## Ranked Gameplay Findings
 
-### 1. [High] `ArmorBondWorth` appraises active Sacred Armor / Arcane Armor pool enchantments without subtracting `present`, pricing `now = 0` and causing every-round bond re-cast ping-pong until daily charges run out
+### 1. [High] `ArmorBondWorth` appraises active Sacred Armor / Arcane Armor pool enchantments without subtracting `present` (`now = 0`), causing every-round bond re-cast ping-pong until daily charges run out — and under `TabletopTweaks-Base`, `PlanBond` sums `ArmorEnhancementBonus` without subtracting `present`, zeroing out the plain `+AC` cap
 
-- **File:Line:** `Tactics/TacticalEngine.WeaponBond.cs:199-203`, `Tactics/TacticalEngine.WeaponBond.cs:277-296`
+- **File:Line:** `Tactics/TacticalEngine.WeaponBond.cs:154-157`, `Tactics/TacticalEngine.WeaponBond.cs:199-203`, `Tactics/TacticalEngine.WeaponBond.cs:277-296`
 - **Introducing commit:** `923ebc2`
 - **Mode:** `both`
 - **Confidence:** `confirmed`
@@ -50,15 +51,41 @@
      - `FortificationGain` / `EnergyResistance` see `unit` already carries the active feature granted by `AddItemModifierUnique` and return **`0`**.
   6. Consequently `One(e) == 0f` for every `e` in `present` (`now = 0f` and `bare = 0f`), whereas any unchosen bond property (such as `Fortification 25%/50%` when Round 1 picked pure `+AC`, or `Energy Resistance` / `+AC` when Round 1 spent budget on `Fortification 50%`) still scores `o.Gain > 0.5f`.
   7. Line `202` checks `with <= now * 1.1f + 0.5f`, which collapses to `with <= 0.5f` and fails. The AI spends another swift action and another daily Sacred Armor charge on Round 2 to overwrite the armor bond with the unchosen property — removing the Round 1 enhancement in the process. On Round 3 the newly active property now scores `0f` while `+AC` scores `> 0.5f` again, flipping back and forth every round until all daily charges are spent.
+  8. **`TabletopTweaks-Base` exacerbation (`lines 154-157`):** Running `ProfileAudit --mod-content TabletopTweaks-Base.dll` revealed that `TabletopTweaks-Base` swaps `TemporaryArmorEnhancementBonus1..5` from `AddStatBonusEquipment` to `ArmorEnhancementBonus` (`components -[AddStatBonusEquipment] +[ArmorEnhancementBonus]: 5`). In `PlanBond` (`lines 154-157`), the weapon branch subtracts `- present.Sum(e => pool.Plain.IndexOfPlain(e) + 1)`, **but the armor branch (`lines 155-156`) sums `ArmorEnhancementBonus` on `item` without subtracting `present`**! Under `TabletopTweaks-Base`, an active `+3` temporary bond on `+2` armor computes `own = 2 + 3 = 5`, passing `5 - own = 0` into `BondRules.Choose` (`line 190`) and `spare = 0` (`line 195`) — completely forbidding plain `+AC` on any re-appraisal!
 - **Evidence:**
-  - Stock `TemporaryArmorEnhancementBonus1..5.jbp` use `AddStatBonusEquipment` (`Descriptor: Enhancement, Stat: AC, Value: 1..5`), not `ArmorEnhancementBonus` (so `own` on lines `155-156` stays equal to the item's permanent enhancement, while `unit.Stats.AC` holds the live `Enhancement` modifier).
+  - Stock `TemporaryArmorEnhancementBonus1..5.jbp` (`AddStatBonusEquipment { Descriptor: Enhancement, Stat: AC, Value: 1..5 }`) and `TabletopTweaks-Base.dll` component swap (`-[AddStatBonusEquipment] +[ArmorEnhancementBonus]`).
   - Stock `Fortification25Enchant.jbp`, `Fortification50Enchant.jbp`, and `AcidResistance10Enchant.jbp` apply active unit features via `AddItemModifierUnique` (`Fortification25Feature`, etc.).
-  - `TacticalEngine.InstantToggles.cs:271-297` (`HeldToggleValue` / `s_ToggleAsAbsent`) specifically exists to keep `AppraiseParts` from scoring an already-active toggle at `0`; `ArmorBondWorth` has no equivalent exclusion for `present`'s `ItemEnchantment` facts or armor `AddStatBonusEquipment` modifiers.
-- **Smallest fix:** In `ArmorBondWorth`, exclude `present`'s `ItemEnchantment` facts (and the unit facts added by their `AddItemModifierUnique` components) from `AppraiseParts`'s existing-modifier / existing-fact baseline (parallel to `s_ToggleAsAbsent` in `TacticalEngine.InstantToggles.cs`), so `One(e)` measures each property against the bare unbonded armor rather than the currently bonded state.
+  - `TacticalEngine.InstantToggles.cs:271-297` (`HeldToggleValue` / `s_ToggleAsAbsent`) specifically exists to keep `AppraiseParts` from scoring an already-active toggle at `0`; `ArmorBondWorth` has no equivalent exclusion.
+- **Smallest fix:**
+  1. Subtract `- present.Sum(e => pool.Plain.IndexOfPlain(e) + 1)` from the `pool.Protects` branch of `own` at `Tactics/TacticalEngine.WeaponBond.cs:155-156`.
+  2. In `ArmorBondWorth`, exclude `present`'s `ItemEnchantment` facts (and the unit facts added by their `AddItemModifierUnique` components / armor enhancement bonuses) from `AppraiseParts`'s existing-modifier and existing-fact baseline so `One(e)` measures each property against the bare unbonded armor rather than the currently bonded state.
 
 ---
 
-### 2. [High] `Stormlord's Resolve` and `Elementalist*Ability` (`Group == None`) co-activate without mutual exclusion, and `StormlordsResolveActivatableAbility` (`DeactivateImmediately == false`) can never be turned off once the AI turns it on
+### 2. [High] Mass `Dimension Door` (`DimensionDoor.jbp`, `m_Variants[0]`) always shadows `Dimension Door (Single)` (`DimensionDoorCasterOnly.jbp`, `m_Variants[1]`) in `AddTeleportEscape` and `AddTeleportApproach`, kidnapping frontline allies out of melee on escapes, dragging backliners into melee on approaches, or aborting escapes/approaches when nearby allies fail `TeleportTravellers`
+
+- **File:Line:** `Tactics/TacticalEngine.Teleport.cs:166`, `Tactics/TacticalEngine.Teleport.cs:219`, `Tactics/TacticalEngine.Teleport.cs:251`, `Tactics/TacticalEngine.Teleport.cs:374`, `Tactics/TacticalEngine.Teleport.cs:399`, `Tactics/TacticalEngine.Teleport.cs:425`, `Tactics/TacticalEngine.Teleport.cs:448-456` (widened to all pressed casters/archers and main-action approaches by `Tactics/TacticalEngine.TeleportPressure.cs:37-153`)
+- **Introducing commit:** `ec1e09e` (activating main-action `Dimension Door` approaches via `TeleportArrival` and at-any-HP escapes via `AddPressureEscapes` onto `TacticalEngine.Teleport.cs`'s tie-breaking and single-`best` landing check)
+- **Mode:** `both`
+- **Confidence:** `confirmed`
+- **Failure scenario:**
+  1. Stock `Spells/Level4/DimensionDoorBase.jbp` (`4a648b57935a59547b7a2ee86fb4f26a`) defines `AbilityVariants.m_Variants` with **`m_Variants[0]` = `DimensionDoor.jbp` (`5bdc37e4acfa209408334326076a43bc`, Mass — `AbilityCustomDimensionDoor { Radius = 10.Feet() }`)** and **`m_Variants[1]` = `DimensionDoorCasterOnly.jbp` (`a9b8be9b87865744382f7c64e599aeb2`, Single — `Radius = 0`)**.
+  2. `AbilityDiscovery` expands `m_Variants` in array order, so `DimensionDoor` (Mass) always precedes `DimensionDoorCasterOnly` (Single) inside `ctx.TeleportAbilities`. Both share `ActionSlot.Standard`, identical range, identical `TeleportReserve`, and identical `unpriced` scores in `AddTeleportApproach` (`lines 197-200`) and `AddTeleportEscape` (`line 388`).
+  3. Because lines `219` and `399` discard ties (`if (unpriced <= bestUnpriced) continue;` / `unpriced <= Math.Max(bestUnpriced, walk)`), **`DimensionDoor` (Mass) always wins `best` and `DimensionDoorCasterOnly` is always skipped**.
+  4. This causes three distinct combat failures whenever a caster/gish with `Dimension Door` has allies within `10 ft` (`3.05m`):
+     - **Failure A (Kidnapping frontline tanks out of melee on a pressure escape):** A backline caster (`Nenio`, `Ember`, `Orvath`) is flanked or engaged by one enemy while standing within `10 ft` of `1–3` frontline melee allies (`Seelah`, `Ulbrig`) holding the main enemy pack. `AddPressureEscapes` (`TeleportPressure.cs:37`) quotes a backfield escape `15–25m` away. `AddTeleportEscape` selects `DimensionDoor` (Mass). `DoorTargets` adds `Seelah` and `Ulbrig` to `plan.Travellers`. Lines `450-456` only charge `Math.Max(0f, after - before)` on `StandingDropChance` (which is **`0`**, because the backfield spot is safer for `Seelah` than the frontline!) and line `449` evaluates `PartyShift(ctx, landing)` **only for `unit` (the caster)**, charging `0` for pulling `Seelah` and `Ulbrig` `20m` away from the enemies they were tanking and full-attacking!
+     - **Failure B (Dragging squishy backliners into melee on a `TeleportArrival` approach):** A melee/touch gish (`Magus`, `Eldritch Knight`, `Cleric`, `Oracle`) standing at fight start beside `Nenio`/`Ember` uses `TeleportArrival` (`TeleportPressure.cs:135`) to `Dimension Door` into melee reach of a distant boss/archer, bringing `Nenio`/`Ember` as involuntary `10 ft` passengers into the enemy backline (charged only by `StandingDropChance` delta, ignoring loss of backline safety/positioning when the enemy hasn't switched target yet).
+     - **Failure C (Complete abort of `Dimension Door` escape/approach with no fallback to `CasterOnly`):** `QuoteTeleportLanding` is called **only once**, after the loop, on `best` (`DimensionDoor` Mass, lines `251` and `425`). Inside `TeleportTravellers` (`lines 555-575`), if **any** ally within `10 ft` is mounted (`travellers.Count != count`, line `567`), walking in Real-Time (`MovingForTeleport`, line `571`), mid-cast (`action.IsRunning && !action.IsActed`, line `573`), or if `> 3` allies/summons stand within `10 ft` (`travellers.Count > MaxTeleportTravellers`, line `560`), `QuoteTeleportLanding` returns `null` and `AddTeleportEscape` / `AddTeleportApproach` aborts — never falling back to `DimensionDoorCasterOnly`, leaving a badly hurt or grappled caster to die in melee!
+- **Evidence:**
+  - Stock `DimensionDoorBase.jbp` (`m_Variants[0] = 5bdc37e4...` Mass `10.Feet()`, `m_Variants[1] = a9b8be9b...` CasterOnly `0.Feet()`).
+  - `Tactics/TacticalEngine.Teleport.cs:166, 219, 251, 374, 399, 425, 448-456, 551-576`.
+- **Smallest fix:**
+  1. Order `ctx.TeleportAbilities` by `.OrderBy(SlotOf).ThenBy(a => (AbilityProfile.Get(a)?.TeleportDelivery as Kingmaker.UnitLogic.Abilities.Components.AbilityCustomDimensionDoor)?.Radius.Meters ?? 0f)` in both `AddTeleportApproach` (`line 166`) and `AddTeleportEscape` (`line 374`) so single-caster teleports beat mass teleports of the same slot and score.
+  2. For mass-only teleports (e.g. `Evading Steps` item or when only Mass `Dimension Door` is available), subtract engaged melee passengers' lost full-attack offence / `PartyShift` in `AddTeleportEscape`, and if `QuoteTeleportLanding` returns `null` on a mass teleport (`Radius > 0`), retry with the best caster-only candidate if one was viable.
+
+---
+
+### 3. [High] `Stormlord's Resolve` and `Elementalist*Ability` (`Group == None`) co-activate without mutual exclusion, and `StormlordsResolveActivatableAbility` (`DeactivateImmediately == false`) can never be turned off once the AI turns it on
 
 - **File:Line:** `Tactics/TacticalEngine.StandingToggles.cs:132-133`, `Tactics/TacticalEngine.StandingToggles.cs:178-183`, `Tactics/TacticalEngine.InstantToggles.cs:236`, `Tactics/TacticalEngine.InstantToggles.cs:246`
 - **Introducing commit:** `923ebc2`
@@ -74,14 +101,14 @@
   - Stock `ElementalistFireAbility.jbp` / `Cold` / `Acid` / `Electricity`: `Group: None`, `DeactivateImmediately: true`.
   - Decompiled `Kingmaker.UnitLogic.Parts.UnitPartChangeSpellElementalDamage`: stores `List<DamageEnergyType> Elements` and returns `Elements.Last()`; decompiled `ActivatableAbility.SetIsOn(false)` is always legal when `DeactivateImmediately == false` (it clears `m_IsOn` immediately and stops the buff on `OnNewRound()`).
 - **Smallest fix:**
-  1. Either exclude `!bp.DeactivateImmediately` toggles from `InstantKind.Element` (leaving `Stormlord's Resolve` player-owned like `SnowcasterToggleAbility`), or allow `AddElementOff` to set `IsOn = false` on `!DeactivateImmediately` element toggles (noting the buff clears on `OnNewRound()`).
-  2. Treat all AI-managed `InstantKind.Element` toggles as a virtual single-choice group: set `c.Replaces` when switching another `InstantKind.Element` toggle on, and in `ElementValue(..., switchOn: false)` compute `then` as the remaining active `ChangeSpellElementalDamage` element on `ctx.Unit` after excluding ` buff` (not unconditionally `null`).
+  1. Either exclude `!bp.DeactivateImmediately` toggles from `InstantKind.Element` (leaving `Stormlord's Resolve` player-owned like `SnowcasterToggleAbility`), or allow `AddElementOff` to set `IsOn = false` on `!DeactivateImmediately` element toggles (noting the buff clears on `OnNewRound()` and guarding `!toggle.IsOn && toggle.IsStarted`).
+  2. Treat all AI-managed `InstantKind.Element` toggles as a virtual single-choice group: set `c.Replaces` when switching another `InstantKind.Element` toggle on, and in `ElementValue(..., switchOn: false)` compute `then` as the remaining active `ChangeSpellElementalDamage` element on `ctx.Unit` after excluding `buff` (not unconditionally `null`).
 
 ---
 
-### 3. [High] Active `BrilliantEnergy` on a weapon cancels `change.Misses` (`-1 + 1 = 0`) against Undead/Constructs and double-penalizes `bare` AC, trapping Paladins and Magi in 100% auto-misses
+### 4. [High] Active `BrilliantEnergy` on a weapon cancels `change.Misses` (`-1 + 1 = 0`) against Undead/Constructs and double-penalizes `bare` AC, trapping Paladins and Magi in 100% auto-misses
 
-- **File:Line:** `Tactics/CombatMath.WeaponEffects.cs:446-450`, `Tactics/CombatMath.WeaponEffects.cs:587-590`, `Tactics/CombatMath.cs:484`
+- **File:Line:** `Tactics/CombatMath.WeaponEffects.cs:446-450`, `Tactics/CombatMath.WeaponEffects.cs:587-590`, `Tactics/CombatMath.cs:486`
 - **Introducing commit:** `923ebc2`
 - **Mode:** `both`
 - **Confidence:** `confirmed`
@@ -89,7 +116,7 @@
   1. A Paladin (`Weapon Bond`) or Magus (`Arcane Weapon`) activates `Brilliant Energy` in a fight against armored living enemies (e.g. Demon cultists/knights), or enters a mixed fight with `Brilliant Energy` still active (`left` minutes/rounds remaining on the weapon).
   2. Next, only Undead or Constructs remain (or the next fight within the bond's minute-per-level duration is against Undead/Constructs). In the game's combat rules, `BrilliantEnergy` carries `MissAgainstFactOwner` for `UndeadType` and `ConstructType` — every attack with the weapon automatically misses.
   3. On the Paladin's/Magus's turn, `PlanBond` (`TacticalEngine.WeaponBond.cs:180-202`) calls `WeaponBondWorth` to compare `now = worthOf(present)` (keeping `BrilliantEnergy`) against `with = worthOf(set)` (re-casting Weapon Bond to replace `BrilliantEnergy` with `Holy` / `Flaming` / `+5`).
-  4. `ReadRoutineCore` (`CombatMath.cs:484`) reads baseline AC via `Rulebook.Trigger(new RuleCalculateAC(unit, target, weapon.Blueprint.AttackType))` — with `evt.Reason.Item == null` — and never checks `MissAgainstFactOwner`. Decompiled `Kingmaker.Designers.Mechanics.WeaponEnchants.BrilliantEnergy.OnEventAboutToTrigger(RuleCalculateAC)` returns without removing armor/shield AC whenever `evt.Reason.Item != base.Owner && !m_UseCurrentWeaponAsReasonItem`. Therefore, `line.ArmorClass` and `line.AttackBonus` in the baseline `AttackRoutine` **do not contain** `BrilliantEnergy`'s AC drop or its Undead/Construct auto-miss, even while `BrilliantEnergy` is currently active on `weapon`!
+  4. `ReadRoutineCore` (`CombatMath.cs:486`) reads baseline AC via `Rulebook.Trigger(new RuleCalculateAC(unit, target, weapon.Blueprint.AttackType))` — with `evt.Reason.Item == null` — and never checks `MissAgainstFactOwner`. Decompiled `Kingmaker.Designers.Mechanics.WeaponEnchants.BrilliantEnergy.OnEventAboutToTrigger(RuleCalculateAC)` returns without removing armor/shield AC whenever `evt.Reason.Item != base.Owner && !m_UseCurrentWeaponAsReasonItem`. Therefore, `line.ArmorClass` and `line.AttackBonus` in the baseline `AttackRoutine` **do not contain** `BrilliantEnergy`'s AC drop or its Undead/Construct auto-miss, even while `BrilliantEnergy` is currently active on `weapon`!
   5. However, `ReadWeaponChange` (`CombatMath.WeaponEffects.cs:446-450`) omits `if (!present)` on `if (e.Brilliant)`:
      - When `present == true`, it returns `ArmorDrop = +ArmourAgainstBrilliant(target)` and `Misses = +1`.
      - When `present == false`, it also returns `ArmorDrop = +ArmourAgainstBrilliant(target)` and `Misses = +1`.
@@ -105,7 +132,7 @@
 
 ---
 
-### 4. [High] `AddShieldBashChoice` can never turn `ShieldBashAbility` OFF (`DeactivateImmediately == false`), contradicting `§287` and `V104-CHOICES`, and skips `IsAvailable` / `CanSwitchOn` when turning ON; turning OFF also does not take effect until `OnNewRound()`
+### 5. [High] `AddShieldBashChoice` can never turn `ShieldBashAbility` OFF (`DeactivateImmediately == false`), contradicting `§287` and `V104-CHOICES`, and skips `IsAvailable` / `CanSwitchOn` when turning ON; turning OFF also does not take effect until `OnNewRound()`
 
 - **File:Line:** `Tactics/TacticalEngine.StandingToggles.cs:221-234`, `Tactics/TacticalEngine.StandingToggles.cs:239-265`
 - **Introducing commit:** `923ebc2`
@@ -125,11 +152,31 @@
   - `tools/ProfileAudit/V104ChoicesCheck.cs:112-113` missed this because it only inspects `AddShieldBashChoice`'s IL method references (`Retain`, `Release`) rather than calling `OwnToggle` against `ShieldBashAbility.jbp` (**Finding T4**).
 - **Smallest fix:**
   1. When `!on`, require `toggle.IsAvailable && ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup)`.
-  2. Allow `AddShieldBashChoice` to emit `SwitchCandidate(toggle, false, ...)` when `on && ToggleLockRules.CanSwitchOff(toggle.Blueprint.WeightInGroup)` even though `DeactivateImmediately == false` (validating that `ctx.ExpectedRounds > 1f`, since Owlcat's `ActivatableAbility` keeps `ShieldBashBuff` active until `OnNewRound()`, and guarding `!toggle.IsOn && toggle.IsStarted` so it does not re-issue `Stop` while deactivation is already pending).
+  2. Allow `AddShieldBashChoice` to emit `SwitchCandidate(toggle, false, ...)` when `on && ToggleLockRules.CanSwitchOff(toggle.Blueprint.WeightInGroup)` even though `DeactivateImmediately == false` (requiring `ctx.ExpectedRounds > 1f`, since Owlcat's `ActivatableAbility` keeps `ShieldBashBuff` active until `OnNewRound()`, and guarding `!toggle.IsOn && toggle.IsStarted` so it does not re-issue `Stop` while deactivation is already pending).
 
 ---
 
-### 5. [Medium-High] `PartyMarkGain` evaluates `CombatMath.AttackMarkGain` against `off.Enemy` (each ally's nearest enemy) instead of `target`, mispricing `Mark of Justice` / `Freebooter's Bane` / `Hunter's Bond` on bosses
+### 6. [Medium-High] `Chronomancy`'s six `Contingency` spells (`Chronomancy650..653, 664, 665`) and `Temporal Regression` (`Chronomancy84`) fall through to `0.5`-guessed self-buffs (`GUESSED`), wasting 6th+-level slots in combat and arming `PendingContingency` so `ContingencyCapture` (`AiAction == null`) intercepts and swallows the AI caster's next self-buff or self-heal
+
+- **File:Line:** `Analysis/BuffParts.Extras.cs:384-485`
+- **Introducing commit:** `48ad960`
+- **Mode:** `both`
+- **Confidence:** `confirmed`
+- **Failure scenario:**
+  1. Commit `48ad960` (`§282`) added compatibility with `Chronomancy`. Running `ProfileAudit --mod-content Chronomancy.dll` (`10` steps, `0` failed; `58` blueprints added) reveals **`9` `GUESSED: buff by old quality (unread 0.5) | sides: self`** spells, including all six `Contingency` trigger variants (`Chronomancy650`, `Chronomancy651`, `Chronomancy652`, `Chronomancy653`, `Chronomancy664`, `Chronomancy665` — applying `PendingContingency`) and `Chronomancy84` (`Temporal Regression` — applying `RegressionAnchor`).
+  2. Because `TryReadModComponent` (`Analysis/BuffParts.Extras.cs:384-485`) has no `"Chronomancy"` namespace branch, `PendingContingency` and `RegressionAnchor` fall back to the unread `0.5`-quality self-buff heuristic (`ValueModel.BuffPerRound(6) * rounds * 0.5f`), prompting an AI-controlled Wizard/Sorcerer/Arcanist to spend a 6th+-level spell slot and a Standard action in combat to cast `Contingency` (which grants zero combat benefit by itself) or `Temporal Regression` (whose rewind trigger `Chronomancy83` `RegressAction` is unread `nothing`, so the AI can never trigger the snapshot).
+  3. Worse, decompiling `Chronomancy.ContingencyCapture` in `Chronomancy.dll` reveals two Harmony prefixes:
+     - `CommandScope.Prefix(UnitUseAbility __instance)` sets `currentCommand = (__instance?.AiAction == null && !Cutscene) ? __instance : null;`
+     - `BindCompanion.Prefix(AbilityData __instance)` checks `currentCommand != null` (thinking `AiAction == null` means a manual player click!) and, whenever `caster` has `PendingContingency` and casts **any** self-targeted book spell of `level <= min(6, CL / 3)` (e.g. `Shield`, `Mirror Image`, `Displacement`, `Haste` aimed at self, `False Life`, or a self-targeted `Cure` / `Heal`), **`BindCompanion.Prefix` intercepts `AbilityData.Cast`, consumes the spell slot and Standard action, stores the spell inside `ArmedContingency`, and returns `false` — preventing the buff or self-heal from actually taking effect!**
+  4. Because AI Control dispatches `new UnitUseAbility(ability, target)` directly via `CommandDispatcher` with **`AiAction == null`**, `Chronomancy` treats every AI Control spell cast as a manual player binding command, swallowing the caster's next self-buff or emergency self-heal after `PendingContingency` goes up.
+- **Evidence:**
+  - `ProfileAudit --mod-content Chronomancy.dll`: `9 GUESSED` (`Chronomancy650..653, 664, 665` with `PendingContingency`; `Chronomancy84` with `RegressionAnchor`; `Chronomancy52` with `MythicChronomancyState`; `Chronomancy6` `Borrowed Time` with `BorrowedTimeDebt`).
+  - Decompiled `Chronomancy.ContingencyCapture` (`CommandScope` and `BindCompanion`) in user-provided `Chronomancy.dll` (SHA-256 `211f38d7...`).
+- **Smallest fix:** Add an `else if (space == "Chronomancy")` branch in `Analysis/BuffParts.Extras.cs:484` mapping `PendingContingency` and `RegressionAnchor` to `BuffPartKind.NoCombatValue` (player-prepared out-of-combat setup, never cast spontaneously by combat AI — which also prevents AI Control from putting `PendingContingency` onto the caster in combat).
+
+---
+
+### 7. [Medium-High] `PartyMarkGain` evaluates `CombatMath.AttackMarkGain` against `off.Enemy` (each ally's nearest enemy) instead of `target`, mispricing `Mark of Justice` / `Freebooter's Bane` / `Hunter's Bond` on bosses
 
 - **File:Line:** `Tactics/TacticalEngine.Marks.cs:110-115`
 - **Introducing commit:** `48ad960`
@@ -137,7 +184,7 @@
 - **Confidence:** `confirmed`
 - **Failure scenario:**
   1. A Paladin (`Mark of Justice`, `BypassesReduction = true`, `+CHA` attack, `+PaladinLevel` damage, `+CHA` deflection AC) or Freebooter/Ranger (`Freebooter's Bane`, `Hunter's Bond`) evaluates which enemy in a boss encounter should receive the party-wide mark (`mark.ForParty == true`).
-  2. `OffenceOf(ctx, ally)` (`TacticalEngine.Buffs.cs:1799-1801`) sets `off.Enemy` to the **nearest** conscious enemy to `ally` — typically a low-AC, `0`-DR frontline minion standing in front of the high-AC, `DR 15/good` or `DR 15/cold iron` Demon Boss.
+  2. `OffenceOf(ctx, ally)` sets `off.Enemy` to the **nearest** conscious enemy to `ally` — typically a low-AC, `0`-DR frontline minion standing in front of the high-AC, `DR 15/good` or `DR 15/cold iron` Demon Boss.
   3. When `OwnAttackMarkWorth` evaluates marking `target = Boss`, `PartyMarkGain` (`TacticalEngine.Marks.cs:110-115`) runs:
      ```csharp
      var off = OffenceOf(ctx, ally);
@@ -148,7 +195,7 @@
      ```
   4. Line `114` passes **`off.Enemy` instead of `target`**! As a result:
      - Every ally whose nearest enemy is the trash minion computes its `+CHA` hit-chance gain and `mark.BypassesReduction` DR-bypass gain against the **minion's** AC and `0` DR (where `+CHA` attack adds almost nothing if the ally already hits on a `2+`, and `BypassesReduction` adds `0` because the minion has no DR), ignoring the Boss's high AC and `DR 15` completely.
-     - Conversely, the minion itself receives `share = 1.0f` (`3x` the weight) while every non-nearest enemy in the room receives the exact same `0.33f * AttackMarkGain(ally, off.Enemy)` offensive score regardless of its AC, DR, concealment, or immunity — causing `Mark of Justice` either to fail the limited-use threshold on the Boss or to be Preferentially spent on the nearest frontline minion if its guard/standing weight edges out `0.33x`.
+     - Conversely, the minion itself receives `share = 1.0f` (`3x` the weight) while every non-nearest enemy in the room receives the exact same `0.33f * AttackMarkGain(ally, off.Enemy)` offensive score regardless of its AC, DR, concealment, or immunity — causing `Mark of Justice` either to fail the limited-use threshold on the Boss or to be preferentially spent on the nearest frontline minion if its guard/standing weight edges out `0.33x`.
 - **Evidence:**
   - `Tactics/TacticalEngine.Marks.cs:98-100` XML summary explicitly states the intended rule: *"An ally that attacks the marked enemy gains in full; one busy with another enemy counts a third, for the chance that it turns to this one."* Turning to `target` means attacking `target`, not `off.Enemy`.
   - `CombatMath.AttackMarkGain(attacker, target, ...)` reads `target`'s AC, `UnitPartDamageReduction`, concealment, and physical factor.
@@ -157,15 +204,15 @@
 
 ---
 
-### 6. [Medium-High] `ElementValue` fails to re-price point-aimed and ground-aimed elemental AoEs (`c.Target == null`) and single-target elemental spells whose current damage is `0` (`dealt == 0f`)
+### 8. [Medium-High] `ElementValue` fails to re-price point-aimed and ground-aimed elemental AoEs (`c.Target == null`) and single-target elemental spells whose current damage is `0` (`dealt == 0f`)
 
-- **File:Line:** `Tactics/TacticalEngine.StandingToggles.cs:137-154` (with `Tactics/TacticalEngine.cs:5397`)
+- **File:Line:** `Tactics/TacticalEngine.StandingToggles.cs:137-154` (with `Tactics/TacticalEngine.cs:5421`)
 - **Introducing commit:** `923ebc2`
 - **Mode:** `both`
 - **Confidence:** `confirmed`
 - **Failure scenario:**
   - **Case A (Point-aimed / ground-aimed AoE spells — `Fireball`, `Controlled Fireball`, `Cone of Cold`, `Lightning Bolt`, `Dragon's Breath`, `Sirocco`, `Ice Storm`, `Volcanic Storm`):**
-    1. In `TacticalEngine.cs:5397`, `candidate.Target = wrapper.Unit`, which is **`null`** for every point-targeted AoE (`CanTargetPoint && !CanTargetEnemies`, or ground-aimed burst via `GroundAimBurst` such as an un-Selective `Fireball` aimed between two demons to spare an ally).
+    1. In `TacticalEngine.cs:5421`, `candidate.Target = wrapper.Unit`, which is **`null`** for every point-targeted AoE (`CanTargetPoint && !CanTargetEnemies`, or ground-aimed burst via `GroundAimBurst` such as an un-Selective `Fireball` aimed between two demons to spare an ally).
     2. Suppose an Elemental Specialist Wizard has `ElementalistFireAbility` ON (`now = Fire`) and evaluates switching to `ElementalistColdAbility` (`then = Cold`) or turning `Fire` OFF (`then = null`), while `others` contains a `Controlled Fireball` or `Cone of Cold` hitting 4 Fire-immune Brimoraks/Babaus (`c.Target == null`), OR hitting 4 Cold-immune enemies while a non-elemental / single-target spell has lower `c.Value`:
        - If `c.Value > 0f` (e.g. `Sirocco` / `Ice Storm` / `Volcanic Storm` valued for knockdown/slow/bludgeoning even while its fire/cold portion is `0`, or a currently-effective `Fireball` scoring `160f` across 4 enemies when testing whether switching to `Acid` hurts it): Loop 1 (`StandingToggles.cs:139-149`) sets `before = Math.Max(before, c.Value)` (`160f`), then skips `if (c.Target != null && TurnsWithElement(c.Ability))` because `c.Target == null`, leaving `value = c.Value` (`after = 160f`) **unchanged** even if switching to `then` reduces the AoE's damage to `0`!
        - Conversely, when `Fire` is currently ON against 4 Fire-immune demons (`Fireball` scored `0` in `others`), Loop 2 (`lines 151-163`) evaluates `Fireball` on **only a single `enemy`** (`1x` target instead of the 4-enemy cluster), often failing `StandingToggleRules.WorthChanging(after, before)` against any single-target or buff candidate in `before`.
@@ -174,7 +221,7 @@
     2. `dealt` is `0f` (immune to current element) while `changed` is `> 0f` (vulnerable/unresisted in `then`), and `c.Value > 0f` from the spell's non-damage stagger/debuff effect.
     3. Line `147` (`if (dealt > 0f) value *= Mathf.Clamp(changed / dealt, 0f, 4f);`) does **nothing** when `dealt == 0f`, leaving `value == c.Value` (`after == before`), and Loop 2 skips the spell because `read.Contains(a)` is `true`! `ElementValue` returns `0f` and refuses to switch off the immune element.
 - **Evidence:**
-  - `Tactics/TacticalEngine.cs:5397`: `Target = wrapper.Unit` (`TargetWrapper.Unit` is `null` whenever a `TargetWrapper` wraps a `Vector3` point).
+  - `Tactics/TacticalEngine.cs:5421`: `Target = wrapper.Unit` (`TargetWrapper.Unit` is `null` whenever a `TargetWrapper` wraps a `Vector3` point).
   - `Tactics/TacticalEngine.cs:208` stores the actual multi-target AoE hit list on `Candidate.GeometryRecipients` (or `c.Burst`), which `ElementValue` ignores.
 - **Smallest fix:**
   1. In `ElementValue` Loop 1, re-price across `c.GeometryRecipients` when `c.Target == null && c.GeometryRecipients != null && c.GeometryRecipients.Count > 0` (summing `dealt` and `changed` across enemy recipients).
@@ -182,7 +229,7 @@
 
 ---
 
-### 7. [Medium-High] Replacing an active `CombatStyle` toggle (`DeactivateImmediately == false`) via `c.Replaces` fails to start the new style in Real-Time and in Turn-Based whenever `ExecutedAttackNumber > 0`
+### 9. [Medium-High] Replacing an active `CombatStyle` toggle (`DeactivateImmediately == false`) via `c.Replaces` fails to start the new style in Real-Time and in Turn-Based whenever `ExecutedAttackNumber > 0`
 
 - **File:Line:** `Tactics/TacticalEngine.InstantToggles.cs:250-268`, `Tactics/TacticalEngine.Toggles.cs:1077-1084`
 - **Introducing commit:** `923ebc2`
@@ -212,11 +259,11 @@
   - Decompiled `Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility.OnDidTurnOff` and `TryStart` in `Assembly-CSharp.dll`.
   - Decompiled `Kingmaker.UnitLogic.ActivatableAbilities.DeactivateImmediatelyIfNoAttacksThisRound.HandleTryStop`: gated by `CombatController.IsInTurnBasedCombat()` in caller and `ExecutedAttackNumber <= 0` in handler.
   - Verified across all 6 stock `*Style*Ability.jbp` files in `ActivatableAbilityGroup.CombatStyle`.
-- **Smallest fix:** In `InstantValue` (`TacticalEngine.InstantToggles.cs:252-266`), if an active group sibling `t` (`t.IsStarted`) has `!t.Blueprint.DeactivateImmediately`, only allow `replaces = t` when `TurnBasedHelper.IsTurnBased` (`CombatController.IsInTurnBasedCombat()`), `t.Blueprint.GetComponent<Kingmaker.UnitLogic.ActivatableAbilities.DeactivateImmediatelyIfNoAttacksThisRound>() != null`, and `(ctx.Unit.CombatState?.ExecutedAttackNumber ?? 0) <= 0`.
+- **Smallest fix:** In `InstantValue` (`TacticalEngine.InstantToggles.cs:252-266`), if an active group sibling `t` (`t.IsStarted`) has `!t.Blueprint.DeactivateImmediately`, only allow `replaces = t` when `!CombatMemory.IsRealTime`, `t.Blueprint.GetComponent<Kingmaker.UnitLogic.ActivatableAbilities.DeactivateImmediatelyIfNoAttacksThisRound>() != null`, and `(ctx.Unit.CombatState?.ExecutedAttackNumber ?? 0) <= 0`.
 
 ---
 
-### 8. [Medium] Turning a character OFF via the action-bar AI button in Turn-Based leaves native Real-Time `m_AiEnabled == true`, handing the character to Owlcat's vanilla AI upon switching to Real-Time
+### 10. [Medium] Turning a character OFF via the action-bar AI button in Turn-Based leaves native Real-Time `m_AiEnabled == true`, handing the character to Owlcat's vanilla AI upon switching to Real-Time
 
 - **File:Line:** `GameInterface/AiButtonPatch.cs:56-64`, `Settings/AiSwitch.cs:18`, `Settings/AiSwitch.cs:27-42`
 - **Introducing commit:** `21e454f` (with `89915b7`)
@@ -241,7 +288,31 @@
 
 ---
 
-### 9. [Medium] `WithSpellBonuses` and `PacketFactor` roll live `Dice.D(...)` on the game's stateful RNG during damage estimation, and `WithSpellBonuses` ignores active `ChangeSpellElementalDamage`
+### 11. [Medium] `WarpriestSacredWeaponSwitch` (`DeactivateIfCombatEnded == false`) can never be switched OFF when the Warpriest swaps to a higher-dice weapon (`SacredWeaponGain < 0f`), and `SacredWeaponGain` (`f251dde`) applies primary-weapon dice gain across non-sacred secondary/natural attack lines
+
+- **File:Line:** `Tactics/TacticalEngine.StandingToggles.cs:83-88`, `Tactics/TacticalEngine.StandingToggles.cs:99-114`, `Tactics/TacticalEngine.Toggles.cs:917-921`
+- **Introducing commit:** `923ebc2` and `f251dde`
+- **Mode:** `both`
+- **Confidence:** `confirmed`
+- **Failure scenario:**
+  1. Stock `WarpriestSacredWeaponSwitch.jbp` (`2e536753-0aa2-4475-b27d-4e92f0302555`) has `Group: None`, `ActivationType: Immediately`, `DeactivateImmediately: true`, and **`DeactivateIfCombatEnded: false`**.
+  2. When a low/mid-level Warpriest (levels 1–9, `SacredDice = 3.5` or `4.5`) holds a light weapon (`1d4` Dagger/Kukri/Starknife, `own = 2.5`) or unarmed strike, `StandingValue` (`StandingToggles.cs:85`) sees `SacredWeaponGain > 0f` and switches `WarpriestSacredWeaponSwitch` **ON** (and because `DeactivateIfCombatEnded == false`, it stays ON across fights; or the player may have started with it ON).
+  3. If the Warpriest swaps weapon sets (either via AI weapon-set switching or player swap) to a `2d6` Greatsword (`own = 7.0`) or `1d8` Longbow/Heavy Crossbow (`own = 4.5` vs `1d6` `3.5` at levels 1–4) that also qualifies via Weapon Focus or Deity Favored Weapon, `SacredWeaponDamageOverride` actively **replaces** the `2d6` (`7.0`) base damage with `1d6` (`3.5`) or `1d8` (`4.5`)!
+  4. In `AddToggleCandidates` (`TacticalEngine.Toggles.cs:917-921`), when `toggle.IsOn` is `true`, line `919` only checks `p.Instant == InstantKind.Element` (`WarpriestSacredWeaponSwitch` is `InstantKind.Standing`), line `920` calls `StopIfPointless` (which exits immediately at `if (p.Area == null) return;`), and line `921` `continue`s — **never turning `WarpriestSacredWeaponSwitch` OFF even though `DeactivateImmediately == true` and `SacredWeaponGain < 0f`**, contradicting `§287` (*"only where they beat the weapon's own"*).
+  5. Additionally, commit `f251dde` (`§289`) changed line `113` of `SacredWeaponGain` to `CombatMath.PhysicalDamageGain(off.WeaponQuote, StandingToggleRules.SacredDice(level) - own, false)`:
+     - `PhysicalDamageGain` (`CombatMath.HitCount.cs:71-85`) applies `off.Weapon`'s dice delta (`SacredDice(level) - own`) to **every** line in `off.WeaponQuote`, including secondary natural attacks (Bite/Gore/Claw), Shield Bash, or an off-hand weapon of a different category whose base dice are neither `own` nor modified by `SacredWeaponDamageOverride` (overstating gain or loss on TWF/natural-attack Warpriests).
+     - Lines `105-106` check `f.Category == weapon.Category` on `SacredWeaponFavoriteDamageOverride` without checking `f.m_SpecificWeaponBlueprintInstead` (`CheckWeaponBlueprint`).
+- **Evidence:**
+  - Stock `WarpriestSacredWeaponSwitch.jbp`: `DeactivateImmediately: true`, `DeactivateIfCombatEnded: false`, `Group: None`.
+  - Decompiled `Kingmaker.UnitLogic.FactLogic.SacredWeaponDamageOverride` and `SacredWeaponFavoriteDamageOverride` in `Assembly-CSharp.dll`.
+  - `Tactics/TacticalEngine.Toggles.cs:917-921` & `Tactics/TacticalEngine.StandingToggles.cs:83-114`.
+- **Smallest fix:**
+  1. In `AddToggleCandidates` (`Toggles.cs:919`), when `!preview && toggle.IsOn && toggle.Blueprint.DeactivateImmediately && p.Instant == InstantKind.Standing && p.SelfBuff?.GetComponent<SacredWeaponFavoriteDamageOverride>() != null`, emit `SwitchCandidate(toggle, false, ...)` whenever `SacredWeaponGain` against the current weapon is negative (`< -0.25f`).
+  2. Filter `PhysicalDamageGain` (or pass a `Func<ItemEntityWeapon, float>` per-line delta) so each line in `off.WeaponQuote` uses its own `line.Weapon.Blueprint` only if that weapon matches the Warpriest's Sacred Focus / Deity Favored Weapon (including `m_SpecificWeaponBlueprintInstead`).
+
+---
+
+### 12. [Medium] `WithSpellBonuses` and `PacketFactor` roll live `Dice.D(...)` on the game's stateful RNG during damage estimation, and `WithSpellBonuses` ignores active `ChangeSpellElementalDamage`
 
 - **File:Line:** `Tactics/CombatMath.SpellBonus.cs:50-55` (`716627a`), `Tactics/CombatMath.PacketDefences.cs:78-80` (`e0046f9`)
 - **Introducing commit:** `716627a` and `e0046f9` (interacting with `923ebc2`)
@@ -265,7 +336,7 @@
 
 ---
 
-### 10. [Medium] Three weapon-toggle pricing defects in `923ebc2`: (a) `SwordSaintPerfectStrike*` over-charged per swing instead of per hit/crit, (b) `ThugBrutalBeatingAbility` delayed deactivation priced as immediate, (c) off-hand/natural `WeaponEffectActive` vs `WeaponEffectReaches` asymmetry & `Speed` + `Haste` subtraction
+### 13. [Medium] Three weapon-toggle pricing defects in `923ebc2`: (a) `SwordSaintPerfectStrike*` over-charged per swing instead of per hit/crit, (b) `ThugBrutalBeatingAbility` delayed deactivation priced as immediate, (c) off-hand/natural `WeaponEffectActive` vs `WeaponEffectReaches` asymmetry & `Speed` + `Haste` subtraction
 
 - **File:Line:**
   - **(a)** `Tactics/TacticalEngine.WeaponToggles.cs:95-99`, `Tactics/TacticalEngine.WeaponToggles.cs:211`
@@ -296,33 +367,53 @@
 
 ---
 
-### 11. [Medium] Three pit & shield-bond edge defects: (a) `s_PitWaitRound` never resets for a second pit in the same fight, (b) `AreaEntry.Admits(unit, ability, area)` omits `PitTakes` for pending Real-Time casts, (c) `ContextActionShieldArmorEnchantPool` wasted when unarmored
+### 14. [Medium] Three pit & shield-bond edge defects: (a) `s_PitWaitRound` never resets for a second pit in the same fight, (b) `AreaEntry.Admits(unit, ability, area)` omits `PitTakes` for pending Real-Time casts, (c) `ContextActionShieldArmorEnchantPool` wasted when unarmored
 
 - **File:Line:**
   - **(a)** `Tactics/TacticalEngine.Pits.cs:18`, `Tactics/TacticalEngine.Pits.cs:99-103` (`93437e0` / `38241e4`, mode: `both`)
-  - **(b)** `Tactics/AreaEntry.cs:33-52` & `Analysis/AoeDangerAnalyzer.cs:374` (`38241e4`, mode: `real time`)
+  - **(b)** `Tactics/AreaEntry.cs:40-59` & `Analysis/AoeDangerAnalyzer.cs:374` (`38241e4`, mode: `real time`)
   - **(c)** `Tactics/TacticalEngine.WeaponBond.cs:84` (`923ebc2`, mode: `both`)
 - **Introducing commit:** `93437e0`, `38241e4`, and `923ebc2`
 - **Mode:** (a) `both`, (b) `real time`, (c) `both`
 - **Confidence:** `confirmed`
 - **Failure scenario:**
   - **(a) Premature dismissal of a second pit in the same fight:** `ReleasePit` (`TacticalEngine.Pits.cs:99`) records `s_PitWaitRound = ctx.Round` **only** when `s_PitWaitFight != CombatMemory.Fight`. If an early pit briefly held the last enemies in Round 2 (before expiring, being dismissed, or reinforcements spawning) and a second damaging pit (`Spiked Pit` / `Acid Pit` / `Hungry Pit`) traps the last tough enemy in Round 7 while the party is badly hurt (`fit == false`), `waited = 7 - 2 = 5 >= PitRules.HealRounds` (`3`), so `PitRules.ShouldRelease` returns `true` on the very round the new pit was cast — cutting short both the healing pause and the damaging pit's ticks.
-  - **(b) Pending friendly pit treated as dangerous to `Huge`/winged allies in Real-Time:** Live `AreaEntry.Admits(unit, area)` (`AreaEntry.cs:61-62`) checks `var pit = PitOf(area.Blueprint); if (pit != null && !PitTakes(pit, unit)) return false;`. However, `AreaEntry.Admits(unit, ability, area)` (`lines 33-46`), which `AoeDangerAnalyzer.PendingSpares` (`AoeDangerAnalyzer.cs:374`) calls while an ally's pit spell is mid-cast in Real-Time, omits `PitTakes`! For up to `8s` during a Real-Time pit cast, a `Huge` frontline ally (e.g. `Legendary Proportions` martial or `Huge` animal companion above `CreatePitArea`'s `MaxUnitSize = Large`) or an ally carrying one of `pit.EvadingImmunityFacts` treats the pending friendly pit as an active hazard and aborts/reroutes melee approaches even though it cannot fall into the pit once spawned.
+  - **(b) Pending friendly pit treated as dangerous to `Huge`/winged allies in Real-Time:** Live `AreaEntry.Admits(unit, area)` (`AreaEntry.cs:68-69`) checks `var pit = PitOf(area.Blueprint); if (pit != null && !PitTakes(pit, unit)) return false;`. However, `AreaEntry.Admits(unit, ability, area)` (`lines 40-53`), which `AoeDangerAnalyzer.PendingSpares` (`AoeDangerAnalyzer.cs:374`) calls while an ally's pit spell is mid-cast in Real-Time, omits `PitTakes`! For up to `8s` during a Real-Time pit cast, a `Huge` frontline ally (e.g. `Legendary Proportions` martial or `Huge` animal companion above `CreatePitArea`'s `MaxUnitSize = Large`) or an ally carrying one of `pit.EvadingImmunityFacts` treats the pending friendly pit as an active hazard and aborts/reroutes melee approaches even though it cannot fall into the pit once spawned.
   - **(c) `SacredArmorShieldEnchantSwitchAbility` wasted on unarmored shield-bearers:** Decompiled `Kingmaker.UnitLogic.Mechanics.Actions.ContextActionShieldArmorEnchantPool.RunAction()` begins with:
     `if (!RestrictionsHelper.CheckHasArmor(maybeCaster)) return;`
     (checking body armor via `unit.Body.Armor.HasArmor` before enchanting `unit.Body.SecondaryHand.MaybeShield.ArmorComponent`!). `BondPool.ItemOf` (`TacticalEngine.WeaponBond.cs:84`) checks only `body.SecondaryHand.MaybeShield?.ArmorComponent`. If an unarmored character carrying a shield (e.g. Monk-dip / `Archmage Armor` Warpriest) has `SacredArmorShieldEnchantSwitchAbility`, `PlanBond` scores the shield enchantments as positive and casts the ability, spending the swift action and daily Sacred Armor charge while `RunAction()` silently no-ops.
 - **Evidence:**
   - `Tactics/TacticalEngine.Pits.cs:18, 99-103` and `Tactics/PitRules.cs`.
-  - Compare `Tactics/AreaEntry.cs:33-46` vs `55-66`.
+  - Compare `Tactics/AreaEntry.cs:40-53` vs `62-73`.
   - Decompiled `ContextActionShieldArmorEnchantPool.RunAction` in `Assembly-CSharp.dll`: `RestrictionsHelper.CheckHasArmor(maybeCaster)` returns `unit.Body.Armor.HasArmor`.
 - **Smallest fix:**
   - **(a)** Also track `s_PitWaitLastRound` (resetting `s_PitWaitRound = ctx.Round` whenever `ctx.Round > s_PitWaitLastRound + 1` or when `pits[0]` is a different `AreaEffectEntityData` instance).
-  - **(b)** Add `var pit = PitOf(area); if (pit != null && !PitTakes(pit, unit)) return false;` after line `42` of `Tactics/AreaEntry.cs`.
+  - **(b)** Add `var pit = PitOf(area); if (pit != null && !PitTakes(pit, unit)) return false;` after line `49` of `Tactics/AreaEntry.cs`.
   - **(c)** In `BondPool.ItemOf` (`TacticalEngine.WeaponBond.cs:84`), change `default:` (`Place.Shield`) to `return body.Armor.HasArmor ? body.SecondaryHand.MaybeShield?.ArmorComponent : null;`.
 
 ---
 
-### 12. [Low-Medium] (a) `RodCastLevels` drops higher-level metamagic-prepared copies of a spell on prepared casters, and (b) `GatherSpots` treats a mounted caster's own mount as a blocking `other` unit while using rider `Corpulence`
+### 15. [Low-Medium] `ThreatReach` (`f251dde`) caches `UnitPartConcealment.Calculate(enemy, unit)` once per decision at `unit.Position`, ignoring distance-gated `Blindsight` / `Echolocation` / `Thoughtsense` (`m_BlindsightRanges`) and `DistanceGreater` concealment when `unit` walks near `enemy`
+
+- **File:Line:** `Tactics/TacticalEngine.ThreatReads.cs:46-49` (called from `Tactics/TacticalEngine.cs:2555-2560`)
+- **Introducing commit:** `f251dde`
+- **Mode:** `both`
+- **Confidence:** `confirmed`
+- **Failure scenario:**
+  1. Commit `f251dde` (`§289`) extracted `UnitPartConcealment.Calculate(enemy, unit)` out of `Threatens(enemy, unit, at)` into a per-pair, per-decision cache `ThreatReach(enemy, unit)` (`TacticalEngine.ThreatReads.cs:37-51`), under the comment: *"Only the distance and the line of sight depend on the spot; the rest is read once per pair and decision, with the native test's own terms (`UnitEngagementExtension.IsReach`, `UnitPartConcealment.Calculate`)."*
+  2. However, decompiled `Kingmaker.UnitLogic.Parts.UnitPartConcealment.Calculate(initiator, target, attack)` is **not** position-independent — it computes `num = initiator.DistanceTo(target) - (initiator.View.Corpulence + targetCorpulence)` at `target.Position` (`unit.Position`, where `unit` starts its turn!) and checks:
+     - `initiator`'s `m_BlindsightRanges` (`Blindsight 30 ft`, `Echolocation 40 ft`, `Thoughtsense 60 ft` on Dragons, Demons, Oozes, Retrievers, etc.): `if (num <= blindsightFeet.Meters)` ignore illusion/invisibility concealment (`Concealment.None`); outside that range, an `Invisible` / `Greater Invisible` `unit` has `Concealment.Total`!
+     - `target`'s `ConcealmentEntry.DistanceGreater` (ranged-only concealment beyond `DistanceGreater` feet).
+  3. When an `Invisible` / `Greater Invisible` companion or summon (such as a summoned Coloxus using at-will `Invisibility` as highlighted in `§289`, or Woljif/Nenio under `Vanish` / `Greater Invisibility`) starts its turn `> 9.1m` (`30 ft`) away from a Dragon or Demon with `Blindsight 30 ft`, `UnitPartConcealment.Calculate(enemy, unit)` at `unit.Position` returns **`Concealment.Total`**, so `ThreatReach(enemy, unit)` caches **`reach = 0f`** for the entire decision.
+  4. Every candidate movement path (`MoveRisk` sampling every `0.75m`) and every detour/approach ring spot `at` within `2–4m` of that Dragon/Demon (well inside its `30 ft` Blindsight!) then reads `ThreatReach == 0f` and prices walking straight through the Dragon/Demon's melee reach as **`0` Attacks of Opportunity**, provoking full Blindsight AoOs in game.
+- **Evidence:**
+  - Decompiled `Kingmaker.UnitLogic.Parts.UnitPartConcealment.Calculate` in `Assembly-CSharp.dll` (`m_BlindsightRanges` and `entry.DistanceGreater` distance comparisons against `initiator.DistanceTo(target)`).
+  - `Tactics/TacticalEngine.ThreatReads.cs:14-15, 46-49` and `Tactics/TacticalEngine.cs:2555-2560`.
+- **Smallest fix:** In `ThreatReach(enemy, unit)` (`TacticalEngine.ThreatReads.cs:46`), if `UnitPartConcealment.Calculate(enemy, unit) == Concealment.Total`, check whether `enemy.Get<UnitPartConcealment>()` has a blindsight entry whose range `>= hand.Weapon.AttackRange` (since `Threatens` only ever tests spots `at` within `hand.Weapon.AttackRange` of `enemy`, any spot inside melee reach is guaranteed to lie inside `enemy`'s blindsight radius!).
+
+---
+
+### 16. [Low-Medium] (a) `RodCastLevels` drops higher-level metamagic-prepared copies of a spell on prepared casters, and (b) `GatherSpots` treats a mounted caster's own mount as a blocking `other` unit while using rider `Corpulence`
 
 - **File:Line:**
   - **(a)** `Tactics/TacticalEngine.Rods.cs:187-196` (`7baf07c`, mode: `both`)
@@ -349,30 +440,31 @@
 
 ---
 
-### 13. [Low] (a) Four post-`v1.0.0` static caches retain `UnitEntityData` / `MechanicsContext` across combat end (`HYG-01` regression, plus stale same-frame `s_Hasted`), and (b) two `Psionics.dll` CMB trances fall back to `toggle GUESSED`
+### 17. [Low] (a) Four post-`v1.0.0` static caches retain `UnitEntityData` / `MechanicsContext` across combat end (`HYG-01` regression, plus stale same-frame `s_Hasted`), and (b) minor residual unread/partial third-party mod components in `Psionics`, `ExpandedContent`, and `IsekaiMod`
 
 - **File:Line:**
-  - **(a)** `Tactics/CombatMath.SpellBonus.cs:82-84` (`716627a`), `Tactics/CombatMath.PacketDefences.cs:27` (`e0046f9`), `Tactics/CombatMath.WeaponEffects.cs:549` (`923ebc2`), `Tactics/CombatMath.cs:375-405`
-  - **(b)** `Analysis/BuffParts.Extras.cs:462-484` (`48ad960`)
+  - **(a)** `Tactics/CombatMath.SpellBonus.cs:82-84` (`716627a`), `Tactics/CombatMath.PacketDefences.cs:27` (`e0046f9`), `Tactics/CombatMath.WeaponEffects.cs:549` (`923ebc2`), `Tactics/CombatMath.cs:375-407`
+  - **(b)** `Analysis/BuffParts.Extras.cs:389-485` (`48ad960`)
 - **Introducing commit:** `e0046f9`, `48ad960`, `716627a`, and `923ebc2`
 - **Mode:** `both`
 - **Confidence:** `confirmed`
 - **Failure scenario:**
   - **(a) Uncleared static entity caches:**
-    1. `CombatMath.ClearCombatCaches()` (`CombatMath.cs:395-405`, called at combat end from `CombatMemory.cs:645`) drops static entity/context dictionaries so unloaded scene graphs are not pinned in memory.
-    2. Four static dictionaries added since `v1.0.0` were omitted from `ClearCombatCaches()` (and from `ClearAttackCache()`):
+    1. `CombatMath.ClearCombatCaches()` (`CombatMath.cs:397-407`, called at combat end from `CombatMemory.cs:645`) drops static entity/context dictionaries so unloaded scene graphs are not pinned in memory (notice `v1.0.5` properly wired `TacticalEngine.ClearThreatReads()` and `AoeDangerAnalyzer.ClearDangerReads()` into `ClearAttackCache()` at lines `391-392`).
+    2. However, four static dictionaries added in `v1.0.3–v1.0.4` remain omitted from `ClearCombatCaches()` and `ClearAttackCache()`:
        - `SpellDamageCasters` (`Dictionary<UnitEntityData, (bool, MechanicsContext)>`, `CombatMath.SpellBonus.cs:82-83`) and `SpellDamageTargets` (`Dictionary<UnitEntityData, bool>`, line `84`) — cleared only when `AnswersSpellDamage` runs on a newer `Time.frameCount`; after the last fight in an area ends, they retain every queried `UnitEntityData` and `MechanicsContext` across scene unload until the next fight casts a damaging spell.
        - `PacketFactors` (`Dictionary<PacketKey, float>`, `CombatMath.PacketDefences.cs:27`) — holds `(UnitEntityData Caster, UnitEntityData Target, ItemEntityWeapon Weapon, DamageTypeDescription Type)`; likewise retained across scene unload after combat ends, and not cleared in `ClearAttackCache()` during same-frame state previews.
        - `s_Hasted` (`Dictionary<UnitEntityData, KeyValuePair<int, int>>`, `CombatMath.WeaponEffects.cs:549`) — **not** cleared on frame change (only when `s_Hasted.Count > 64`), not cleared in `ClearWeaponEffectReads()` / `ClearAttackCache()` (so a free haste-granting toggle switched within the same `Time.frameCount` leaves `HasteAttacks(unit)` stale for the immediately chained decision), and not cleared in `ClearCombatCaches()`.
-  - **(b) Unread `Psionics` Psychic Warrior CMB trances:**
-    1. Commit `48ad960` added readers in `Analysis/BuffParts.Extras.cs:468-483` for 4 of `Psionics.dll`'s 6 Psychic Warrior path trances (`WeaponmasterTranceBuff`, `FeralWarriorTranceBuff`, `DervishTranceBuff`, `MindKnightTranceBuff`).
-    2. Running `ProfileAudit --mod-content` on `Psionics.dll` shows the remaining 2 path trances — `BrawlerTranceBuff` and `GladiatorTranceBuff` (`AddContextStatBonus(StatType.AdditionalCMB)` paired with `Psionics`'s custom component) — are still flagged `toggle GUESSED: buff by old quality` (alongside `4` active abilities `GUESSED` and `PWDisintegrate` properly `NEVER OFFERED` because `Psionics.dll` forgot `CanTargetEnemies` on its blueprint).
+  - **(b) Residual unread/partial mod buff components surfaced by `--mod-content` across the newly supplied DLLs:**
+    1. `Psionics.dll` (`979` blueprints added): `BrawlerTranceActivatable` and `GladiatorTranceActivatable` (the 2 remaining Psychic Warrior path trances using `AddContextStatBonus(StatType.AdditionalCMB)`) still fall back to `toggle GUESSED: buff by old quality` (alongside `4` active powers `GUESSED` and `PWDisintegrate` properly `NEVER OFFERED` because `Psionics` omitted `CanTargetEnemies`).
+    2. `ExpandedContent.dll` (`3,291` blueprints added): `560/575` valued abilities/toggles read cleanly (`0` errors), with `15` residual `GUESSED` abilities (e.g. `MindFogArea`, `GoodberryAbility`, `SpiritualAlly`, `StormOfSouls`) and `1` `NEVER OFFERED` (`OracleRevelationPassTheTorchAbility`, point-targeted `SpawnFx`-only aura carrier).
+    3. `IsekaiMod.dll` (`1,750` blueprints added, `0` GUESSED): `WishstoneMiracleAbsoluteFateAbility` (`WishstoneAbsoluteFateBuff`, `ModifyD20 { Rule = (RuleType)639, Replace = true, RollResult = 20 }`) is read only as `GuaranteedDispel 20` because `BuffParts` checks `(Rule & RuleType.DispelMagic) != 0` on `ModifyD20` without reading guaranteed natural-20 `AttackRoll | SavingThrow` bits when `Rule` is a multi-flag mask.
 - **Evidence:**
-  - `Tactics/CombatMath.cs:375-405` (`ClearAttackCache` and `ClearCombatCaches`).
-  - `ProfileAudit --mod-content Psionics.dll` output (`977` blueprints added: `2` toggle GUESSED, `4` GUESSED).
+  - `Tactics/CombatMath.cs:375-407` (`ClearAttackCache` and `ClearCombatCaches`).
+  - `ProfileAudit --mod-content` reports for `Psionics.dll`, `ExpandedContent.dll`, and `IsekaiMod.dll`.
 - **Smallest fix:**
   - **(a)** Clear `s_Hasted`, `PacketFactors` (`s_PacketFrame = -1`), `SpellDamageCasters`, and `SpellDamageTargets` (`s_SpellDamageFrame = -1`) inside `CombatMath.ClearAttackCache()` (which `ClearCombatCaches()` also calls).
-  - **(b)** Handle `BrawlerTrance*` / `GladiatorTrance*` in `Analysis/BuffParts.Extras.cs:463` alongside the other four Psychic Warrior trances (or mark their bookkeeping component quiet if standard `AddContextStatBonus(AdditionalCMB)` already carries the mechanical bonus).
+  - **(b)** Handle `BrawlerTrance*` / `GladiatorTrance*` in `Analysis/BuffParts.Extras.cs:463` and check `(Rule & RuleType.AttackRoll) != 0` on `ModifyD20 { Replace = true, RollResult = 20 }` in `Analysis/BuffParts.cs`.
 
 ---
 
@@ -384,7 +476,7 @@
 - **Introducing commit:** `716627a`
 - **Mode:** offline audit & native harnesses (`ToggleCosts.Native`, `TomeBurn.Native`, `ToyBoxSpend.Native`)
 - **Confidence:** `confirmed`
-- **Failure scenario & Evidence:** `typeof(RuleCalculateDamage).Assembly.GetTypes()` throws `ReflectionTypeLoadException` whenever optional external assemblies referenced by unrelated types in `Assembly-CSharp.dll` (e.g. `GalaxyCSharp`, `Steamworks`, `UniRx`, UI/Analytics modules) are absent from `<ManagedDir>` (such as a `RefStubGen` reference folder). Because `V103ReleaseCheck.Run` catches the exception at line `105` and increments `failures`, `ProfileAudit.Program.Main` returns exit code `1` (`RELEASE-GATE FAILED`), and all three native harnesses (`tools/ToggleCosts.Native/Program.cs:27`, `tools/TomeBurn.Native/Program.cs`, `tools/ToyBoxSpend.Native/Program.cs`) immediately abort at `if (audit != 0) return audit;`. When wrapped with `catch (ReflectionTypeLoadException ex) { return ex.Types.Where(t => t != null); }` (the pattern already used elsewhere in reflection scans), `V103-RELEASE` passes **`13/13` checks (`0` failures)** — including all 3 updated `IsekaiMod.dll` spell-damage components (`IncreaseSpellDamage`, `IncreaseSpellDamagePerDie`, `IsekaiDescriptorSpellDamageBonus`) — and all three native harnesses run to completion.
+- **Failure scenario & Evidence:** `typeof(RuleCalculateDamage).Assembly.GetTypes()` throws `ReflectionTypeLoadException` whenever optional external assemblies referenced by unrelated types in `Assembly-CSharp.dll` (e.g. `GalaxyCSharp`, `Steamworks`, `UniRx`, UI/Analytics modules) are absent from `<ManagedDir>` (such as a `RefStubGen` reference folder). Because `V103ReleaseCheck.Run` catches the exception at line `105` and increments `failures`, `ProfileAudit.Program.Main` returns exit code `1` (`RELEASE-GATE FAILED`), and all three native harnesses (`tools/ToggleCosts.Native/Program.cs:27`, `tools/TomeBurn.Native/Program.cs`, `tools/ToyBoxSpend.Native/Program.cs`) immediately abort at `if (audit != 0) return audit;`. When wrapped with `catch (ReflectionTypeLoadException ex) { return ex.Types.Where(t => t != null); }`, `V103-RELEASE` passes **`13/13` checks (`0` failures)** — including all 10 game + 3 updated `IsekaiMod.dll` spell-damage components (`IncreaseSpellDamage`, `IncreaseSpellDamagePerDie`, `IsekaiDescriptorSpellDamageBonus`) — and all three native harnesses pass (`98/0`, `14/0`, `10/0`).
 - **Smallest fix:** Replace `typeof(RuleCalculateDamage).Assembly.GetTypes()` at `tools/ProfileAudit/V103ReleaseCheck.cs:71` with a `SafeTypes(Assembly)` helper returning `ex.Types.Where(t => t != null)` on `ReflectionTypeLoadException`.
 
 ---
@@ -400,71 +492,77 @@
 
 ---
 
-### T3. [Low-Medium — Tooling] `tools/ProfileAudit/run.sh` omits `--externals` when stubbing `UnityEngine.*Module.dll`, crashing `--mod-content` with `SecurityException: ECall methods must be packaged into a system module`
+### T3. [Low-Medium — Tooling] `tools/ProfileAudit/run.sh` omits `--externals` on `UnityEngine.*Module.dll` (and `--private-access` on `TabletopTweaks-Core.dll` / `UnityEngine.ImageConversionModule`), breaking `--mod-content` offline runs
 
 - **File:Line:** `tools/ProfileAudit/run.sh:16-21` (affecting `tools/ProfileAudit/ModContentCheck.cs:143, 154`)
 - **Introducing commit:** `48ad960`
 - **Mode:** offline audit (`--mod-content`)
 - **Confidence:** `confirmed`
-- **Failure scenario & Evidence:** `run.sh` runs `RunnableStubs` on `UnityEngine.*Module.dll` without `--externals`, leaving `InternalCall` (`ECall`) methods (`UnityEngine.Application::get_persistentDataPath`, `Application::get_dataPath`, `ScriptableObject::CreateInstance`, `Sprite`, `DebugLogHandler`) marked as native `InternalCall` inside non-system assemblies in `$OUT`. Invoking `--mod-content <ModDll>` hits those `ECall` methods during `prepare` / `BlueprintsCache.Init` and throws `System.Security.SecurityException: ECall methods must be packaged into a system module` (and `AchaekekSacredWeaponFeature.jbp` also fails deserialization without `--externals`). Running `RunnableStubs --externals` on `UnityEngine.*Module.dll` eliminates every `ECall` crash (`0` stock blueprint load failures across `44,823` `.jbp` files, and `Psionics.dll` `--mod-content` executes `120/123` steps cleanly).
-- **Smallest fix:** Pass `--externals` to `stub` on lines `16` and `19-21` of `tools/ProfileAudit/run.sh`.
+- **Failure scenario & Evidence:**
+  1. `run.sh` runs `RunnableStubs` on `UnityEngine.*Module.dll` without `--externals`, leaving `InternalCall` (`ECall`) methods (`UnityEngine.Application::get_persistentDataPath`, `Application::get_dataPath`, `ScriptableObject::CreateInstance`, `Sprite`, `DebugLogHandler`) marked as native `InternalCall` inside non-system assemblies in `$OUT` and throwing `SecurityException: ECall methods must be packaged into a system module` under `--mod-content`.
+  2. When running `--mod-content` on `TabletopTweaks-Core`-dependent mods (`IsekaiMod.dll`, `TabletopTweaks-Base.dll`, `ExpandedContent.dll`) or `Chronomancy.dll` without a full game install, `TabletopTweaks-Core.dll` also needs `RunnableStubs --private-access` (because it accesses `BlueprintUnitFact.m_DisplayName` and `LocalizedString.m_Key` directly via publicized assembly metadata) and `UnityEngine.ImageConversionModule.dll` (for custom icon loading). With those three additions in the stub harness, all 8 third-party mod DLLs run cleanly offline.
+- **Smallest fix:** Pass `--externals` to `stub` on lines `16` and `19-21` of `tools/ProfileAudit/run.sh` (and document/apply `--private-access` on `TabletopTweaks-Core.dll` when copied into `$OUT` for `--mod-content`).
 
 ---
 
-### T4. [Low — Receipt & Gate] `V104_CHOICES1_CHECKS.json` claims `"harnesses": "98/14/10"` for `"checked_source": "923ebc2"` where `ToggleCosts.Native` fails `96/2`, and `V104ChoicesCheck` validates Shield Bash via shallow IL string presence
+### T4. [Low — Gate] `V104ChoicesCheck` validates Shield Bash via shallow IL string presence (`Retain`/`Release`), passing `14/14` despite `ShieldBashAbility.jbp` deactivation being unreachable
 
-- **File:Line:** `docs/competence/V104_CHOICES1_CHECKS.json:3, 17-20`, `tools/ProfileAudit/V104ChoicesCheck.cs:112-113`
+- **File:Line:** `tools/ProfileAudit/V104ChoicesCheck.cs:112-113` (and `docs/competence/V104_CHOICES1_CHECKS.json:19` as clarified in `6bf812b`)
 - **Introducing commit:** `923ebc2` / `f20c87c`
-- **Mode:** offline gate & receipt
+- **Mode:** offline gate
 - **Confidence:** `confirmed`
-- **Failure scenario & Evidence:**
-  1. At literal commit `923ebc2` (`checked_source`), `tools/ToggleCosts.Native/Program.cs` still asserts the pre-`923ebc2` expectation that `SwordSaintPerfectStrikeAbility` and `SwordSaintPerfectStrikeCritAbility` are *not* managed weapon toggles, failing `2` checks (`96/2`, exit code `1`). Commit `f20c87c` updated `ToggleCosts.Native/Program.cs` together with the receipt (`98/14/10`) and noted in prose that the harness change landed in the docs commit after `923ebc2`.
-  2. `V104ChoicesCheck.cs:112-113` verifies Shield Bash purely by checking `Uses(engine, "AddShieldBashChoice", "EstimateWeaponAttack", "Retain", "Release", "ClearAttackCache")` on the compiled IL, passing `14/14` even though `OwnToggle` (`TacticalEngine.StandingToggles.cs:230`) rejects `ShieldBashAbility.jbp` (`DeactivateImmediately == false`) before `Release` can ever be reached (**Finding 4**).
-- **Smallest fix:** Have `V104ChoicesCheck` assert against the loaded `ShieldBashAbility` blueprint (`DeactivateImmediately == false`) that both `on == true` and `on == false` satisfy the eligibility predicate in `AddShieldBashChoice`, and keep harness updates in the same commit as the `checked_source` build they certify.
+- **Failure scenario & Evidence:** `V104ChoicesCheck.cs:112-113` verifies Shield Bash purely by checking `Uses(engine, "AddShieldBashChoice", "EstimateWeaponAttack", "Retain", "Release", "ClearAttackCache")` on the compiled IL, passing `14/14` even though `OwnToggle` (`TacticalEngine.StandingToggles.cs:230`) rejects `ShieldBashAbility.jbp` (`DeactivateImmediately == false`) before `Release` can ever be reached (**Finding 5**). *(Note: the `ToggleCosts.Native` commit-ordering discrepancy at literal `923ebc2` vs `f20c87c` was subsequently documented in `V104_CHOICES1_CHECKS.json` by commit `6bf812b`, and both `ec1e09e` and `f251dde` pass `ToggleCosts.Native` `98/0` directly.)*
+- **Smallest fix:** Have `V104ChoicesCheck` assert against the loaded `ShieldBashAbility` blueprint (`DeactivateImmediately == false`) that both `on == true` and `on == false` satisfy the eligibility predicate in `AddShieldBashChoice`.
 
 ---
 
 ## Areas Reviewed With No Findings
 
-Every subsystem below was traced against decompiled `Assembly-CSharp.dll` (WotR 2.7.0w), stock `.jbp` exports, and available third-party mod binaries (`TabletopTweaks-Core.dll` `0.7.15`, updated `IsekaiMod.dll` `a020e9c7`, `Psionics.dll`, `TomeOfTheFirebird.dll`, `ToyBox.dll`):
+Every subsystem below was traced against decompiled `Assembly-CSharp.dll` (WotR 2.7.0w), stock `.jbp` exports, and **all 11 third-party mod binaries** (`TabletopTweaks-Core.dll`, `TabletopTweaks-Base.dll`, `IsekaiMod.dll` + `dnlib.dll`, `Psionics.dll`, `Chronomancy.dll`, `ExpandedContent.dll`, `WorldCrawl.dll`, `Maiar.dll`, `AutoLevelUpPro.dll`, `TomeOfTheFirebird.dll`, `ToyBox.dll`):
 
-- **Area-tick stall detection (`716627a`):** `CastOutcome.Areas.cs` and `AreaDeliveryRules.cs` verified against decompiled `AreaEffectsController.Tick`, `MixedTickProlongationEntityPool`, and `TickProlongationEntityPool`. Every newly spawned in-combat `AreaEffectEntityData` updates `m_LastTickFrame = Time.frameCount` on its first `ForceTick` / `Tick` when healthy; out-of-combat areas are filtered out before tracking so exploration pauses never trip `AreasStalled`; direct+area hybrid spells (`Fireball`, `Ice Storm`, `Flame Strike`) keep `OnlyThroughArea == false` and are not withheld when areas stall.
-- **Target damage-decline & `DamagePreview` pool preservation (`e0046f9`):** `DamagePreview.cs` and `DamagePreviewPatch.cs` verified against vanilla `AddDamageResistanceEnergy` (`Protection from Energy`, `Resist Energy`, `Stoneskin`) and `TabletopTweaks-Core`'s `TTAddDamageResistanceEnergy` (`IgnorePool` inside `DamagePreview.IsActive`) and `ChargeBuff` removal guard. Neither vanilla protection pools nor TTT pools/charge buffs are consumed or mutated during `DamagePreview.Calculate`.
-- **Tabletop Tweaks stock-equivalent translation & mod damage reduction / suppression / immunity (`38241e4`, `7baf07c`, `64885c3`):** `Analysis/StockComponents.cs` (all 17 TTT component mappings and zero-allocation fast path for vanilla components), `Tactics/ModdedDamageReduction.cs`, `Tactics/ModdedSuppression.cs`, and `Tactics/ModdedBuffImmunity.cs` verified against live `TabletopTweaks-Core.dll` (`0.7.15`) and the updated `IsekaiMod.dll` (`46` component types inspected in IL; `V101-REVIEW` `31/31` and `V103-RELEASE` `13/13` passed with both live DLLs loaded).
-- **Griffon `Death from Above`, counter-buffs, harmful unit auras, and push hazards (`93437e0`, `38241e4`):**
-  - `TacticalEngine.Griffon.cs` and `GriffonAttackRules.cs`: landing ring sampling, `MaxUnitSize` / area avoidance, pounce/charge parity with `AbilityCustomFlyAttack` / `BuffAbilityCustomCharge` in decompiled `Assembly-CSharp.dll`.
-  - `TacticalEngine.CounterBuffs.cs` and `CounterBuffRules.cs`: `SuppressBuffs` / spell-immunity counter-buffs (`Protection from Evil` vs `Dominate Person` mind control, `Freedom of Movement`, `Remove Fear`, d20 save/AC shift pricing).
-  - `TacticalEngine.HarmfulAreas.cs`: enemy aura saves, damage, and `Fascinate` valuation.
-  - `TacticalEngine.Pushes.cs` and `PushRules.cs`: push vector geometry into friendly/hostile hazards and pits.
-- **Mount keeping, combat mounting, mounted walks, and claws (`93437e0`, `38241e4`, `48ad960`, `da2332a`, `5d24829`):** `MountKeeper.cs`, `TacticalEngine.Mounting.cs`, `TacticalEngine.Mounted.cs`, `CommandDispatcher.MountedWalks.cs`, `RideSafety.cs` / `RideSafetyRules.cs`, `TacticalEngine.Claws.cs`, `WeaponSetRules.cs`, `RoleRules.cs`, and `SuggestedSettings.cs`. Verified null-safety on dead/missing/unsaddled pets, size compatibility (`Rider < Mount`), viewless units, and weapon-set preservation.
-- **Weapon-bond toggle rollback on failed/refused casts (`923ebc2`):** `BondStates` and `RestoreBondStates` (`TacticalEngine.WeaponBond.cs:298-315`) and `CommandDispatcher` integration put `AddBondProperty` toggles back in false-before-true order (respecting group capacity) whenever a bond cast is refused or fails to dispatch.
-- **Fast Bombs & Rogue Debilitating Injury (`Hampered`) (`923ebc2`):** `ChooseFastBombs` (`TacticalEngine.StandingToggles.cs:194-218`) verified against decompiled `FastBombs.HandleUnitCommandDidAct` (`AddToQueueFirst` full-attack bomb queueing, BAB + haste throw count, bomb reserve budgeting); `Hampered` (`DebilitatingInjuryHamperedActive`) verified via `SlowedTurnShare`.
-- **Per-character `HealsOthers` ("Heal allies") & settings migration (`aa5c633`):** `TacticalEngine.AllyHealing.cs` (`MayHeal`) verified across every direct heal, channel/AoE heal, potion handoff, combat resurrection, status cure, and out-of-combat recovery path (`self`-healing preserved when `HealsOthers == false`), and `ModSettings.FromJson` backward compatibility verified for older pre-`v1.0.3` settings files (`default = true`).
-- **Conditional alignment bonuses, prospective teamwork flank, and control-hold preservation (`89915b7`, `af547d8`):** `TacticalEngine.ConditionalBonus.cs`, `CombatMath.Teamwork.cs` (`Outflank` / `Precise Strike` prospective melee flank), and `TacticalEngine.ControlHold.cs` (recurring save decay & coup-de-grace / sleep wake thresholds).
+- **Shapeless area-effect crash guard & `Magic Fang` creature-buff patch (`ec1e09e`):**
+  - `GameInterface/AreaTickGuardPatch.cs` and `Tactics/AreaEntry.cs` (`CanHoldUnits`): verified against decompiled `AreaEffectView.InitShape`, `AreaEffectEntityData.Tick` / `HandleEnd`, and `MixedTickProlongationEntityPool.Tick`. Confirmed `AreaEffectShape.AllArea` (`View.Shape == null`) handles `Contains` in `AreaEffectEntityData` without calling `View.Shape` and is preserved by `CanHoldUnits`, while `CorrosionBombArea` (`Shape == 0` outside tactical crusade combat) has `View.Shape == null` and is cleanly ended once via `HandleEnd()` + `MarkForDestroy()` (`DestroyMark = true`, which `MixedTickProlongationEntityPool` skips and removes safely without mutating its `LinkedList` mid-enumeration).
+  - `GameInterface/MagicFangPatch.cs`: verified 1:1 against decompiled `EquipmentWeaponTypeEnhancement.OnEventAboutToTrigger(RuleCalculateWeaponStats)` (`ItemEntity` owners pass straight through to the original method; `BlueprintBuff` / `BlueprintUnitFact` owners apply the exact same `AllNaturalAndUnarmed` / `WeaponType` check and `Enhancement` + `EnhancementTotal` modifiers without triggering Owlcat's `InvalidCastException` spam).
+- **Attack-bonus / damage buff valuation through the real attack routine & walk-to-cast teleport restraint (`f251dde`):**
+  - `Tactics/CombatMath.HitCount.cs` (`HitsPerRound`, `PhysicalDamageGain`) and `Tactics/TacticalEngine.Buffs.cs` (`StatUseOf` 2H `1.5x` multiplier): verified `AttackLine.Index = i` (`0` only on the first swing), concealment/mirror-image `RoutineLands`, DR absorption (`perHit - line.DamageReduction`), and `V105-REVIEW` (`9/9`).
+  - `ValueModel.WalkServesCast` (`TacticalEngine.Teleport.cs:188-190`), `AoeDangerAnalyzer.EvaluateEffectDanger` per-decision `s_DangerReads` cache (position-independent and cleared in `CombatMath.ClearAttackCache()`), and `TacticalEngine.TeleportPressure.cs` grapple escape (`UnitGrappleController` confirmed in decompiled `Assembly-CSharp.dll` to subscribe to `IUnitMovedHandler` and call `ReleaseGrapple()` whenever `HasMoved` fires on a teleported unit).
+- **Spell-slot level restraint, Progressive `NeededShare`, & fight-difficulty memory (`ec1e09e`):** `ValueModel.SpellSlotDiscount`, `SpellTierPolicy.NeededShare`, `FightStats.RoundMemory` / `ProgressShare`, and `TacticalEngine.RestDiscount` verified against decompiled `Spellbook.MaxSpellLevel` (confirmed in IL to return the caster's currently unlocked highest spell level `0..9`/`10`, not the class table maximum) and `Aggressive` summon/teleport bypass (`RestDiscount == 0f`).
+- **Live third-party mod binary verification (`48ad960`):**
+  - `Maiar.dll` (`1.6.1`): decompiled `Maiar.SpellForge` (`DiceCount`, `PowerBonus`, `SaveDC`, `Hit`, `Impact`, `Aura`), `MaiarFormStrike`, and `MaiarDevastationStrike` — **100% mathematical and field-name parity** with `Analysis/ForgedEffects.cs` and `Analysis/ForgedRules.cs`.
+  - `ExpandedContent.dll`: `3,291` blueprints audited (`0` errors); confirmed `DamagePreviewPatch.OneTimeEffects` (`GameInterface/DamagePreviewPatch.cs:61`) already intercepts `ExpandedContent.Tweaks.Components.SpellDamageBonusWithRelect.OnEventDidTrigger` during `DamagePreview`, and verified in IL that `IncreaseSpellCasterLevelMagicSourceOnly` genuinely names its integer field `BonusDC` (`Analysis/BuffParts.Extras.cs:445`).
+  - `WorldCrawl.dll`: `350` added blueprints and `31` stock component-swap kinds audited (`0` reader errors; no state-mutating `RuleCalculateDamage` handlers).
+  - `IsekaiMod.dll` (+ `dnlib.dll`): `1,750` runtime-generated blueprints materialized and audited (`0` GUESSED, `0` errors; all 34 `nothing` entries are non-combat permanent skill books, Primordial Ambrosias/Nectars, Wish stat tomes, Cosmic Store UI, or boss-spawning arena triggers that combat AI must never auto-consume).
+  - `AutoLevelUpPro.dll`: decompiled `BuildsDatabase` and verified compatibility with `Settings/SuggestedSettings.cs` (`0` combat blueprints modified).
+- **Area-tick stall detection (`716627a`):** `CastOutcome.Areas.cs` and `AreaDeliveryRules.cs` verified against decompiled `AreaEffectsController.Tick`, `MixedTickProlongationEntityPool`, and `TickProlongationEntityPool`.
+- **Target damage-decline & `DamagePreview` pool preservation (`e0046f9`):** `DamagePreview.cs` and `DamagePreviewPatch.cs` verified against vanilla `AddDamageResistanceEnergy` (`Protection from Energy`, `Resist Energy`, `Stoneskin`) and `TabletopTweaks-Core`'s `TTAddDamageResistanceEnergy` (`IgnorePool` inside `DamagePreview.IsActive`) and `ChargeBuff` removal guard.
+- **Tabletop Tweaks stock-equivalent translation & mod damage reduction / suppression / immunity (`38241e4`, `7baf07c`, `64885c3`):** `Analysis/StockComponents.cs` (all 17 TTT component mappings and zero-allocation fast path for vanilla components), `Tactics/ModdedDamageReduction.cs`, `Tactics/ModdedSuppression.cs`, and `Tactics/ModdedBuffImmunity.cs`.
+- **Griffon `Death from Above`, counter-buffs, harmful unit auras, and push hazards (`93437e0`, `38241e4`):** `TacticalEngine.Griffon.cs`, `TacticalEngine.CounterBuffs.cs`, `TacticalEngine.HarmfulAreas.cs`, and `TacticalEngine.Pushes.cs`.
+- **Mount keeping, combat mounting, mounted walks, and claws (`93437e0`, `38241e4`, `48ad960`, `da2332a`, `5d24829`):** `MountKeeper.cs`, `TacticalEngine.Mounting.cs`, `TacticalEngine.Mounted.cs`, `CommandDispatcher.MountedWalks.cs`, `RideSafety.cs`, `TacticalEngine.Claws.cs`, `WeaponSetRules.cs`, `RoleRules.cs`, and `SuggestedSettings.cs`.
+- **Weapon-bond toggle rollback on failed/refused casts, Fast Bombs, & Rogue `Hampered` (`923ebc2`):** `BondStates` / `RestoreBondStates` (`TacticalEngine.WeaponBond.cs:298-315`), `ChooseFastBombs` (`TacticalEngine.StandingToggles.cs:194-218`), and `DebilitatingInjuryHamperedActive`.
+- **Per-character `HealsOthers` ("Heal allies"), conditional alignment bonuses, prospective teamwork flank, and control-hold preservation (`aa5c633`, `89915b7`, `af547d8`).**
 
 ---
 
 ## Areas Not Reviewed
 
-- **Live runtime assembly layout of five unprovided third-party content/utility mods (`48ad960`):** `WorldCrawl`, `ExpandedContent`, `Chronomancy`, `Maiar 1.6.1`, and `AutoLevelUpPro` DLLs were not available in this environment. Their integration in `ForgedEffects.cs`, `AbilityProfile.ModEffects.cs`, and `BuffParts.Extras.cs` was reviewed statically against AI Control's reflection guards and unit tests, not against live third-party DLL binaries.
-- **Runtime-injected `IsekaiMod` blueprints requiring `dnlib.dll`:** Because `dnlib.dll` (`3.1.0.0`) was not present in the offline reference set, `IsekaiMod`'s `BlueprintsCache.Init` blueprint generator could not materialize its synthetic `.jbp` instances under `--mod-content` (though all `46` `IsekaiMod.Components.*` C# classes in the updated `IsekaiMod.dll` were decompiled and audited directly).
-- **Pre-`v1.0.0` code outside `311a9ad..f20c87c`:** Only reviewed where called by or interacting with changes in `311a9ad..f20c87c`.
+- **Live Unity runtime frame/coroutine scheduling:** Headless verification covers decompiled WotR `2.7.0w` C#/IL, stock `.jbp` dumps, all 11 user-supplied third-party mod DLLs, and native C# rulebook harnesses, but cannot execute live Unity physics/navmesh/animation coroutines.
+- **Pre-`v1.0.0` code outside `311a9ad..4e4ddb5`:** Only reviewed where called by or interacting with changes in `311a9ad..4e4ddb5`.
 
 ---
 
 ## What Needs a Playtest to Settle
 
-1. **Multi-round Sacred Armor / Arcane Armor & Weapon Bond fights (Findings 1, 3, 11c):**
+1. **Mass vs Single `Dimension Door` escapes and approaches (Finding 2):**
+   - Press a backline caster knowing `Dimension Door` while standing within `10 ft` of frontline melee companions (including a mounted companion or >3 allies/summons), confirming (after fix) that `Dimension Door (Single)` is chosen so frontline tanks are neither yanked out of melee engagement nor able to block the caster's escape via `TeleportTravellers`.
+2. **Multi-round Sacred Armor / Arcane Armor & Weapon Bond fights, with and without `TabletopTweaks-Base` (Findings 1, 4, 14c):**
    - Test a Warpriest (`Sacred Armor` + `Sacred Weapon`) and a Paladin/Magus (`Weapon Bond` / `Arcane Weapon` with `Brilliant Energy` unlocked) across a 4+ round fight against armored cultists followed immediately by Undead or Constructs, confirming (after fixes) that armor bonds cast once and hold for their duration without spending a swift action every round, and that `Brilliant Energy` is replaced as soon as only Undead/Constructs remain.
-2. **Elemental Specialist & `Stormlord's Resolve` switching in mixed Demon encounters (Findings 2, 6, 9):**
+3. **`Chronomancy` `Contingency` & `Temporal Regression` in combat (Finding 6):**
+   - With `Chronomancy` loaded on an AI-controlled arcane caster knowing `Contingency` (`Chronomancy650..665`) and self-buffs (`Shield`, `Mirror Image`), verify (after fix) that the AI neither wastes 6th-level slots casting `PendingContingency` mid-fight nor has its subsequent self-buffs/self-heals swallowed by `ContingencyCapture`.
+4. **Elemental Specialist & `Stormlord's Resolve` switching in mixed Demon encounters (Findings 3, 8, 12):**
    - Run an Elemental Specialist Wizard (or spontaneous caster wearing `Stormlord's Resolve`) with `Fireball` / `Controlled Fireball` / `Cone of Cold` + Draconic Bloodline Arcana from a cultist fight into a Brimorak/Babau Demon fight in both Turn-Based and Real-Time, verifying multi-target AoE element selection and clean deactivation when the spell's native element is superior.
-3. **Delayed-deactivation toggles (`CombatStyle`, `ShieldBashAbility`, `ThugBrutalBeatingAbility`) in Turn-Based vs Real-Time (Findings 4, 7, 10b):**
-   - Verify in-game `OnNewRound()` buff-removal timing for `ShieldBashAbility`, Monk style switches (`Crane Style` ↔ `Dragon/Pummeling Style` before vs after an AoO), and `Brutal Beating`, confirming `IsStarted` vs `IsOn` transitions do not leave the character without a style buff or re-toggling every tick in Real-Time.
-4. **Sword Saint `Perfect Strike` / `Perfect Strike (Critical)` pool conservation (Finding 10a):**
-   - Observe a level 9+ Sword Saint (4+ attacks on full attack, 4–6 Arcane Pool points remaining) in a non-boss fight to confirm `Perfect Strike (Critical)` stays ON rather than being switched off by per-swing cost overestimation.
-5. **Action-bar AI button across Turn-Based ↔ Real-Time transitions (Finding 8):**
-   - Turn a companion's AI button OFF during Turn-Based combat, press `T` to switch to Real-Time, and verify the companion stands still awaiting player orders rather than running Owlcat's vanilla `BlueprintAiAction` brain.
-6. **`CastOutcome.AreasStalled` fallback under a live broken area effect (`716627a`):**
-   - Confirm in live Unity runtime that if an exception inside `AreaEffectsController.Tick` halts area ticking mid-fight, pure-area spells (`Grease`, `Web`, `Cloudkill`) pause cleanly after `>1.0s` and `30` frames while direct-damage AoEs (`Fireball`, `Flame Strike`) continue casting, and area spells resume once ticking recovers.
-7. **Griffon `Death from Above` (`93437e0`) & mounted `GatherCast` (`459da97`, Finding 12b) in tight geometry:**
-   - Playtest Ulbrig (`Death from Above`) in narrow indoor doorways/crowds (`LandingOverlap = 0.5f` vs Owlcat's navmesh landing snap) and a mounted divine/arcane buffer (`Channel Positive Energy` / `Haste`) stepping `1–2m` to include a trailing companion.
+5. **Delayed-deactivation & weapon-swap toggles (`CombatStyle`, `ShieldBashAbility`, `WarpriestSacredWeaponSwitch`, `ThugBrutalBeatingAbility`) (Findings 5, 9, 11, 13b):**
+   - Verify in-game `OnNewRound()` buff-removal timing for `ShieldBashAbility`, Monk style switches (`Crane Style` ↔ `Dragon/Pummeling Style` before vs after an AoO), Warpriest `Sacred Weapon` when swapping from a dagger to a greatsword, and `Brutal Beating`.
+6. **Invisible movement past `Blindsight` enemies & Sword Saint `Perfect Strike (Critical)` conservation (Findings 13a, 15):**
+   - Have an `Invisible` / `Greater Invisible` unit or Coloxus summon start `> 30 ft` from a `Blindsight 30 ft` Dragon/Demon and move toward/past it to confirm AoOs inside Blindsight range are priced, and observe a level 9+ Sword Saint (`4+` attacks, `4–6` Arcane Pool points) to confirm `Perfect Strike (Critical)` remains ON.
+7. **Action-bar AI button across Turn-Based ↔ Real-Time transitions & `AreaTickGuardPatch` in live fights (Finding 10, `ec1e09e`):**
+   - Turn a companion's AI button OFF during Turn-Based combat, press `T` to switch to Real-Time, and verify the companion stands still awaiting player orders; throw Alchemist `Corrosion Bomb` / fight near shapeless areas in live gameplay to confirm `[Area] ending shapeless area` fires once and `AreaEffectsController` keeps ticking all other areas.
