@@ -234,9 +234,11 @@ What it does **not** change:
   settings. A "Do nothing" rule gives no order, so AI Control acts anyway.
 - **Buff It 2 The Limit:** the settings page reminds you when it is installed. If it manages toggles or buffs, switch
   off the matching AI Control setting.
-- **WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar and IsekaiMod:** AI Control reads most of the combat spells,
+- **WorldCrawl, Psionics, ExpandedContent, Kitchen Sink, Microscopic Content Expansion, Chronomancy, Maiar and IsekaiMod:** AI Control reads most of the combat spells,
   abilities and toggles they add and uses them like the game's own. A few stay the player's choice, such as Chronomancy's
   contingencies, wishes, and toggles that change a spell's damage type. Checked on the versions of December 2026.
+- **Kitchen Sink firearms** *(development builds from v1.0.6)*: shots, misfires, reloading and the gunslinger's deeds follow the mod's own rules. Switches such as
+  Deadeye and Steady Aim stay the player's.
 - **Custom NPC Portraits, Portraits All In One and UI Overhaul:** no conflict found. They change none of the game code AI Control changes, and AI Control
   does not touch portraits. A white portrait usually means the save names a picture file that is no longer there. To check, switch AI Control off in
   Unity Mod Manager and load the same save.

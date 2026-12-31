@@ -13,8 +13,22 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (31 December 2026, Claude): review1 playtest reviewed; the foundational valuation brief done (companion controls, effects with a price,
-Chronomancy); portrait and UI mods checked, on development as v1.0.6-dev review2. Not played.** Read `docs/TACTICAL_AI.md` §291 and the
+**Current handover (31 December 2026, Claude): compatibility with Wrath Tactics 1.45.1, Expanded Content 0.14.01, Kitchen Sink 0.9.0, Microscopic Content
+Expansion 1.22.0 and TabletopTweaks-Core 0.7.17 (author requests), on development as v1.0.6-dev review3. Not played.** Read `docs/TACTICAL_AI.md` §292 and the
+[receipt](docs/competence/V106_REVIEW3_CHECKS.json). Both modes.
+- **Commit range for review:** `ab51ec1` (code), then the docs and package commit.
+- **Wrath Tactics:** an unanswered request is repeated (`WrathHandoff.AskAgain`); walks of units it manages carry `AiCanInterruptMark` (`CommandDispatcher.Run`).
+- **Kitchen Sink:** firearms are asked of the mod's own functions (`ModdedFirearms`: all bind or none is used). A new attack estimate must use
+  `ModdedFirearms.AttackTypeOf` and `AttackLine.MaxHit`. The reload is waited for (`RealTimeController.LeavesReload`).
+- **Mods' own actions** (`AbilityProfile.ModActions.cs`, `TacticalEngine.ModActions.cs`): read by type name into `ModUse` / `GunShotKind`; leaps pay `LandingCost`.
+- **TabletopTweaks-Core:** a new version must be compared and added to `ModdedBurnProperties.IsInspectedCore`, or burn and paid toggles use simpler prices.
+- **Checks** on `ab51ec1`: Release 0 warnings; 1,987 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW3` 22/22 (give it the mods' DLLs with `--mod-assembly`),
+  `RELEASE-GATE passed`, everything else equal to review2; harnesses 98/14/10; nine content mods; SigDump 2,677 (+11).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.6-dev-review3-ab51ec1-UMM-test.zip`, MVID `c133de77-77c2-4b69-a342-399488e088de`, UMM 1.0.6. It contains review2, whose package is kept.
+- **Next:** the author plays review3 (replays in §292 and §291). PR #151 (the audit report) is still open: ask the author before merging. No `main`, tag or release.
+
+**Earlier handover (31 December 2026, Claude): review1 playtest reviewed; the foundational valuation brief done (companion controls, effects with a price,
+Chronomancy); portrait and UI mods checked, on development as v1.0.6-dev review2. Not played; contained in review3 (above).** Read `docs/TACTICAL_AI.md` §291 and the
 [receipt](docs/competence/V106_REVIEW2_CHECKS.json). Both modes.
 - **Commit range for review:** `9c500f4`, `499f54a`, `50059e1` (code), then the docs and package commit.
 - **Log** (review1, module `56d626a3`): 505 TB + 665 RT commands, no AI Control exception. Fixed: stuck-walk clocks, free walks for a line of sight, potion hand-over.
@@ -26,7 +40,7 @@ Chronomancy); portrait and UI mods checked, on development as v1.0.6-dev review2
 - **Checks** on `50059e1`: Release 0 warnings; 1,968 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW2` 23/23, `RELEASE-GATE passed`, Fusion
   matrix equal; harnesses 98/14/10; SigDump 2,666 (+43).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.6-dev-review2-50059e1-UMM-test.zip`, MVID `9ecafcbe-c7e5-41a1-ad32-7fdb0d7508ad`, UMM 1.0.6. The played review1 package is kept.
-- **Next:** the author plays review2 (replay in §291). PR #151 (the audit report) is still open: ask the author before merging. No `main`, tag or release.
+- **Next:** done (review3, above).
 
 **Earlier handover (31 December 2026, Claude): v1.0.5 playtest reviewed, and the audit of v1.0.0 to v1.0.5 (PR #151, Antigravity) verified and its
 confirmed findings fixed (author request), on development as v1.0.6-dev review1. Played (findings in §291); contained in review2 (above).** Read `docs/TACTICAL_AI.md` §290,

@@ -1,0 +1,46 @@
+{
+ "review": "v1.0.6-dev review3: compatibility with Wrath Tactics, Expanded Content, Kitchen Sink, Microscopic Content Expansion and TabletopTweaks-Core",
+ "date": "2026-12-31",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "08fd002",
+ "request": "Author: check and establish compatibility with these five mods.",
+ "mods": {
+  "Wrath Tactics": "1.45.1",
+  "Expanded Content": "0.14.01",
+  "Kitchen Sink": "0.9.0",
+  "Microscopic Content Expansion": "1.22.0",
+  "TabletopTweaks-Core": "0.7.17 (module d9431269-f4c0-4ac3-8774-fe50b9c36ad9)"
+ },
+ "commits": {
+  "code": "ab51ec1"
+ },
+ "checked_source": "ab51ec1",
+ "checked_source_full": "ab51ec1e77329b154f6dbe7c1aa32eca336216b8",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,987 passed (19 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 0 load failures; V106-REVIEW3 22/22 (new, in the gate) with the mods' real DLLs; RELEASE-GATE passed",
+  "report_vs_review2": "no reading of the game changed; the optional-provider lines are new because the audit now gets TabletopTweaks-Core 0.7.17; Fusion matrix and summon detail byte-identical",
+  "mod_content": {
+   "KitchenSink": "valued 781 -> 819, nothing 162 -> 139, guessed 57 -> 42; 55 content files (loot placement) need the running game",
+   "MicroscopicContentExpansion": "valued 23 -> 40, nothing 22 -> 4, guessed 5 -> 6; 1 of 17 steps fails offline",
+   "unchanged": "ExpandedContent, TabletopTweaks-Base, IsekaiMod, Chronomancy, WorldCrawl, Psionics, Maiar"
+  },
+  "harnesses": "98/14/10 on the packaged DLL; TomeBurn 14 with both TabletopTweaks-Core versions",
+  "sigdump": "2,677 (+11, all compiled against the supplied game and Harmony assemblies)"
+ },
+ "not_checked_offline": [
+  "any of the changes in a running game",
+  "the mods' own Harmony patches at work"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.6-dev-review3-ab51ec1-UMM-test.zip",
+  "mvid": "c133de77-77c2-4b69-a342-399488e088de",
+  "dll_sha256": "5ef75d9fa88f3d1447998ce334a965cbe8a41f8bd3becbd926684a7610b6a1fa",
+  "zip_sha256": "18b2f5fb65435259fb11fceecec161a1a3feb2dae5dd9f5027ebaf948140604a",
+  "umm": "1.0.6"
+ },
+ "gameplay_status": "unplayed"
+}

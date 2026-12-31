@@ -10607,3 +10607,72 @@ The game's own **Chronomancy** (Magic Deceiver) gives a day's slots back once an
 5. Seelah with Corruptor and Delay Poison on the party: nobody flees her poison cloud.
 6. Chronomancy: cast Borrowed Time and Temporal Regression yourself, then leave the character to the AI. Sands of Time should go to undead and constructs, never
    to demons.
+
+## 292. v1.0.6-dev review3: Wrath Tactics, Expanded Content, Kitchen Sink, Microscopic Content Expansion and the latest TabletopTweaks-Core (31 December 2026, Claude)
+
+**Request** (author): check and establish compatibility with Wrath Tactics 1.45.1, Expanded Content 0.14.01, Kitchen Sink 0.9.0, Microscopic Content Expansion
+1.22.0 and TabletopTweaks-Core 0.7.17. Both modes unless noted. Not played.
+
+**Method.** Each mod was decompiled and its patches compared with AI Control's. The content mods were run offline (`--mod-content`) and AI Control's readers put
+on everything they add. The names AI Control asks a mod for are bound on its real DLL by the new audit section (`--mod-assembly`).
+
+**Result by mod**
+
+| Mod | Conflict | Changed |
+|---|---|---|
+| Wrath Tactics 1.45.1 | None in the patches; two in the timing (below) | Hand-off repeated; walks marked |
+| Expanded Content 0.14.01 | None | Nothing needed: 4,084 blueprints, 0 failed steps, nothing the review2 readers lost |
+| Kitchen Sink 0.9.0 | None in the patches; the reload was ignored | Firearms, deeds, Whirlwind, Blitz, Channel Smite |
+| Microscopic 1.22.0 | None | Leap, teleport attacks, Startoss Comet, armour bond |
+| TabletopTweaks-Core 0.7.17 | None | The new file is accepted where one exact version was asked for |
+
+**Wrath Tactics (real time)**
+- AI Control asks for its rules before it decides. Wrath Tactics can drop such a request when it is busy, and AI Control then waited the full time and acted
+  first. The request is now repeated every 0.1 s, for at most 0.75 s (`WrathHandoff.AskAgain`).
+- Wrath Tactics leaves a character alone while the player's order runs, and a walk without the game's `AiCanInterruptMark` counts as one. AI Control's walks
+  now carry the mark, only for characters Wrath Tactics manages (`CommandDispatcher.Run`).
+
+**Kitchen Sink firearms** (`ModdedFirearms`, `FirearmRules`, `CombatMath.ModActions`). Everything is asked of the mod's own functions. If one of them has another
+shape in a later version, none is used and firearms are read as ordinary ranged weapons.
+- A shot in its first range increment is estimated against touch armour class.
+- A misfire caps the hit chance. A broken gun's risk of exploding is a cost. A scatter weapon's cone counts the other enemies in it, and allies as friendly fire.
+- Real time: the reload is waited for. A character below half hit points, or in a harmful area, may leave first.
+- Deeds are valued by how they fire (dead shot, targeting, bleeding, pistol-whip, menacing shot, clearing a jam); an effect that needs the shot to hit counts for
+  that chance.
+
+**Kitchen Sink melee.** Whirlwind and Blitz strike each enemy in reach once. Channel Smite is spent by the next melee attack whether it hits or not, so it counts that
+attack's hit chance. The greater version keeps a pool: what a miss leaves goes to the next hit (`ChannelSmiteRules.PoolShare`).
+
+**Microscopic Content Expansion** (`TacticalEngine.ModActions.cs`). Flying Kick, Dimensional Assault, Dimensional Dervish and Startoss Comet are valued as the attacks they
+make, less the danger where they land. The Iron Tyrant's armour bond is read as the game's armour bond.
+
+**TabletopTweaks-Core 0.7.17.** Two source files differ from the version checked before. The burn getter and the toggle spend patch are the same code, but AI Control
+accepts only inspected files there, so with 0.7.17 it would have fallen back to simpler prices for burn and paid toggles. Both files are accepted now
+(`ModdedBurnProperties.IsInspectedCore`).
+
+**Readings** (review2 → review3): Kitchen Sink 781 → 819 abilities valued, 162 → 139 worth nothing, 57 → 42 guessed. Microscopic 23 → 40, 22 → 4, 5 → 6. The other seven content
+mods read exactly as before, and so does the game itself.
+
+**Left to the player or unread, and why**
+- Kitchen Sink:
+  - Steady Aim, Focused Aim, Deadeye, Gunslinger's Dodge, Bleeding Wound and Slinger's Luck are switches the player sets.
+  - Mesmerist tricks and stares, phrenic amplifications and stances act through the mod's own events.
+  - Bonethrall, Command Undead, corpse companions and Magic Jar are about managing a creature. A creature gained this way is a pet: "Control Companions" drives it.
+  - Channeled Revival, Three Aspect Channel, Evolved Trample, War Chant sharing, False Healing and Battle Fury are not priced.
+- Microscopic: Ki Leech, Deadly Juggernaut (only a small guess), Legion's Blessing, the wide auras, Feinting Flurry, Startoss Style and the Flying Kick style strike.
+- Expanded Content: 26 abilities keep a guess and 40 toggles stay with the player.
+
+**Limits**
+- Nothing here has been seen in a running game. Firearms are the largest risk: the reload and misfires are followed from the mod's state.
+- Offline, 55 of Kitchen Sink's content files (its loot placement) and one Microscopic step could not run; they need the running game.
+
+**Checks** on the packaged DLL: Release 0 warnings; 1,987 unit (19 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V106-REVIEW3` 22/22 (in the gate),
+`RELEASE-GATE passed`; every other line, the Fusion matrix and the summon detail equal review2; harnesses 98/14/10, the Tome harness with both TabletopTweaks versions; nine content
+mods; SigDump 2,677 (+11). [Receipt](competence/V106_REVIEW3_CHECKS.json).
+
+**Replay**
+1. Wrath Tactics on, real time: a rule for a character fires before AI Control acts, also while that character walks on AI Control's order.
+2. A gunslinger, both modes: shoots, reloads without being sent walking, clears a jam, and leaves a harmful area even while reloading.
+3. Scatter weapon: not fired through an ally.
+4. A cleric with Channel Smite next to undead: smite first, then attack.
+5. A monk with Flying Kick or Dimensional Assault: used to reach an enemy, not to land among several.
