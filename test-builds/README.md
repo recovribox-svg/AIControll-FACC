@@ -1,11 +1,19 @@
 # Test builds
 
+## v1.0.6-dev review2: review1 playtest fixes, companion controls, effects with a price, Chronomancy, on top of review1 (31 December 2026, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.6-dev-review2-50059e1-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.6-dev-review2-50059e1-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.6-dev-review2-50059e1-UMM-test.sha256)
+ · Design log §291 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V106_REVIEW2_CHECKS.json).
+
+UMM **1.0.6**, checked source `50059e1` on development, startup module `9ecafcbe-c7e5-41a1-ad32-7fdb0d7508ad`, **unplayed**. It contains review1, whose played package is kept.
+Release 0 warnings; 1,968 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW2` 23/23 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,666.
+
 ## v1.0.6-dev review1: v1.0.5 playtest fixes and the confirmed audit findings, on top of v1.0.5 (31 December 2026, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.6-dev-review1-65f3866-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.6-dev-review1-65f3866-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.6-dev-review1-65f3866-UMM-test.sha256)
  · Design log §290 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Audit review](../docs/AUDIT_V104_REVIEW.md) · [Checks](../docs/competence/V106_REVIEW1_CHECKS.json).
 
-UMM **1.0.6**, checked source `65f3866` on development, startup module `56d626a3-df60-421c-9aef-d59b26c56d6c`, **unplayed**. Release 0 warnings; 1,921 unit +
+UMM **1.0.6**, checked source `65f3866` on development, startup module `56d626a3-df60-421c-9aef-d59b26c56d6c`, **played** (findings in §291). Release 0 warnings; 1,921 unit +
 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW` 21/21 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,623.
 
 ## v1.0.4-dev choices2: fixes from the choices1 playtest, on top of choices1 (28 December 2026, Claude)

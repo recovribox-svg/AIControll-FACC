@@ -10539,3 +10539,71 @@ findings are partly right (1, 9, 15), the rest hold. Rules to keep:
 failure; SigDump 2,623 (+11, -1). [Receipt](competence/V106_REVIEW1_CHECKS.json).
 
 **Replay:** the list in [the audit review](AUDIT_V104_REVIEW.md#playtest), and a poisoned weapon against a demon: no value from the poison.
+
+## 291. v1.0.6-dev review1 playtest, companion controls, effects with a price, and Chronomancy (31 December 2026)
+
+Played: v1.0.6-dev review1, module `56d626a3`: 505 turn-based and 665 real-time commands, no AI Control exception; Seelah went down once, Wenduag and Lann
+twice each. Code `9c500f4`, `499f54a`, `50059e1`. Both modes unless noted. Not played.
+
+**From the log**
+1. **Real time: walks that never counted as stuck.** What delays the action after a walk restarted the stuck clocks. Only what holds the walk does now
+   (`ArrivalRule`).
+2. **Real time: a walk for a line of sight** cost nothing. It is priced like any other walk.
+3. **A potion handed over** was read with the wrong drinker, and a unit that had left the scene was asked for its group (attack of opportunity patch).
+4. **Dark Rites**: a caster level given as a stat bonus is read.
+
+**Companion controls** (brief §8 to §10)
+- **"Do Not Buff Allies"** (`CharacterSettings.NoAllyBuffing`, off by default). `TacticalEngine.MayBuff` is the one test; ask it in any new route that helps
+  somebody else. Healing, cleansing and reviving have their own switch and are not touched. A song counts only for the singer.
+- **Unlimited toggles stay on after a fight** (`ModSettings.KeepUnlimitedToggles`, on by default). `UnlimitedToggleRules.WhyNot` reads whether anything is
+  spent, from the character's own freeing facts, so a mod's unlimited song counts without a list. Two ends are covered: AI Control's clean-up and the
+  game's own round (`UnlimitedTogglePatch`). The game itself rests a rage between fights and starts it again with the next.
+- **Corruptor and Delay Poison.** Corruptor passes immunity to poison, but Delay Poison also suppresses poison buffs, and nobody passes that. A buff that
+  would arrive suppressed is no danger (`BuffSuppression`), in a cloud and in a cast, for the party and for its enemies.
+
+**Effects that take something from their bearer** (brief part I; `TradeOffRules`, `BuffParts.TradeOffs`, `TacticalEngine.TradeOffs`)
+- Both sides are priced in one appraisal, from the enemies that can reach the bearer now: a lower armour class, a weakness to an energy, more damage taken,
+  damage each round, provoked attacks (Crimson Banner, Sunset Belt, Emerald Chainmail, Precious Treat, Animalistic Fire, Come and Get Me).
+- A free switch of this kind also goes off when it costs more than it gives, by the same numbers and by when the game really stops it (`LateShare`,
+  `StopsNow`). A player's own switch stays the player's. `IsTradeOff` needs every part read: a half-read price is not used.
+- On an enemy, a weakness, opened energy defences and harder hits are priced by the energies and weapons the party has (Flame Curse, Vulnerability Curse,
+  Metal Curse, Gaze of Sithhud).
+- More plain bonuses are read: confirming criticals, weapon groups and types, spell energy damage. The unread list is 26 shorter (821 to 795), each one left
+  with its reason.
+
+**Chronomancy** (brief §7). The attached 1.2.5 has the same code as the version read before.
+
+| Covered by the readers | Own handler | Left to the player |
+|---|---|---|
+| Memory Lapse, Time Stop, Elude Time | Sands of Time: constructs and undead corrode, outsiders are spared, others age (`ForgedEffects`) | Borrowed Time (ends in rounds of stagger) |
+| | Borrow Swift: the best swift action left, less its Constitution (`TacticalEngine.TimeSpells`) | Threefold Aspect, Retroactive Preparation, the contingencies |
+| | Regress: a heal, less its negative levels; never back into a harmful area | Temporal Regression (setting the anchor), Temporal Stasis (a creature nobody can hurt keeps the fight going) |
+
+The game's own **Chronomancy** (Magic Deceiver) gives a day's slots back once and lowers every DC for a day. The upkeep and the pre-buff button never spend it
+(`AbilityProfile.RestoresDailyUses`).
+
+**Other mods** (player report: "Custom Npc Portraits does not work any more, white background"). No evidence that AI Control causes it, so nothing was changed.
+- Custom NPC Portraits 1.3.7, Portraits All In One 1.12 and UI Overhaul 1.2 patch none of the methods AI Control patches, and AI Control has no portrait code.
+- The game shows its placeholder when a save names a portrait file that is not there. The author's own log has 560 such lines, all from old saves, before AI
+  Control does anything.
+- IsekaiMod and ExpandedContent do patch the game's portrait getters. A reporter should switch AI Control off in Unity Mod Manager, look again, and send
+  `Player.log`.
+
+**Limits**
+- Borrow Swift and Regress are read from the mod's data by name; a later version that renames them leaves them unused, not misused.
+- Borrow Swift looks at swift actions that need no walk. Regress does not price the buffs gained since the anchor.
+- Style strikes stay with the player: the reader cannot price a strike chosen after the hit.
+- Summons may issue an attack again while the game leaves and re-enters combat at the end of a fight. Seen, harmless, not changed.
+
+**Checks** on the packaged DLL: Release 0 warnings; 1,968 unit (47 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V106-REVIEW2` 23/23 (in the gate),
+`RELEASE-GATE passed`; Fusion matrix equal; summon detail changes only by the new readings; harnesses 98/14/10; six content mods, no new failure; SigDump
+2,666 (+43). [Receipt](competence/V106_REVIEW2_CHECKS.json).
+
+**Replay**
+1. Turn-based and real time: give a character "Do Not Buff Allies": it still buffs itself and heals.
+2. End a fight with a free song or rage: it stays on, or starts by itself with the next fight. One that spends rounds goes off.
+3. Wear Crimson Banner or Sunset Belt: on while few enemies reach the wearer, off when several do.
+4. Real time: archers behind a corner, and melee characters in a crowded doorway: no walking on the spot.
+5. Seelah with Corruptor and Delay Poison on the party: nobody flees her poison cloud.
+6. Chronomancy: cast Borrowed Time and Temporal Regression yourself, then leave the character to the AI. Sands of Time should go to undead and constructs, never
+   to demons.

@@ -1,0 +1,46 @@
+{
+ "review": "v1.0.6-dev review2: review1 playtest, companion controls, effects with a price, Chronomancy, portrait and UI mods",
+ "date": "2026-12-31",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "b48e339",
+ "request": "Author: review the logs and fix; then the foundational valuation brief; check whether AI Control breaks Custom NPC Portraits, and UI Overhaul.",
+ "played_input": {
+  "module": "56d626a3-df60-421c-9aef-d59b26c56d6c",
+  "build": "v1.0.6-dev review1",
+  "commands": "505 turn-based, 665 real time",
+  "log_sha256": "f403b05d424eb1a5db8922b2e76d246d65a972485cf3206ab1ba3e9d9e1cade3",
+  "combat_log_sha256": "222d935a9c0e4c16883ec1681a6fafd1cbec1bb306cf3903093b0a5fb32ce7d0",
+  "ai_control_errors": "none"
+ },
+ "commits": {
+  "playtest_and_controls": "9c500f4",
+  "effects_with_a_price": "499f54a",
+  "chronomancy": "50059e1"
+ },
+ "checked_source": "50059e1",
+ "checked_source_full": "50059e1800168a538d8c54dedc61e1924239d83f",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,968 passed (47 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 0 load failures; V106-REVIEW2 23/23 (new, in the gate); RELEASE-GATE passed",
+  "report_vs_review1": "changed readings are intended; the unread list went from 821 to 795; Fusion matrix equal; summon detail changes only by the new readings",
+  "mod_content": "six content mods, Chronomancy with the supplied 1.2.5: nothing guessed there any more (was 2); ExpandedContent's five Trick Shots lose a guessed part; ExpandedContent's 11 failed setup steps are its own settings start-up, missing offline",
+  "harnesses": "98/14/10 on the packaged DLL",
+  "sigdump": "2,666 (+43, all compiled against the supplied game and Harmony assemblies)",
+  "other_mods": "Custom NPC Portraits 1.3.7, Portraits All In One 1.12, UI Overhaul 1.2: no shared patched method; all their game references resolve"
+ },
+ "not_checked_offline": [
+  "any of the changes in a running game",
+  "the portrait report itself (no log from the reporter)"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.6-dev-review2-50059e1-UMM-test.zip",
+  "mvid": "9ecafcbe-c7e5-41a1-ad32-7fdb0d7508ad",
+  "dll_sha256": "1276ad41c817c0034d772d2c3eaef2ba95aadedfb2032c968d2036142a2bac28",
+  "zip_sha256": "afd7d2ee6a0ad8fa86ab534d1d6fd0bda209a5d20fd3461859fec293af87359a",
+  "umm": "1.0.6"
+ },
+ "gameplay_status": "review1 played; review2 is not"
+}

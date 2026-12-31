@@ -1,0 +1,23 @@
+{
+  "build_label": "v1.0.6-dev review2",
+  "kind": "development-test-package",
+  "version": "1.0.6",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "50059e1800168a538d8c54dedc61e1924239d83f",
+  "note": "v1.0.5 plus review1 (its playtest fixed here) and the foundational valuation brief. Not played.",
+  "dll": {
+    "mvid": "9ecafcbe-c7e5-41a1-ad32-7fdb0d7508ad",
+    "sha256": "1276ad41c817c0034d772d2c3eaef2ba95aadedfb2032c968d2036142a2bac28",
+    "size": 2275840
+  },
+  "manifest_sha256": "2694f88957ca4c5392dd975b82b72f27b25f734b4d5247811e696b84b87e01d2",
+  "zip_sha256": "afd7d2ee6a0ad8fa86ab534d1d6fd0bda209a5d20fd3461859fec293af87359a",
+  "zip_size": 907458,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V106_REVIEW2_CHECKS.json",
+  "gameplay_status": "unplayed",
+  "release": false
+}

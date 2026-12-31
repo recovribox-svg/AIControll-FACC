@@ -13,8 +13,23 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (31 December 2026, Claude): v1.0.5 playtest reviewed, and the audit of v1.0.0 to v1.0.5 (PR #151, Antigravity) verified and its
-confirmed findings fixed (author request), on development as v1.0.6-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §290,
+**Current handover (31 December 2026, Claude): review1 playtest reviewed; the foundational valuation brief done (companion controls, effects with a price,
+Chronomancy); portrait and UI mods checked, on development as v1.0.6-dev review2. Not played.** Read `docs/TACTICAL_AI.md` §291 and the
+[receipt](docs/competence/V106_REVIEW2_CHECKS.json). Both modes.
+- **Commit range for review:** `9c500f4`, `499f54a`, `50059e1` (code), then the docs and package commit.
+- **Log** (review1, module `56d626a3`): 505 TB + 665 RT commands, no AI Control exception. Fixed: stuck-walk clocks, free walks for a line of sight, potion hand-over.
+- **Controls:** "Do Not Buff Allies" (`TacticalEngine.MayBuff`: ask it in any new route that helps others); unlimited toggles stay on after a fight
+  (`UnlimitedToggleRules.WhyNot`, by default); suppressed poison is no danger (`BuffSuppression`).
+- **Effects with a price** (`TradeOffRules`, `BuffParts.TradeOffs`, `TacticalEngine.TradeOffs`): both sides in one appraisal; `IsTradeOff` needs every part read.
+- **Chronomancy** (`Analysis/TimeSpells.cs`, `TacticalEngine.TimeSpells.cs`): Borrow Swift and Regress by worth, Sands of Time by creature type; §291 has the table.
+- **Custom NPC Portraits, Portraits All In One, UI Overhaul:** no evidence that AI Control breaks them; no change.
+- **Checks** on `50059e1`: Release 0 warnings; 1,968 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW2` 23/23, `RELEASE-GATE passed`, Fusion
+  matrix equal; harnesses 98/14/10; SigDump 2,666 (+43).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.6-dev-review2-50059e1-UMM-test.zip`, MVID `9ecafcbe-c7e5-41a1-ad32-7fdb0d7508ad`, UMM 1.0.6. The played review1 package is kept.
+- **Next:** the author plays review2 (replay in §291). PR #151 (the audit report) is still open: ask the author before merging. No `main`, tag or release.
+
+**Earlier handover (31 December 2026, Claude): v1.0.5 playtest reviewed, and the audit of v1.0.0 to v1.0.5 (PR #151, Antigravity) verified and its
+confirmed findings fixed (author request), on development as v1.0.6-dev review1. Played (findings in §291); contained in review2 (above).** Read `docs/TACTICAL_AI.md` §290,
 [the audit review](docs/AUDIT_V104_REVIEW.md) (verdict for each finding, playtest list, author decisions) and the
 [receipt](docs/competence/V106_REVIEW1_CHECKS.json). Both modes.
 - **Commit range for review:** `65f3866` (code), then the docs and package commit.
@@ -26,7 +41,7 @@ confirmed findings fixed (author request), on development as v1.0.6-dev review1.
 - **Checks** on `65f3866`: Release 0 warnings; 1,921 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW` 21/21, `RELEASE-GATE passed`, 0 load
   failures; harnesses 98/14/10; SigDump 2,623 (+11, -1).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.6-dev-review1-65f3866-UMM-test.zip`, MVID `56d626a3-df60-421c-9aef-d59b26c56d6c`, UMM 1.0.6.
-- **Next:** the author plays review1. No `main`, tag or release.
+- **Next:** done (review2, above).
 
 **Earlier handover (28 December 2026, Claude): choices2 playtest reviewed, three fixes, and stable v1.0.5 released to the repository at
 the author's request; `main` brought to the release revision. Published by the author; played (findings in §290).** Read `docs/TACTICAL_AI.md` §289, the
