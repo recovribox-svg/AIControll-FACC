@@ -15,6 +15,10 @@ namespace CompanionAI_Pathfinder.Tactics
         private const string Composite = "TabletopTweaks.Core.NewComponents.Properties.CompositeCustomPropertyGetter";
         private const string HasFeature = "TomeOfTheFirebird.New_Components.Properties.HasFeaturePropertyGetter";
         private static readonly Guid CoreModule = new Guid("cdfed43f-53a0-4186-a181-75496eecec8f");
+        // ★ v1.0.6 review3: 0.7.17 - this getter and the toggle spend patch are the same code as in the version inspected first.
+        private static readonly Guid CoreModule0717 = new Guid("d9431269-f4c0-4ac3-8774-fe50b9c36ad9");
+        /// <summary>Whether a Tabletop Tweaks Core module is one whose burn getter and toggle spend patch were read and compared.</summary>
+        internal static bool IsInspectedCore(Guid module) => module == CoreModule || module == CoreModule0717;
         private static readonly Guid TomeModule = new Guid("6b63b5c2-ba69-4676-992f-ec22b4b92cb7");
         private const BindingFlags Fields = BindingFlags.Public | BindingFlags.Instance;
         private static readonly System.Collections.Generic.HashSet<string> MvidNotices = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
@@ -35,14 +39,14 @@ namespace CompanionAI_Pathfinder.Tactics
             internal Layout(Type type)
             {
                 if (type.FullName != Composite) return;
-                if (type.Module.ModuleVersionId != CoreModule)
+                if (!IsInspectedCore(type.Module.ModuleVersionId))
                 {
-                    NoteMvidMismatch("TabletopTweaks-Core", type, CoreModule);
+                    NoteMvidMismatch("TabletopTweaks-Core", type, CoreModule0717);
                     return;
                 }
                 Properties = type.GetField("Properties", Fields); Mode = type.GetField("CalculationMode", Fields);
                 var entry = Properties?.FieldType.GetElementType();
-                if (entry?.FullName != Composite + "+ComplexCustomProperty" || entry.Module.ModuleVersionId != CoreModule) return;
+                if (entry?.FullName != Composite + "+ComplexCustomProperty" || entry.Module != type.Module) return;
                 Property = entry.GetField("Property", Fields); Bonus = entry.GetField("Bonus", Fields);
                 Numerator = entry.GetField("Numerator", Fields); Denominator = entry.GetField("Denominator", Fields);
             }

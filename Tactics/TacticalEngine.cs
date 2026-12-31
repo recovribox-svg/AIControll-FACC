@@ -2972,7 +2972,7 @@ namespace CompanionAI_Pathfinder.Tactics
             est == null ? 0f : DamageValue(enemy, est.ExpectedDamage * factor,
                                            est.AnyHitChance, est.EndsRegeneration, laterDamage: CombatMath.OnMissHp(est, enemy),
                                            onHitUtility: CombatMath.OnHitHp(est, enemy)) +
-                               GrappleHold(enemy, est);
+                               GrappleHold(enemy, est) + GunExtras(enemy, est, factor);
 
         /// <summary>★ G1: the control horizon of this decision (min(expected rounds, 3), as for control effects).</summary>
         private static float s_GrappleHorizon = 3f;
@@ -4797,7 +4797,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (selfOnly)
                 {
-                    if (!harmfulOnly || profile.IsAoE) targets.Add(ctx.Unit);
+                    if (!harmfulOnly || profile.IsAoE || profile.ModActsFromCaster) targets.Add(ctx.Unit);
                 }
                 else
                 {
@@ -5858,6 +5858,9 @@ namespace CompanionAI_Pathfinder.Tactics
             return best;
         }
 
+        /// <summary>★ v1.0.6 review3: a gunslinger deed's effects are being scored; its own shot is added after them.</summary>
+        [ThreadStatic] private static bool s_ScoringGunShot;
+
         private static float ScoreAbility(TacticalContext ctx, AbilityData ability, AbilityProfile profile, ActionSlot slot,
                                           UnitEntityData target, TargetWrapper actualAim, Vector3 castOrigin,
                                           out string why, out string infusionNote,
@@ -5921,6 +5924,32 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 float weaponValue = WeaponAbilityValue(ctx, ability, profile, target, out why);
                 return consumable ? ValueModel.ConsumableWorth(weaponValue, 0f, ctx.Difficulty) : weaponValue;
+            }
+            // ★ v1.0.6 review3: other mods' own actions (TacticalEngine.ModActions.cs).
+            if (profile.ModUse == ModUse.MenacingShot || profile.ModUse == ModUse.QuickClear || profile.IsChannelSmite)
+            {
+                float modValue = profile.ModUse == ModUse.MenacingShot ? MenacingShotValue(ctx, ability, profile, out why)
+                               : profile.ModUse == ModUse.QuickClear ? QuickClearValue(ctx, out why)
+                               : ChannelSmiteValue(ctx, ability, profile, out why);
+                if (modValue > 0f) ctx.AimCounted = true;
+                return Math.Max(0f, modValue);
+            }
+            if (profile.GunShot != GunShotKind.None && !s_ScoringGunShot)
+            {
+                float riders;
+                string riderWhy;
+                s_ScoringGunShot = true;
+                try
+                {
+                    riders = ScoreAbility(ctx, ability, profile, slot, target, actualAim, castOrigin, out riderWhy, out infusionNote,
+                                          out geometryRecipients, out geometryChance, valueActiveInfusions, consumable, ref reusableArea);
+                }
+                finally { s_ScoringGunShot = false; }
+                float shot = GunShotValue(ctx, profile, target, out why);
+                if (Math.Abs(shot) > 0.01f) ctx.AimCounted = true;
+                if (!(riders > 0f)) return Math.Max(0f, shot);
+                why = string.IsNullOrEmpty(why) ? riderWhy : why + "+" + riderWhy;
+                return Math.Max(0f, riders + shot);
             }
             if (profile.LastBreath != null && ctx.DeadAllies.Contains(target)) return ScoreLastBreath(ctx, ability, profile, target, out why);
             if (profile.IsResurrection)

@@ -112,18 +112,22 @@ namespace CompanionAI_Pathfinder.Analysis
         private static readonly ConditionalWeakTable<GameAction, GameAction>.CreateValueCallback MakeAction = CreateAction;
 
         /// <summary>An action of an effect: Tabletop Tweaks' buff of several ranks (Stunning Barrier, Greater) is the game's
-        /// "apply buff" with a rank on top.</summary>
+        /// "apply buff" with a rank on top. ★ v1.0.6 review3: Microscopic Content Expansion's armour bond (Iron Tyrant) is the game's
+        /// own armour enchantment pool under another name.</summary>
         public static GameAction ActionOf(GameAction action)
         {
-            if (action == null || action.GetType().Assembly == typeof(GameAction).Assembly || action.GetType().Name != "ContextActionApplyBuffRanks") return action;
-            return TranslatedActions.GetValue(action, MakeAction);
+            if (action == null || action.GetType().Assembly == typeof(GameAction).Assembly) return action;
+            string name = action.GetType().Name;
+            return name == "ContextActionApplyBuffRanks" || name == ArmorPool ? TranslatedActions.GetValue(action, MakeAction) : action;
         }
+
+        private const string ArmorPool = "ContextActionArmorEnchantPoolMCE";
 
         private static GameAction CreateAction(GameAction from)
         {
             try
             {
-                var to = new ContextActionApplyBuff();
+                GameAction to = from.GetType().Name == ArmorPool ? new ContextActionArmorEnchantPool() : (GameAction)new ContextActionApplyBuff();
                 CopyFields(from, to);
                 return to;
             }

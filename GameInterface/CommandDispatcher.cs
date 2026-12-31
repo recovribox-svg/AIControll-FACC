@@ -164,6 +164,11 @@ namespace CompanionAI_Pathfinder.GameInterface
                     return false;
                 }
                 if (hasPath) ApplyTurnBasedMovementLimit(unit, pathLength);
+                // ★ v1.0.6 review3: Wrath Tactics leaves a companion alone while it walks where the player sent it, which it tells from
+                // the walk's AiCanInterruptMark. AI Control's own walks may be interrupted by its rules.
+                if (command is UnitMoveTo && !CombatController.IsInTurnBasedCombat() && (Settings.ModSettings.Instance?.WrathTacticsFirst ?? true) &&
+                    ModInterop.WrathTacticsActive && ModInterop.WrathManages(unit))
+                    command.AiCanInterruptMark = true;
 
                 unit.Commands.Run(command);
                 RunMountWalk(unit, command);   // ★ v1.0.3: the walk prepared for its mount (turn-based)

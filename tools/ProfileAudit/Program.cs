@@ -756,6 +756,11 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, review106bLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += review106bFailures;
 
+            var review106cLines = V106Review3Check.Run(loaded.Values, options.ModAssemblies, out int review106cFailures);
+            foreach (var line in review106cLines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, review106cLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += review106cFailures;
+
             var reasonLines = UnreadReasons.Run(File.ReadAllText(output), options.UnreadDocument, out int reasonFailures);
             foreach (var line in reasonLines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, reasonLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));

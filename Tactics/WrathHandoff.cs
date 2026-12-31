@@ -12,8 +12,14 @@ namespace CompanionAI_Pathfinder.Tactics
     public static class WrathHandoff
     {
         /// <summary>Longest wait for Wrath Tactics to evaluate (seconds): it ticks on the next frame when asked, and
-        /// lets a reactive tick through at most every 0.5 s.</summary>
-        public const float TimeoutSeconds = 0.6f;
+        /// lets a reactive tick through at most every 0.5 s.
+        /// ★ v1.0.6 review3 (Wrath Tactics 1.45): a request inside those 0.5 s is dropped without a word, not kept, and the 0.5 s
+        /// are shared by the whole party: a unit idle right after another one's tick was never looked at. It is asked again
+        /// (<see cref="AskAgain"/>) until the window has passed.</summary>
+        public const float TimeoutSeconds = 0.75f;
+
+        /// <summary>Time between two requests while waiting.</summary>
+        public const float RepeatSeconds = 0.1f;
 
         public enum Step
         {
@@ -32,6 +38,7 @@ namespace CompanionAI_Pathfinder.Tactics
             public bool Answered;
             public int TickAtAsk;
             public float AskedAt;
+            public float LastRequest;
         }
 
         /// <summary>What to do for a unit with no command (<paramref name="wrathTick"/>: Wrath Tactics' tick counter now).</summary>
@@ -54,6 +61,15 @@ namespace CompanionAI_Pathfinder.Tactics
             s.Answered = false;
             s.TickAtAsk = wrathTick;
             s.AskedAt = now;
+            s.LastRequest = now;
+        }
+
+        /// <summary>Still waiting: the request is due to be sent again (and counts as sent).</summary>
+        public static bool AskAgain(State s, float now)
+        {
+            if (!s.Asked || s.Answered || now - s.LastRequest < RepeatSeconds) return false;
+            s.LastRequest = now;
+            return true;
         }
 
         /// <summary>The unit has a command again: the next idle stretch starts a new handoff.</summary>

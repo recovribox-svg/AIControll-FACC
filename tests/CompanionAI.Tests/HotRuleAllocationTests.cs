@@ -55,6 +55,8 @@ namespace CompanionAI.Tests
                 ("DisruptRules", () => s_Float = DisruptRules.FailChance(4, 18f, 12) + DisruptRules.SwingSpacing(3, false) +
                                                 DisruptRules.StillCasting(0.8f, 0.6f, 0.4f)),
                 ("DrawbackItemRules", () => s_Float = DrawbackItemRules.SelfDamageCost(0.3f, 40f, 10f, 90f, 5f, 60f)),
+                ("FirearmRules", () => s_Float = FirearmRules.HitChance(0.9f, 2) + FirearmRules.ShotRisk(3, true, 4, 12f, true, 30f, 3f) +
+                                               FirearmRules.RepairWorth(30f, 20f, 4f) + FirearmRules.DeadShotDamage(0.9f, 2.4f, 12f, 6.5f)),
                 ("TimeSpellRules", () => s_Float = TimeSpellRules.BorrowWorth(12f, 6f, 80f, 40f) + TimeSpellRules.RegressLevels(40d, false) +
                                                  TimeSpellRules.RegressHeal(90f, 20f, 100f, 2, 12, 15f) + TimeSpellRules.ConstitutionPointHp(12)),
                 ("TradeOffRules", () => s_Float = TradeOffRules.ConfirmShare(0.6f, 0.1f, 2f, TradeOffRules.Certain) + TradeOffRules.VulnerabilityPerRound(20f, 0.3f) +
@@ -104,7 +106,7 @@ namespace CompanionAI.Tests
                 ("WeaponSetRules", () => s_Bool = WeaponSetRules.Fresh(3, 3, false)),
             };
 
-            Assert.Equal(39, rules.Count);
+            Assert.Equal(40, rules.Count);
             var failures = new StringBuilder();
             foreach (var (name, call) in rules)
             {

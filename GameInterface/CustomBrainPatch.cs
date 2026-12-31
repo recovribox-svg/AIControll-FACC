@@ -88,7 +88,7 @@ namespace CompanionAI_Pathfinder.GameInterface
 
                     // ★ 실시간 모드 - 게임 AI 완전 대체
                     float nextTime = unit.CombatState?.AIData?.NextCommandTime ?? 0f;
-                    if (nextTime >= UnityEngine.Time.time)
+                    if (nextTime >= UnityEngine.Time.time && !RealTimeController.LeavesReload(unit))   // ★ v1.0.6 review3
                     {
                         return false;  // 명령 쿨다운 중
                     }

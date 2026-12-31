@@ -46,5 +46,20 @@ namespace CompanionAI.Tests
             WrathHandoff.Reset(s);
             Assert.Equal(WrathHandoff.Step.Ask, WrathHandoff.Next(s, 20f, 9));
         }
+
+        /// <summary>★ v1.0.6 review3: Wrath Tactics drops a request within 0.5 s of its last reactive evaluation.</summary>
+        [Fact]
+        public void WhileWaiting_TheRequestIsRepeated_UntilTheDropWindowHasPassed()
+        {
+            var s = new WrathHandoff.State();
+            Assert.False(WrathHandoff.AskAgain(s, 10f));
+            WrathHandoff.MarkAsked(s, 10f, 5);
+            Assert.False(WrathHandoff.AskAgain(s, 10.05f));
+            float last = 10f;
+            for (float now = 10.05f; WrathHandoff.Next(s, now, 5) == WrathHandoff.Step.Wait; now += 0.05f)
+                if (WrathHandoff.AskAgain(s, now)) last = now;
+            Assert.True(last > 10.5f);
+            Assert.False(WrathHandoff.AskAgain(s, 20f));
+        }
     }
 }

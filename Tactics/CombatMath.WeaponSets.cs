@@ -33,7 +33,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var d in stats.DamageDescription) perHit += Average(d.Dice) + d.Bonus;
                 var hit = ReadHitOnTarget(unit, target, weapon, stats, cache: false);
                 float gameHit = hit.Read ? hit.Damage : perHit;
-                int ac = Rulebook.Trigger(new RuleCalculateAC(unit, target, weapon.Blueprint.AttackType)).Result;
+                int ac = Rulebook.Trigger(new RuleCalculateAC(unit, target, ModdedFirearms.AttackTypeOf(unit, target, weapon))).Result;
                 float lands = LandsPastDefences(unit, target);
                 float threat = hit.CritImmune ? 0f : Mathf.Clamp01(stats.CriticalRange / 20f);
                 int multiplier = Math.Max(1, stats.CriticalMultiplier);
@@ -63,7 +63,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     int penalty = i <= extra ? 0 : 5 * (i - extra);
                     int ab = Rulebook.Trigger(new RuleCalculateAttackBonus(unit, target, weapon, penalty)).Result;
-                    float p = Mathf.Clamp((21f + ab - ac) / 20f, 0.05f, 0.95f) * lands;
+                    float p = FirearmRules.HitChance(Mathf.Clamp((21f + ab - ac) / 20f, 0.05f, 0.95f), ModdedFirearms.GunOf(unit, weapon)?.Misfire ?? 0) * lands;
                     if (i == 0) { est.FirstHitChance = p; est.FirstAttackBonus = ab; est.FirstCritChance = Math.Min(threat, p) * p; }
                     est.ExpectedDamage += p * gameHit + Math.Min(threat, p) * p * (multiplier - 1) * gameHit;
                     noHit *= 1f - p;

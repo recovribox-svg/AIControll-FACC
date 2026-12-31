@@ -367,6 +367,8 @@ namespace ProfileAudit
                 }
                 return;
             }
+            // ★ v1.0.6 review3: another mod's own action, valued by the engine itself (TacticalEngine.ModActions.cs).
+            if (p.ModUse != ModUse.None && !p.IsModAttack) { row.Verdict = $"valued: by the rules (another mod's {p.ModUse})"; return; }
             if (p.IsAreaDismiss) { row.Verdict = "valued: by the rules (area dismiss)"; return; }
             bool selfOnly = bp.Range == AbilityRange.Personal;
             bool helpfulOnly = p.HelpfulToAllies && !p.HarmfulEffects && !p.DealsDamage && !p.Dispels;
@@ -374,7 +376,7 @@ namespace ProfileAudit
             bool enemies, allies, self;
             if (selfOnly)
             {
-                self = !harmfulOnly || p.IsAoE;
+                self = !harmfulOnly || p.IsAoE || p.ModActsFromCaster;
                 enemies = false;
                 allies = self && p.IsAoE;
             }
@@ -399,6 +401,7 @@ namespace ProfileAudit
                                                               p.ControlStrength != ControlStrength.None || HasRandomizedOutcomes(p));
                 allies = p.AoETargets != TargetType.Enemy;
             }
+            if (self && p.ModActsFromCaster && p.IsModAttack) { enemies = true; self = false; }   // Whirlwind: made from where the unit stands
             if (!enemies && !allies && !self)
             {
                 row.Verdict = "NEVER OFFERED: no side to aim at";
@@ -417,6 +420,7 @@ namespace ProfileAudit
                 if (p.DealsDamage) modelled.Add("damage");
                 if (p.Maneuvers.Count > 0) modelled.Add("maneuver");
                 if (p.IsWeaponAttack) modelled.Add("weapon attack");
+                if (p.GunShot != GunShotKind.None) modelled.Add($"gunslinger deed {p.GunShot}");
                 if (p.MeleeAttack != null && !p.OnlyMeleeAttack) modelled.Add("melee attack");
                 // ★ damage over time (docs/PERIODIC_DAMAGE.md): every target buff a priced damage carrier - no control to guess.
                 bool carriersOnly = (bool)typeof(CompanionAI_Pathfinder.Tactics.TacticalEngine)

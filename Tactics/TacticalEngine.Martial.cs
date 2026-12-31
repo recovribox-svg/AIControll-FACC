@@ -120,6 +120,12 @@ namespace CompanionAI_Pathfinder.Tactics
         private static float WeaponAbilityValue(TacticalContext ctx, AbilityData ability, AbilityProfile profile, UnitEntityData target, out string why)
         {
             why = "dmg";
+            if (profile.IsModAttack)   // ★ v1.0.6 review3 (TacticalEngine.ModActions.cs)
+            {
+                float modded = ModAttackValue(ctx, ability, profile, target, out why);
+                if (modded > 0f) ctx.AimCounted = true;
+                return Math.Max(0f, modded);
+            }
             // ★ v0.3.21: a melee attack on each enemy around (Blade Whirlwind: AbilityTargetsAround on the caster).
             if (profile.OnlyMeleeAttack && profile.IsAoE && target != null)
             {

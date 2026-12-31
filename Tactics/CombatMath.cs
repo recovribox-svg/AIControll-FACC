@@ -272,6 +272,8 @@ namespace CompanionAI_Pathfinder.Tactics
             /// <summary>★ sneak attack (slice D1): the share of sneak and critical extra damage the target's fortification
             /// lets through (SneakRules.FortificationKeep).</summary>
             public float Keep = 1f;
+            /// <summary>★ v1.0.6 review3: what a gun's misfire range leaves of the d20 (Kitchen Sink), 1 for any other weapon.</summary>
+            public float MaxHit = 1f;
         }
 
         private sealed class AttackRoutine
@@ -385,6 +387,7 @@ namespace CompanionAI_Pathfinder.Tactics
             ClearPacketReads();
             ClearSpellDamageReads();
             BuffSuppression.ClearReads();   // ★ v1.0.6 review2
+            ModdedFirearms.ClearReads();
             ClearGrappleReads();    // ★ G1: the grab and its odds are read with the routines, forgotten with them
             HitsOnTarget.Clear();   // ★ v0.3.20 (test3): read with the routines, forgotten with them
             ParamsCache.Clear();    // ★ v0.3.25 (test2 logs)
@@ -488,7 +491,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         TargetIsFlanked = flanked
                     }).Result;
-                    var acRule = Rulebook.Trigger(new RuleCalculateAC(unit, target, weapon.Blueprint.AttackType));
+                    var acRule = Rulebook.Trigger(new RuleCalculateAC(unit, target, ModdedFirearms.AttackTypeOf(unit, target, weapon)));
 
                     var stats = Rulebook.Trigger(new RuleCalculateWeaponStats(unit, weapon));
                     float perHit = 0f;
@@ -526,7 +529,8 @@ namespace CompanionAI_Pathfinder.Tactics
                                                               stats.EnhancementTotal > 0 || weapon.EnchantmentValue > 0, WeaponAlignments(weapon)),
                         Sneak = precision > 0f && !ImmuneToPrecision(target, weapon)
                             ? precision * (hit.Read ? hit.PhysicalFactor : 1f) : 0f,
-                        Keep = keep
+                        Keep = keep,
+                        MaxHit = FirearmRules.HitChance(1f, ModdedFirearms.GunOf(unit, weapon)?.Misfire ?? 0)
                     });
                 }
                 catch (Exception ex)
@@ -1874,6 +1878,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             float p = resistancePass ?? SpellResistancePass(caster, target, ability);
             if (profile.NeedsAttackRoll) p *= SpellAttackHitChance(caster, target, ability);
+            if (profile.GunShot != GunShotKind.None) p *= GunShotDelivery(caster, target, profile);   // ★ v1.0.6 review3
             return p;
         }
 
@@ -2172,7 +2177,13 @@ namespace CompanionAI_Pathfinder.Tactics
         public static float VitalStrikeExtra(UnitEntityData unit, UnitEntityData target, WeaponAttackEstimate est,
                                              Kingmaker.UnitLogic.Abilities.Components.AbilityCustomVitalStrike vitalStrike)
         {
-            int times = Math.Max(0, (vitalStrike?.VitalStrikeMod ?? 0) - 1);
+            return VitalStrikeExtra(unit, target, est, vitalStrike?.VitalStrikeMod ?? 0, vitalStrike?.MythicBlueprint, vitalStrike?.RowdyFeature);
+        }
+
+        internal static float VitalStrikeExtra(UnitEntityData unit, UnitEntityData target, WeaponAttackEstimate est, int multiplier,
+                                               Kingmaker.Blueprints.Facts.BlueprintUnitFact mythic, Kingmaker.Blueprints.Facts.BlueprintUnitFact rowdy)
+        {
+            int times = Math.Max(0, multiplier - 1);
             if (times == 0 || est?.Weapon == null) return 0f;
             try
             {
@@ -2183,13 +2194,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 var weaponDamage = stats.DamageDescription.FirstOrDefault();
                 if (weaponDamage == null || weaponDamage.TypeDescription.Type != Kingmaker.RuleSystem.Rules.Damage.DamageType.Physical) return 0f;
                 float extra = times * Average(weaponDamage.Dice);
-                if (vitalStrike.MythicBlueprint != null && unit.Descriptor.HasFact(vitalStrike.MythicBlueprint))
+                if (mythic != null && unit.Descriptor.HasFact(mythic))
                     extra += times * Math.Max(0, weaponDamage.Bonus);
                 // ★ v0.3.18 (test10): Rowdy - (2 x sneak attack dice)d6 precision damage on the Vital Strike
                 // (VitalStrikePart.OnEventDidTrigger(RuleCalculateWeaponStats), physical weapon damage only), nothing
                 // against a target immune to precision damage (AddImmunityToPrecisionDamage declines it).
                 int sneak = SafeStat(unit.Stats.SneakAttack);
-                if (sneak > 0 && vitalStrike.RowdyFeature != null && unit.Descriptor.HasFact(vitalStrike.RowdyFeature) && !ImmuneToPrecision(target))
+                if (sneak > 0 && rowdy != null && unit.Descriptor.HasFact(rowdy) && !ImmuneToPrecision(target))
                     extra += 2 * sneak * 3.5f;
                 // ★ v0.3.20 (playtest 1): physical weapon damage, so what the target keeps of it (a swarm halves it).
                 return est.FirstHitChance * extra * est.FirstPhysicalFactor;
@@ -2515,7 +2526,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 int ab;
                 using (stat.HasValue ? ContextData<AttackBonusStatReplacement>.Request().Setup(stat.Value) : null)
                     ab = Rulebook.Trigger(new RuleCalculateAttackBonus(caster, target, weapon, 0)).Result;
-                int ac = Rulebook.Trigger(new RuleCalculateAC(caster, target, against ?? weapon.Blueprint.AttackType)).Result;
+                int ac = Rulebook.Trigger(new RuleCalculateAC(caster, target, against ?? ModdedFirearms.AttackTypeOf(caster, target, weapon))).Result;
                 Rolls[key] = roll = new KeyValuePair<int, int>(ab, ac);
             }
             attackBonus = roll.Key;

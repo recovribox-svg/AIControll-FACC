@@ -171,6 +171,7 @@ namespace ProfileAudit
                 if (steps.Count < 3) Run(postfix, 0);
                 else foreach (var step in steps) Run(step, 1);
             }
+            result.StepErrors.AddRange(FailedFiles(mod));
             foreach (var key in entries.Keys.Cast<object>().ToList())
                 if (!before.Contains(key.ToString()) && ResourcesLibrary.TryGetBlueprint((BlueprintGuid)key) is SimpleBlueprint bp) result.Added.Add(bp);
             return result;
@@ -221,6 +222,25 @@ namespace ProfileAudit
                 MakeContext(library, Activator.CreateInstance(entryType, libraryInfo, place + Path.DirectorySeparatorChar), errors);
             }
             MakeContext(mod, entry, errors);
+            PrepareContentFolder(mod, folder);
+        }
+
+        /// <summary>Kitchen Sink reads its blueprints from files kept inside its DLL and needs its place and its weapon categories
+        /// first; both are set where its own start does it, before the blueprints are ready.</summary>
+        private static void PrepareContentFolder(Assembly mod, string folder)
+        {
+            if (mod.GetType("KitchenSink.ContentFiles") == null) return;
+            HarmonyLib.AccessTools.PropertySetter(mod.GetType("KitchenSink.Main"), "ModPath").Invoke(null, new object[] { folder });
+            mod.GetType("KitchenSink.Items.CustomWeaponCategories").GetMethod("Init", All).Invoke(null, null);
+        }
+
+        /// <summary>The files such a mod could not turn into blueprints, one line each.</summary>
+        private static IEnumerable<string> FailedFiles(Assembly mod)
+        {
+            var report = mod.GetType("KitchenSink.ContentFiles")?.GetProperty("Report", All)?.GetValue(null);
+            if (report == null) yield break;
+            foreach (var pair in (System.Collections.IEnumerable)report.GetType().GetField("Failed").GetValue(report))
+                yield return $"file {pair.GetType().GetField("Item1").GetValue(pair)}: {Root((Exception)pair.GetType().GetField("Item2").GetValue(pair))}";
         }
 
         private static IEnumerable<Assembly> LibrariesOf(Assembly mod) =>
@@ -247,7 +267,14 @@ namespace ProfileAudit
                 for (var t = type; t != null; t = t.BaseType) context |= t.Name == "ModContextBase";
                 var make = context ? type.GetConstructors(All).FirstOrDefault(c => c.GetParameters().Length == 1 && c.GetParameters()[0].ParameterType == entry.GetType()) : null;
                 if (make == null || field.GetValue(null) != null) continue;
-                try { field.SetValue(null, make.Invoke(new[] { entry })); }
+                try
+                {
+                    var made = make.Invoke(new[] { entry });
+                    field.SetValue(null, made);
+                    // Some mods read their settings and blueprint ids in the constructor, others in their Load right after it.
+                    var ids = type.GetField("Blueprints", All)?.GetValue(made);
+                    if (ids != null && ids.GetType().GetField("Context", All)?.GetValue(ids) == null) type.GetMethod("LoadAllSettings", All)?.Invoke(made, null);
+                }
                 catch (Exception ex) { errors.Add($"context {type.Name}: {Root(ex)}"); }
             }
         }

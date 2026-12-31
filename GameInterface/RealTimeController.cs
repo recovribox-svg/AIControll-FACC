@@ -368,6 +368,8 @@ namespace CompanionAI_Pathfinder.GameInterface
                         Main.Log($"[RT] {unitName}: Wrath Tactics has rules for it - they go first whenever it is idle, AI Control fills the gaps");
                     return false;
                 case Tactics.WrathHandoff.Step.Wait:
+                    // ★ v1.0.6 review3: its request may have been dropped (WrathHandoff.TimeoutSeconds).
+                    if (Tactics.WrathHandoff.AskAgain(state, now)) ModInterop.RequestWrathTick($"AI Control: {unitName} is still idle");
                     return false;
                 default:
                     Main.Verbose($"[RT] {unitName}: Wrath Tactics gave no command - AI Control decides");
@@ -841,7 +843,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 }
 
                 var nextTime = aiData.NextCommandTime;
-                bool ready = nextTime < Time.time;
+                bool ready = nextTime < Time.time || LeavesReload(unit);
 
                 if (!ready)
                 {
@@ -851,6 +853,14 @@ namespace CompanionAI_Pathfinder.GameInterface
                 return ready;
             }
             catch { return true; }
+        }
+
+        /// <summary>★ v1.0.6 review3: Kitchen Sink holds a unit's AI while it reloads its gun. The hold is kept, unless the unit stands in
+        /// a harmful area or is badly hurt: then it decides at once.</summary>
+        internal static bool LeavesReload(UnitEntityData unit)
+        {
+            if (!Tactics.ModdedFirearms.IsReloading(unit)) return false;
+            return unit.HPLeft < unit.MaxHP * 0.5f || Analysis.AoeDangerAnalyzer.CountInsideDanger(unit) > 0;
         }
 
         /// <summary>
@@ -881,6 +891,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 if (aiData == null) return;
 
                 // 게임 로직: Time.time + 명령 타입별 딜레이
+                float held = Tactics.ModdedFirearms.IsReloading(unit) ? aiData.NextCommandTime : 0f;   // ★ v1.0.6 review3
                 aiData.NextCommandTime = Time.time;
 
                 if (command != null)
@@ -898,6 +909,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                         aiData.NextCommandTime += 0.15f;
                     }
                 }
+                if (held > aiData.NextCommandTime) aiData.NextCommandTime = held;
 
                 Main.Verbose($"[RT] {unit.Descriptor?.CharacterName ?? "Unknown"}: NextCommandTime set to {aiData.NextCommandTime:F2} (cmdType={command?.Type})");
             }

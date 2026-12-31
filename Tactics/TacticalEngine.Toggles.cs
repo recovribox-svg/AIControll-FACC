@@ -370,7 +370,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             "SpendResource", "CalcResourceCost", ToggleSpendCallback + "OnAbilityTurnOn", ToggleSpendCallback + "OnStart", ToggleSpendCallback + "OnNewRound"
         }.Select(name => HarmonyLib.AccessTools.Method(typeof(ActivatableAbilityResourceLogic), name)).ToArray();
-        private static readonly Guid InspectedTttSpendModule = new Guid("cdfed43f-53a0-4186-a181-75496eecec8f");
+        private static readonly Guid InspectedTttSpendModule = new Guid("d9431269-f4c0-4ac3-8774-fe50b9c36ad9");   // 0.7.17; the earlier one too (IsInspectedCore)
         private static readonly Guid InspectedPsionicsSpendModule = new Guid("0501ad1b-c557-4744-a473-b00b015a2fde");
         private sealed class ToggleSpendPatchContract
         {
@@ -438,7 +438,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     if (method.Name != "SpendResource" || m?.DeclaringType?.FullName !=
                         "TabletopTweaks.Core.MechanicsChanges.ActivatableAbilitySpendLogic+ActivatableAbilityResourceLogic_SpendResource_PerfectCritical_Patch" ||
-                        m.Module.ModuleVersionId != InspectedTttSpendModule)
+                        !ModdedBurnProperties.IsInspectedCore(m.Module.ModuleVersionId))
                     {
                         if (method.Name == "SpendResource" && m?.DeclaringType?.FullName ==
                             "TabletopTweaks.Core.MechanicsChanges.ActivatableAbilitySpendLogic+ActivatableAbilityResourceLogic_SpendResource_PerfectCritical_Patch")

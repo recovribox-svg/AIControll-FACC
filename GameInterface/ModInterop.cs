@@ -114,8 +114,12 @@ namespace CompanionAI_Pathfinder.GameInterface
         private static bool BindWrath(UnityModManager.ModEntry entry)
         {
             if (_wrathBound) return true;
-            var asm = entry.Assembly;
-            if (asm == null) return false;   // not loaded yet: looked up again later
+            return entry.Assembly != null && BindWrath(entry.Assembly, entry.Info?.Version);   // not loaded yet: looked up again later
+        }
+
+        /// <summary>Every member the hand-off uses, by name and shape (tools/ProfileAudit asks it of the real DLL).</summary>
+        private static bool BindWrath(System.Reflection.Assembly asm, string version)
+        {
             const System.Reflection.BindingFlags Static = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
                                                          System.Reflection.BindingFlags.Static;
             var evaluator = asm.GetType("WrathTactics.Engine.TacticsEvaluator");
@@ -138,7 +142,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                              _wrathRuleEnabled == null ? "TacticsRule.Enabled" : null;
             if (missing != null)
             {
-                WrathFailed($"{entry.Info?.Version}: {missing} not found");
+                WrathFailed($"{version}: {missing} not found");
                 return false;
             }
             _wrathRequestTick = (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), request);

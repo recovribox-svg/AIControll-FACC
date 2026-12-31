@@ -12,7 +12,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static float ExpectedWeaponLine(AttackLine line, int attackChange, float damageChange, float lands,
                                                  out float hit, out float perHit)
         {
-            hit = HitProbability(line.AttackBonus + attackChange, line.ArmorClass) * lands;
+            hit = Math.Min(HitProbability(line.AttackBonus + attackChange, line.ArmorClass), line.MaxHit) * lands;
             // Preserve the existing native-derived damage, DR, physical factor and critical model, including a
             // kinetic blade's separate blast. Removing physical damage cannot remove that blast or the sneak dice.
             float modeChange = Math.Max(0f, line.RawPerHit + damageChange - line.DamageReduction) -

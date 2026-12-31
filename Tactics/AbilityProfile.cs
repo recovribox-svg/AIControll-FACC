@@ -300,7 +300,7 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool OnlyMeleeAttack => MeleeAttack != null && Damage.Count == 0 && Heals.Count == 0 && TargetBuffs.Count == 0 &&
                                        Maneuvers.Count == 0 && !Summons && !Dispels && !RemovesBuffs;
         public bool IsWeaponAttack => VitalStrike != null || Cleave != null || DevastatingBlow || OnlyMeleeAttack || RangedShot != null || RangedVolley || TouchShot ||
-                                      GriffonAttack != null;
+                                      GriffonAttack != null || IsModAttack;
 
         public float AoERadius { get; private set; }
 
@@ -474,7 +474,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool HasDetectableEffect =>
             Damage.Count > 0 || Heals.Count > 0 || CasterHeals.Count > 0 || TargetBuffs.Count > 0 || CasterBuffs.Count > 0 ||
             Summons || Dispels || IsAreaDismiss || RemovesBuffs || Enchants || Maneuvers.Count > 0 || IsWeaponAttack || Extensions.Count > 0 ||
-            ReleasesGrapple || RestoresStatsOrLevels || RandomizedOutcomes.Count > 0 || IsResurrection || PlainBurnHeal > 0 || RefundsActions;
+            ReleasesGrapple || RestoresStatsOrLevels || RandomizedOutcomes.Count > 0 || IsResurrection || PlainBurnHeal > 0 || RefundsActions ||
+            ModUse != ModUse.None || GunShot != GunShotKind.None;
 
         /// <summary>★ G2: the caster lets go of the grapple it holds, and nothing else (each grab form's Release Grapple: a free
         /// action whose only action is ContextActionReleaseGrapple, UnitHelper.ReleaseGrapple on the caster). Valued by the
@@ -680,6 +681,7 @@ namespace CompanionAI_Pathfinder.Tactics
             TouchShot = ReadTouchShot(Blueprint);
             PlainBurnHeal = ReadPlainBurnHeal(Blueprint);
             RefundsActions = ReadActionRefund(Blueprint);
+            ReadModActions(Blueprint);
             GriffonAttack = ReadGriffonAttack(Blueprint);
             CasterProvokes = FindCasterProvoke(Blueprint);
             try { HasTargetRestrictions = Blueprint.TargetRestrictions != null && Blueprint.TargetRestrictions.Length > 0; }
