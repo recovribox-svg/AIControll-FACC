@@ -460,6 +460,13 @@ namespace CompanionAI_Pathfinder.Analysis
                 list.Parts.Add(new BuffPart { Kind = BuffPartKind.NoCombatValue, Owner = owner });
                 return true;
             }
+            // ★ v1.0.6 review2: the mod's own marker. Alone it stands for something the player prepares (Retroactive Preparation's
+            // empty slot, Threefold Aspect's age for the day); where it does something at the end, the rest of the buff is read.
+            else if (TimeSpells.IsState(c, out bool acts))
+            {
+                if (!acts) list.Parts.Add(new BuffPart { Kind = BuffPartKind.NoCombatValue, Owner = owner });
+                return true;
+            }
             else if (space == "IsekaiMod.Components")
                 switch (type.Name)
                 {

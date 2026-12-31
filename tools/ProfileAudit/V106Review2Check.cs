@@ -182,6 +182,26 @@ namespace ProfileAudit
                 Check(Uses(engine, "ReadBuffExtras", "ReadTradeOff") && Uses(engine, "AddTradeOffOff", "NetToggleValue", "SwitchOffWorth", "StopsNow", "LateShare") &&
                       Uses(engine, "NetToggleValue", "ToggleValue"),
                     "trade-offs: both sides are priced in one appraisal; a switch goes off by the same numbers and by when the game really stops it");
+
+                // ---- time spells: Chronomancy (its real blueprints: --mod-content Chronomancy.dll) and the Magic Deceiver's own ----
+                var borrow = new Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility { ComponentsArray = new BlueprintComponent[] { new Chronomancy.BorrowRestriction() } };
+                var regress = new Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility
+                    { Type = Kingmaker.UnitLogic.Abilities.Blueprints.AbilityType.Supernatural, ComponentsArray = new BlueprintComponent[] { new Chronomancy.RegressionRestriction() } };
+                var anchorSpell = new Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility
+                    { Type = Kingmaker.UnitLogic.Abilities.Blueprints.AbilityType.Spell, ComponentsArray = new BlueprintComponent[] { new Chronomancy.RegressionRestriction() } };
+                Each("time spells: known by the mod's own components",
+                    ("Borrow Swift", TimeSpells.KindOf(borrow) == TimeSpells.Kind.BorrowSwift), ("Regress", TimeSpells.KindOf(regress) == TimeSpells.Kind.Regress),
+                    ("the spell that sets the anchor is not Regress", TimeSpells.KindOf(anchorSpell) == TimeSpells.Kind.None),
+                    ("another ability", TimeSpells.KindOf(Bp<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility>("Fireball")) == TimeSpells.Kind.None),
+                    ("a marker alone is the player's preparation", TimeSpells.IsState(new Chronomancy.MythicChronomancyState(), out bool plain) && !plain),
+                    ("a marker that heals at the end is not", TimeSpells.IsState(new Chronomancy.MythicChronomancyState { HealOnExit = true }, out bool acts) && acts));
+                Check(Uses(engine, "AddAbilityCandidates", "KindOf", "get_SuspendsForGood") && Uses(engine, "AddTimeSpellCandidates", "BorrowSwiftWorth", "RegressWorth", "Affordable", "PolicyBlocks") &&
+                      Uses(engine, "BorrowSwiftWorth", "EvaluateAbility", "BorrowWorth", "AbilityDamageImmune") && Uses(engine, "RegressWorth", "IsPositionDangerous", "HealGain", "RegressHeal"),
+                    "time spells: a borrowed swift action is worth the best one left, a return in time a heal less its negative levels, never into a harmful area");
+                var rested = Bp<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility>("ChronomancyAbility");
+                Check(rested != null && AbilityProfile.Get(rested)?.RestoresDailyUses == true && rested.GetComponent<Kingmaker.UnitLogic.Abilities.Components.CasterCheckers.AbilityCasterInCombat>()?.Not == true &&
+                      Uses(typeof(RealTimeController), "IsWorthKeepingUp", "get_RestoresDailyUses"),
+                    "the Magic Deceiver's Chronomancy: only outside a fight, and the upkeep never spends it as a buff");
             }
             catch (Exception ex) { Check(false, ex.ToString().Replace("\n", " ")); }
             failures = bad;
@@ -189,4 +209,15 @@ namespace ProfileAudit
             return lines;
         }
     }
+}
+
+namespace Chronomancy
+{
+    /// <summary>Stand-ins for the mod's own components, which the readers know by name.</summary>
+    [Kingmaker.Blueprints.JsonSystem.TypeId("a0b1c2d3e4f5061728394a5b6c7d8ea1")]
+    internal sealed class BorrowRestriction : Kingmaker.Blueprints.BlueprintComponent { }
+    [Kingmaker.Blueprints.JsonSystem.TypeId("a0b1c2d3e4f5061728394a5b6c7d8ea2")]
+    internal sealed class RegressionRestriction : Kingmaker.Blueprints.BlueprintComponent { }
+    [Kingmaker.Blueprints.JsonSystem.TypeId("a0b1c2d3e4f5061728394a5b6c7d8ea3")]
+    internal sealed class MythicChronomancyState : Kingmaker.UnitLogic.UnitFactComponentDelegate { public bool HealOnExit = false, SlowOnExit = false; }
 }

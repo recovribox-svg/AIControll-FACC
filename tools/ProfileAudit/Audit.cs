@@ -314,6 +314,10 @@ namespace ProfileAudit
             if (p == null) { row.Verdict = "error"; row.Detail = "no profile"; return; }
             var parts = new List<string>();
 
+            // ★ v1.0.6 review2 (Chronomancy): what the engine keeps apart from ordinary scoring, by the same questions it asks.
+            var time = CompanionAI_Pathfinder.Analysis.TimeSpells.KindOf(bp);
+            if (time != CompanionAI_Pathfinder.Analysis.TimeSpells.Kind.None) { row.Verdict = "valued: time spell (" + time + ")"; return; }
+            if (p.SuspendsForGood) { row.Verdict = "nothing: left to the player (it leaves a creature nobody can hurt)"; return; }
             if (SummonEffectsCheck.Property(p, "TeleportDelivery") != null)
             {
                 row.Verdict = "valued: native teleport approach";

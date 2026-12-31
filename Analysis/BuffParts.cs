@@ -816,6 +816,11 @@ namespace CompanionAI_Pathfinder.Analysis
                             if (fact is Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility grantedAb &&
                                 TryReadGrantedTrapAbility(owner, grantedAb, out var trapPart))
                                 list.Parts.Add(trapPart);
+                            // ★ v1.0.6 review2: Borrowed Time gives an ability that costs Constitution each use and ends in rounds of
+                            // stagger: whether to start it is the player's; once it runs, Borrow Swift is used by its worth.
+                            else if (fact is Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility timed &&
+                                     TimeSpells.KindOf(timed) == TimeSpells.Kind.BorrowSwift)
+                                list.Parts.Add(new BuffPart { Kind = BuffPartKind.NoCombatValue, Owner = owner });
                             else if (!IsAbility(fact))
                                 // A buff among them has its own ranks and shared values.
                                 ReadInto(fact as BlueprintBuff ?? owner, fact.ComponentsArray, list, depth + 1);

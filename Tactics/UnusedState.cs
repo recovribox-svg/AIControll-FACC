@@ -26,6 +26,9 @@ namespace CompanionAI_Pathfinder.Tactics
         NoAllyHealing,
         /// <summary>★ v1.0.6 review2: a buff on an ally while the character's "Do not buff allies" is on.</summary>
         NoAllyBuffing,
+        /// <summary>★ v1.0.6 review2: an effect with a consequence only the player can want (Temporal Stasis: a creature nobody can hurt
+        /// any more keeps the fight going).</summary>
+        PlayersChoice,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }

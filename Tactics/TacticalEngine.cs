@@ -218,6 +218,8 @@ namespace CompanionAI_Pathfinder.Tactics
         internal List<AbilityData> TeleportAbilities;
         /// <summary>★ Spell Dance (SD3): the dances the unit can start this decision (AbilityProfile.GrantsChoices).</summary>
         internal List<AbilityData> DanceAbilities;
+        /// <summary>★ v1.0.6 review2: Chronomancy's Borrow Swift and Regress (TacticalEngine.TimeSpells.cs).</summary>
+        internal List<AbilityData> TimeAbilities;
         /// <summary>★ v0.3.70 P1: the escape walks priced this decision (AddTeleportEscape replaces their walk).</summary>
         internal List<TacticalEngine.EscapeQuote> EscapeQuotes;
         /// <summary>★ v0.5.50 review: a teleport strike's damage value on each enemy, once per ability and decision.</summary>
@@ -682,6 +684,7 @@ namespace CompanionAI_Pathfinder.Tactics
             try { PriceHeldCharge(ctx, candidates); } catch (Exception ex) { Main.Error($"[Tactics] held charge: {ex.Message}"); }
             // ★ Spell Dance: starting a dance, then what each choice gives up of the others (after every candidate exists).
             try { AddSpellDanceCandidates(ctx, candidates, memory); } catch (Exception ex) { Main.Error($"[Dance] {unit.CharacterName}: {ex.Message}"); }
+            try { AddTimeSpellCandidates(ctx, candidates, memory); } catch (Exception ex) { Main.Error($"[Time] {unit.CharacterName}: {ex.Message}"); }
             try { PriceChoiceSets(ctx, candidates); } catch (Exception ex) { Main.Error($"[Dance] {unit.CharacterName}: choices: {ex.Message}"); }
             timings?.Mark(DecisionStage.Movement);
 
@@ -3773,6 +3776,14 @@ namespace CompanionAI_Pathfinder.Tactics
                         else ctx.Unused?.Record(witness, UnusedReason.ActionUnavailable);
                         continue;
                     }
+                    if (TimeSpells.KindOf(ability.Blueprint) != TimeSpells.Kind.None)
+                    {
+                        if (available) (ctx.TimeAbilities ?? (ctx.TimeAbilities = new List<AbilityData>(2))).Add(ability);
+                        else ctx.Unused?.Record(witness, UnusedReason.ActionUnavailable);
+                        continue;
+                    }
+                    if (profile != null && profile.SuspendsForGood)
+                    { ctx.Unused?.Record(witness, UnusedReason.PlayersChoice); continue; }
                     bool futureOffence = profile != null && (profile.DealsDamage || profile.HarmfulEffects ||
                         profile.ControlStrength != ControlStrength.None || profile.Maneuvers.Count > 0 || profile.IsWeaponAttack);
                     bool spellOpportunity = futureSpellsNeeded && (ability.Blueprint.IsSpell || ability.SourceItem != null);

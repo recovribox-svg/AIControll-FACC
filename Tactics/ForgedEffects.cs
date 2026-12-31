@@ -85,6 +85,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private const string MaiarForge = "Maiar.SpellForge";
         private const string MaiarFormStrike = "Maiar.MaiarFormStrike";
         private const string MaiarDevastation = "Maiar.MaiarDevastationStrike";
+        private const string SandsOfTime = "Chronomancy.SandsAction";
         /// <summary>A stock line projectile (Kinetic_AirBlastLine00): the native line query wants one, only for its flags.</summary>
         private const string LineProjectile = "03689858955c6bf409be06f35f09946a";
 
@@ -156,13 +157,19 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             if (!(action is ContextAction)) return action;
             string type = action.GetType().FullName;
-            if (type != MaiarFormStrike && type != MaiarDevastation) return action;
+            if (type != MaiarFormStrike && type != MaiarDevastation && type != SandsOfTime) return action;
             if (Actions.TryGetValue(action, out var read)) return read;
             read = action;
             try
             {
                 var levelClass = action.GetType().Assembly.GetType("Maiar.MaiarClass");
-                if (type == MaiarFormStrike)
+                if (type == SandsOfTime)
+                    // Constructs and undead corrode, outsiders are spared, everybody else ages (SandsAction.RunAction). Its mythic
+                    // forms stand beside the plain ones: read together they counted twice.
+                    read = When(new Condition[] { OfType(Construct, true), OfType(Undead, true) },
+                                new GameAction[] { When(new Condition[] { OfType(Outsider, true) }, Get<ActionList>(action, "Age").Actions, null) },
+                                Get<ActionList>(action, "Corrode").Actions);
+                else if (type == MaiarFormStrike)
                 {
                     int dice = Get<int>(action, "BaseDice"), sides = Get<int>(action, "DieSides"), bonus = Get<int>(action, "Bonus");
                     read = EnemiesOnly(Damage(Get<DamageEnergyType>(action, "Energy"), false,
@@ -447,6 +454,16 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static ContextDurationValue Rounds(int rounds) =>
             new ContextDurationValue { Rate = DurationRate.Rounds, DiceType = DiceType.Zero, DiceCountValue = 0, BonusValue = rounds };
+
+        private const string Construct = "fd389783027d63343b4a5634bd81645f", Undead = "734a29b693e9ec346ba2951b27987e33",
+                             Outsider = "9054d3988d491d944ac144e27b6bc318";
+
+        private static Condition OfType(string guid, bool not)
+        {
+            var type = new ContextConditionHasFact { Not = not };
+            Set(type, "m_Fact", Resolve<Kingmaker.Blueprints.Facts.BlueprintUnitFact>(guid)?.ToReference<BlueprintUnitFactReference>());
+            return type;
+        }
 
         private static Condition NotCaster() => new ContextConditionIsCaster { Not = true };
 

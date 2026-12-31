@@ -329,6 +329,12 @@ namespace CompanionAI_Pathfinder.Analysis
                 result.Reason = "lasts one round, attack, roll or cast";
                 return PreBuffPriority.Skip;
             }
+            // ★ v1.0.6 review2: the Magic Deceiver's Chronomancy gives a day's slots back once: the player says when.
+            if (profile != null && profile.RestoresDailyUses)
+            {
+                result.Reason = "gives back a day's spell slots";
+                return PreBuffPriority.Skip;
+            }
             // ★ G2: Release Grapple (the legacy classifier calls it a pre-combat buff) only lets go of a hold, in combat.
             if (profile != null && profile.ReleasesGrapple)
             {

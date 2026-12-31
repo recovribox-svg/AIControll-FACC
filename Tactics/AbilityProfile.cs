@@ -778,6 +778,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 (Blueprint.Range == AbilityRange.Personal ? (outwardControl || OnlyAroundEnemies || outwardRandomHarm) : !AimsAtFriendsOnly(Blueprint)) &&
                 (WorstOfTwoAttacks != null || RedirectCarrier != null || TargetBuffs.Any(IsHarmfulBuff) || RandomizedOutcomes.Count > 0 ||
                  OnlyAroundEnemies && AttackMark != null);   // ★ v1.0.3 review5: Dragon Smite marks every enemy around
+            SuspendsForGood = AppliesHarmfulBuffs && TargetBuffs.Any(b => Analysis.TimeSpells.Suspends(b) && IsPersistent(b));
             ReadChoiceSet();
             ReadTeleportDelivery();
             if (Fusion != null)
@@ -798,6 +799,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// Tabletop Tweaks' Coup de Grace (its CoupDeGraceTTT component) provokes this way; the vanilla one does not.
         /// </summary>
         public bool CasterProvokes { get; private set; }
+
+        /// <summary>★ v1.0.6 review2: takes an enemy out of everybody's reach for good (Temporal Stasis): the player's to cast.</summary>
+        public bool SuspendsForGood { get; private set; }
+
+        /// <summary>★ v1.0.6 review2: gives back all spell slots or daily uses (the Magic Deceiver's Chronomancy): never a buff to keep up.</summary>
+        public bool RestoresDailyUses { get; private set; }
 
         private static bool FindCasterProvoke(BlueprintAbility bp)
         {
@@ -1564,6 +1571,9 @@ namespace CompanionAI_Pathfinder.Tactics
 
                 switch (action)
                 {
+                    case ContextActionRestoreAllSpellSlots _:
+                        RestoresDailyUses = true;
+                        break;
                     case ContextActionChangeSharedValue change when change.Type == SharedValueChangeType.SubHD:
                         m_SharedHdDebits.Add(change.SharedValue);
                         break;

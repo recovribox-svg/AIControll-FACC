@@ -1496,7 +1496,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             {
                 if (ability.SourceItem != null) return false;
                 var profile = Tactics.AbilityProfile.Get(ability);
-                if (profile == null || profile.IsToggle || profile.IsOneShot || profile.HealsBurn) return false;
+                if (profile == null || profile.IsToggle || profile.IsOneShot || profile.HealsBurn || profile.RestoresDailyUses) return false;
                 // ★ v0.3.30: major forms are deliberate combat/pre-buff choices. A suppressed or expired transformation is
                 // never an instruction for the automatic out-of-combat upkeep loop to apply it again (Ulbrig report).
                 if (PolymorphFacts.GivesForm(profile)) return false;
