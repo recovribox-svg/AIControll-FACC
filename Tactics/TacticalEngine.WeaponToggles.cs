@@ -36,6 +36,7 @@ namespace CompanionAI_Pathfinder.Tactics
             public bool On, Fixed, Available, Arrows;
             /// <summary>Spent on attacks (or hits); 0: free.</summary>
             public int Cost;
+            public ActivatableAbilityResourceLogic.ResourceSpendType Spend;
             public int Left, Full;
             public bool Restores;
         }
@@ -96,6 +97,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     RodCharges(ctx.Unit, toggle, out option.Left, out option.Full, out option.Restores);
                     if (option.Full > 0) option.Cost = 1;
+                    option.Spend = logic.SpendType;
                 }
                 if (option.Available || on) list.Add(option);
             }
@@ -208,11 +210,16 @@ namespace CompanionAI_Pathfinder.Tactics
                     continue;
                 }
                 if (o.Cost <= 0 || ResourcesEndWithUnit(ctx.Unit)) continue;
-                share = Math.Min(share, ArrowRules.Share(false, o.Restores, o.Left, o.Full, o.Cost * Math.Max(1, est.Attacks), ctx.Difficulty, BossFight(ctx)));
+                share = Math.Min(share, ArrowRules.Share(false, o.Restores, o.Left, o.Full, o.Cost * ChargesSpent(o.Spend, est), ctx.Difficulty, BossFight(ctx)));
             }
             if (share <= 0f) { wasted = true; return without; }
             return without + (worth - without) * share;
         }
+
+        /// <summary>★ v1.0.6 (audit 13): a perfect strike is paid by the hit, its second form by the critical hit; an arrow by the shot.</summary>
+        private static float ChargesSpent(ActivatableAbilityResourceLogic.ResourceSpendType spend, WeaponAttackEstimate est) =>
+            ArrowRules.Charges(est.Attacks, CombatMath.LandedPerRound(est, false), CombatMath.LandedPerRound(est, true),
+                spend == ActivatableAbilityResourceLogic.ResourceSpendType.AttackHit, spend == ActivatableAbilityResourceLogic.ResourceSpendType.AttackCrit);
 
         private static float WeaponStateWorth(TacticalContext ctx, Candidate c, WeaponAttackEstimate est, List<WeaponEffect> all, List<WeaponEffect> on, float control)
         {

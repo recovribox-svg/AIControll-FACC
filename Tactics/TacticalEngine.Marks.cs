@@ -111,7 +111,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (off?.Enemy == null || !(off.DamagePerRound > 0f)) continue;
                     float share = off.Enemy == target ? 1f : 0.33f;
                     if (off.Caster) share *= 0.5f;
-                    gain += share * CombatMath.AttackMarkGain(ally, off.Enemy, true, attack, damage, mark.BypassesReduction, onlyRange);
+                    // ★ v1.0.6 (audit 7): against the marked enemy, not the one the ally is busy with: its armour and its reduction count.
+                    gain += share * CombatMath.AttackMarkGain(ally, target, true, attack, damage, mark.BypassesReduction, onlyRange);
                 }
             if (guard > 0 && mark.Guard?.CheckCasterFriend != true)
                 gain += GuardPerRound(ctx, target, new CasterSideMark { ArmorClass = guard });

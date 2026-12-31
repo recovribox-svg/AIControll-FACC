@@ -1441,7 +1441,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             // the caster stopped every other buff after it from ever being cast.
             var target = new TargetWrapper(unit);
             var nativeAbility = unappliedPermanentBuffs.Select(c => c.Ability)
-                .FirstOrDefault(a => a.IsAvailableForCast && a.CanTarget(target));
+                .FirstOrDefault(a => a.IsAvailableForCast && a.CanTarget(target) && !ModInterop.ContingencyWouldTake(unit, a, unit));   // ★ v1.0.6 (audit 6)
             if (nativeAbility == null)
             {
                 Main.Verbose($"[RT] {unitName}: no unapplied permanent buff can be cast on itself now");

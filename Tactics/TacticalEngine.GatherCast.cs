@@ -68,14 +68,17 @@ namespace CompanionAI_Pathfinder.Tactics
             float toMiddle = HorizontalDistance(unit.Position, middle);
             if (toMiddle > maxWalk) Offer(Vector3.Lerp(unit.Position, middle, maxWalk * 0.98f / toMiddle));
             if (options.Count == 0) return plans;
-            var others = ctx.Allies.Concat(ctx.Enemies).Where(u => u != unit).ToList();
+            // ★ v1.0.6 (audit 16): a rider goes where its mount fits, and the mount is no body in its own way.
+            var mover = ctx.Mount ?? unit;
+            var others = ctx.Allies.Concat(ctx.Enemies).Where(u => u != unit && u != ctx.Mount).ToList();
             foreach (var plan in options.OrderByDescending(o => o.Allies).ThenBy(o => HorizontalDistance(unit.Position, o.Spot)).Take(GatherSpotsChecked))
             {
                 if (plans.Count >= GatherSpotsScored) break;
                 var spot = plan.Spot;
-                if (others.Any(u => Vector3.Distance(u.Position, spot) < (u.Corpulence + unit.Corpulence) * 0.9f) ||
+                if (others.Any(u => Vector3.Distance(u.Position, spot) < (u.Corpulence + mover.Corpulence) * 0.9f) ||
                     ctx.Enemies.Any(e => !ctx.Engagers.Contains(e) && Threatens(e, unit, spot)) ||
                     AoeDangerAnalyzer.EnteringDanger(unit, unit.Position, spot, out _) > 0f ||
+                    mover != unit && AoeDangerAnalyzer.EnteringDanger(mover, unit.Position, spot, out _) > 0f ||
                     !AoeDangerAnalyzer.IsPositionValid(unit.Position, spot) || StruckBySwarm(ctx, spot) != null) continue;
                 plan.Risk = MoveRisk(ctx, spot, alwaysExposure: true);
                 if (plan.Risk?.Area == null) plans.Add(plan);

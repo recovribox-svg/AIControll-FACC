@@ -42,6 +42,17 @@ namespace CompanionAI_Pathfinder.Tactics
             return element;
         }
 
+        /// <summary>The element left when <paramref name="without"/> ends: that of the last other one that is on.</summary>
+        internal static DamageEnergyType? SpellElementOf(UnitEntityData caster, BlueprintBuff without)
+        {
+            DamageEnergyType? element = null;
+            foreach (var fact in caster.Facts.List)
+                if (fact != null && fact.IsActive && fact.Blueprint != without)
+                    foreach (var c in fact.BlueprintComponents)
+                        if (c is ChangeSpellElementalDamage change) element = change.Element;
+            return element;
+        }
+
         /// <summary>The estimates inside read the caster's spells with <paramref name="element"/> (null: their own).</summary>
         internal static IDisposable AssumeSpellElement(UnitEntityData caster, DamageEnergyType? element) => new ElementScope(caster, element);
 

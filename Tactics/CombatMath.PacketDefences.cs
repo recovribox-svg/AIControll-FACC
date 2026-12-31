@@ -51,6 +51,8 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly Dictionary<PacketKey, float> PacketFactors = new Dictionary<PacketKey, float>();
         private static int s_PacketFrame = -1;
 
+        private static void ClearPacketReads() => PacketFactors.Clear();
+
         /// <summary>
         /// The share of one damage packet of <paramref name="ability"/> that <paramref name="target"/>'s facts let through, by the
         /// game's damage rule: 0 (it takes nothing from it), a half, 1, or more when it is vulnerable. Its resistances and damage
@@ -61,7 +63,7 @@ namespace CompanionAI_Pathfinder.Tactics
         internal static float PacketFactor(AbilityData ability, ContextActionDealDamage dmg, UnitEntityData target)
         {
             var caster = ability?.Caster?.Unit;
-            var type = dmg?.DamageType;
+            var type = AsDealt(ability, dmg)?.DamageType;   // ★ v1.0.6 (audit 12): the element it arrives with
             if (caster == null || target == null || type == null || type.Type == DamageType.Direct) return 1f;
             try
             {
@@ -76,6 +78,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 var key = new PacketKey(caster, target, bow, type);
                 if (PacketFactors.TryGetValue(key, out float known)) return known;
                 var damage = PreparedPacket(caster, target, bow, type, new DiceFormula(1, DiceType.D6));
+                // ★ v1.0.6 (audit 12): no roll for a question: the rule would take one from the game's own random numbers.
+                damage.CalculationType.Set(DamageCalculationType.Maximized, null);
                 var bundle = bow != null ? new DamageBundle(bow, damage) : new DamageBundle(damage);
                 var rule = DamagePreview.Calculate(caster, target, bundle);
                 float factor = 1f;

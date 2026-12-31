@@ -15,7 +15,7 @@ namespace CompanionAI_Pathfinder.Tactics
     public static partial class TacticalEngine
     {
         /// <summary>The round this fight's party first had only trapped enemies left, by fight.</summary>
-        private static int s_PitWaitFight = -1, s_PitWaitRound;
+        private static int s_PitWaitFight = -1, s_PitWaitRound, s_PitWaitSeen;
 
         /// <summary>The party's hit points and its weakest member, summons apart (they end by themselves).</summary>
         private static bool PartyFit(TacticalContext ctx)
@@ -96,7 +96,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!pits.Contains(held.AreaEffect)) pits.Add(held.AreaEffect);
             }
             if (trapped == 0) return null;
+            // ★ v1.0.6 (audit 14): a wait that was over (somebody to fight for a round) starts again with the next pit.
             if (s_PitWaitFight != CombatMemory.Fight) { s_PitWaitFight = CombatMemory.Fight; s_PitWaitRound = ctx.Round; }
+            else s_PitWaitRound = PitRules.WaitStart(s_PitWaitRound, s_PitWaitSeen, ctx.Round);
+            s_PitWaitSeen = ctx.Round;
             if (pits == null) return null;
             bool fit = PartyFit(ctx);
             int waited = ctx.Round - s_PitWaitRound;

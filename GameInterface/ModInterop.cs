@@ -12,6 +12,28 @@ namespace CompanionAI_Pathfinder.GameInterface
 {
     public static class ModInterop
     {
+        /// <summary>
+        /// ★ v1.0.6 (audit 6): Chronomancy's Contingency, once cast, takes the next spell of up to the sixth level its caster casts on
+        /// itself from a book, and keeps it instead of letting it work. It tells the player's casts from the game AI's by the command,
+        /// and AI Control's look like the player's: the spell to keep is the player's to choose, so AI Control casts none on the
+        /// caster until that is done.
+        /// </summary>
+        internal static bool ContingencyWouldTake(Kingmaker.EntitySystem.Entities.UnitEntityData caster, Kingmaker.UnitLogic.Abilities.AbilityData spell,
+                                                  Kingmaker.EntitySystem.Entities.UnitEntityData target)
+        {
+            if (target != caster || spell?.Spellbook == null || spell.SourceItem != null || spell.SpellLevel > 6 || caster?.Buffs == null) return false;
+            foreach (var buff in caster.Buffs.RawFacts)
+            {
+                var parts = buff?.Blueprint?.ComponentsArray;
+                if (parts == null) continue;
+                foreach (var part in parts)
+                    if (part != null && IsPendingContingency(part.GetType())) return true;
+            }
+            return false;
+        }
+
+        internal static bool IsPendingContingency(System.Type type) => type.Name == "PendingContingency" && type.Namespace == "Chronomancy";
+
         public const string BuffItToTheLimitId = "BuffIt2TheLimit";
 
         private static bool? _buffIt;

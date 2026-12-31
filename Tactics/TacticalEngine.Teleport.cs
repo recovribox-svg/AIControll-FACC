@@ -163,7 +163,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 why = new Dictionary<AbilityData, UnusedReason>(ctx.TeleportAbilities.Count);
                 foreach (var teleport in ctx.TeleportAbilities) why[teleport] = UnusedReason.ScoreNotNeeded;
             }
-            foreach (var ability in ctx.TeleportAbilities.OrderBy(SlotOf))
+            foreach (var ability in ctx.TeleportAbilities.OrderBy(SlotOf).ThenBy(TeleportRadius))
             {
                 if (examined++ >= MaxTeleportsExamined) break;
                 if (why != null) why[ability] = UnusedReason.NoGain;
@@ -272,13 +272,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float provoke = ProvokeLoss(ctx, best.Ability, abilityProfile, best.Slot, best.Target,
                 unit.Position, payoff, out _, out _);
             float exposure = ExposureCost(ctx, landing) + ValueModel.LeavesAlliesCost(PartyShift(ctx, landing), OwnFall(ctx, landing));
-            for (int i = 1; i < plan.Travellers.Count; i++)
-            {
-                var ally = plan.Travellers[i];
-                float before = StandingDropChance(ctx, ally, plan.Starts[i], unit, plan.Origin);
-                float after = StandingDropChance(ctx, ally, plan.Landings[i], unit, landing);
-                exposure += Math.Max(0f, after - before) * AllyWorth(ctx, ally);
-            }
+            exposure += PassengerCost(ctx, plan);
 
             best.Value = payoff - provoke - exposure;
             best.CastRiskCost = provoke;
@@ -371,7 +365,7 @@ namespace CompanionAI_Pathfinder.Tactics
             BlueprintComponent bestDelivery = null;
             float bestUnpriced = 0f;
             float bestAttack = 0f;   // ★ Flash Step: its attack's share of bestUnpriced, priced at the escape's spot
-            foreach (var ability in ctx.TeleportAbilities.Where(a => a.CanTargetPoint).OrderBy(SlotOf))
+            foreach (var ability in ctx.TeleportAbilities.Where(a => a.CanTargetPoint).OrderBy(SlotOf).ThenBy(TeleportRadius))
             {
                 int aims = 0;   // ★ v1.0.3 review4: each teleport's own, as for the approaches
                 var slot = SlotOf(ability);
@@ -447,13 +441,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // (the walk's MoveRisk charges both; its path parts are what the teleport saves).
             float exposure = Math.Max(0f, SpotDrop(ctx, unit, landing) - SpotDrop(ctx, unit, spot)) * AllyWorth(ctx, unit) +
                              ValueModel.LeavesAlliesCost(PartyShift(ctx, landing), 0f);
-            for (int i = 1; i < plan.Travellers.Count; i++)
-            {
-                var ally = plan.Travellers[i];
-                float before = StandingDropChance(ctx, ally, plan.Starts[i], unit, plan.Origin);
-                float after = StandingDropChance(ctx, ally, plan.Landings[i], unit, landing);
-                exposure += Math.Max(0f, after - before) * AllyWorth(ctx, ally);
-            }
+            exposure += PassengerCost(ctx, plan);
             best.Value = payoff - provoke - exposure;
             best.CastRiskCost = provoke;
             if (!(best.Value > 0f) || BelowItemBar(best.Ability, best.Value))
@@ -573,6 +561,46 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (traveller != caster && action?.IsRunning == true && !action.IsActed) return null;
             }
             return travellers;
+        }
+
+        /// <summary>
+        /// ★ v1.0.6 (audit 2): how far a teleport takes allies along (AbilityCustomDimensionDoor.Radius; 0: its caster alone). Of two
+        /// that do the same, the one that takes nobody along is asked first and keeps a tie: the game lists the group form of
+        /// Dimension Door before the single one, and it always won.
+        /// </summary>
+        internal static float TeleportRadius(AbilityData ability) =>
+            AbilityProfile.Get(ability)?.TeleportDelivery is AbilityCustomDimensionDoor door ? door.Radius.Meters : 0f;
+
+        /// <summary>
+        /// What a landing costs the allies taken along: the danger it puts them in, and a round of a melee fighter's attacks when it
+        /// takes one away from every enemy it could hit.
+        /// </summary>
+        private static float PassengerCost(TacticalContext ctx, TeleportPlan plan)
+        {
+            float cost = 0f;
+            var unit = ctx.Unit;
+            for (int i = 1; i < plan.Travellers.Count; i++)
+            {
+                var ally = plan.Travellers[i];
+                float before = StandingDropChance(ctx, ally, plan.Starts[i], unit, plan.Origin);
+                float after = StandingDropChance(ctx, ally, plan.Landings[i], unit, plan.Landings[0]);
+                cost += Math.Max(0f, after - before) * AllyWorth(ctx, ally) + AttacksLeft(ctx, ally, plan.Starts[i], plan.Landings[i]);
+            }
+            return cost;
+        }
+
+        private static float AttacksLeft(TacticalContext ctx, UnitEntityData ally, Vector3 from, Vector3 to)
+        {
+            float best = 0f;
+            foreach (var enemy in ctx.Enemies)
+            {
+                if (enemy?.View == null || CombatMath.IsDisabled(enemy)) continue;
+                var est = HorizontalDistance(from, enemy.Position) > 12f ? null : CombatMath.EstimateWeaponAttack(ally, enemy, true);
+                if (est == null || est.IsRanged || HorizontalDistance(from, enemy.Position) > est.Reach) continue;
+                if (HorizontalDistance(to, enemy.Position) <= est.Reach) return 0f;
+                best = Math.Max(best, DamageValue(enemy, est));
+            }
+            return best;
         }
 
         private static bool MovingForTeleport(UnitEntityData unit) =>

@@ -75,12 +75,12 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>What a wound buff deals to the target each round, a save against it passed half the time.</summary>
-        internal static float WoundPerRound(BlueprintBuff wound, UnitEntityData victim, int casterLevel)
+        internal static float WoundPerRound(BlueprintBuff wound, UnitEntityData victim, int casterLevel, UnitEntityData source)
         {
             try
             {
                 var plan = PeriodicPlanOf(wound);
-                if (plan == null || !plan.Supported || plan.Round == null || victim == null || BuffBlockedFor(victim, wound)) return 0f;
+                if (plan == null || !plan.Supported || plan.Round == null || victim == null || BuffBlockedFor(victim, wound, source)) return 0f;
                 var tick = ReadPeriodicTick(plan.Round, save => 0.5f,
                     deal => new Affliction { HitPoints = KindOf(deal) == DealKind.HitPoints ? AfterTargetReduction(victim, deal, EvaluateDice(deal.Value, null, casterLevel)) : 0f },
                     apply => new Affliction());

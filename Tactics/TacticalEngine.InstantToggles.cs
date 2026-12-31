@@ -233,7 +233,7 @@ namespace CompanionAI_Pathfinder.Tactics
             note = "";
             replaces = null;
             if (p.Instant == InstantKind.Metamagic) return AutoMetamagicValue(p.SelfBuff, others, out note);
-            if (p.Instant == InstantKind.Element) return ElementValue(ctx, toggle, p.SelfBuff, others, true, out note);
+            if (p.Instant == InstantKind.Element) return ElementValue(ctx, toggle, p.SelfBuff, others, true, out note, out replaces);
             if (!WeighsSiblings(p.Instant)) return 0f;
             float Worth(ActivatableAbility t, ToggleProfile of, bool on, out string what)
             {
@@ -264,7 +264,17 @@ namespace CompanionAI_Pathfinder.Tactics
             // The game drops the one switched on first, which need not be the worst: that one goes off by name.
             if (replaces == null || !ToggleLockRules.CanSwitchOff(replaces.Blueprint.WeightInGroup) ||
                 !ToggleLockRules.FitsGroupWeight(weight - replaces.Blueprint.WeightInGroup, toggle.Blueprint.WeightInGroup, size)) return 0f;
-            return InstantToggleRules.WorthSwitching(value, worst) ? value - worst : 0f;
+            // ★ v1.0.6 (audit 9): a style that struck this round lasts until the next one, and the new one starts after it.
+            return InstantToggleRules.WorthSwitching(value, worst)
+                ? (value - worst) * StandingToggleRules.LateShare(StopsNow(ctx.Unit, replaces), ctx.ExpectedRounds) : 0f;
+        }
+
+        /// <summary>The game ends the toggle as it is switched off (ActivatableAbility.OnDidTurnOff); else its buff stays until its next round.</summary>
+        internal static bool StopsNow(UnitEntityData unit, ActivatableAbility toggle)
+        {
+            if (toggle?.Blueprint == null || !toggle.IsStarted || toggle.Blueprint.DeactivateImmediately) return true;
+            return TurnBased.Controllers.CombatController.IsInTurnBasedCombat() &&
+                   (toggle.Blueprint.GetComponent<DeactivateImmediatelyIfNoAttacksThisRound>()?.WillDeactivate(unit) ?? false);
         }
 
         /// <summary>The toggle whose own effect the appraisal leaves out (<see cref="HeldToggleValue"/>).</summary>

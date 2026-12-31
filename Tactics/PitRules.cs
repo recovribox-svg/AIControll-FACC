@@ -30,6 +30,10 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>During that pause a party member below this share is worth healing.</summary>
         public const float PauseHealBelow = 0.8f;
 
+        /// <summary>The round a wait counts from: the first one, or this one when the last look (<paramref name="seen"/>) is more
+        /// than a round old - meanwhile there was somebody to fight.</summary>
+        public static int WaitStart(int start, int seen, int round) => round - seen > 1 || round < start ? round : start;
+
         /// <summary>End the party's own pit now: every enemy left is in it, and it has done its harm (a fit party) or its pause was
         /// long enough (a hurt one).</summary>
         public static bool ShouldRelease(int trapped, int targetable, bool partyFit, bool hurtsEachRound, int roundsWaited) =>

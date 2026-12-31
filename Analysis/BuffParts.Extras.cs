@@ -452,6 +452,13 @@ namespace CompanionAI_Pathfinder.Analysis
                         return true;
                     }
                 }
+            // ★ v1.0.6 (audit 6): prepared before a fight by the player: Contingency waits for the spell it is to hold, Temporal
+            // Regression for the moment to go back to. Neither does anything for the fight by itself.
+            else if (space == "Chronomancy" && (type.Name == "PendingContingency" || type.Name == "RegressionAnchor"))
+            {
+                list.Parts.Add(new BuffPart { Kind = BuffPartKind.NoCombatValue, Owner = owner });
+                return true;
+            }
             else if (space == "IsekaiMod.Components")
                 switch (type.Name)
                 {

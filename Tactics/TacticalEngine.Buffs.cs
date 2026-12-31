@@ -158,6 +158,11 @@ namespace CompanionAI_Pathfinder.Tactics
         /// would lose if it went (AppraiseHeldBuff). Read on the game's main thread only.
         /// </summary>
         private static Kingmaker.EntitySystem.EntityFact s_AppraiseWithout;
+        /// <summary>★ v1.0.6: the same for several facts: an armour bond's enchantments and the features they give.</summary>
+        private static HashSet<Kingmaker.EntitySystem.EntityFact> s_AppraiseWithoutAll;
+
+        private static bool AppraisedAsAbsent(Kingmaker.EntitySystem.EntityFact fact) =>
+            fact != null && (ReferenceEquals(fact, s_AppraiseWithout) || s_AppraiseWithoutAll != null && s_AppraiseWithoutAll.Contains(fact));
 
         /// <summary>
         /// ★ v0.3.30 test 1 (bug report, Profane Ascension): what <paramref name="buffs"/> are worth to <paramref name="holder"/>,
@@ -317,6 +322,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float clawGain = 0f;   // ★ v1.0.3: a round's gain of the claw routine
             float energyDamage = 0f, diceUp = 0f, critExtra = 0f, damagePercent = 0f, fastHealing = 0f, sight = 0f;
             int flatCritEdge = 0, maxCritMult = 0;
+            float through = 0f;   // ★ v1.0.6: what an enhancement gets past the enemy's defences, a hit
             float retalDamage = 0f, retalMeleeDamage = 0f, nimbusShare = 0f, nextAttackPenalty = 0f;
             bool critImmunity = false, critImmunityOneAttack = false;
             bool cumulativeHit = false, guaranteedDispel = false, armorSpeedImmunity = false, aooImmunity = false, summonInfusion = false;
@@ -335,7 +341,8 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var p in parts)
             {
                 // ★ v0.3.21: a part for some weapons only counts when the recipient's weapon in hand is one of them.
-                if (p.Weapon != null && (off.Weapon?.Blueprint == null || !p.Weapon(off.Weapon.Blueprint))) continue;
+                var wielded = off.Weapon ?? off.WeaponQuote?.Weapon;
+                if (p.Weapon != null && (wielded?.Blueprint == null || !p.Weapon(wielded.Blueprint))) continue;
                 // ★ v0.3.21: a granted feature the recipient has already adds nothing (a Tactician's teamwork feat).
                 if (p.Granted != null && ally.Descriptor.HasFact(p.Granted)) continue;
                 // ★ v0.3.21 (log review): nor one of the caster's own that this caster does not have.
@@ -387,7 +394,11 @@ namespace CompanionAI_Pathfinder.Tactics
                         // ★ v0.7.0 review: on-hit damage gated on a fact of the target counts for the share of the enemies it
                         // hits, as the fact-gated armour and saves below do.
                         if (p.Energy) energyDamage += amount * factShare;
-                        else damage += Increment(ally, StatType.AdditionalDamage, p, amount) * factShare;
+                        else
+                        {
+                            damage += Increment(ally, StatType.AdditionalDamage, p, amount) * factShare;
+                            if (p.Enhances) through += EnhancementThroughOf(ally, off, p, whole, 1) * (whole > 0f ? amount / whole : 1f);
+                        }
                         break;
                     case BuffPartKind.ArmorClass: armor += Increment(ally, StatType.AC, p, amount) * factShare; break;
                     case BuffPartKind.ConditionalAC: armor += ConditionalGain(ctx, ally, StatType.AC, p, whole, amount); break;
@@ -476,6 +487,7 @@ namespace CompanionAI_Pathfinder.Tactics
                             ? amount : Math.Max(0f, amount - off.Enhancement);
                         attack += gain;
                         damage += gain;
+                        through += EnhancementThroughOf(ally, off, p, whole, 2) * (whole > 0f ? amount / whole : 1f);
                         break;
                     }
                     case BuffPartKind.CritRangeDouble:
@@ -502,8 +514,8 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     case BuffPartKind.WeaponAlignment:
                     {
-                        float through = AlignmentBypass(ally, off, p.DamageAlignment);
-                        if (through > 0f) { energyDamage += through; notes.Add($"gets through DR {through:0.#}"); }
+                        float aligned = AlignmentBypass(ally, off, p.DamageAlignment);
+                        if (aligned > 0f) { energyDamage += aligned; notes.Add($"gets through DR {aligned:0.#}"); }
                         else notes.Add("no damage reduction it gets through");
                         break;
                     }
@@ -700,6 +712,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 float d = oneAttack ? off.FirstAttack : off.DamagePerRound;
                 float hits = oneAttack ? off.HitChance : off.HitsPerRound;
+                if (through > 0f) { energyDamage += through; notes.Add($"gets {through:0.#} more past the enemy's defences"); }
                 float weaponGain = ValueModel.AttackBonusGain(d, off.HitChance, attack) +
                                    CombatMath.PhysicalDamageGain(off.WeaponQuote, damage, oneAttack);   // ★ v1.0.5
                 if (!oneAttack && TryAppraiseHeldWeaponLoss(ally, off, buffs, parts, out float heldWeaponLoss))
@@ -726,6 +739,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (damage != 0f || energyDamage != 0f) notes.Add($"damage {damage + energyDamage:+0.#;-0.#} x{hits:0.#} hits");
                 if (extraAttacks > 0f && !oneAttack) notes.Add($"+{extraAttacks:0} attack");
                 if (offencePerRound != 0f) notes.Add($"({off.DamagePerRound:0.#} dmg/rd at {off.HitChance:P0}{(off.Caster ? ", half: casts" : "")})");
+            }
+            else if (through > 0f)
+            {
+                // Its hits do nothing now: with the enhancement they do.
+                float hits = off.WeaponQuote == null ? 0f : oneAttack ? off.WeaponQuote.FirstHitChance : CombatMath.HitsPerRound(off.WeaponQuote);
+                offencePerRound = ValueModel.DamageBonusGain(hits, through) * (off.Caster ? 0.5f : 1f);
+                notes.Add($"its weapon does nothing to {off.WeaponTarget?.CharacterName} without it: {through:0.#} a hit x{hits:0.#}");
             }
             else if (attack > 0f || damage > 0f || extraAttacks > 0f || energyDamage > 0f || damagePercent > 0f)
                 notes.Add("no weapon attack to improve");
@@ -1741,7 +1761,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 int existing = 0;
                 foreach (var m in modifiable.Modifiers)
                     // ★ v0.3.30 test 1: not the bonus of the buff being appraised on its own holder (AppraiseHeldBuff).
-                    if (m.ModDescriptor == p.Descriptor && (s_AppraiseWithout == null || m.Source != s_AppraiseWithout))
+                    if (m.ModDescriptor == p.Descriptor && !AppraisedAsAbsent(m.Source))
                         existing = Math.Max(existing, m.ModValue);
                 return Math.Max(0f, amount - existing);
             }
@@ -1785,6 +1805,16 @@ namespace CompanionAI_Pathfinder.Tactics
             }
             catch { return 0f; }
             return ValueModel.UnmeasuredSpellEdge(casterLevel, maxSpellLevel, off.DamagePerRound > 0f);
+        }
+
+        private static float EnhancementThroughOf(UnitEntityData ally, Offence off, BuffPart p, float bonus, int magicPerPoint)
+        {
+            var weapon = off.WeaponQuote?.Weapon;
+            if (weapon == null || off.WeaponTarget == null || !(bonus >= 1f)) return 0f;
+            int gain = Mathf.RoundToInt(p.AddsToWeapon || ModifierDescriptorHelper.IsStackable(p.Descriptor) ? bonus : Math.Max(0f, bonus - off.Enhancement));
+            var change = CombatMath.EnhancedHitChange(ally, off.WeaponTarget, weapon, gain, Mathf.RoundToInt(bonus) * magicPerPoint);
+            // The plain damage bonus is counted with the other damage; a weapon that did nothing has only this.
+            return change.HasValue ? Math.Max(0f, change.Value - (off.DamagePerRound > 0f ? gain * off.PhysicalFactor : 0f)) : 0f;
         }
 
         private static Offence OffenceOf(TacticalContext ctx, UnitEntityData ally)
@@ -2031,8 +2061,18 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>Native current protection, read once per energy in the existing frame-local defence appraisal.</summary>
+        private static bool GivesEnergy(Kingmaker.UnitLogic.FactLogic.AddDamageResistanceBase.ComponentRuntime source, DamageEnergyType energy) =>
+            source.Settings is Kingmaker.UnitLogic.FactLogic.AddDamageResistanceEnergy e && e.Type == energy;
+
         private static CurrentEnergyProtection EnergyProtectionOf(Defence defence, UnitEntityData unit, DamageEnergyType energy)
         {
+            // ★ v1.0.6 (audit 1): without an armour bond's own resistance: the best of the others, not remembered.
+            if (s_AppraiseWithoutAll != null && unit.Get<Kingmaker.UnitLogic.Parts.UnitPartDamageReduction>() is Kingmaker.UnitLogic.Parts.UnitPartDamageReduction held &&
+                held.AllSources.Any(s => GivesEnergy(s, energy) && AppraisedAsAbsent(s.Fact)))
+            {
+                float others = held.AllSources.Where(s => GivesEnergy(s, energy) && !AppraisedAsAbsent(s.Fact)).Select(s => (float)s.GetCurrentValue()).DefaultIfEmpty(0f).Max();
+                return new CurrentEnergyProtection { Immune = held.IsImmune(energy), Resistance = others };
+            }
             if (defence.CurrentEnergy.TryGetValue(energy, out var cached)) return cached;
             var result = new CurrentEnergyProtection();
             try

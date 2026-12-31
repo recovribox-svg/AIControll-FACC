@@ -153,6 +153,8 @@ namespace CompanionAI_Pathfinder.Analysis
         TimeOut,
         /// <summary>Read, and nothing of it matters in a fight (a skill bonus): worth 0, not a guess.</summary>
         NoCombatValue,
+        /// <summary>★ v1.0.6 (audit 17): a bonus on combat maneuvers.</summary>
+        Maneuvers,
         /// <summary>★ v1.0.3 review5: the caster's favored enemy bonus shared (ShareFavoredEnemies: Hunter's Bond, half of it).</summary>
         SharedFavoredEnemy,
         /// <summary>Its bearer's attacks catch their targets flat-footed (Isekai's Unreactable).</summary>
@@ -217,6 +219,8 @@ namespace CompanionAI_Pathfinder.Analysis
         public Kingmaker.ElementsSystem.ConditionsChecker EnemyCheck;
         /// <summary>★ v1.0.3: an enhancement added on top of the weapon's own (WeaponConditionalEnhancementBonus).</summary>
         public bool AddsToWeapon;
+        /// <summary>★ v1.0.6: the damage comes from an enhancement of the weapon, which also gets past damage reduction.</summary>
+        public bool Enhances;
         public bool ScaleByBaseAttack;
         /// <summary>★ v0.3.19 (class audit B2): the amount is per character level of the recipient (TemporaryHitPointsPerLevel).</summary>
         public bool PerRecipientLevel;
@@ -697,6 +701,15 @@ namespace CompanionAI_Pathfinder.Analysis
                     }
                     case ModifyD20 d20 when (d20.Rule & RuleType.DispelMagic) != 0 && d20.Replace:
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.GuaranteedDispel, Owner = owner, Value = d20.RollResult, Fixed = 0 });
+                        // ★ v1.0.6 (audit 17): and every other roll it fixes: a 20 is ten points over the average.
+                        if (d20.RollResult is ContextValue fixedRoll && fixedRoll.ValueType == ContextValueType.Simple && fixedRoll.Value > 11)
+                        {
+                            bool once = d20.DispellOnRerollFinished || d20.DispellOn20 || d20.WithChance || d20.AgainstAlignment || d20.SpecificDescriptor;
+                            if ((d20.Rule & RuleType.AttackRoll) != 0)
+                                list.Parts.Add(new BuffPart { Kind = BuffPartKind.Attack, Owner = owner, Fixed = fixedRoll.Value - 10, Conditional = once, Descriptor = ModifierDescriptor.UntypedStackable });
+                            if ((d20.Rule & RuleType.SavingThrow) != 0)
+                                list.Parts.Add(new BuffPart { Kind = BuffPartKind.Saves, Owner = owner, Fixed = fixedRoll.Value - 10, Conditional = once, Descriptor = ModifierDescriptor.UntypedStackable });
+                        }
                         break;
                     case RangedWeaponSizeChange bow when bow.SizeCategoryChange > 0:
                     {
@@ -753,7 +766,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         Func<Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon, bool> accepts = w => all && (w.IsNatural || w.IsUnarmed) || w.Category == category;
                         var descriptor = fang.IsStackable ? ModifierDescriptor.UntypedStackable : ModifierDescriptor.Enhancement;
                         list.Parts.Add(new BuffPart { Kind = BuffPartKind.Attack, Owner = owner, Descriptor = descriptor, Fixed = fang.Enhancement, Weapon = accepts });
-                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.Damage, Owner = owner, Descriptor = descriptor, Fixed = fang.Enhancement, Weapon = accepts });
+                        list.Parts.Add(new BuffPart { Kind = BuffPartKind.Damage, Owner = owner, Descriptor = descriptor, Fixed = fang.Enhancement, Weapon = accepts, Enhances = true });
                         break;
                     }
                     // ★ v0.3.21: Lead Blades (IncreaseDiceSizeOnAttack.CheckCondition): the dice of weapons of these
@@ -1488,6 +1501,7 @@ namespace CompanionAI_Pathfinder.Analysis
                 case StatType.Charisma: kind = BuffPartKind.MentalStat; break;
                 case StatType.TemporaryHitPoints: kind = BuffPartKind.TempHp; break;
                 case StatType.SneakAttack: kind = BuffPartKind.SneakAttack; break;
+                case StatType.AdditionalCMB: kind = BuffPartKind.Maneuvers; break;   // ★ v1.0.6 (audit 17)
                 // ★ v1.0.3: speed and reach, as from the components made for them (Expeditious Retreat's BuffMovementSpeed).
                 case StatType.Speed:
                 case StatType.Reach:
@@ -1495,7 +1509,7 @@ namespace CompanionAI_Pathfinder.Analysis
                     kind = stat == StatType.Speed ? BuffPartKind.MovementSpeed : BuffPartKind.Reach;
                     break;
                 default:
-                    // Skills, initiative, CMB / CMD: no combat value here (known, not unread).
+                    // Skills, initiative, CMD: no combat value here (known, not unread).
                     if (stat == StatType.Initiative || StatTypeHelper.IsSkill(stat)) list.NonCombat = true;
                     return;
             }

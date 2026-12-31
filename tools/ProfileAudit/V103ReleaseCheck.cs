@@ -22,6 +22,13 @@ namespace ProfileAudit
 {
     internal static class V103ReleaseCheck
     {
+        /// <summary>★ v1.0.6 (audit T1): the types a partial game folder can load; the check itself fails when one it needs is missing.</summary>
+        internal static IEnumerable<Type> TypesOf(System.Reflection.Assembly assembly)
+        {
+            try { return assembly.GetTypes(); }
+            catch (System.Reflection.ReflectionTypeLoadException ex) { return ex.Types.Where(t => t != null); }
+        }
+
         internal static List<string> Run(IEnumerable<SimpleBlueprint> loaded, out int failures)
         {
             int checks = 0, bad = 0;
@@ -68,7 +75,7 @@ namespace ProfileAudit
                 Check(Uses(math, "EstimateAbilityDamageRaw", "WithSpellBonuses") && Uses(math, "WithSpellBonuses", "AnswersSpellDamage", "Calculate", "Apply", "get_IsShadow") &&
                       Uses(typeof(DamagePreview), "Calculate", "set_Reason", "Begin"),
                     "a spell's damage estimate asks the game's damage rule, as a preview of that cast, for the caster's own bonuses");
-                var handlers = typeof(RuleCalculateDamage).Assembly.GetTypes().Where(t => !t.IsAbstract && typeof(BlueprintComponent).IsAssignableFrom(t) &&
+                var handlers = TypesOf(typeof(RuleCalculateDamage).Assembly).Where(t => !t.IsAbstract && typeof(BlueprintComponent).IsAssignableFrom(t) &&
                     typeof(IInitiatorRulebookHandler<RuleCalculateDamage>).IsAssignableFrom(t)).ToList();
                 BlueprintComponent Make(Type t) => (BlueprintComponent)Activator.CreateInstance(t);
                 var asked = handlers.Where(t => CombatMath.AddsToSpellDamage(Make(t))).Select(t => t.Name).OrderBy(n => n, StringComparer.Ordinal).ToList();

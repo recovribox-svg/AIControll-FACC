@@ -43,7 +43,8 @@ namespace CompanionAI_Pathfinder.Tactics
             if (enemy.Descriptor.State.CanAct)
             {
                 var hand = enemy.GetThreatHand();
-                if (hand != null && Kingmaker.UnitLogic.Parts.UnitPartConcealment.Calculate(enemy, unit) != Kingmaker.Enums.Concealment.Total)
+                if (hand != null && (Kingmaker.UnitLogic.Parts.UnitPartConcealment.Calculate(enemy, unit) != Kingmaker.Enums.Concealment.Total ||
+                                     CombatMath.SensesWithin(enemy, unit, hand.Weapon.AttackRange.Meters)))
                     reach = enemy.View.Corpulence + unit.View.Corpulence + hand.Weapon.AttackRange.Meters;
             }
             s_ThreatReach[key] = reach;

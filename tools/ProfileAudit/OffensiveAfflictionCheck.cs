@@ -39,8 +39,8 @@ namespace ProfileAudit
                 bool Suits(AddInitiatorAttackWithWeaponTrigger t, Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon w) => (bool)suitsBlueprint.Invoke(null, new object[] { t, w });
                 var weapons = all_weapons(loaded);
                 ActionList Actions(params GameAction[] a) => new ActionList { Actions = a };
-                object Benefit(ActionList a) => read.Invoke(null, new object[] { a, null, 15, null });
-                object Harm(ActionList a) => harm.Invoke(null, new object[] { a, null, 15 });
+                object Benefit(ActionList a) => read.Invoke(null, new object[] { a, null, 15, null, null });
+                object Harm(ActionList a) => harm.Invoke(null, new object[] { a, null, 15, null });
                 float Points(object a) { var p=(IDictionary)a.GetType().GetField("Points").GetValue(a);return p.Contains(StatType.Strength)?(float)p[StatType.Strength]:0f; }
                 var all = loaded.OfType<BlueprintScriptableObject>().ToList();
                 var gray = all.OfType<BlueprintBuff>().SingleOrDefault(b=>b.AssetGuid.ToString()=="02c357d8218b3fb4b9ffeb86953b8604");

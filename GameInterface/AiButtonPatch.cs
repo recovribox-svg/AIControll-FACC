@@ -45,6 +45,26 @@ namespace CompanionAI_Pathfinder.GameInterface
             return AiSwitch.Lit(AiSwitch.IsOn(ModSettings.Instance, unit.UniqueId, unit.IsMainCharacter), unit.IsAIEnabled, GameTurnBased);
         }
 
+        private static readonly AccessTools.FieldRef<UnitEntityData, bool> RealTimeAi = GameAiField("m_AiEnabled");
+        private static readonly AccessTools.FieldRef<UnitEntityData, bool> TurnBasedAi = GameAiField("m_AiEnabledInTurnBased");
+
+        private static AccessTools.FieldRef<UnitEntityData, bool> GameAiField(string name)
+        {
+            try { return AccessTools.FieldRefAccess<UnitEntityData, bool>(name); }
+            catch { return null; }
+        }
+
+        /// <summary>
+        /// ★ v1.0.6 (audit 10): the game keeps its own switch once for each combat mode (IsAIEnabled writes the one in use), AI
+        /// Control's row holds for both. Switched off in turn-based mode, the character was the game's own AI's in real time.
+        /// </summary>
+        internal static void SetGameAi(UnitEntityData unit, bool on)
+        {
+            unit.IsAIEnabled = on;
+            if (RealTimeAi != null) RealTimeAi(unit) = on;
+            if (TurnBasedAi != null) TurnBasedAi(unit) = on;
+        }
+
         internal static void Set(IEnumerable<UnitEntityData> units, bool on)
         {
             var settings = ModSettings.Instance;
@@ -53,7 +73,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             var switched = new List<string>();
             foreach (var unit in units.Where(u => u != null && !u.IsDisposed).ToList())
             {
-                unit.IsAIEnabled = on;
+                SetGameAi(unit, on);
                 if (SummonControl.IsOrdinarySummon(unit)) continue;   // decided by the summon setting and its summoner's row
                 bool main = unit.IsMainCharacter;
                 string name = unit.Descriptor?.CharacterName;

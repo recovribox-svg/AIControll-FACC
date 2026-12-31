@@ -2,6 +2,7 @@
 // its attacks or armour join the shared numbers of AppraiseParts; the rest are worth something once or each round.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats;
 using Kingmaker.UnitLogic;
@@ -47,6 +48,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 case BuffPartKind.PsychicStrike:
                 case BuffPartKind.TimeOut:
                 case BuffPartKind.NoCombatValue:
+                case BuffPartKind.Maneuvers:
                 case BuffPartKind.FlatFootsTargets:
                 case BuffPartKind.ReflectsDamage:
                 case BuffPartKind.SpellDice:
@@ -87,7 +89,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     case BuffPartKind.Fortification:
                     {
-                        float gain = BuffExtraRules.FortificationGain(amount, ally.Get<Kingmaker.UnitLogic.Parts.UnitPartFortification>()?.Value ?? 0);
+                        float gain = BuffExtraRules.FortificationGain(amount, FortificationNow(ally));
                         if (gain > sum.Fortified) { sum.Fortified = gain; sum.Note($"fortification +{gain:P0}"); }
                         break;
                     }
@@ -152,7 +154,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     case BuffPartKind.OnHitWound:
                     {
                         if (off.Enemy == null || !(off.HitsPerRound > 0f)) break;
-                        float tick = CombatMath.WoundPerRound(p.HitBuff, off.Enemy, casterLevel);
+                        float tick = CombatMath.WoundPerRound(p.HitBuff, off.Enemy, casterLevel, ally);
                         if (!(tick > 0f) || off.Enemy.Buffs.HasFact(p.HitBuff)) break;
                         float lands = 1f - Mathf.Pow(1f - Mathf.Clamp01(off.HitChance), Math.Max(1f, off.HitsPerRound / Math.Max(0.05f, off.HitChance)));
                         float gain = own * BuffExtraRules.WoundOverRounds(tick, lands, rounds) * (p.Conditional ? 0.5f : 1f);
@@ -249,6 +251,15 @@ namespace CompanionAI_Pathfinder.Tactics
                         // Free while it is on; worth something once the unit summons.
                         if (off.Caster) { sum.Once += AllyPerRound(ally) * 0.1f * rounds; sum.Note("more summons"); }
                         break;
+                    case BuffPartKind.Maneuvers:
+                    {
+                        // ★ v1.0.6 (audit 17): 5 % a point on a trip or a bull rush, for a unit that has one to use.
+                        if (off.Enemy == null || ally != ctx.Unit || ctx.AllowedAbilities == null ||
+                            !ctx.AllowedAbilities.Any(a => (AbilityProfile.Get(a)?.Maneuvers.Count ?? 0) > 0)) break;
+                        sum.Once += Mathf.Clamp(amount * 0.05f, -0.5f, 0.5f) * CombatMath.ControlWorth(off.Enemy) * 0.4f * Math.Min(rounds, 3f);
+                        sum.Note($"maneuvers {amount:+0;-0}");
+                        break;
+                    }
                     case BuffPartKind.NoCombatValue:
                         sum.Note("nothing for the fight");
                         break;

@@ -35,8 +35,25 @@ namespace CompanionAI_Pathfinder.Tactics
             return sum;
         }
 
+        /// <summary>
+        /// ★ v1.0.6 (audit 8): a spell's worth with another element: the part that is in it already by what each enemy then takes
+        /// (<paramref name="dealt"/> and <paramref name="changed"/>, over those it hurts now), and what it does to those it could not hurt.
+        /// </summary>
+        public static float WithElement(float value, float dealt, float changed, float fresh) =>
+            (dealt > 0f ? value * Math.Min(4f, Math.Max(0f, changed / dealt)) : value) + Math.Max(0f, fresh);
+
         /// <summary>A change that costs nothing is still made only for a clear gain, so it does not go back and forth.</summary>
         public static bool WorthChanging(float after, float before) => after > before * 1.1f + 1f;
+
+        /// <summary>
+        /// ★ v1.0.6 (audit 3, 5, 9): the share of a change's worth that is left when what it switches off stays until the next round,
+        /// as the game keeps most fighting styles and some switches: nothing in a fight that ends with this one.
+        /// </summary>
+        public static float LateShare(bool stopsNow, float rounds)
+        {
+            if (stopsNow) return 1f;
+            return rounds > 1f ? (rounds - 1f) / rounds : 0f;
+        }
 
         /// <summary>The mean of a warpriest's sacred weapon dice at <paramref name="level"/> (SacredWeaponDamageOverride).</summary>
         public static float SacredDice(int level) => level < 5 ? 3.5f : level < 10 ? 4.5f : level < 15 ? 5.5f : level < 20 ? 7f : 9f;

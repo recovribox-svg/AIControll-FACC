@@ -118,9 +118,30 @@ namespace CompanionAI_Pathfinder.Tactics
             if (resistance <= 0 || cast.HasMetamagic(Metamagic.Piercing) || cast.HasMetamagic((Metamagic)MetamagicRodRules.TweaksPiercing) ||
                 existing != null && (existing.AllSRPenalty != 0 || existing.Bonuses.Count != 0)) return 0f;
             var roll = HitChanceCalculator.CalculateSpellResistance(enemy, ally, cast, null, readPenetrationWithoutResistance: true);
-            if (!roll.AllowsSR || roll.IsImmune || roll.TargetSR >= resistance) return 0f;
+            float before = roll.PenetrationChance, has = roll.TargetSR;
+            // ★ v1.0.6 (audit 1): the resistance an armour bond gives now is not there without it.
+            if (s_AppraiseWithoutAll != null && existing != null && existing.SRs.Any(r => s_AppraiseWithoutAll.Any(f => f.UniqueId == r.FactId)))
+            {
+                has = existing.SRs.Where(r => !s_AppraiseWithoutAll.Any(f => f.UniqueId == r.FactId)).Select(r => r.Value).DefaultIfEmpty(0).Max();
+                before = has > 0f ? ResistanceRule.PassChance(false, false, true, false, (int)has, roll.SpellPenetration) : 1f;
+            }
+            if (!roll.AllowsSR || roll.IsImmune || has >= resistance) return 0f;
             float after = ResistanceRule.PassChance(false, false, true, false, resistance, roll.SpellPenetration);
-            return ValueModel.PreventedEffectShare(roll.PenetrationChance, after);
+            return ValueModel.PreventedEffectShare(before, after);
+        }
+
+        /// <summary>The unit's fortification, without what the appraisal leaves out.</summary>
+        private static int FortificationNow(UnitEntityData unit)
+        {
+            int now = unit.Get<UnitPartFortification>()?.Value ?? 0;
+            if (now == 0 || s_AppraiseWithoutAll == null) return now;
+            int most = 0;
+            foreach (var fact in unit.Facts.List)
+                if (fact != null && fact.Active && !AppraisedAsAbsent(fact) && fact.Blueprint?.ComponentsArray != null)
+                    foreach (var component in fact.Blueprint.ComponentsArray)
+                        if (component is Kingmaker.UnitLogic.FactLogic.AddFortification f)
+                            most = Math.Max(most, f.UseContextValue ? f.Value?.Calculate(fact.MaybeContext) ?? 0 : f.Bonus);
+            return Math.Min(now, most);
         }
 
         private static float TypedSaveProtectionShare(UnitEntityData ally, AbilityData cast, AbilityProfile profile,

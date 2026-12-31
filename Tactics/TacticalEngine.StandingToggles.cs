@@ -80,7 +80,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     least += 0.01f * toggles.IndexOf(toggle);   // of a set gained one after the other, the latest is the strongest
                     break;
                 case ActivatableAbilityGroup.None:
-                    if (toggle.Blueprint.Buff.GetComponent<SacredWeaponFavoriteDamageOverride>() != null)
+                    if (IsSacredWeapon(toggle.Blueprint.Buff))
                     {
                         float gain = SacredWeaponGain(unit, toggle.Blueprint.Buff, off) * ValueModel.Horizon(ctx.ExpectedRounds, 3f);
                         note = "sacred weapon dice";
@@ -94,23 +94,46 @@ namespace CompanionAI_Pathfinder.Tactics
             return least;
         }
 
-        /// <summary>What a warpriest's sacred weapon dice add a round to the weapon in hand: less than nothing for a greatsword
-        /// at low levels, since they replace its own.</summary>
+        private static bool IsSacredWeapon(BlueprintBuff buff) => buff?.GetComponent<SacredWeaponFavoriteDamageOverride>() != null;
+
+        /// <summary>What a warpriest's sacred weapon dice add a round to the attacks made with a sacred weapon: less than nothing for a
+        /// greatsword at low levels, since they replace its own.</summary>
         private static float SacredWeaponGain(UnitEntityData unit, BlueprintBuff buff, Offence off)
         {
-            var weapon = off.Weapon?.Blueprint;
-            if (weapon == null) return 0f;
+            if (off.Weapon?.Blueprint == null) return 0f;
             var rank = buff.GetComponent<ContextRankConfig>();
-            var focus = SacredFocus(buff);
-            bool favoured = buff.GetComponents<SacredWeaponFavoriteDamageOverride>().Any(f => f.DeaitySacredWeaponFeature != null &&
-                f.Category == weapon.Category && unit.Descriptor.HasFact(f.DeaitySacredWeaponFeature));
-            if (rank == null || !favoured && (focus == null || unit.Descriptor.GetFeature(focus, weapon.Category) == null)) return 0f;
+            if (rank == null) return 0f;
             int level = 1;
             try { level = rank.GetValue(new Kingmaker.UnitLogic.Mechanics.MechanicsContext(unit, unit.Descriptor, buff)); }
             catch { return 0f; }
-            var dice = weapon.BaseDamage;
-            float own = dice.Rolls * (dice.Dice.Sides() + 1) / 2f;
-            return CombatMath.PhysicalDamageGain(off.WeaponQuote, StandingToggleRules.SacredDice(level) - own, false);
+            float sacred = StandingToggleRules.SacredDice(level);
+            // ★ v1.0.6 (audit 11): the bite beside a sacred longsword keeps its own dice.
+            return CombatMath.PhysicalDamageGain(off.WeaponQuote, weapon =>
+            {
+                if (weapon?.Blueprint == null || !IsSacredTo(unit, buff, weapon.Blueprint)) return 0f;
+                var dice = weapon.Blueprint.BaseDamage;
+                return sacred - dice.Rolls * (dice.Dice.Sides() + 1) / 2f;
+            });
+        }
+
+        /// <summary>The weapon is one of the deity's, or one the warpriest took Weapon Focus in (SacredWeaponDamageOverride).</summary>
+        private static bool IsSacredTo(UnitEntityData unit, BlueprintBuff buff, Kingmaker.Blueprints.Items.Weapons.BlueprintItemWeapon weapon)
+        {
+            foreach (var f in buff.GetComponents<SacredWeaponFavoriteDamageOverride>())
+                if (f.DeaitySacredWeaponFeature != null && (f.WeaponBlueprint != null ? f.WeaponBlueprint == weapon : f.Category == weapon.Category) &&
+                    unit.Descriptor.HasFact(f.DeaitySacredWeaponFeature)) return true;
+            var focus = SacredFocus(buff);
+            return focus != null && unit.Descriptor.GetFeature(focus, weapon.Category) != null;
+        }
+
+        /// <summary>★ v1.0.6 (audit 11): the sacred weapon's dice off again where the weapon in hand does more with its own: they were
+        /// only ever switched on, and a warpriest that took up a greatsword kept its 1d6.</summary>
+        private static void AddSacredWeaponOff(TacticalContext ctx, ActivatableAbility toggle, List<Candidate> list)
+        {
+            if (!toggle.IsOn || !ToggleLockRules.CanSwitchOff(toggle.Blueprint.WeightInGroup)) return;
+            float gain = SacredWeaponGain(ctx.Unit, toggle.Blueprint.Buff, OffenceOf(ctx, ctx.Unit));
+            if (gain < -0.25f)
+                list.Add(SwitchCandidate(toggle, false, Math.Max(MinQuickValue + 0.5f, -gain * ValueModel.Horizon(ctx.ExpectedRounds, 3f)), "the weapon's own dice are better"));
         }
 
         private static Kingmaker.Blueprints.Classes.Selection.BlueprintParametrizedFeature SacredFocus(BlueprintBuff buff) =>
@@ -122,15 +145,27 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>
         /// The best a caster can do now with its spells turned to a toggle's element, against the best without it. Spells the
         /// enemies are immune to are no option now, so they are read again from the ones it knows.
+        /// ★ v1.0.6 (audit 3): several such toggles can be on, and the last one has the word: what is left when one goes off is the
+        /// next, not the spell's own; and one the game ends a round later (Stormlord's Resolve) counts from then.
         /// </summary>
         private static float ElementValue(TacticalContext ctx, ActivatableAbility toggle, BlueprintBuff buff, List<Candidate> others, bool switchOn,
-                                          out string note)
+                                          out string note, out ActivatableAbility replaces)
         {
             note = "";
+            replaces = null;
             var element = CombatMath.ElementOf(buff);
             if (!element.HasValue || !ctx.Unit.IsInCombat) return 0f;
-            DamageEnergyType? now = CombatMath.SpellElementOf(ctx.Unit), then = switchOn ? element : null;
+            DamageEnergyType? now = CombatMath.SpellElementOf(ctx.Unit), then = switchOn ? element : CombatMath.SpellElementOf(ctx.Unit, buff);
             if (now == then) return 0f;
+            float share = switchOn ? 1f : StandingToggleRules.LateShare(StopsNow(ctx.Unit, toggle), ctx.ExpectedRounds);
+            if (!(share > 0f)) return 0f;
+            if (switchOn)
+                foreach (var t in ctx.Unit.ActivatableAbilities.Enumerable)
+                {
+                    if (t?.Blueprint == null || t == toggle || !t.IsOn || !IsElementChange(t.Blueprint.Buff)) continue;
+                    if (CombatMemory.PlayerOwnsToggle(ctx.Unit, t) || CombatMemory.ToggleSwitchedThisRound(ctx.Unit, t)) return 0f;
+                    if (ToggleLockRules.CanSwitchOff(t.Blueprint.WeightInGroup)) replaces = t;
+                }
             float before = 0f, after = 0f;
             string what = null;
             var read = new HashSet<AbilityData>();
@@ -138,13 +173,20 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 before = Math.Max(before, c.Value);
                 float value = c.Value;
-                if (c.Target != null && TurnsWithElement(c.Ability))
+                // ★ v1.0.6 (audit 8): over every enemy it reaches - a fireball aimed at the ground has no target of its own.
+                var struck = c.GeometryRecipients?.Where(u => u != null && ctx.Unit.IsEnemy(u)).Take(8).ToList();
+                if (struck == null || struck.Count == 0) struck = c.Target != null ? new List<UnitEntityData> { c.Target } : null;
+                if (struck != null && TurnsWithElement(c.Ability))
                 {
                     read.Add(c.Ability);
                     var profile = AbilityProfile.Get(c.Ability);
-                    float dealt = CombatMath.EstimateAbilityDamage(c.Ability, profile, c.Target), changed;
-                    using (CombatMath.AssumeSpellElement(ctx.Unit, then)) changed = CombatMath.EstimateAbilityDamage(c.Ability, profile, c.Target);
-                    if (dealt > 0f) value *= Mathf.Clamp(changed / dealt, 0f, 4f);
+                    var dealt = struck.Select(u => CombatMath.EstimateAbilityDamage(c.Ability, profile, u)).ToList();
+                    List<float> changed;
+                    using (CombatMath.AssumeSpellElement(ctx.Unit, then)) changed = struck.Select(u => CombatMath.EstimateAbilityDamage(c.Ability, profile, u)).ToList();
+                    float fresh = 0f;
+                    for (int i = 0; i < struck.Count; i++)
+                        if (!(dealt[i] > 0f) && changed[i] > 0f) fresh += SpellDamageWorth(ctx, struck[i], c.Ability, profile, changed[i]);
+                    value = StandingToggleRules.WithElement(value, dealt.Sum(), changed.Where((_, i) => dealt[i] > 0f).Sum(), fresh);
                 }
                 if (value > after) { after = value; what = c.Ability?.Name; }
             }
@@ -157,13 +199,19 @@ namespace CompanionAI_Pathfinder.Tactics
                     float dealt = CombatMath.EstimateAbilityDamage(spell, profile, enemy), changed;
                     using (CombatMath.AssumeSpellElement(ctx.Unit, then)) changed = CombatMath.EstimateAbilityDamage(spell, profile, enemy);
                     if (!(changed > dealt)) continue;
-                    float chance = CombatMath.EffectChance(ctx.Unit, enemy, spell, profile, damage: true) * 0.5f + 0.5f;
-                    float value = DamageValue(enemy, changed * chance, 0.8f, false) * RoleWeight(ctx, RoleCategory.Damage);
+                    float value = SpellDamageWorth(ctx, enemy, spell, profile, changed);
                     if (value > after) { after = value; what = spell.Name; }
                 }
             if (what == null || !StandingToggleRules.WorthChanging(after, before)) return 0f;
-            note = $"{what}: {(then.HasValue ? then.Value.ToString() : "its own element")} for {(now.HasValue ? now.Value.ToString() : "its own")}";
-            return Math.Max(MinQuickValue + 0.5f, after - before);
+            note = $"{what}: {(then.HasValue ? then.Value.ToString() : "its own element")} for {(now.HasValue ? now.Value.ToString() : "its own")}" +
+                   (share < 1f ? ", from the next round" : "");
+            return Math.Max(MinQuickValue + 0.5f, (after - before) * share);
+        }
+
+        private static float SpellDamageWorth(TacticalContext ctx, UnitEntityData enemy, AbilityData spell, AbilityProfile profile, float damage)
+        {
+            float chance = CombatMath.EffectChance(ctx.Unit, enemy, spell, profile, damage: true) * 0.5f + 0.5f;
+            return DamageValue(enemy, damage * chance, 0.8f, false) * RoleWeight(ctx, RoleCategory.Damage);
         }
 
         private static bool TurnsWithElement(AbilityData ability)
@@ -177,8 +225,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>The element toggle that is on, switched off when the spells do more with their own.</summary>
         private static void AddElementOff(TacticalContext ctx, ActivatableAbility toggle, ToggleProfile p, List<Candidate> others, List<Candidate> list)
         {
-            if (!toggle.IsOn || !toggle.Blueprint.DeactivateImmediately) return;
-            float value = ElementValue(ctx, toggle, p.SelfBuff, others, false, out string note);
+            if (!toggle.IsOn || !ToggleLockRules.CanSwitchOff(toggle.Blueprint.WeightInGroup)) return;
+            float value = ElementValue(ctx, toggle, p.SelfBuff, others, false, out string note, out _);
             if (value > 0f) list.Add(SwitchCandidate(toggle, false, value, note));
         }
 
@@ -217,6 +265,13 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        /// <summary>★ v1.0.6 (audit 5): the AI may switch it off. Fast Bombs has to end with the throw it is chosen for; the shield's
+        /// attack may end a round later (ShieldBashAbility does not stop at once), so it was never switched off at all.</summary>
+        internal static bool MayStop(InstantKind kind, BlueprintActivatableAbility bp) =>
+            ToggleLockRules.CanSwitchOff(bp.WeightInGroup) && (bp.DeactivateImmediately || kind == InstantKind.ShieldBash);
+
+        private static bool MayStart(ActivatableAbility toggle) => toggle.IsAvailable && ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup);
+
         /// <summary>The unit's toggle of a kind, and whether the AI may switch it now.</summary>
         private static ActivatableAbility OwnToggle(TacticalContext ctx, InstantKind kind, out bool free)
         {
@@ -227,7 +282,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (t?.Blueprint == null || t.Blueprint.HiddenInUI || ProfileOf(t.Blueprint).Instant != kind) continue;
                 bool on = t.IsOn || t.IsStarted;
                 free = !CombatMemory.PlayerOwnsToggle(ctx.Unit, t) && !CombatMemory.ToggleSwitchedThisRound(ctx.Unit, t) &&
-                       (on ? t.Blueprint.DeactivateImmediately : UserAbilityPolicy.SourceOf(ctx.Blocks, t) == BlockSource.None);
+                       (on ? t.IsOn && MayStop(kind, t.Blueprint) : MayStart(t) && UserAbilityPolicy.SourceOf(ctx.Blocks, t) == BlockSource.None);
                 return t;
             }
             return null;
@@ -260,8 +315,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (on) feature.Retain(); else feature.Release();
                 CombatMath.ClearAttackCache();
             }
-            if (!StandingToggleRules.WorthChanging(then, now)) return;
-            list.Add(SwitchCandidate(toggle, !on, Math.Max(MinQuickValue + 0.5f, then - now), $"full attack on {attack.Target.CharacterName}: {then:0.#} for {now:0.#}"));
+            float share = on ? StandingToggleRules.LateShare(StopsNow(ctx.Unit, toggle), ctx.ExpectedRounds) : 1f;
+            if (!(share > 0f) || !StandingToggleRules.WorthChanging(then, now)) return;
+            list.Add(SwitchCandidate(toggle, !on, Math.Max(MinQuickValue + 0.5f, (then - now) * share), $"full attack on {attack.Target.CharacterName}: {then:0.#} for {now:0.#}"));
         }
     }
 }

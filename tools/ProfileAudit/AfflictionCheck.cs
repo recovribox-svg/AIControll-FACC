@@ -26,7 +26,7 @@ namespace ProfileAudit
             var byName = loaded.OfType<BlueprintScriptableObject>().GroupBy(b => b.name).ToDictionary(g => g.Key, g => g.First());
             int checks = 0, bad = 0;
             var notes = new List<string>();
-            object Read(ActionList list) => read.Invoke(null, new object[] { list, null, 15 });
+            object Read(ActionList list) => read.Invoke(null, new object[] { list, null, 15, null });
             float Field(object a, string name) => (float)a.GetType().GetField(name).GetValue(a);
             float Points(object a, StatType stat)
             {

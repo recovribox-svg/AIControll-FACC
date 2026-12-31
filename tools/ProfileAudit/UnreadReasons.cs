@@ -89,7 +89,7 @@ namespace ProfileAudit
             R("Cutscene, trap, test or template blueprint: no character has it",
               ".*[Cc]ut[Ss]?[Cc]ene.*|.*[Tt]est.*|DLC2_NotUse.*|DLC2_Usless.*|FlyTest|SpecialAttack|BuffDefaultSource|KillAndSpawnControllableProjectile|PuluraFall.*|TeleportCitizenAbility|DemonTeleport.*|.*TombTrap|.*Trap|5_DeathAbility.*|LostlarnKeep.*|EpicEnceneration_First|FireballQuickenOctRegQ2|FlameStrikeNoDamage|FakeIcyPrison_DLC2|AnomalyTemplate.*|BlizzardAbyss.*|Storasta_.*|SartayneVillageSummon|MaskTransfromRegularMaskAbility|Lair_.*|RuinsRaid.*|MidnightFane_.*|MageLightBackgrounds"),
             R("A monster's own power. AI Control drives a monster only when the party summons it; the SUMMON-KITS section of the audit lists those kits ability by ability",
-              path: "Units/(Monsters|NPC)/"),
+              path: "(^|/)(Units/)?(Monsters|NPC)/"),
             R("A boss's, an encounter's or a demon form's special power, made for that one place",
               "DLC[2-6]_.*(Boss|Golemlike|Shifter|Wizard|ColdWizard|Sithhud|WillOWisp|Drahon|SwordTelegraph|KillHeal|DeadRaven).*|AlushynirraDemodand.*|Ssilameshnik.*|BabauAlarmerBark|ClayGolemHaste|GolemForcePush|MaskGolemBoss.*|MaddeningBuzzAbility|NahyndrianDarkness.*|ShadowAreelu.*|UmbralDragon.*|FollowEnemyAbility|BloodyMeatAbility|DemonicFormIBrimorak_Breath|DweomercatDweomerleap|Hokugol.*|ThunderingRageAbility|BpahometPowerfulChargePetrifiedAbility|DemonicFormIINabasu_Gaze|Ecorche.*|Eclipse.*|ProximityTrigger.*|.*ProximityTrigger.*|SilverstepFirstWorld.*"),
 

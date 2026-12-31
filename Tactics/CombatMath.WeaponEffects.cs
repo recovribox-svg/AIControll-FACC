@@ -354,6 +354,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             WeaponChanges.Clear();
             s_WeaponChangesFrame = -1;
+            ClearEnhancedHits();
         }
 
         /// <summary>The effect is on <paramref name="weapon"/> (or on the wielder) now.</summary>
@@ -405,6 +406,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     if ((!bane.IsBane || banes) && Holds(bane.Conditions, Context(), bane.CheckWielder ? unit : target)) enhancement += bane.EnhancementBonus;
             change.Attack += enhancement;
             change.Flat += enhancement;
+            change.Enhancement = enhancement;
+            // The game counts every enchantment's cost toward the weapon's magic (ItemEntity.EnchantmentValue): speed alone makes it magic.
+            change.Magic = Math.Max(enhancement, e.Enhancement) + EnchantmentCostOf(e);
 
             foreach (var packet in e.Packets)
             {
@@ -443,7 +447,9 @@ namespace CompanionAI_Pathfinder.Tactics
             change.CritMultiplier = e.PowerfulCrit == null || IsChosenWeapon(e.PowerfulCrit.ChosenWeaponBlueprint, unit, weapon) ? e.CritMultiplier : 0;
             if (e.ExtraAttacks > 0 && (e.Range == null || e.Range.Value.IsSuitableWeapon(weapon)))
                 change.Attacks = e.ExtraAttacks;
-            if (e.Brilliant)
+            // ★ v1.0.6 (audit 4): never in the estimate, on or not: its armour class is asked without a weapon as the reason, and its
+            // misses belong to the attack roll. Taking them out of an active one made it hit undead it always misses.
+            if (e.Brilliant && !present)
             {
                 change.ArmorDrop += ArmourAgainstBrilliant(target);
                 if (e.Misses != null && e.Misses.Facts.Any(f => f != null && target.Descriptor.HasFact(f))) change.Misses = 1;
@@ -451,8 +457,8 @@ namespace CompanionAI_Pathfinder.Tactics
             if (e.IgnoresConcealment && !present) change.IgnoresConcealment = 1;
             // A material, an alignment or ghost touch: what the estimate holds of it while it is on, and what it would still add
             // (an alignment property's own alignment is never in the estimate: the game adds it as the damage is prepared).
-            if (active) change.PerHit += PropertyLoss(e, unit, target, weapon);
-            if (!present) change.PerHit += PropertyGain(e, unit, target, weapon);
+            if (active) change.Through += PropertyLoss(e, unit, target, weapon);
+            if (!present) change.Through += PropertyGain(e, unit, target, weapon);
 
             if (!present && e.Unseen > 0f)
             {
@@ -462,6 +468,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (sneak > 0 && !ImmuneToPrecision(target, weapon)) change.Extra += e.Unseen * 3.5f * sneak;
             }
             return change;
+        }
+
+        private static int EnchantmentCostOf(WeaponEffect e)
+        {
+            int cost = 0;
+            foreach (var blueprint in e.Blueprints)
+                if (blueprint is BlueprintItemEnchantment enchantment) cost += enchantment.EnchantmentCost;
+            return cost;
         }
 
         /// <summary>What a material, an alignment or ghost touch gives back of a hit: the game's damage rule with and without it.</summary>
@@ -585,8 +599,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var e in all)
                 {
                     bool active = WeaponEffectActive(e, unit, line.Weapon), wanted = on.Contains(e);
+                    // ★ v1.0.6 (audit 13): out of the attacks it is in: an off-hand's own flaming is not the choice's.
+                    if (!WeaponEffectReaches(e, line.Weapon, routine.FirstWeapon)) continue;
                     if (active) change.Add(WeaponChangeOf(e, unit, target, line.Weapon, present: true), -1f);
-                    if (!wanted || !WeaponEffectReaches(e, line.Weapon, routine.FirstWeapon)) continue;
+                    if (!wanted) continue;
                     change.Add(WeaponChangeOf(e, unit, target, line.Weapon, present: false));
                     AddLineEffects(e, unit, line, i, full, ref change);
                 }
@@ -602,6 +618,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     PhysicalFactor = line.PhysicalFactor, BladeBlast = line.BladeBlast, Sneak = line.Sneak, Threat = line.ThreatChance, Keep = line.Keep,
                     CritMultiplier = line.CritMultiplier, Doubled = line.DoubledRange
                 };
+                // ★ v1.0.6: +3 is cold iron to a demon's damage reduction, and losing it is as much a loss.
+                if ((change.Enhancement != 0 || change.Magic != 0) &&
+                    EnhancedHitChange(unit, target, line.Weapon, change.Enhancement, change.Magic) is float enhanced)
+                    change.Through = WeaponEffectRules.Joined(change.Through, WeaponEffectRules.EnhancementThrough(known, change.Enhancement, enhanced));
                 float damage = WeaponEffectRules.Line(known, change, mode.Key, mode.Value, est.RoutineLands, unconcealed, out float hit, out float perHit, out float crit);
                 // The attack is reached as often as in the quote (a grapple can end the routine early).
                 float before = HitProbability(line.AttackBonus + mode.Key, line.ArmorClass) * est.RoutineLands;
@@ -721,6 +741,22 @@ namespace CompanionAI_Pathfinder.Tactics
             catch { return false; }
         }
 
+        /// <summary>★ v1.0.6 (audit 13): the unit is hasted by something else than <paramref name="e"/>: switching that off costs no attack.</summary>
+        private static bool HastedBesides(UnitEntityData unit, WeaponEffect e)
+        {
+            foreach (var fact in unit.Facts.List)
+                if (fact != null && fact.IsActive && fact.Blueprint?.ComponentsArray != null && !e.Blueprints.Contains(fact.Blueprint))
+                    foreach (var c in fact.Blueprint.ComponentsArray)
+                        if (c is Kingmaker.Designers.Mechanics.Buffs.BuffExtraAttack extra && extra.Haste) return true;
+            var weapon = unit.Body?.PrimaryHand?.MaybeWeapon;
+            if (weapon != null)
+                foreach (var enchantment in weapon.Enchantments)
+                    if (enchantment?.Blueprint?.ComponentsArray != null && !e.Blueprints.Contains(enchantment.Blueprint))
+                        foreach (var c in enchantment.Blueprint.ComponentsArray)
+                            if (c is WeaponExtraAttack more && more.Haste) return true;
+            return false;
+        }
+
         /// <summary>Attacks the options add to, or take from, the routine: haste never comes twice.</summary>
         private static float ExtraAttacksOf(in WeaponChange change, IReadOnlyList<WeaponEffect> all, IReadOnlyList<WeaponEffect> on,
                                             UnitEntityData unit, ItemEntityWeapon weapon)
@@ -731,7 +767,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (e.ExtraAttacks <= 0 || e.Range != null && !e.Range.Value.IsSuitableWeapon(weapon)) continue;
                 bool active = WeaponEffectActive(e, unit, weapon), wanted = on.Contains(e);
                 if (active == wanted) continue;
-                if (e.Haste && !active && HasteAttacks(unit) > 0) continue;
+                if (e.Haste && (active ? HastedBesides(unit, e) : HasteAttacks(unit) > 0)) continue;
                 more += (wanted ? 1f : -1f) * e.ExtraAttacks;
             }
             return more;

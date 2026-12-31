@@ -156,6 +156,54 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        private static readonly Dictionary<string, float?> s_Enhanced = new Dictionary<string, float?>();
+        private static int s_EnhancedFrame = -1;
+
+        internal static void ClearEnhancedHits()
+        {
+            s_Enhanced.Clear();
+            s_EnhancedFrame = -1;
+        }
+
+        /// <summary>
+        /// ★ v1.0.6: what each hit of <paramref name="weapon"/> deals more (or less) on <paramref name="target"/> with
+        /// <paramref name="enhancement"/> more enhancement and <paramref name="magic"/> more enchantment in all, by two readings of the
+        /// game's damage rule. An enhancement does more than add damage: any gets past DR/magic and halves an incorporeal creature's
+        /// immunity, +3 counts as cold iron and silver, +4 as adamantine, five in all as any alignment
+        /// (AddDamageResistancePhysical). Null when the target has nothing of the kind: the bonus is then only its number.
+        /// </summary>
+        internal static float? EnhancedHitChange(UnitEntityData unit, UnitEntityData target, ItemEntityWeapon weapon, int enhancement, int magic)
+        {
+            if (unit == null || target == null || weapon == null || enhancement == 0 && magic == 0) return null;
+            int frame = Time.frameCount;
+            if (frame != s_EnhancedFrame) { s_Enhanced.Clear(); s_EnhancedFrame = frame; }
+            string key = $"{unit.UniqueId}|{target.UniqueId}|{weapon.UniqueId}|{enhancement}|{magic}";
+            if (s_Enhanced.TryGetValue(key, out var known)) return known;
+            float? change = null;
+            try
+            {
+                if (target.Get<Kingmaker.UnitLogic.Parts.UnitPartDamageReduction>() != null || ModdedDamageReduction.Has(target) ||
+                    HasFactComponent<AddIncorporealDamageDivisor>(target))
+                {
+                    var stats = Rulebook.Trigger(new RuleCalculateWeaponStats(unit, weapon));
+                    var now = ReadHitOnTarget(unit, target, weapon, stats);
+                    var physical = stats.DamageDescription.FirstOrDefault(d => d?.TypeDescription?.Type == DamageType.Physical);
+                    if (now.Read && physical != null)
+                    {
+                        physical.Bonus += enhancement;
+                        physical.TypeDescription.Physical.Enhancement = Math.Max(0, physical.TypeDescription.Physical.Enhancement + enhancement);
+                        physical.TypeDescription.Physical.EnhancementTotal = Math.Max(0, physical.TypeDescription.Physical.EnhancementTotal + magic);
+                        var then = ReadHitOnTarget(unit, target, weapon, stats, cache: false);
+                        if (then.Read) change = then.Damage - now.Damage;
+                    }
+                }
+            }
+            catch (Exception ex) { Main.Verbose($"[Math] enhanced hit {unit.CharacterName}->{target.CharacterName}: {ex.Message}"); }
+            if (s_Enhanced.Count > 512) s_Enhanced.Clear();
+            s_Enhanced[key] = change;
+            return change;
+        }
+
         /// <summary>
         /// What another natural weapon (a bite: AddAdditionalLimb) adds to a full attack on <paramref name="target"/>: one
         /// more hit, at the game's secondary terms beside a weapon in hand. Null when it cannot be read.

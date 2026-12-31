@@ -356,6 +356,10 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (!Tactics.ConsumablePolicy.IsAllowed(request.Ability))
                 return false;
 
+            // ★ v1.0.6 (audit 6): the spell a Contingency waits for is the player's to choose.
+            if (ModInterop.ContingencyWouldTake(request.Caster, request.Ability, request.Target))
+                return false;
+
             // 이미 적용된 버프 체크
             if (request.Analysis?.AppliedBuff != null)
             {

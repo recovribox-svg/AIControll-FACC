@@ -1,4 +1,5 @@
 using System;
+using Kingmaker.Items;
 
 namespace CompanionAI_Pathfinder.Tactics
 {
@@ -30,6 +31,18 @@ namespace CompanionAI_Pathfinder.Tactics
             return hits;
         }
 
+        /// <summary>★ v1.0.6 (audit 13): the attacks of the routine that hit, or that hit critically: what a strike paid by the hit costs.</summary>
+        internal static float LandedPerRound(WeaponAttackEstimate quote, bool critical)
+        {
+            if (quote == null) return 0f;
+            var lines = (quote.RoutineIdentity as AttackRoutine)?.Lines;
+            if (lines == null || quote.LineHits == null || quote.LineHits.Length != lines.Count)
+                return quote.Attacks * quote.FirstHitChance * (critical ? 0.1f : 1f);
+            float landed = 0f;
+            for (int i = 0; i < lines.Count; i++) landed += quote.LineHits[i] * (critical ? lines[i].ThreatChance : 1f);
+            return landed;
+        }
+
         /// <summary>
         /// What <paramref name="damage"/> more (or less) physical damage on every hit is worth a round against the quote's target:
         /// each line repriced through its own damage reduction, physical share, hit chance and critical range.
@@ -48,6 +61,23 @@ namespace CompanionAI_Pathfinder.Tactics
                 float made = LineMade(quote, i);
                 if (!(made > 0f)) continue;
                 gain += made * (ExpectedWeaponLine(lines[i], 0, damage, quote.RoutineLands, out _, out _) -
+                                ExpectedWeaponLine(lines[i], 0, 0f, quote.RoutineLands, out _, out _));
+            }
+            return gain;
+        }
+
+        /// <summary>★ v1.0.6 (audit 11): the same for a change that depends on the attack's weapon.</summary>
+        internal static float PhysicalDamageGain(WeaponAttackEstimate quote, Func<ItemEntityWeapon, float> damage)
+        {
+            if (quote == null) return 0f;
+            var lines = (quote.RoutineIdentity as AttackRoutine)?.Lines;
+            if (lines == null || quote.LineHits == null || quote.LineHits.Length != lines.Count) return PhysicalDamageGain(quote, damage(quote.Weapon), false);
+            float gain = 0f;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                float made = LineMade(quote, i), more = made > 0f ? damage(lines[i].Weapon) : 0f;
+                if (more == 0f || float.IsNaN(more)) continue;
+                gain += made * (ExpectedWeaponLine(lines[i], 0, more, quote.RoutineLands, out _, out _) -
                                 ExpectedWeaponLine(lines[i], 0, 0f, quote.RoutineLands, out _, out _));
             }
             return gain;

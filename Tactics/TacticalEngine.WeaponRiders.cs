@@ -236,7 +236,7 @@ namespace CompanionAI_Pathfinder.Tactics
             bool periodic = plan != null && plan.Supported && plan.Round != null;
             if (periodic)
             {
-                float tick = CombatMath.WoundPerRound(buff, target, source.Params?.CasterLevel ?? Level(r.Ctx.Unit));
+                float tick = CombatMath.WoundPerRound(buff, target, source.Params?.CasterLevel ?? Level(r.Ctx.Unit), r.Ctx.Unit);
                 r.Worth.Damage += once * tick * rounds;
             }
             float strength = RiderHold(r.Ctx, buff, target, own);

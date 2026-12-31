@@ -109,7 +109,11 @@ namespace ProfileAudit
                 Check(Uses(typeof(FastBombs), "HandleUnitCommandDidAct", "AddToQueueFirst") && Uses(engine, "ChooseFastBombs", "BombsToThrow", "FurtherThrows", "BossFight") &&
                       Uses(engine, "Decide", "ChooseFastBombs", "AddShieldBashChoice"),
                     "game: Fast Bombs queues the further throws as the first acts; the AI turns it on or off with the bomb");
-                Check(Uses(engine, "AddShieldBashChoice", "EstimateWeaponAttack", "Retain", "Release", "ClearAttackCache"),
+                // ★ v1.0.6 (audit T4): on the game's switch itself: the calls were there, and it was never reached to switch it off.
+                var bash = Toggle("ShieldBashAbility");
+                Check(bash != null && (bool)engine.GetMethod("MayStop", Hidden).Invoke(null, new[] { Enum.Parse(engine.GetNestedType("InstantKind", Hidden), "ShieldBash"), bash }) &&
+                      ToggleLockRules.CanSwitchOn(bash.WeightInGroup) &&
+                      Uses(engine, "AddShieldBashChoice", "EstimateWeaponAttack", "Retain", "Release", "ClearAttackCache"),
                     "a shield's attack is read from the game's own routine with and without it, and the feature put back");
             }
             catch (Exception ex)

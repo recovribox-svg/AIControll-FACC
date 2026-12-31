@@ -42,7 +42,7 @@ namespace ProfileAudit
                 float hits = (float)math.GetMethod("HitsPerRound", Hidden).Invoke(null, new[] { quote });
                 Check(hits > 1.4f && hits < 1.7f,
                     $"three attacks at half chance land {hits:0.##} hits, whatever damage reduction leaves of the first (read as {31f:0} before)");
-                var gain = math.GetMethod("PhysicalDamageGain", Hidden);
+                var gain = math.GetMethods(Hidden).First(m => m.Name == "PhysicalDamageGain" && m.GetParameters().Length == 3);   // ★ v1.0.6: one by weapon beside it
                 float all = (float)gain.Invoke(null, new object[] { quote, 2f, false }), first = (float)gain.Invoke(null, new object[] { quote, 2f, true });
                 Check(all > 0f && all <= 2f * hits + 0.01f && first > 0f && first < all,
                     $"+2 damage on them adds {all:0.##} a round, {first:0.##} on the first attack alone");

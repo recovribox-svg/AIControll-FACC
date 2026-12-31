@@ -380,6 +380,10 @@ namespace CompanionAI_Pathfinder.Tactics
             Routines.Clear();
             ClearWeaponEffectReads();   // ★ v1.0.4
             ClearSpellElements();
+            // ★ v1.0.6 (audit 17): reads of the units' state too: not older than a preview of it, nor held past the fight.
+            s_Hasted.Clear();
+            ClearPacketReads();
+            ClearSpellDamageReads();
             ClearGrappleReads();    // ★ G1: the grab and its odds are read with the routines, forgotten with them
             HitsOnTarget.Clear();   // ★ v0.3.20 (test3): read with the routines, forgotten with them
             ParamsCache.Clear();    // ★ v0.3.25 (test2 logs)

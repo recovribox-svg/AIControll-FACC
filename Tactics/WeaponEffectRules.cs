@@ -15,6 +15,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Damage of a hit after the target's defences, multiplied by a critical (what the present estimate holds of a
         /// packet that is on, or what a material gives back of the damage reduction).</summary>
         public float PerHit;
+        /// <summary>★ v1.0.6: the part of a hit a material, an alignment, ghost touch or the enhancement gets past the target's
+        /// defences, multiplied by a critical. The enhancement's part comes in by <see cref="Joined"/>: what one of them already
+        /// gets through, the other does not get through again.</summary>
+        public float Through;
+        /// <summary>★ v1.0.6: enhancement bonus, and enchantment in all, more or fewer on the weapon.</summary>
+        public int Enhancement, Magic;
         /// <summary>Damage of a hit after the target's defences that a critical does not multiply (energy, bane, alignment
         /// dice: the game multiplies a weapon's first packet only).</summary>
         public float Extra;
@@ -36,12 +42,13 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             int s = sign < 0f ? -1 : 1;
             Attack += sign * o.Attack; ArmorDrop += sign * o.ArmorDrop; Flat += sign * o.Flat; PerHit += sign * o.PerHit;
+            Through += sign * o.Through; Enhancement += s * o.Enhancement; Magic += s * o.Magic;
             Extra += sign * o.Extra; ExtraPhysical += sign * o.ExtraPhysical; Burst += sign * o.Burst; Attacks += sign * o.Attacks;
             Keen += s * o.Keen; CritMultiplier += s * o.CritMultiplier; Misses += s * o.Misses;
             IgnoresConcealment += s * o.IgnoresConcealment;
         }
 
-        public bool IsNothing => Attack == 0f && ArmorDrop == 0f && Flat == 0f && PerHit == 0f && Extra == 0f && ExtraPhysical == 0f &&
+        public bool IsNothing => Attack == 0f && ArmorDrop == 0f && Flat == 0f && PerHit == 0f && Through == 0f && Magic == 0 && Extra == 0f && ExtraPhysical == 0f &&
                                  Burst == 0f && Attacks == 0f && Keen == 0 && CritMultiplier == 0 && Misses == 0 && IgnoresConcealment == 0;
     }
 
@@ -69,7 +76,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float before = Math.Max(0f, line.Raw - line.Reduction);
             float physical = line.Raw + damageChange + change.Flat;
             float after = Math.Max(0f, physical - line.Reduction);
-            perHit = Math.Max(0f, line.GameHit + (after - before) * line.PhysicalFactor + change.PerHit) + line.BladeBlast;
+            perHit = Math.Max(0f, line.GameHit + (after - before) * line.PhysicalFactor + change.PerHit + change.Through) + line.BladeBlast;
             float threat = Threat(line.Threat, line.Doubled, change.Keen);
             int multiplier = Math.Max(1, line.CritMultiplier + change.CritMultiplier);
             float critExtra = hit * perHit * (ValueModel.CritFactor(threat, hit, multiplier) - 1f);
@@ -78,6 +85,15 @@ namespace CompanionAI_Pathfinder.Tactics
             return SneakRules.LineDamage(hit, perHit, line.Sneak, critExtra, line.Keep) + hit * unmultiplied +
                    critical * Math.Max(0, multiplier - 1) * Math.Max(0f, change.Burst);
         }
+
+        /// <summary>★ v1.0.6: what an enhancement changes of a hit beyond its plain damage bonus, which <see cref="Line"/> counts:
+        /// <paramref name="change"/> is the whole change by the game's damage rule.</summary>
+        public static float EnhancementThrough(in WeaponLine line, int enhancement, float change) =>
+            change - (Math.Max(0f, line.Raw + enhancement - line.Reduction) - Math.Max(0f, line.Raw - line.Reduction)) * line.PhysicalFactor;
+
+        /// <summary>★ v1.0.6: two ways past the same reduction count once; anything lost is lost in full.</summary>
+        public static float Joined(float property, float enhancement) =>
+            property > 0f && enhancement > 0f ? Math.Max(property, enhancement) : property + enhancement;
 
         /// <summary>What <paramref name="more"/> physical damage adds past the damage reduction the first damage already met.</summary>
         public static float Physical(float raw, float more, float reduction) =>
@@ -137,6 +153,10 @@ namespace CompanionAI_Pathfinder.Tactics
             return share < LeastShare ? 0f : share * stock;
         }
 
+        /// <summary>Charges a routine spends, at least one: every attack, or only those that hit or hit critically.</summary>
+        public static float Charges(int attacks, float hits, float criticals, bool perHit, bool perCritical) =>
+            Math.Max(1f, perCritical ? criticals : perHit ? hits : attacks);
+
         /// <summary>
         /// Whether the change is made: a clear gain (5 % of the attack's worth, at least half a point), or a paid option that is
         /// on where none is wanted.
@@ -148,6 +168,22 @@ namespace CompanionAI_Pathfinder.Tactics
     /// <summary>★ v1.0.4 (author request): which properties go on a bonded weapon.</summary>
     public static class BondRules
     {
+        /// <summary>Rounds left on a bond at which the same bond is worth casting again.</summary>
+        public const float RenewLeft = 1f;
+
+        /// <summary>
+        /// ★ v1.0.6: what casting the bond is worth over the fight's <paramref name="rounds"/>, all values a round: over what is on
+        /// the item now while that lasts (<paramref name="left"/> rounds, 0 for nothing), over the bare item after it. A bond no
+        /// better than the one that is on waits until that is about to end: a cast now throws its last rounds away.
+        /// </summary>
+        public static float CastWorth(float with, float now, float bare, float rounds, float left)
+        {
+            float covered = Math.Max(0f, Math.Min(rounds, left));
+            bool same = with <= now * 1.1f + 0.5f;
+            if (covered > 0f && same && (left > RenewLeft || covered >= rounds)) return 0f;
+            return (with - now) * covered + (with - bare) * (rounds - covered);
+        }
+
         /// <summary>
         /// The best set of properties for <paramref name="budget"/> points: each property costs its enhancement equivalent, and
         /// what is left becomes a plain enhancement bonus, up to <paramref name="enhancementRoom"/> (the game's order in

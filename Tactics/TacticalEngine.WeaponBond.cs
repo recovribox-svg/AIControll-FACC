@@ -81,7 +81,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 case Place.OffHand: return body.SecondaryHand.HasWeapon ? body.SecondaryHand.MaybeWeapon : body.EmptyHandWeapon;
                 case Place.ShieldWeapon: return body.SecondaryHand.MaybeShield?.WeaponComponent;
                 case Place.Armor: return body.Armor.MaybeArmor;
-                default: return body.SecondaryHand.MaybeShield?.ArmorComponent;
+                // ★ v1.0.6 (audit 14): the game puts nothing on a shield when no body armour is worn (ContextActionShieldArmorEnchantPool).
+                default: return Kingmaker.UnitLogic.ActivatableAbilities.Restrictions.RestrictionsHelper.CheckHasArmor(unit) ? body.SecondaryHand.MaybeShield?.ArmorComponent : null;
             }
         }
     }
@@ -149,10 +150,13 @@ namespace CompanionAI_Pathfinder.Tactics
             float rounds = ValueModel.UsefulRounds(lasts, ctx.ExpectedRounds, ctx.ExpectedRounds);
 
             // What the pool put on the item before, and how long that still lasts.
-            var present = new List<BlueprintItemEnchantment>();
-            float left = PresentBond(unit, item, pool.Pool, present);
+            var held = new List<ItemEnchantment>();
+            float left = PresentBond(unit, item, pool.Pool, held);
+            var present = held.Select(e => e.Blueprint).ToList();
+            // ★ v1.0.6 (audit 1): the item's own bonus, without what the bond itself put there: the cast takes that off first.
             int own = pool.Protects
-                ? (item as ItemEntityArmor)?.Enchantments.SelectMany(e => e.SelectComponents<Kingmaker.Blueprints.Items.Ecnchantments.ArmorEnhancementBonus>())
+                ? (item as ItemEntityArmor)?.Enchantments.Where(e => !held.Contains(e))
+                      .SelectMany(e => e.SelectComponents<Kingmaker.Blueprints.Items.Ecnchantments.ArmorEnhancementBonus>())
                       .Sum(e => e.EnhancementValue) ?? 0
                 : Kingmaker.Designers.GameHelper.GetItemEnhancementBonus((ItemEntityWeapon)item) - present.Sum(e => pool.Plain.IndexOfPlain(e) + 1);
 
@@ -177,7 +181,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 options.Add(option);
             }
 
-            var worthOf = pool.Protects ? ArmorBondWorth(ctx, ability, pool, present, options) : WeaponBondWorth(ctx, (ItemEntityWeapon)item, pool, present, options);
+            var worthOf = pool.Protects ? ArmorBondWorth(ctx, ability, item, held) : WeaponBondWorth(ctx, (ItemEntityWeapon)item, pool, present, options);
             if (worthOf == null) return null;
             float bare = worthOf(new List<BlueprintItemEnchantment>());
             foreach (var o in options) o.Gain = worthOf(new List<BlueprintItemEnchantment> { o.Enchant }) - bare;
@@ -197,9 +201,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
             // Over what is on the item now while that lasts, over the bare item after it.
             float with = worthOf(set), now = present.Count == 0 ? bare : worthOf(present);
-            float covered = present.Count == 0 ? 0f : Math.Min(rounds, left);
-            float value = (with - now) * covered + (with - bare) * (rounds - covered);
-            if (covered > 0f && with <= now * 1.1f + 0.5f && covered >= rounds) value = 0f;
+            float value = BondRules.CastWorth(with, now, bare, rounds, present.Count == 0 ? 0f : left);
             if (SpendsLimitedUse(ability) && !ResourcesEndWithUnit(unit) && !BossFight(ctx)) value *= 1f - RestDiscount(ctx, ability);
             string what = string.Join(", ", chosen.Select(o => o.Toggle.Name).Concat(spare > 0 ? new[] { $"+{spare}" } : new string[0]));
             var plan = new BondPlan
@@ -220,7 +222,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static int IndexOfPlain(this BlueprintItemEnchantment[] plain, BlueprintItemEnchantment enchant) => Array.IndexOf(plain, enchant);
 
         /// <summary>The pool's enchantments on <paramref name="item"/> now, and the rounds they last.</summary>
-        private static float PresentBond(UnitEntityData unit, ItemEntity item, EnchantPoolType pool, List<BlueprintItemEnchantment> present)
+        private static float PresentBond(UnitEntityData unit, ItemEntity item, EnchantPoolType pool, List<ItemEnchantment> present)
         {
             var part = unit.Get<UnitPartEnchantPoolData>();
             var lists = part == null ? null : PooledEnchants(part);
@@ -232,7 +234,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (string id in list.Enchantments)
                     if (item.Facts.FindById(id) is ItemEnchantment e && !e.IsEnded)
                     {
-                        present.Add(e.Blueprint);
+                        present.Add(e);
                         if (e.IsTemporary) left = Math.Min(left, (float)(e.EndTime - Kingmaker.Game.Instance.TimeController.GameTime).TotalSeconds / 6f);
                     }
             }
@@ -273,26 +275,48 @@ namespace CompanionAI_Pathfinder.Tactics
             };
         }
 
-        /// <summary>The worth a round of a set of armour properties, as any protection of this unit.</summary>
-        private static Func<List<BlueprintItemEnchantment>, float> ArmorBondWorth(TacticalContext ctx, AbilityData ability, BondPool pool,
-                                                                                  List<BlueprintItemEnchantment> present, List<BondOption> options)
+        /// <summary>
+        /// The worth a round of a set of armour properties, as any protection of this unit. Each is measured against the armour
+        /// without the bond (<paramref name="held"/> left out), as the weapon's are: what is on now would else count as nothing.
+        /// </summary>
+        private static Func<List<BlueprintItemEnchantment>, float> ArmorBondWorth(TacticalContext ctx, AbilityData ability, ItemEntity item,
+                                                                                  List<ItemEnchantment> held)
         {
             const float window = 3f;
             var unit = ctx.Unit;
             int level = Math.Max(1, unit.Descriptor?.Progression?.CharacterLevel ?? 1);
             var context = new MechanicsContext(unit, unit.Descriptor, ability.Blueprint);
             var known = new Dictionary<BlueprintItemEnchantment, float>();
+            var without = BondFacts(unit, item, held);
             float One(BlueprintItemEnchantment enchant)
             {
                 if (known.TryGetValue(enchant, out float worth)) return worth;
                 var read = BuffPartsReader.ReadArmorEnchantment(enchant);
-                if (read.Parts.Count > 0)
+                var before = s_AppraiseWithoutAll;
+                s_AppraiseWithoutAll = without;
+                try
+                {
+                    if (read.Parts.Count > 0)
                     worth = Math.Max(0f, AppraiseParts(ctx, unit, context, level, new List<BlueprintBuff>(), read.Parts, new HashSet<string>(read.UnreadFor(unit)),
                         unit, window, false, -1f, $"{unit.UniqueId}|bond:{enchant.AssetGuid}|{unit.UniqueId}", true, new BuffAppraisal()).Value / window);
+                }
+                finally { s_AppraiseWithoutAll = before; }
                 known[enchant] = worth;
                 return worth;
             }
             return set => set.Where(e => e != null).Sum(One);
+        }
+
+        /// <summary>The enchantments a bond holds on <paramref name="item"/> and the features they give its wearer (AddUnitFeatureEquipment).</summary>
+        private static HashSet<Kingmaker.EntitySystem.EntityFact> BondFacts(UnitEntityData unit, ItemEntity item, List<ItemEnchantment> held)
+        {
+            if (held.Count == 0) return null;
+            var facts = new HashSet<Kingmaker.EntitySystem.EntityFact>(held);
+            foreach (var enchant in held)
+                foreach (var given in enchant.Blueprint.ComponentsArray.OfType<Kingmaker.Designers.Mechanics.EquipmentEnchants.AddUnitFeatureEquipment>())
+                    foreach (var fact in unit.Facts.List)
+                        if (fact != null && given.Feature != null && fact.Blueprint == given.Feature && ReferenceEquals(fact.SourceItem, item)) facts.Add(fact);
+            return facts;
         }
 
         private static List<KeyValuePair<ActivatableAbility, bool>> BondStates(Candidate c) =>

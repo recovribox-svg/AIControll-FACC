@@ -917,6 +917,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (toggle.IsOn || toggle.IsStarted)
                 {
                     if (!preview && p.Instant == InstantKind.Element) AddElementOff(ctx, toggle, p, others, list);
+                    else if (!preview && IsSacredWeapon(toggle.Blueprint.Buff)) AddSacredWeaponOff(ctx, toggle, list);
                     else if (!preview) StopIfPointless(ctx, toggle, p);
                     continue;
                 }

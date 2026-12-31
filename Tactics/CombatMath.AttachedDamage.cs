@@ -129,7 +129,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static Affliction AttachedApplied(ContextActionApplyBuff apply, MechanicsContext source, UnitEntityData victim)
         {
             var harm = new Affliction();
-            if (BuffBlockedFor(victim, apply.Buff)) return harm;
+            if (BuffBlockedFor(victim, apply.Buff, source?.MaybeCaster)) return harm;
             if (apply.Buff.Stacking != StackingType.Stack && apply.Buff.Stacking != StackingType.Replace &&
                 victim.Buffs.HasFact(apply.Buff)) return harm; // Native Ignore/Poison/etc. do not run a fresh activation dose.
             foreach (var component in apply.Buff.ComponentsArray)

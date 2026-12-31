@@ -173,7 +173,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (spells != null)
             {
                 Dictionary<(Spellbook, int), int> spontaneous = null;
-                HashSet<(Spellbook, BlueprintAbility)> counted = null;
+                HashSet<(Spellbook, BlueprintAbility, int)> counted = null;   // ★ v1.0.6 (audit 16): a metamagic copy is prepared at its own level
                 foreach (var a in spells)
                 {
                     try
@@ -192,7 +192,7 @@ namespace CompanionAI_Pathfinder.Tactics
                             spontaneous.TryGetValue((book, l), out int seen);
                             if (n > seen) { casts[l] += n - seen; spontaneous[(book, l)] = n; }
                         }
-                        else if ((counted ??= new HashSet<(Spellbook, BlueprintAbility)>()).Add((book, a.Blueprint)))
+                        else if ((counted ??= new HashSet<(Spellbook, BlueprintAbility, int)>()).Add((book, a.Blueprint, l)))
                             casts[l] += n;
                     }
                     catch

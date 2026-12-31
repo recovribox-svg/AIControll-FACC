@@ -4978,6 +4978,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                 using (AbilityProfile.AimedAt(wrapper))
                                     value = ScoreAbility(ctx, ability, profile, slot, target, wrapper, ctx.Unit.Position,
                                         out why, out infusionNote, out geometryRecipients, out geometryChance, valueActiveInfusions, pricedItem != null, ref unusedArea);
+                                if (GameInterface.ModInterop.ContingencyWouldTake(ctx.Unit, ability, target)) continue;
                                 if (!ignorePolicy && MagicFusionPolicy.WithholdScoredTarget(ctx.Settings, ctx.Unit, ability, profile, target, ctx.TurnedAllies.Contains(target), why))
                                 {
                                     unused?.Record(witness, UnusedReason.MagicFusionOnly);
@@ -5158,6 +5159,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     finally { ctx.Burst = null; }
                 }
+                if (GameInterface.ModInterop.ContingencyWouldTake(ctx.Unit, ability, target)) continue;
                 if (!ignorePolicy && MagicFusionPolicy.WithholdScoredTarget(ctx.Settings, ctx.Unit, ability, profile, target, ctx.TurnedAllies.Contains(target), why))
                 {
                     unused?.Record(witness, UnusedReason.MagicFusionOnly);
@@ -8275,6 +8277,11 @@ namespace CompanionAI_Pathfinder.Tactics
             if (!MagicFusionPolicy.AllowsIssue(unit, c))
             {
                 failure = "Magic Fusion only: non-fusion offensive spell withheld";
+                return false;
+            }
+            if (c.Kind == CandidateKind.Ability && GameInterface.ModInterop.ContingencyWouldTake(unit, c.Ability, c.Target))
+            {
+                failure = "a Contingency waits for the spell it is to hold";
                 return false;
             }
             // ★ user-ability-blacklist: checked again right before acting, before an infusion switch, an approach walk, a

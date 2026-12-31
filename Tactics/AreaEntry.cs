@@ -47,6 +47,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (FliesOver(unit, descriptor)) return false;
                 if (area.IgnoreSleepingUnits && unit.IsSleeping) return false;
                 if (IgnoresBlueprint(unit, ability.Caster?.Unit, area)) return false;
+                // ★ v1.0.6 (audit 14): a creature too large for the pit, or with wings, walks past one being cast as past one there.
+                var pit = PitOf(area);
+                if (pit != null && !PitTakes(pit, unit)) return false;
                 if (area.SpellResistance || descriptor == SpellDescriptor.None || context == null) return true;
                 var resistance = unit.Get<UnitPartSpellResistance>();
                 return resistance == null || resistance.Immunities.Count == 0 || !resistance.IsImmune(context, spellDescriptorOnly: true);

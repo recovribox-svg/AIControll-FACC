@@ -49,7 +49,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (answering.Shows != null) answering.Shows.DisableFx = true;
                 var dice = dmg.Value is ForgedDice ? DiceFormula.Zero
                     : new DiceFormula(FusedDiceCount(ability, EvaluateValue(dmg.Value.DiceCountValue, context, fallbackLevel)), dmg.Value.DiceType);
-                var damage = dmg.DamageType.CreateDamage(dice, 0);
+                // ★ v1.0.6 (audit 12): with the element the caster gives it: a bonus to fire spells is none to a fireball of cold.
+                var damage = AsDealt(ability, dmg).DamageType.CreateDamage(dice, 0);
+                damage.CalculationType.Set(DamageCalculationType.Maximized, null);   // no roll taken from the game's own numbers
                 damage.IgnoreModifiers = dmg.IgnoreUnitModifiers;
                 var rule = DamagePreview.Calculate(caster, target, new DamageBundle(damage) { IsAoE = area || dmg.IsAoE }, context);
                 float percent = SpellBonusRules.Percent(damage.BonusPercent, rule.ParentRule.ModifierBonus);
@@ -84,6 +86,12 @@ namespace CompanionAI_Pathfinder.Tactics
         private static readonly Dictionary<UnitEntityData, bool> SpellDamageTargets = new Dictionary<UnitEntityData, bool>();
         private static readonly Dictionary<Type, bool> SpellDamageTypes = new Dictionary<Type, bool>();
         private static int s_SpellDamageFrame = -1;
+
+        private static void ClearSpellDamageReads()
+        {
+            SpellDamageCasters.Clear();
+            SpellDamageTargets.Clear();
+        }
 
         private static bool AnswersSpellDamage(UnitEntityData caster, UnitEntityData target)
         {

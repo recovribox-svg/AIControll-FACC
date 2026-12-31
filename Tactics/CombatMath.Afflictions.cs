@@ -87,19 +87,19 @@ namespace CompanionAI_Pathfinder.Tactics
         /// What one application of <paramref name="actions"/> (from a fact whose DC is <paramref name="dc"/>) is expected to do to
         /// <paramref name="victim"/>.
         /// </summary>
-        internal static Affliction ReadAffliction(ActionList actions, UnitEntityData victim, int dc)
+        internal static Affliction ReadAffliction(ActionList actions, UnitEntityData victim, int dc, UnitEntityData source = null)
         {
             var result = new Affliction();
             if (actions?.Actions == null) return result;
             // No victim (tools/ProfileAudit on blueprint dumps): every save is an even chance, nobody is immune.
-            try { WalkAffliction(actions, victim, dc, 1f, null, result, 0); }
+            try { WalkAffliction(actions, victim, dc, 1f, null, result, 0, source); }
             catch (Exception ex) { Main.Verbose($"[Math] affliction on {victim?.CharacterName}: {ex.Message}"); }
             return result;
         }
 
         // Offensive benefit uses only proved branches; enemy harm retains the existing conservative upper forecast.
         private static void WalkAffliction(ActionList list, UnitEntityData victim, int dc, float weight, float? fail, Affliction into, int depth,
-                                          bool offensive = false, MechanicsContext context = null)
+                                          UnitEntityData source, bool offensive = false, MechanicsContext context = null)
         {
             var actions = list?.Actions;
             if (actions == null || depth > 12 || !(weight > 0.001f)) return;   // a swarm round nests 7 deep before its poison ticks
@@ -122,14 +122,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         int saveDc = save.HasCustomDC && save.CustomDC != null && save.CustomDC.ValueType == ContextValueType.Simple &&
                                      save.CustomDC.Value > 0 ? save.CustomDC.Value : dc;
-                        WalkAffliction(save.Actions, victim, dc, weight, SaveFail(victim, save.Type, saveDc), into, depth + 1, offensive, context);
+                        WalkAffliction(save.Actions, victim, dc, weight, SaveFail(victim, save.Type, saveDc), into, depth + 1, source, offensive, context);
                         break;
                     }
                     case ContextActionConditionalSaved saved:
                     {
                         float f = fail ?? 1f;
-                        WalkAffliction(saved.Failed, victim, dc, weight * f, fail, into, depth + 1, offensive, context);
-                        WalkAffliction(saved.Succeed, victim, dc, weight * (1f - f), fail, into, depth + 1, offensive, context);
+                        WalkAffliction(saved.Failed, victim, dc, weight * f, fail, into, depth + 1, source, offensive, context);
+                        WalkAffliction(saved.Succeed, victim, dc, weight * (1f - f), fail, into, depth + 1, source, offensive, context);
                         break;
                     }
                     case Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional conditional:
@@ -142,24 +142,24 @@ namespace CompanionAI_Pathfinder.Tactics
                             if (conditions != null && conditions.All(c => c != null && ReadOnlyTargetFactCondition(c)) &&
                                 AbilityProfile.TryReadConditions(conditional.ConditionsChecker, context, victim, out bool yesBranch))
                                 WalkAffliction(yesBranch ? conditional.IfTrue : conditional.IfFalse, victim, dc, weight,
-                                               fail, into, depth + 1, true, context);
+                                               fail, into, depth + 1, source, true, context);
                             break; // Unknown positive effects earn no credit; do not pick whichever branch is larger.
                         }
                         var yes = new Affliction();
                         var no = new Affliction();
-                        WalkAffliction(conditional.IfTrue, victim, dc, 1f, fail, yes, depth + 1);
-                        WalkAffliction(conditional.IfFalse, victim, dc, 1f, fail, no, depth + 1);
+                        WalkAffliction(conditional.IfTrue, victim, dc, 1f, fail, yes, depth + 1, source);
+                        WalkAffliction(conditional.IfFalse, victim, dc, 1f, fail, no, depth + 1, source);
                         into.Add(yes.Size >= no.Size ? yes : no, weight);
                         break;
                     }
                     case Kingmaker.Assets.UnitLogic.Mechanics.Actions.ContextActionSwarmAttack swarm:
-                        WalkAffliction(swarm.AttackActions, victim, dc, weight, fail, into, depth + 1, offensive, context);
+                        WalkAffliction(swarm.AttackActions, victim, dc, weight, fail, into, depth + 1, source, offensive, context);
                         break;
                     case ContextActionOnSwarmTargets targets:
-                        WalkAffliction(targets.Actions, victim, dc, weight, fail, into, depth + 1, offensive, context);
+                        WalkAffliction(targets.Actions, victim, dc, weight, fail, into, depth + 1, source, offensive, context);
                         break;
                     case ContextActionApplyBuff apply:
-                        AddBuffAffliction(apply, victim, dc, weight, into, depth, offensive, context);
+                        AddBuffAffliction(apply, victim, dc, weight, into, depth, source, offensive, context);
                         break;
                 }
             }
@@ -175,10 +175,10 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         private static void AddBuffAffliction(ContextActionApplyBuff apply, UnitEntityData victim, int dc, float weight, Affliction into, int depth,
-                                              bool offensive = false, MechanicsContext context = null)
+                                              UnitEntityData source, bool offensive = false, MechanicsContext context = null)
         {
             var buff = apply.Buff;
-            if (buff == null || apply.ToCaster || BuffBlockedFor(victim, buff)) return;
+            if (buff == null || apply.ToCaster || BuffBlockedFor(victim, buff, source)) return;
             // ★ v0.3.30 C06R4: an Ignore-stacking attached effect already on this victim adds no fresh ticks. Its existing
             // instance is priced separately at every spot, including after the original attacker disappears.
             if (AttachedApplicationHeld(victim, buff)) return;
@@ -214,7 +214,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.Buffs.Components.SetBuffOnsetDelay>(buff) != null)) continue;
                 if (round.NewRound?.Actions == null || round.NewRound.Actions.Length == 0) continue;
                 var tick = new Affliction();
-                WalkAffliction(round.NewRound, victim, dc, 1f, null, tick, depth + 1, offensive, context);
+                WalkAffliction(round.NewRound, victim, dc, 1f, null, tick, depth + 1, source, offensive, context);
                 into.Add(tick, weight * Math.Max(1f, rounds - 1f));
             }
         }
@@ -236,26 +236,13 @@ namespace CompanionAI_Pathfinder.Tactics
             return 1f;
         }
 
-        /// <summary>The game would refuse <paramref name="victim"/> this buff: BuffDescriptorImmunity for its descriptor (poison
-        /// immunity) or SpecificBuffImmunity for it - read without the caster checks.</summary>
-        private static bool BuffBlockedFor(UnitEntityData victim, BlueprintBuff buff)
-        {
-            if (victim == null) return false;
-            try
-            {
-                var descriptor = Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.Blueprints.Classes.Spells.SpellDescriptorComponent>(buff)?.Descriptor.Value
-                                 ?? Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None;
-                foreach (var component in BuffImmunities(victim))
-                {
-                    if (component is Kingmaker.UnitLogic.FactLogic.BuffDescriptorImmunity byDescriptor &&
-                        descriptor != Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None && byDescriptor.Descriptor.HasAnyFlag(descriptor) &&
-                        byDescriptor.IgnoreFeature == null && !byDescriptor.CheckFact) return true;
-                    if (component is Kingmaker.UnitLogic.FactLogic.SpecificBuffImmunity specific && specific.Buff == buff) return true;
-                }
-            }
-            catch { }
-            return false;
-        }
+        /// <summary>
+        /// The game would refuse <paramref name="victim"/> this buff from <paramref name="source"/> (null: unknown). ★ v1.0.6: by the
+        /// full rule (BuffImmune). The stock poison immunity names a feature of the attacker that gets past it, and such immunities
+        /// (93 of 370) were not counted at all: a Derakni struck a poison-immune shadow demon for ten rounds for its poison.
+        /// </summary>
+        private static bool BuffBlockedFor(UnitEntityData victim, BlueprintBuff buff, UnitEntityData source) =>
+            BuffImmune(victim, buff, source, Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None);
 
         /// <summary>
         /// <paramref name="affliction"/> in hit points on <paramref name="victim"/> (ValueModel.AfflictionWorth): its hit-point
@@ -402,7 +389,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var result = new Affliction();
             if (attacker == null || victim == null) return result;
-            try { foreach (var source in SourcesOf(attacker, true)) result.Add(ReadAffliction(source.Actions, victim, source.Dc), 1f); }
+            try { foreach (var source in SourcesOf(attacker, true)) result.Add(ReadAffliction(source.Actions, victim, source.Dc, attacker), 1f); }
             catch (Exception ex) { Main.Verbose($"[Math] on-hit afflictions of {attacker.CharacterName}: {ex.Message}"); }
             return result;
         }
@@ -450,7 +437,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 try
                 {
                     if (source.Fact == null || !source.Fact.Active || !SupportedOffensiveTrigger(source.Trigger)) continue;
-                    var read = ReadOffensiveAffliction(source.Actions, victim, source.Dc, source.Fact?.MaybeContext);
+                    var read = ReadOffensiveAffliction(source.Actions, victim, source.Dc, source.Fact?.MaybeContext, attacker);
                     if (!read.IsEmpty) riders.Add(new OffensiveRider { Trigger = source.Trigger, Fact = source.Fact, Read = read });
                 }
                 catch { } // An unavailable source earns no positive credit; conservative incoming harm is separate.
@@ -505,10 +492,10 @@ namespace CompanionAI_Pathfinder.Tactics
             return true;
         }
 
-        private static Affliction ReadOffensiveAffliction(ActionList actions, UnitEntityData victim, int dc, MechanicsContext context)
+        private static Affliction ReadOffensiveAffliction(ActionList actions, UnitEntityData victim, int dc, MechanicsContext context, UnitEntityData source = null)
         {
             var result = new Affliction();
-            try { WalkAffliction(actions, victim, dc, 1f, null, result, 0, true, context); }
+            try { WalkAffliction(actions, victim, dc, 1f, null, result, 0, source, true, context); }
             catch (Exception ex) { Main.Verbose($"[Math] positive on-hit forecast unavailable: {ex.GetType().Name}"); }
             return result;
         }
@@ -519,7 +506,7 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             var result = new Affliction();
             if (swarm == null || victim == null) return result;
-            try { foreach (var source in SourcesOf(swarm, false)) result.Add(ReadAffliction(source.Actions, victim, source.Dc), 1f); }
+            try { foreach (var source in SourcesOf(swarm, false)) result.Add(ReadAffliction(source.Actions, victim, source.Dc, swarm), 1f); }
             catch (Exception ex) { Main.Verbose($"[Math] swarm round of {swarm.CharacterName}: {ex.Message}"); }
             return result;
         }
