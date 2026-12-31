@@ -76,6 +76,7 @@ blueprints no dump folder supplies (missing-only: a dump folder's blueprint is n
 names creature ids a code-built mod source summons, and `--summon-kit-report <file>` writes the detail rows. A reading
 there is reader recognition, not tactical competence.
 
+With `run.sh`, name the libraries the mod needs in `MOD_LIBRARIES` (paths separated by colons).
 `--mod-content <mod.dll>` reads what another mod adds (`ModContentCheck.cs`, docs/TACTICAL_AI.md §282). It runs the mod's own
 blueprint setup on the loaded dumps, then the ability and toggle readers on every blueprint the mod added, and lists verdicts,
 failed setup steps and component types nobody reads. The mod's DLL must first go through RunnableStubs:

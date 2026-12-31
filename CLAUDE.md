@@ -13,8 +13,23 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (28 December 2026, Claude): choices2 playtest reviewed, three fixes, and stable v1.0.5 released to the repository at
-the author's request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §289, the
+**Current handover (31 December 2026, Claude): v1.0.5 playtest reviewed, and the audit of v1.0.0 to v1.0.5 (PR #151, Antigravity) verified and its
+confirmed findings fixed (author request), on development as v1.0.6-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §290,
+[the audit review](docs/AUDIT_V104_REVIEW.md) (verdict for each finding, playtest list, author decisions) and the
+[receipt](docs/competence/V106_REVIEW1_CHECKS.json). Both modes.
+- **Commit range for review:** `65f3866` (code), then the docs and package commit.
+- **Log** (v1.0.5, module `4832af3a`): 2 fights, 450 commands, no AI Control exception. Fixed: poison on immune enemies, a bond that lost what +3
+  passes, bonds cast again too early.
+- **Audit:** 13b disproven; 1, 9 and 15 partly right; the rest confirmed. PR #151 holds only the report and is not merged: ask the author.
+- **Rules:** late-ending switches use `LateShare` / `StopsNow` and `MayStop` / `MayStart`; what is on is appraised as absent; previews never use the
+  game's dice; new static reads of units go into `CombatMath.ClearAttackCache`; self spells ask `ModInterop.ContingencyWouldTake`.
+- **Checks** on `65f3866`: Release 0 warnings; 1,921 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW` 21/21, `RELEASE-GATE passed`, 0 load
+  failures; harnesses 98/14/10; SigDump 2,623 (+11, -1).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.6-dev-review1-65f3866-UMM-test.zip`, MVID `56d626a3-df60-421c-9aef-d59b26c56d6c`, UMM 1.0.6.
+- **Next:** the author plays review1. No `main`, tag or release.
+
+**Earlier handover (28 December 2026, Claude): choices2 playtest reviewed, three fixes, and stable v1.0.5 released to the repository at
+the author's request; `main` brought to the release revision. Published by the author; played (findings in §290).** Read `docs/TACTICAL_AI.md` §289, the
 [receipt](docs/competence/V105_RELEASE_CHECKS.json) and the [release notes](release/CHANGELOG_v1.0.5.md) (everything since v1.0.3). Both modes.
 - **Commit range for review:** `f251dde` (code), then the release commit.
 - **Log** (choices2, module `fe4ee335`): 13 fights, 1,205 commands, no AI Control exception.
@@ -26,8 +41,7 @@ the author's request; `main` brought to the release revision.** Read `docs/TACTI
 - **Checks** on `f251dde`: Release 0 warnings; 1,904 unit + 27/21/3 script tests; ProfileAudit exit 0, `V105-REVIEW` 9/9, `RELEASE-GATE passed`,
   everything else equal to choices2; harnesses 98/14/10; SigDump 2,613.
 - **Release:** `release/CompanionAI_Pathfinder_v1.0.5.zip`, MVID `4832af3a-bd8d-4f02-9eba-4d421eaad9e1`, ZIP SHA-256 `42ab312f…`.
-- **Author action:** create tag `v1.0.5` on `main` and the GitHub release (steps in `release/README.md`).
-- **Next:** the author plays v1.0.5 (replay in §289). Hampered is not yet seen in play.
+- **Next:** done (review1, above). Hampered is not yet seen in play.
 
 **Earlier handover (28 December 2026, Claude): choices1 playtest reviewed; the three spell uses checked and improved (author request), on
 development as v1.0.4-dev choices2. Played (findings in §289); contained in v1.0.5 (above).** Read `docs/TACTICAL_AI.md` §288, the [receipt](docs/competence/V104_CHOICES2_CHECKS.json) and

@@ -1,0 +1,45 @@
+{
+ "review": "v1.0.6-dev review1: v1.0.5 playtest and the v1.0.0 to v1.0.5 audit of PR #151",
+ "date": "2026-12-31",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "4e4ddb5",
+ "request": "Author: review the v1.0.5 logs and fix; then verify every finding of the audit independently and fix the confirmed ones.",
+ "played_input": {
+  "module": "4832af3a-bd8d-4f02-9eba-4d421eaad9e1",
+  "build": "v1.0.5",
+  "fights": "2 (turn-based 1, real time 2)",
+  "log_sha256": "ee7f42a6c0ef94d0cb952acc7b727eaa83f084839341270a67633588e305ae9a",
+  "combat_log_sha256": "5aa4b89ea03c31ed7137901fe00aac216d9f46155cc13a8a91ea7e6097bcbe18",
+  "ai_control_errors": "none"
+ },
+ "audit_input": "docs/AUDIT_V104.md at b72c7dd (PR #151, not merged)",
+ "audit_dispositions": "docs/AUDIT_V104_REVIEW.md",
+ "commits": {
+  "code": "65f3866"
+ },
+ "checked_source": "65f3866",
+ "checked_source_full": "65f386628e3b18c5e25add498cc5db4921e051c6",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,921 passed (17 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 0 load failures (was 1); V106-REVIEW 21/21 (new, in the gate), V104-CHOICES 14/14, V105-REVIEW 9/9, RELEASE-GATE passed",
+  "report_vs_v105": "changed readings are intended: combat maneuver bonuses and TricksterTrickFate's fixed roll are read; the unread list is one shorter. Fusion counts equal (14,789 offered, 705 withheld), its status PASS instead of PARTIAL; summon detail byte-identical",
+  "mod_content": "all six mods: no step failed. Against v1.0.5: Chronomancy's six Contingency spells and Temporal Regression worth 0 instead of guessed, Psionics' Brawler and Gladiator trances read, two ExpandedContent abilities and one Isekai ability with one more part",
+  "harnesses": "98/14/10 on the packaged DLL",
+  "sigdump": "2,623 (+11, -1; all compiled against the supplied game and Harmony assemblies)"
+ },
+ "not_checked_offline": [
+  "any of the fixes in a running game",
+  "TabletopTweaks-Base's armour enchantments in a running game"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.6-dev-review1-65f3866-UMM-test.zip",
+  "mvid": "56d626a3-df60-421c-9aef-d59b26c56d6c",
+  "dll_sha256": "33649d9670b5c746b1bb7b6ce6a9ffe9a2af30cdf8a072c279382f62c8e63401",
+  "zip_sha256": "f1fa78cb417765e260da3a438445a9e6c972267cbd23f1bd1f270de0fcb8f668",
+  "umm": "1.0.6"
+ },
+ "gameplay_status": "v1.0.5 played; v1.0.6-dev review1 is not"
+}

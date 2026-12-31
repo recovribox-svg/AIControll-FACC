@@ -10508,3 +10508,34 @@ without a failure; SigDump 2,613 (one game reference replaced by another). [Rece
 2. Orvath with Dimensional Slide in real time: no slides of a few metres; still slides out of melee.
 3. A crowded fight with several summons: fewer and shorter `slow decision` rows.
 4. A rogue flanking an enemy that walks to somebody else: Hampered.
+
+## 290. v1.0.5 playtest and the v1.0.0 to v1.0.5 audit: poison, enhancement, bonds, switches (31 December 2026)
+
+Played: v1.0.5, module `4832af3a`, 2 fights (16 rounds turn-based, 12 rounds real time; several party deaths, the party won). 450 commands issued. No AI
+Control exception. Decisions: turn-based median 15.5 ms, real time 44 ms (95 % under 170 ms). Code `65f3866`. Both modes. Not played.
+
+**From the log**
+1. **Poison on a demon that is immune to it** (`BuffBlockedFor` → `BuffImmune`). On-hit effects asked only part of the immunities; they now ask the
+   same rule as a cast. Enemy threat, attached damage and weapon riders share it.
+2. **A bond that lost a +3** (`CombatMath.DamageProperties.cs`, `WeaponEffectRules`). A +3 weapon counts as cold iron and silver. The bond replaced it with
+   a property that gave a demon its damage reduction back. What the enhancement passes is now priced both ways.
+3. **A bond cast again while it was on** (`BondRules.CastWorth`). A new cast counts only what it adds: other properties, or rounds past the ones left.
+
+**From the audit** (PR #151, 17 findings and four on the tools): [verdict, evidence and change for each](AUDIT_V104_REVIEW.md). One part is disproven (13b), three
+findings are partly right (1, 9, 15), the rest hold. Rules to keep:
+- A switch the game ends a round later is priced with `StandingToggleRules.LateShare(StopsNow(...))`; ask `MayStop` / `MayStart` before switching.
+- What is on now is appraised as absent before it is compared (`AppraisedAsAbsent`, `s_ToggleAsAbsent`).
+- Every damage preview is set to a fixed calculation type: an estimate never uses the game's dice.
+- `CombatMath.ClearAttackCache` forgets every static read that holds a unit.
+- A self spell goes through `ModInterop.ContingencyWouldTake`.
+
+**Limits**
+- A switch the player clicks still waits a round, as in the game.
+- A combat maneuver bonus counts only for the unit that decides, and only if it has a maneuver ability.
+- `TricksterTrickFate`: its fixed rolls are read as +10 on attacks and saves, an average.
+
+**Checks** on the packaged DLL: Release 0 warnings; 1,921 unit (17 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V106-REVIEW` 21/21 (in the gate),
+`RELEASE-GATE passed`, no blueprint fails to load any more; Fusion counts equal, summon detail byte-identical; harnesses 98/14/10; the six mods load without a
+failure; SigDump 2,623 (+11, -1). [Receipt](competence/V106_REVIEW1_CHECKS.json).
+
+**Replay:** the list in [the audit review](AUDIT_V104_REVIEW.md#playtest), and a poisoned weapon against a demon: no value from the poison.
