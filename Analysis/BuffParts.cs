@@ -1502,6 +1502,7 @@ namespace CompanionAI_Pathfinder.Analysis
                 case StatType.TemporaryHitPoints: kind = BuffPartKind.TempHp; break;
                 case StatType.SneakAttack: kind = BuffPartKind.SneakAttack; break;
                 case StatType.AdditionalCMB: kind = BuffPartKind.Maneuvers; break;   // ★ v1.0.6 (audit 17)
+                case StatType.BonusCasterLevel: kind = BuffPartKind.CasterLevel; break;   // ★ v1.0.6 review2 (Dark Rites)
                 // ★ v1.0.3: speed and reach, as from the components made for them (Expeditious Retreat's BuffMovementSpeed).
                 case StatType.Speed:
                 case StatType.Reach:

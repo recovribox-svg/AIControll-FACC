@@ -203,6 +203,55 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
+        private static int s_BlocksFrame = -1;
+        private static readonly Dictionary<(UnitEntityData, BlueprintBuff, SpellDescriptor, SpellSchool), bool> s_Blocks =
+            new Dictionary<(UnitEntityData, BlueprintBuff, SpellDescriptor, SpellSchool), bool>();
+
+        /// <summary>
+        /// ★ v1.0.6 review2 (player report: Corruptor and Delay Poison): a harmful buff put on <paramref name="unit"/> would stay
+        /// suppressed, so it does nothing there. Delay Poison is two things in the game: an immunity to poison, which a caster
+        /// with Corruptor goes through, and a suppression of poison (SuppressBuffs), which nobody goes through. The buff
+        /// arrives suppressed, and a suppressed buff never activates: no nausea (Stinking Cloud), and none of the kill,
+        /// Constitution damage or rounds that Cloudkill's buff carries in its own actions (EntityFact.Activate, IsEnabled).
+        /// Only while the suppressor still lasts <see cref="SuppressionRules.LastingSeconds"/>: after that the buff wakes up.
+        /// Any suppressor counts, the game's and Tabletop Tweaks'. Read once per frame.
+        /// </summary>
+        internal static bool Blocks(UnitEntityData unit, BlueprintBuff buff, SpellDescriptor parentDescriptor, SpellSchool parentSchool)
+        {
+            if (unit == null || buff == null) return false;
+            try
+            {
+                if (unit.Get<UnitPartBuffSuppress>() == null && ModdedSuppression.PartOf(unit) == null) return false;
+                if (s_BlocksFrame != UnityEngine.Time.frameCount) { s_BlocksFrame = UnityEngine.Time.frameCount; s_Blocks.Clear(); }
+                var key = (unit, buff, parentDescriptor, parentSchool);
+                if (s_Blocks.TryGetValue(key, out bool known)) return known;
+                bool blocks = OnArrival(buff, unit, parentDescriptor, parentSchool) &&
+                    SuppressionRules.Lasts(LongestSuppressor(unit, buff, ContextDescriptor(buff, parentDescriptor), ContextSchool(buff, parentSchool)));
+                s_Blocks[key] = blocks;
+                return blocks;
+            }
+            catch (Exception ex)
+            {
+                Main.Verbose($"[Buff] suppression of {buff.name} on {unit.CharacterName}: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>Forget them: the fight ended, or a state changed for a preview (CombatMath.ClearAttackCache).</summary>
+        internal static void ClearReads() => s_Blocks.Clear();
+
+        /// <summary>The longest time left (seconds) of the facts that suppress such a buff; NaN when none is found.</summary>
+        private static float LongestSuppressor(UnitEntityData unit, BlueprintBuff buff, SpellDescriptor descriptor, SpellSchool school)
+        {
+            float longest = float.NaN;
+            foreach (var fact in Suppressors(unit, buff, descriptor, school))
+            {
+                float lasts = fact is Buff b && !b.IsPermanent ? (float)b.TimeLeft.TotalSeconds : float.PositiveInfinity;
+                longest = float.IsNaN(longest) ? lasts : Math.Max(longest, lasts);
+            }
+            return longest;
+        }
+
         /// <summary>For the decision log: what suppresses <paramref name="buff"/> on <paramref name="unit"/> (its name), or "its form".</summary>
         internal static string SuppressorName(AbilityData ability, BlueprintBuff buff, UnitEntityData unit)
         {
@@ -248,14 +297,8 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 var unit = buff.Owner?.Unit;
                 if (unit == null) return float.NaN;
-                float suppressor = float.NaN;
-                foreach (var fact in Suppressors(unit, buff.Blueprint, buff.Context?.SpellDescriptor ?? SpellDescriptor.None,
-                                                 buff.Context?.SpellSchool ?? SpellSchool.None))
-                {
-                    float lasts = fact is Buff b && !b.IsPermanent ? (float)b.TimeLeft.TotalSeconds : float.PositiveInfinity;
-                    suppressor = float.IsNaN(suppressor) ? lasts : Math.Max(suppressor, lasts);
-                }
-                return suppressor;
+                return LongestSuppressor(unit, buff.Blueprint, buff.Context?.SpellDescriptor ?? SpellDescriptor.None,
+                                         buff.Context?.SpellSchool ?? SpellSchool.None);
             }
             catch
             {

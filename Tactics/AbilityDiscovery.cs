@@ -144,10 +144,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         ability.SourceItem is ItemEntityUsable potion &&
                         potion.Blueprint.Type == UsableItemType.Potion &&
                         CanOfferPotionHandoff(ability.Data, potion.HoldingSlot is UsableSlot) &&
-                        potion.Ability != null)
+                        // ★ v1.0.6 review2 (review1 log): only while the potion's own ability is this unit's. A potion a dead
+                        // Marilith had held kept hers: the option's caster was the corpse and every range read failed.
+                        potion.Ability == ability)
                     {
                         // MechanicActionBarSlotItem.GetConvertedAbilityData keeps the fact (and its source item).
-                        AddOne(new AbilityData(potion.Ability) { PotionForOther = true }, false);
+                        AddOne(new AbilityData(ability) { PotionForOther = true }, false);
                     }
                 }
             }

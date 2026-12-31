@@ -31,7 +31,9 @@ namespace CompanionAI_Pathfinder.Tactics
             profile.AoERadius > 1f && profile.AoERadius < 60f && !profile.HarmfulEffects &&
             (slot == ActionSlot.Standard || CombatMemory.IsRealTime && slot == ActionSlot.FullRound) &&
             ctx.HasMove && !ctx.NoMovementLeft && !ctx.StepTaken && !ctx.SurpriseRound && ctx.Allies.Count > 2 &&
-            !LineUpWalkedThisRound(ctx.Unit);
+            !LineUpWalkedThisRound(ctx.Unit) &&
+            // ★ v1.0.6 review2: nobody is gathered for a buff that counts for the caster alone ("Do not buff allies").
+            (ctx.Settings?.NoAllyBuffing != true || profile.Heals.Count > 0 || profile.RemovesAnything || profile.RestoresStatsOrLevels);
 
         /// <summary>Spots reached this move that cover more allies than standing here, best first; kept per radius for the decision.</summary>
         private static List<GatherSpot> GatherSpots(TacticalContext ctx, float radius)

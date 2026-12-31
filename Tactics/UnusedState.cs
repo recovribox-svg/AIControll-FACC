@@ -24,6 +24,8 @@ namespace CompanionAI_Pathfinder.Tactics
         DelayedBurstPending,
         /// <summary>★ v1.0.3 review2: a heal of an ally while the character's "Do not heal allies" is on.</summary>
         NoAllyHealing,
+        /// <summary>★ v1.0.6 review2: a buff on an ally while the character's "Do not buff allies" is on.</summary>
+        NoAllyBuffing,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }
@@ -71,6 +73,7 @@ namespace CompanionAI_Pathfinder.Tactics
             reason == UnusedReason.NoGain || reason == UnusedReason.ItemBar ||
             reason == UnusedReason.FriendlyFire || reason == UnusedReason.NoApproach ||
             reason == UnusedReason.RecipientHoldsOwn || reason == UnusedReason.LastHealPotionReserved ||
-            reason == UnusedReason.HandoffTooRisky || reason == UnusedReason.NoAllyHealing;
+            reason == UnusedReason.HandoffTooRisky || reason == UnusedReason.NoAllyHealing ||
+            reason == UnusedReason.NoAllyBuffing;
     }
 }

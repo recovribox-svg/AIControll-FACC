@@ -220,6 +220,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 case UnusedReason.MagicFusionOnly: return "Magic Fusion only";
                 case UnusedReason.InCombatDismissOff: return "in-combat dismissal switched off";
                 case UnusedReason.NoAllyHealing: return "does not heal allies (character setting)";
+                case UnusedReason.NoAllyBuffing: return "does not buff allies (character setting)";
                 case UnusedReason.Scored: return "scored, not chosen";
                 default: return best > 0f ? "scored but never issued" : "no score recorded";
             }

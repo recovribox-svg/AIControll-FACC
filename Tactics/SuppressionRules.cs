@@ -15,6 +15,13 @@ namespace CompanionAI_Pathfinder.Tactics
         public static bool Suppressed(bool excluded, bool listed, bool descriptorSuppressed, bool schoolSuppressed) =>
             !excluded && (listed || descriptorSuppressed || schoolSuppressed);
 
+        /// <summary>★ v1.0.6 review2: how long a suppressor must still last for what it holds back to count as harmless: two
+        /// rounds, the time to act and to get out again. Decisions are made anew each round, so a shorter one is danger.</summary>
+        public const float LastingSeconds = 12f;
+
+        /// <summary>The suppressor lasts long enough; one that was not found (NaN: a mod's own part) has no end to read.</summary>
+        public static bool Lasts(float secondsLeft) => float.IsNaN(secondsLeft) || secondsLeft >= LastingSeconds;
+
         /// <summary>
         /// ★ review follow-up F3 (C-R1): the share of what removing a harmful buff is worth that falls within the horizon.
         /// A buff that is not suppressed keeps all of it (the cleanse's value as before). A suppressed one does nothing

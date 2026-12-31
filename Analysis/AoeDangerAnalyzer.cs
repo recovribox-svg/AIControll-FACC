@@ -1050,7 +1050,9 @@ namespace CompanionAI_Pathfinder.Analysis
         {
             var descriptor = context?.SpellDescriptor ?? SpellDescriptor.None;
             foreach (var buff in effects.Buffs)
-                if (!CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, buff, caster, descriptor)) return false;
+                if (!CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, buff, caster, descriptor) &&
+                    // ★ v1.0.6 review2: or suppressed by the area's school.
+                    !CompanionAI_Pathfinder.Tactics.BuffSuppression.Blocks(unit, buff, descriptor, context?.SpellSchool ?? SpellSchool.None)) return false;
             // The blueprint's damage type counts only when nothing can change it before it lands.
             if (effects.Damage.Length > 0 && DamageMayChange(context, caster)) return false;
             foreach (var packet in effects.Damage)

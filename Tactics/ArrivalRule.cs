@@ -12,6 +12,13 @@ namespace CompanionAI_Pathfinder.Tactics
         public const float Tolerance = 0.3f;
 
         /// <summary>
+        /// ★ v1.0.6 review2: what holds a command back also holds its walk. Cooldowns, initiative, nausea, busy hands and an
+        /// equipment change only delay the start (the game's UnitCommandController); the walk goes on through them.
+        /// </summary>
+        public static bool HoldsWalk(string wait) =>
+            wait == null || wait == "moving" || wait == "finishing a move" || wait == "getting up" || wait == "cannot act" || wait == "cannot move";
+
+        /// <summary>
         /// The walk is in range: by the game's own test (<paramref name="gameSaysClose"/>: UnitCommand.IsUnitCloseEnough,
         /// mechanics distance and sight), or within <see cref="Tolerance"/> past its radius (<paramref name="gap"/>, metres
         /// beyond the arrival radius) with sight clear where the command needs it. Unusable input is not in range.

@@ -33,6 +33,8 @@ namespace CompanionAI_Pathfinder.GameInterface
             {
                 var attacker = __instance.Unit;
                 if (attacker == null) return true;
+                // ★ v1.0.6 review2: a unit leaving the scene has no group any more; asking for it logs an error each time.
+                if (attacker.IsDisposed || target.IsDisposed) return true;
                 if (attacker.Group != null && target.Group != null &&
                     TurnedAllyRules.SkipNonEnemyOpportunityAttack(attacker.IsEnemy(target)))
                 {

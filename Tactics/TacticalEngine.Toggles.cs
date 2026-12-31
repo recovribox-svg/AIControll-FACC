@@ -798,6 +798,10 @@ namespace CompanionAI_Pathfinder.Tactics
                         : new BuffAppraisal();
                 }
                 finally { s_AppraiseWithout = without; }
+                // ★ v1.0.6 review2: "Do not buff allies": a song or an aura counts for what it gives its performer. What a
+                // stance hands to the character's own animal companion (OnPet) is part of the stance.
+                bool withheld = p.Area != null && !MayBuff(ctx.Settings, unit, ally);
+                if (withheld && !(appraisal.Modelled && appraisal.Value < 0f)) continue;
                 if (appraisal.Modelled)
                 {
                     // ★ v0.3.70 P2 (author-approved): a summon AI Control drives declines an effect it loses by (its own

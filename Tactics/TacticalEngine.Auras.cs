@@ -131,7 +131,8 @@ namespace CompanionAI_Pathfinder.Tactics
                             if (useful.Count > 0 && auraCtx != null)
                             {
                                 var appraisal = AppraiseToggleBuffs(ctx, auraCtx, key, useful.Select(r => r.Buff).Distinct().ToList(), ally, rounds);
-                                if (appraisal.Modelled && appraisal.Value > 0f)
+                                // ★ v1.0.6 review2: "Do not buff allies" - only the caster's own share.
+                                if (appraisal.Modelled && appraisal.Value > 0f && MayBuff(ctx.Settings, unit, ally))
                                 {
                                     total += appraisal.Value * useful.Max(r => r.Weight);
                                     helped++;

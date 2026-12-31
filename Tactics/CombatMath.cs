@@ -384,6 +384,7 @@ namespace CompanionAI_Pathfinder.Tactics
             s_Hasted.Clear();
             ClearPacketReads();
             ClearSpellDamageReads();
+            BuffSuppression.ClearReads();   // ★ v1.0.6 review2
             ClearGrappleReads();    // ★ G1: the grab and its odds are read with the routines, forgotten with them
             HitsOnTarget.Clear();   // ★ v0.3.20 (test3): read with the routines, forgotten with them
             ParamsCache.Clear();    // ★ v0.3.25 (test2 logs)
@@ -2585,7 +2586,10 @@ namespace CompanionAI_Pathfinder.Tactics
             Kingmaker.Blueprints.Classes.Spells.SpellDescriptor parent;
             try { parent = ability.SpellDescriptor; }
             catch { return false; }
-            return BuffImmune(target, buff, ability.Caster?.Unit, parent);
+            if (BuffImmune(target, buff, ability.Caster?.Unit, parent)) return true;
+            // ★ v1.0.6 review2: suppressed by the spell's school (the overload asks about the descriptors).
+            try { return ability.SpellSchool != Kingmaker.Blueprints.Classes.Spells.SpellSchool.None && BuffSuppression.Blocks(target, buff, parent, ability.SpellSchool); }
+            catch { return false; }
         }
 
         /// <summary>
@@ -2641,7 +2645,8 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 Main.Verbose($"[Math] buff immunity {buff.name} on {target.CharacterName}: {ex.Message}");
             }
-            return false;
+            // ★ v1.0.6 review2 (player report): or it would arrive suppressed and do nothing (Delay Poison against Corruptor).
+            return BuffSuppression.Blocks(target, buff, parentDescriptor, Kingmaker.Blueprints.Classes.Spells.SpellSchool.None);
         }
 
         private static readonly Dictionary<string, KeyValuePair<int, List<Kingmaker.Blueprints.BlueprintComponent>>> ImmunityComponents =

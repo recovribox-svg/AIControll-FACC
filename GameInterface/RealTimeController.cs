@@ -622,6 +622,12 @@ namespace CompanionAI_Pathfinder.GameInterface
             {
                 var now = Kingmaker.Game.Instance.TimeController.GameTime;
                 string wait = WaitReason(unit, cmd);
+                // ★ v1.0.6 review2 (review1 log, real-time fight 11): a command still approaching is held only by what holds the
+                // walk. The game walks on through cooldowns, initiative, nausea and busy hands (UnitCommandController: only the
+                // start waits for them, TickApproaching does not); each of them restarted the clocks below, so a 1.5 m step
+                // pushed aside by another body stood for 13.7 s, and an attack's walk for 11.5 s.
+                string held = wait;
+                if (cmd.ShouldUnitApproach && !Tactics.ArrivalRule.HoldsWalk(wait)) wait = null;
                 // First seen counts as a wait: a command needs 3 s of observed nothing-to-wait-for to be stuck.
                 var mark = LastWait.GetValue(cmd, _ => new WaitMark
                 {
@@ -724,6 +730,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                     float dist = Vector3.Distance(unit.Position, cmd.ApproachPoint);
                     bool sight = cmd.SightIsClear();
                     reason = $"not in range or sight and not moving (distance {dist:F1} m, range {cmd.ApproachRadius:F1} m" +
+                             (held != null ? $", start waits for: {held}" : "") +
                              (cmd.NeedLoS ? $", line of sight {(sight ? "clear" : "blocked")}" : "") + ")";
                     targetProblem = true;
                 }
@@ -746,7 +753,10 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (cmd.AwaitMovementFinish && (unit.View?.MovementAgent?.IsReallyMoving ?? false)) return "finishing a move";
             if (unit.AreHandsBusyWithAnimation && !cmd.DontWaitForHands) return "hands busy";
             var state = unit.Descriptor?.State;
+            // ★ v1.0.6 review2: lying down or getting up holds the walk too (UnitCommandController skips the unit's commands).
+            if (unit.View != null && unit.View.IsGetUp || state?.Prone != null && state.Prone.Active) return "getting up";
             if (state == null || !state.CanAct) return "cannot act";
+            if (!state.CanMove && cmd.ShouldUnitApproach) return "cannot move";
             if (state.HasCondition(Kingmaker.UnitLogic.UnitCondition.Nauseated)) return "nauseated";
             if (Kingmaker.Game.Instance.HandsEquipmentController?.IsUpdateScheduledFor(unit) ?? false) return "equipment update";
             var combat = unit.CombatState;

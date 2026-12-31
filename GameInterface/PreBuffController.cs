@@ -208,7 +208,10 @@ namespace CompanionAI_Pathfinder.GameInterface
                     continue;
 
                 // 스마트 분석
-                var analyses = PreBuffAnalyzer.AnalyzeAllPreBuffs(caster, party);
+                // ★ v1.0.6 review2: "Do not buff allies" holds for the pre-buff button too.
+                var recipients = Tactics.PureMagePolicy.SettingsFor(caster)?.NoAllyBuffing == true
+                    ? new List<UnitEntityData> { caster } : party;
+                var analyses = PreBuffAnalyzer.AnalyzeAllPreBuffs(caster, recipients);
 
                 // 로그: 분석 결과 요약
                 int critical = analyses.Count(a => a.Priority == PreBuffPriority.Critical);

@@ -177,6 +177,13 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (toggle?.Blueprint == null || toggle.Blueprint.AssetGuid.ToString() != guid) continue;
                         bool wasOn = entry.Value;
                         if (toggle.IsOn == wasOn) continue;
+                        // ★ v1.0.6 review2 (player request): one that costs nothing (an unlimited song or rage) stays on.
+                        if (!wasOn && TacticalEngine.KeepsAfterFight(toggle, fightOver: true))
+                        {
+                            // The game's own stop is answered (and logged) by UnlimitedToggleRoundPatch.
+                            if (!toggle.Blueprint.DeactivateIfCombatEnded) Main.Log($"[Toggle] {unit.CharacterName}: {toggle.Name} costs nothing - left on after the fight");
+                            continue;
+                        }
                         // ★ v0.3.19 (test2): a toggle "ending with the fight" is not always switched off by the game:
                         // Fighting Defensively the AI switched on was still on at the next fight's start for Seelah and
                         // Aeiluvetar (0.3.19-test1 log). Such a toggle is switched off here when the player had it off,

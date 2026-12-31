@@ -32,7 +32,7 @@ namespace ProfileAudit
             return found[0];
         }
 
-        private static List<MemberInfo> Body(MethodBase method) => SaveBoostCheck.ReferencedMembers(method).ToList();
+        internal static List<MemberInfo> Body(MethodBase method) => SaveBoostCheck.ReferencedMembers(method).ToList();
 
         /// <summary>A method's body and the bodies of its lambdas and local functions (compiler-generated, named after it).</summary>
         internal static List<MemberInfo> BodyWithLambdas(Type type, string name)

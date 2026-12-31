@@ -132,6 +132,11 @@ namespace CompanionAI_Pathfinder.Settings
                 { Language.English, "Only while the AI manages toggles. When you click a companion's toggle on its action bar during a fight, the AI keeps its hands off that toggle until the fight ends. Changes made by other mods are not clicks: if a mod manages your toggles, switch the setting above off instead." },
                 { Language.Korean, "AI가 토글을 관리할 때만 적용됩니다. 전투 중 동료의 액션 바에서 토글을 직접 클릭하면 그 전투가 끝날 때까지 AI가 그 토글을 건드리지 않습니다. 다른 모드의 변경은 클릭으로 인식되지 않으므로, 모드가 토글을 관리한다면 위 설정을 끄세요." }
             },
+            ["KeepUnlimitedToggles"] = new() { { Language.English, "Leave songs, rages and other lasting toggles that cost nothing running after fights" }, { Language.Korean, "전투 후에도 비용이 없는 노래, 격노 등 지속형 토글을 켜 둠" } },
+            ["KeepUnlimitedTogglesDesc"] = new() {
+                { Language.English, "On by default. When a character's bardic performance, raging song, rage, aura or aspect costs nothing (Limitless Rage, or a mod's unlimited performances), it stays on after the fight instead of being switched off, so it is already running when the next one starts. Nothing is started outside fights, and switching it off by hand still ends it. Not kept: anything that spends uses, judgments, attack modes such as Power Attack or Fighting Defensively, songs that only affect enemies, a rage or song that stops the spells of a party member with a spellbook, and everything in capitals." },
+                { Language.Korean, "기본으로 켜져 있습니다. 바드 공연, 격노의 노래, 격노, 오라, 상(相)에 비용이 들지 않으면(무한한 격노, 또는 모드의 무제한 공연) 전투가 끝나도 끄지 않으므로 다음 전투가 시작될 때 이미 켜져 있습니다. 전투 밖에서 새로 켜는 일은 없으며, 직접 끄면 그대로 꺼집니다. 유지하지 않는 것: 사용 횟수를 쓰는 능력, 심판, 강타나 방어적 전투 같은 공격 모드, 적에게만 작용하는 노래, 주문책이 있는 파티원의 주문을 막는 격노나 노래, 그리고 수도에서의 모든 것." }
+            },
             ["AiRecastsSelfBuffs"] = new() { { Language.English, "After fights, AI companions recast their long-lasting self buffs" }, { Language.Korean, "전투 후 AI 동료가 지속 시간이 긴 자기 버프를 다시 시전" } },
             ["AiRecastsSelfBuffsDesc"] = new() {
                 { Language.English, "Self buffs lasting hours or permanently that have run out (no items, no toggles), cast when out of combat. Switch off if you buff by hand or with a buff mod, so those spell slots stay yours." },
@@ -338,6 +343,12 @@ namespace CompanionAI_Pathfinder.Settings
                 { Language.Korean, "켬: 자기 자신의 HP만 회복합니다. 다른 아군에게 치유 주문, 능력, 스크롤, 마법봉, 물약을 쓰지 않으며 쓰러진 아군을 일으키지도 않습니다. 광역 치유는 자신의 회복이나 언데드 적에게 주는 피해만으로 가치가 있을 때만 사용합니다. 상태 이상 제거, 능력치 피해 회복, 강화 효과는 그대로 사용합니다. 자신을 치유하는 시점은 위의 기준을 따릅니다." }
             },
 
+            ["NoAllyBuffing"] = new() { { Language.English, "Do Not Buff Allies" }, { Language.Korean, "아군을 강화하지 않음" } },
+            ["NoAllyBuffingDesc"] = new() {
+                { Language.English, "On: strengthens only itself. No buff spells, abilities, scrolls, wands or potions for others, and songs and auras count only for what they give this character. Area buffs are used only when its own share is worth the cast. Protection given in advance (Protection from Evil, Freedom of Movement) counts as a buff. Healing, removing conditions, freeing a controlled or frightened ally and weakening enemies are still allowed." },
+                { Language.Korean, "켬: 자기 자신만 강화합니다. 다른 아군에게 강화 주문, 능력, 스크롤, 마법봉, 물약을 쓰지 않으며, 노래와 오라는 이 캐릭터 자신에게 주는 효과만 계산합니다. 광역 강화는 자신의 몫만으로 가치가 있을 때만 사용합니다. 미리 걸어 두는 보호 효과(악으로부터의 보호, 이동의 자유)도 강화로 취급합니다. 치유, 상태 이상 제거, 지배되거나 공포에 빠진 아군의 해방, 적 약화는 그대로 사용합니다." }
+            },
+
             ["MountUpOutsideFights"] = new() { { Language.English, "Mount Up Outside Fights" }, { Language.Korean, "전투 밖에서 자동으로 탑승" } },
             ["MountUpOutsideFightsDesc"] = new() {
                 { Language.English, "On: this character gets on its own animal companion outside fights once the party stands still, wherever the game allows riding. It never replaces an order, and stays on foot after you dismount it until you mount it again or enter another area." },
@@ -487,6 +498,8 @@ namespace CompanionAI_Pathfinder.Settings
         public bool AvoidFriendlyFire { get; set; } = true;
         /// <summary>★ v1.0.3 review2 (author request): restores hit points to nobody but itself (Tactics/TacticalEngine.AllyHealing.cs).</summary>
         public bool NoAllyHealing { get; set; } = false;
+        /// <summary>★ v1.0.6 review2 (player request): buffs nobody but itself (Tactics/TacticalEngine.AllyBuffing.cs).</summary>
+        public bool NoAllyBuffing { get; set; } = false;
         /// <summary>★ v1.0.3 review4 (feedback brief 2): gets back on its own mount outside fights (GameInterface/MountKeeper.cs).</summary>
         public bool MountUpOutsideFights { get; set; } = false;
 
@@ -587,6 +600,12 @@ namespace CompanionAI_Pathfinder.Settings
 
         /// <summary>★ v0.3.19: a toggle the player clicks during a fight is left as they set it until the fight ends.</summary>
         public bool RespectPlayerToggles { get; set; } = true;
+
+        /// <summary>
+        /// ★ v1.0.6 review2 (player request): a lasting toggle that costs nothing (an unlimited song or rage) stays on after the
+        /// fight (TacticalEngine.UnlimitedToggles.cs). On by default, also for a file from before it existed.
+        /// </summary>
+        public bool KeepUnlimitedToggles { get; set; } = true;
 
         /// <summary>
         /// ★ v0.3.20 (audit INT-001): the player's own walk orders (real time and out of combat) are steered around traps the

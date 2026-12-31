@@ -918,6 +918,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     // The side decides, not the buff's Harmful flag (hexes are not all flagged): only the caster's own copy
                     // counts (the game's Conditional is HasBuffFromCaster). A sleeping enemy kept asleep is the point of
                     // lengthening Slumber: no discount for being disabled.
+                    if (!unit.IsEnemy(target) && !MayBuff(ctx.Settings, unit, target)) continue;   // ★ v1.0.6 review2
                     float share = AbilityProfile.ControlShareOf(extension.Key);
                     float threat = CombatMath.ControlWorth(target);
                     // Threat is a quarter for a disabled enemy; when this hex is what disables it, keeping it is full worth.
@@ -2630,6 +2631,9 @@ namespace CompanionAI_Pathfinder.Tactics
             public bool ExposureDetour;
             /// <summary>★ v0.7.0 playtest review: already within cast range horizontally; <see cref="Point"/> clears line of sight.</summary>
             public bool SightDetour;
+            /// <summary>★ v1.0.6 review2 (real time): the target is not in sight from <see cref="Point"/> and no spot with sight was
+            /// found: the game walks on towards the target until it sees it, so the walk is priced all the way there.</summary>
+            public bool Blind;
             /// <summary>The unit walks to <see cref="Point"/> first and acts from there (a spot around an area or fewer attacks).</summary>
             public bool Detours => Around != null || AroundSwarm != null || AttacksBefore > 0 || Beside != null || ExposureDetour || SightDetour;
             /// <summary>For the decision log.</summary>
@@ -3181,7 +3185,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float moveDist = HorizontalDistance(ctx.Unit.Position, approach.Point);
             float horizDist = HorizontalDistance(ctx.Unit.Position, aimAt);
             if (!ClearSightStepRules.NeedsAbilitySightSpot(false, needLos, horizDist, castRange, moveDist, approach.Arrival))
-                return approach;
+                return needLos ? WithSight(ctx, target, aimAt, castRange, approach) : approach;
 
             if (ctx.NoMovementLeft) return null;
             var spot = CachedSightSpot(ctx, target, castRange);
@@ -3203,6 +3207,37 @@ namespace CompanionAI_Pathfinder.Tactics
                 Arrival = ClearSightStepRules.TightMoveFirstArrival
             };
         }
+
+        /// <summary>
+        /// ★ v1.0.6 review2 (review1 log, real-time fight 6): real time, a straight approach that ends without sight of the
+        /// target. The game keeps walking until the target is seen, however long that takes, while the walk was priced to the
+        /// range's edge: Orvath's Spiked Pit on a Vermlek 15.8 m away (range 16.2 m) counted no walk at all, beat a Boneshatter
+        /// he could cast at once, and he walked 14.7 m in 13 s until the fight was over. A spot with sight within this move is
+        /// walked to first and priced as such; without one the approach stays, priced as a walk to the target.
+        /// Turn-based is unchanged: the dispatcher refuses a path that ends without sight.
+        /// </summary>
+        private static Approach WithSight(TacticalContext ctx, UnitEntityData target, Vector3 aimAt, float range, Approach approach)
+        {
+            if (!CombatMemory.IsRealTime || approach == null || approach.Detours || ctx.NoMovementLeft) return approach;
+            Vector3 eye = ctx.Unit.EyePosition - ctx.Unit.Position;
+            if (UnitCommand.IsUnitCloseEnough(aimAt, approach.Point, approach.Point + eye, range, true, 0f)) return approach;
+            // Out of reach there for another reason than sight (a ledge): the game's own walk decides, as before.
+            if (!UnitCommand.IsUnitCloseEnough(aimAt, approach.Point, approach.Point + eye, range, false, 0f)) return approach;
+            var spot = (aimAt - target.Position).sqrMagnitude > 1e-4f ? null : CachedSightSpot(ctx, target, range);
+            if (spot.HasValue && ClearSightStepRules.IsEffectiveMoveFirst(
+                    HorizontalDistance(ctx.Unit.Position, spot.Value), ClearSightStepRules.TightMoveFirstArrival))
+                return new Approach
+                {
+                    Point = spot.Value, Risk = MoveRisk(ctx, spot.Value, alwaysExposure: true),
+                    SightDetour = true, Arrival = ClearSightStepRules.TightMoveFirstArrival
+                };
+            // Its own copy: the straight approach is shared by every ability of this range (ctx.Approaches).
+            return new Approach { Point = approach.Point, Risk = approach.Risk, Arrival = approach.Arrival, NoSpot = approach.NoSpot,
+                                  NoFreeSide = approach.NoFreeSide, Crowded = approach.Crowded, Blind = true };
+        }
+
+        /// <summary>★ v1.0.6 review2: where the walk to act on <paramref name="target"/> is priced to (<see cref="Approach.Blind"/>).</summary>
+        private static Vector3 WalkEndFor(Approach approach, UnitEntityData target) => approach.Blind ? target.Position : approach.Point;
 
         /// <summary>
         /// ★ v0.3.19 (test7): a point on the way towards <paramref name="enemy"/>, at most <paramref name="maxStep"/> away,
@@ -3551,6 +3586,8 @@ namespace CompanionAI_Pathfinder.Tactics
                             Arrival = ClearSightStepRules.SightStepArrivalRadius
                         }
                         : PlanApproach(ctx, enemy, reach);
+                    // ★ v1.0.6 review2: a shot from a spot that does not see the target is a longer walk (WithSight).
+                    if (single.IsRanged) approach = WithSight(ctx, enemy, enemy.Position, reach, approach);
                     // ★ v0.3.29 test 4 (author-approved): real time, no free side of it to stand on - another enemy or action.
                     if (SkipNoFreeSide(ctx, enemy, approach)) continue;
                     // ★ v0.3.23 (Carnage task): a kill there fires the Display around the spot the attack is made from.
@@ -3563,7 +3600,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         label += moveCarnageTag;
                     }
                     // ★ v0.3.23 (build3 logs): real time, the walk's time and the enemies who step into it (RealTimeWalk).
-                    float walkFactor = RealTimeWalk(ctx, enemy, approach.Point, out var intercept);
+                    float walkFactor = RealTimeWalk(ctx, enemy, WalkEndFor(approach, enemy), out var intercept);
                     value *= walkFactor;
                     var risk = MergeRisk(approach.Risk?.Copy(), intercept);
                     if (risk != null)
@@ -4860,6 +4897,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         unused?.Record(witness, UnusedReason.NoAllyHealing);
                         continue;
                     }
+                    // ★ v1.0.6 review2: "Do not buff allies" is on and this would only do that.
+                    if (OnlyWithheldBuff(ctx, profile, target))
+                    {
+                        unused?.Record(witness, UnusedReason.NoAllyBuffing);
+                        continue;
+                    }
                     // ★ v0.5.50 review (author request): not to an ally that holds the same potion and can drink it.
                     if (handoff && RecipientDrinksOwn(target, ability))
                     {
@@ -5076,7 +5119,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                 continue;
                             }
                             // ★ v0.3.23 (build3 logs): real time, the walk's time and the enemies who step into it (RealTimeWalk).
-                            walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
+                            walkFactor = RealTimeWalk(ctx, target, WalkEndFor(approach, target), out var intercept);
                             risk = MergeRisk(approach.Risk?.Copy(), intercept);
                             if (healHandoff && !AllowHealItemApproach(ctx, target, risk, approach.Point))
                             {
@@ -5127,7 +5170,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         controlAims?.Record(target, null, "line of sight blocked; no clear casting spot", geometryRecipients, true);
                         continue;
                     }
-                    walkFactor = RealTimeWalk(ctx, target, approach.Point, out var intercept);
+                    walkFactor = RealTimeWalk(ctx, target, WalkEndFor(approach, target), out var intercept);
                     risk = MergeRisk(approach.Risk?.Copy(), intercept);
                     if (healHandoff && !AllowHealItemApproach(ctx, target, risk, approach.Point))
                     {
@@ -6928,10 +6971,13 @@ namespace CompanionAI_Pathfinder.Tactics
                 var recipients = profile.TargetBuffs.Count > 0 && !targetIsEnemy ? affectedAllies : new List<UnitEntityData> { unit };
                 var allBuffs = profile.TargetBuffs.Count > 0 && !targetIsEnemy ? profile.TargetBuffs : profile.CasterBuffs;
                 // ★ v1.0.3: five recipients are valued; a buff that stops spells is asked of everyone it reaches.
-                bool stopsSpells = recipients.Count > 5 && allBuffs.Any(b => b != null &&
-                    Kingmaker.Blueprints.BlueprintExtenstions.GetComponent<Kingmaker.UnitLogic.FactLogic.ForbidSpellCasting>(b) != null);
-                foreach (var ally in stopsSpells ? recipients : recipients.Take(5))
+                // ★ v1.0.6 review2: "Do not buff allies": the others' gains count nothing, so everyone reached is looked at (its
+                // own share may stand last in the list) - most of them for a moment only.
+                bool selfOnlyBuffs = ctx.Settings?.NoAllyBuffing == true;
+                bool stopsSpells = (recipients.Count > 5 || selfOnlyBuffs) && allBuffs.Any(StopsSpells);
+                foreach (var ally in stopsSpells || selfOnlyBuffs ? recipients : recipients.Take(5))
                 {
+                    bool withheld = !MayBuff(ctx.Settings, unit, ally);
                     // ★ v0.3.21 (gaps): a buff that only carries a read aura is valued by the aura (below), not on its bearer.
                     var buffs = allBuffs.Where(b => profile.BuffAppliesTo(b, ability, ally) != EffectApplies.No &&
                                                     !AuraOnlyCarrier(profile, b)).ToList();
@@ -6948,6 +6994,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (ally != target && !ally.Buffs.HasFact(throws)) buffValue -= AllyWorth(ctx, ally) * RideSafetyRules.RideShare;
                         continue;
                     }
+                    if (withheld && !stopsSpells) continue;
                     // ★ suppressed buffs (slice C1): a buff the recipient's form or another effect suppresses the moment it
                     // arrives does nothing (Buff.OnAttach asks UnitPartBuffSuppress): Enlarge Person or Haste on a wild-shaped
                     // or Shifter-formed ally, Mirror Image under Elemental Body.
@@ -6998,6 +7045,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     }
                     if (switchJudged)
                     {
+                        if (withheld) continue;
                         if (ReferenceEquals(allBuffs, profile.CasterBuffs) && ally == unit) casterBuffsAppraised = true;
                     }
                     else if (appraisal != null && appraisal.Modelled)
@@ -7016,6 +7064,7 @@ namespace CompanionAI_Pathfinder.Tactics
                             }
                             continue;
                         }
+                        if (withheld) continue;   // only what the buff takes from it counts
                         worth = modelledWorth;
                         if (shadowBuff < 0.999f)
                             s_LastAppraisal[AppraisalKey(unit, ability, ally)] = $"{worth:0.#}: shadow {shadowBuff:P0}, {appraisal.Detail}";
@@ -7024,6 +7073,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         // ★ v0.3.2: what the buff actually does, for this recipient. Treat Affliction, Feather Step and Mage
                         // Armor on a paladin in plate were valued like Enlarge Person in v0.3.1.
+                        if (withheld) continue;
                         float quality = BuffQuality(ability, profile, buffs, ally);
                         if (quality <= 0f) continue;
                         if (replaced.Count > 0)
@@ -7324,6 +7374,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         // ★ v0.3.21: a weapon enchantment the AI can read is valued by what it adds to that weapon (keen on
                         // a weapon that is keen already, +1 on a +2 weapon: nothing), not by the spell level.
                         var recipient = targetIsEnemy ? unit : target;
+                        if (!MayBuff(ctx.Settings, unit, recipient)) { why = "does not buff allies"; return 0f; }
                         var enchant = profile.WeaponEnchants.Count > 0 && !targetIsEnemy
                             ? AppraiseBuff(ctx, ability, profile, new List<Kingmaker.UnitLogic.Buffs.Blueprints.BlueprintBuff>(), recipient) : null;
                         if (enchant != null && enchant.Modelled)

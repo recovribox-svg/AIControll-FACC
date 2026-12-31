@@ -329,6 +329,7 @@ namespace CompanionAI_Pathfinder.UI
             ModSettings.Instance.AiManagesToggles = DrawCheckbox(ModSettings.Instance.AiManagesToggles, L("AiManagesToggles"));
             GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("AiManagesTogglesDesc")}</size></color>", _descriptionStyle);
             bool prevRespect = ModSettings.Instance.RespectPlayerToggles;
+            bool prevKeepUnlimited = ModSettings.Instance.KeepUnlimitedToggles;
             if (ModSettings.Instance.AiManagesToggles)
             {
                 GUILayout.BeginHorizontal();
@@ -336,6 +337,9 @@ namespace CompanionAI_Pathfinder.UI
                 GUILayout.BeginVertical();
                 ModSettings.Instance.RespectPlayerToggles = DrawCheckbox(ModSettings.Instance.RespectPlayerToggles, L("RespectPlayerToggles"));
                 GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("RespectPlayerTogglesDesc")}</size></color>", _descriptionStyle);
+                // ★ v1.0.6 review2 (player request)
+                ModSettings.Instance.KeepUnlimitedToggles = DrawCheckbox(ModSettings.Instance.KeepUnlimitedToggles, L("KeepUnlimitedToggles"));
+                GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("KeepUnlimitedTogglesDesc")}</size></color>", _descriptionStyle);
                 GUILayout.EndVertical();
                 GUILayout.EndHorizontal();
             }
@@ -384,6 +388,7 @@ namespace CompanionAI_Pathfinder.UI
             if (prevBossBypass != ModSettings.Instance.ProgressiveBossBypass ||
                 prevToggles != ModSettings.Instance.AiManagesToggles ||
                 prevRespect != ModSettings.Instance.RespectPlayerToggles ||
+                prevKeepUnlimited != ModSettings.Instance.KeepUnlimitedToggles ||
                 prevSelfBuffs != ModSettings.Instance.AiRecastsSelfBuffs ||
                 prevAutoDismiss != ModSettings.Instance.AutoDismissPartyHazardsAfterCombat ||
                 prevCombatDismiss != ModSettings.Instance.DismissPartyHazardsInCombat ||
@@ -630,6 +635,18 @@ namespace CompanionAI_Pathfinder.UI
                 ModSettings.Save();
             }
             GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("NoAllyHealingDesc")}</size></color>", _descriptionStyle);
+            UiScale.Space(5);
+
+            // ★ v1.0.6 review2 (player request): no buffs for anybody else
+            bool prevNoBuff = _editingSettings.NoAllyBuffing;
+            bool nextNoBuff = DrawCheckbox(prevNoBuff, L("NoAllyBuffing"));
+            if (nextNoBuff != prevNoBuff)
+            {
+                _editingSettings.NoAllyBuffing = nextNoBuff;
+                _sliderDirty = false;
+                ModSettings.Save();
+            }
+            GUILayout.Label($"<color=#888888>{UiScale.Size(11)}{L("NoAllyBuffingDesc")}</size></color>", _descriptionStyle);
             UiScale.Space(5);
 
             // ★ v1.0.3 review4: shown only for a character that can ride (or has it on), so the panel grows for nobody else.

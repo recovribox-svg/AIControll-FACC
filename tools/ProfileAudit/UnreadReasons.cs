@@ -140,7 +140,6 @@ namespace ProfileAudit
               "Aeon.*GazeAbility"),
             R("Performance whose effect strikes at random, grows with the crowd, needs corpses, turns enemies on whoever stands nearest or only makes them flat-footed: not priced",
               "HandlingTheCrowdAbility|StormCallToggleAbility|InciteRageEnemiesToggleAbility(Penta)?|TragedyOfFalseHopeToggleAbility|DirgeBardDanceOfTheDeadToggleAbility"),
-            R("Aura that raises casters' level only: a small flat value", "DarkRitesToggleAbility"),
             R("Fighting or element style (a first strike, a feint, another element): left as the player set it",
               "HammerblowToggleAbility|LegSweepToggleAbility|TwoWeaponActivatableAbility|SnowcasterToggleAbility|DeathOfElementsConsumingElementsToggleAbility|GeomancyActivatableAbility"),
         };

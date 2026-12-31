@@ -1,0 +1,149 @@
+// ★ v1.0.6 review2: the review1 playtest log and the foundational valuation brief - the rules and readers on the game's own
+// blueprints, the routes on the compiled mod. No Game/Player, unit, context, Rulebook, cast or random roll. Not tactical competence.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using CompanionAI_Pathfinder.Analysis;
+using CompanionAI_Pathfinder.GameInterface;
+using CompanionAI_Pathfinder.Settings;
+using CompanionAI_Pathfinder.Tactics;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Facts;
+using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Buffs.Blueprints;
+
+namespace ProfileAudit
+{
+    internal static class V106Review2Check
+    {
+        private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+
+        internal static List<string> Run(IEnumerable<SimpleBlueprint> loaded, out int failures)
+        {
+            int checks = 0, bad = 0;
+            var lines = new List<string>();
+            void Check(bool ok, string why)
+            {
+                checks++;
+                if (!ok) bad++;
+                lines.Add("V106-REVIEW2 " + (ok ? "passed: " : "FAILED: ") + why);
+            }
+            void Each(string why, params (string Name, bool Ok)[] cases)
+            {
+                var wrong = cases.Where(c => !c.Ok).Select(c => c.Name).ToList();
+                Check(cases.Length > 0 && wrong.Count == 0, why + " (" + cases.Length + " cases" + (wrong.Count > 0 ? "; wrong: " + string.Join(", ", wrong) : "") + ")");
+            }
+            bool Uses(Type type, string method, params string[] names)
+            {
+                var body = BuffSuppressCheck.BodyWithLambdas(type, method);
+                return names.All(n => body.Any(m => m.Name == n));
+            }
+            try
+            {
+                var list = loaded.ToList();
+                var engine = typeof(TacticalEngine);
+                var math = typeof(CombatMath);
+                var toggles = list.OfType<BlueprintActivatableAbility>().Where(t => t.Buff != null).ToList();
+                BlueprintActivatableAbility Toggle(string name) => toggles.FirstOrDefault(t => t.name == name);
+
+                // ---- the log ----
+                Check(Uses(typeof(RealTimeController), "IsCommandStuck", "HoldsWalk"), "real time: a walk is judged stuck by what holds a walk, not by what delays the action after it");
+                Check(Uses(engine, "ResolveAbilityApproach", "WithSight") && Uses(engine, "EvaluateAbility", "WalkEndFor", "RealTimeWalk"), "real time: a walk for a line of sight is priced like any other walk");
+                Check(Uses(typeof(TurnedAllyOpportunityAttackPatch), "Prefix", "get_IsDisposed"), "a unit that left the scene is not asked for its group");
+
+                // ---- "Do not buff allies" ----
+                var older = Newtonsoft.Json.JsonConvert.DeserializeObject<CharacterSettings>("{\"CharacterId\":\"a\",\"HealAtHPPercent\":40}");
+                Check(!new CharacterSettings().NoAllyBuffing && !older.NoAllyBuffing &&
+                      Newtonsoft.Json.JsonConvert.DeserializeObject<CharacterSettings>(Newtonsoft.Json.JsonConvert.SerializeObject(new CharacterSettings { NoAllyBuffing = true })).NoAllyBuffing,
+                    "ally buffs: the switch is off by default and in older files, and is saved");
+                Each("ally buffs: every route that helps somebody else asks the switch",
+                    ("spells, abilities, items and areas", Uses(engine, "ScoreAbility", "MayBuff")),
+                    ("targets offered, hand-overs", Uses(engine, "EvaluateAbility", "OnlyWithheldBuff")),
+                    ("extensions of running buffs", Uses(engine, "ExtensionValue", "MayBuff")),
+                    ("gathering allies for a cast", Uses(engine, "GathersParty", "get_NoAllyBuffing")),
+                    ("songs and auras", Uses(engine, "ToggleValue", "MayBuff") && Uses(engine, "AuraValue", "MayBuff")),
+                    ("buffing before a fight", Uses(typeof(PreBuffController), "CollectSmartBuffRequests", "get_NoAllyBuffing")));
+                var one = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Kingmaker.EntitySystem.Entities.UnitEntityData));
+                var may = engine.GetMethod("MayBuff", Hidden);
+                bool Buffs(CharacterSettings row, object recipient) => (bool)may.Invoke(null, new[] { row, one, recipient });
+                var withheld = new CharacterSettings { NoAllyBuffing = true };
+                Check(Buffs(withheld, one) && !Buffs(withheld, null) && Buffs(new CharacterSettings(), null) && Buffs(null, null),
+                    "ally buffs: with the switch on a unit's own buffs count and nobody else's do");
+
+                // ---- Corruptor and Delay Poison ----
+                var delay = list.OfType<BlueprintBuff>().FirstOrDefault(b => b.name == "DelayPoisonBuff");
+                var suppress = delay?.GetComponent<Kingmaker.UnitLogic.FactLogic.SuppressBuffs>();
+                var immunity = delay?.GetComponent<Kingmaker.UnitLogic.FactLogic.BuffDescriptorImmunity>();
+                Check(suppress != null && (suppress.Descriptor.Value & Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.Poison) != 0 && immunity?.IgnoreFeature != null,
+                    "game: Delay Poison is immunity a Corruptor passes (" + immunity?.IgnoreFeature?.name + ") and suppression nobody passes");
+                Check(math.GetMethods(Hidden).Where(m => m.Name == "BuffImmune").All(m => BuffSuppressCheck.Body(m).Any(c => c.Name == "Blocks" || c.Name == "BuffImmune")) &&
+                      Uses(typeof(AoeDangerAnalyzer), "ImmuneToEffects", "Blocks") && Uses(math, "ClearAttackCache", "ClearReads"),
+                    "a buff that would arrive suppressed counts as refused: in a cloud, in a cast and for the enemies");
+
+                // ---- unlimited toggles ----
+                var facts = engine.GetMethod("KeepFactsOf", Hidden);
+                var free = engine.GetMethod("IsFreeFor", Hidden);
+                bool Free(BlueprintActivatableAbility t, Func<BlueprintUnitFact, bool> owns) => (bool)free.Invoke(null, new object[] { t, owns });
+                string Why(BlueprintActivatableAbility t, Func<BlueprintUnitFact, bool> owns)
+                {
+                    if (t == null) return "missing";
+                    var f = (UnlimitedToggleRules.Facts)facts.Invoke(null, new object[] { t });
+                    f.Free = Free(t, owns);
+                    return UnlimitedToggleRules.WhyNot(f);
+                }
+                bool Nothing(BlueprintUnitFact _) => false;
+                bool Limitless(BlueprintUnitFact f) => f.name == "LimitlessRage";
+                bool Unlimited(BlueprintUnitFact _) => true;
+                Each("a toggle stays on after a fight when nothing is spent on it",
+                    ("rage with Limitless Rage", Why(Toggle("StandartRageActivateableAbility"), Limitless) == null),
+                    ("rage without it", Why(Toggle("StandartRageActivateableAbility"), Nothing) == "it is not free"),
+                    ("bloodrage with Limitless Rage", Why(Toggle("BloodragerStandartRageActivateableAbility"), Limitless) == null),
+                    ("Dark Rites", Why(Toggle("DarkRitesToggleAbility"), Nothing) == null),
+                    ("a song that costs rounds", Why(Toggle("InspireCourageToggleAbility"), Limitless) == "it is not free"),
+                    ("a final shifter aspect", Why(Toggle("ShifterAspectBearAbility"), Unlimited) == null),
+                    ("an unlimited judgment", Why(Toggle("JusticeJudgmentAbility"), Unlimited) == "it belongs to a fight"),
+                    ("Power Attack", Why(Toggle("PowerAttackToggleAbility"), Unlimited) != null),
+                    ("Fighting Defensively", Why(Toggle("FightDefensivelyToggleAbility"), Unlimited) != null),
+                    ("Combat Expertise", Why(Toggle("CombatExpertiseToggleAbility"), Unlimited) != null),
+                    ("Lunge", Why(Toggle("LungeToggleAbility"), Unlimited) == "it costs its owner something while it runs"),
+                    ("Mobility", Why(Toggle("MobilityUseAbility"), Unlimited) != null));
+                var rage = Toggle("StandartRageActivateableAbility");
+                Check(rage != null && rage.ActivateOnCombatStarts && !Toggle("InspireCourageToggleAbility").ActivateOnCombatStarts,
+                    "game: a rage that is switched on starts with each fight by itself and rests in between; a song has to be started by an action");
+                // A mod's unlimited performance: the game's own song with a fact that makes it free.
+                var songLogic = Toggle("InspireCourageToggleAbility")?.GetComponent<ActivatableAbilityResourceLogic>();
+                var freeField = typeof(ActivatableAbilityResourceLogic).GetField("m_FreeBlueprint", Hidden);
+                var rageFree = Toggle("StandartRageActivateableAbility")?.GetComponent<ActivatableAbilityResourceLogic>();
+                object before = songLogic == null ? null : freeField.GetValue(songLogic);
+                string unlimitedSong = "missing", unlimitedDirge = "missing";
+                if (songLogic != null && rageFree != null)
+                {
+                    freeField.SetValue(songLogic, freeField.GetValue(rageFree));
+                    unlimitedSong = Why(Toggle("InspireCourageToggleAbility"), Limitless);
+                    freeField.SetValue(songLogic, before);
+                }
+                {
+                    var f = (UnlimitedToggleRules.Facts)facts.Invoke(null, new object[] { Toggle("DirgeOfDoomToggleAbility") });
+                    f.Free = true;
+                    unlimitedDirge = UnlimitedToggleRules.WhyNot(f);
+                }
+                Check(unlimitedSong == null && unlimitedDirge == "it does nothing without enemies",
+                    $"a mod's unlimited Inspire Courage stays on ({unlimitedSong ?? "kept"}), its Dirge of Doom does not ({unlimitedDirge ?? "kept"})");
+                var kept = toggles.Where(t => Why(t, Unlimited) == null).Select(t => t.name).OrderBy(n => n, StringComparer.Ordinal).ToList();
+                Check(kept.Count > 0 && !kept.Any(n => n.Contains("Judgment")), $"with every freeing fact owned {kept.Count} of {toggles.Count} toggles would stay on: {string.Join(", ", kept)}");
+                Check(typeof(ActivatableAbility).GetField("m_WasInCombat", Hidden) != null && typeof(Kingmaker.Controllers.Units.UnitActivatableAbilitiesController).GetMethod("StopOutOfCombat", Hidden) != null &&
+                      Uses(typeof(UnlimitedToggleRoundPatch), "Prefix", "KeepsAfterFight") && Uses(typeof(UnlimitedToggleStopPatch), "Prefix", "KeepsAfterFight") &&
+                      Uses(typeof(CombatMemory), "SwitchOffAiToggles", "KeepsAfterFight"),
+                    "both ends of a toggle after a fight are asked: the mod's clean-up and the game's own round");
+                Check(new ModSettings().KeepUnlimitedToggles && ModSettings.FromJson("{\"AiManagesToggles\":true}").KeepUnlimitedToggles &&
+                      !ModSettings.FromJson("{\"KeepUnlimitedToggles\":false}").KeepUnlimitedToggles,
+                    "the setting is on by default and in older files, and a player's \"off\" stays");
+            }
+            catch (Exception ex) { Check(false, ex.ToString().Replace("\n", " ")); }
+            failures = bad;
+            lines.Insert(0, $"V106-REVIEW2 checks: {checks}, failures: {bad}");
+            return lines;
+        }
+    }
+}
