@@ -25,7 +25,7 @@ Expansion 1.22.0 and TabletopTweaks-Core 0.7.17 (author requests), on developmen
 - **Checks** on `ab51ec1`: Release 0 warnings; 1,987 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW3` 22/22 (give it the mods' DLLs with `--mod-assembly`),
   `RELEASE-GATE passed`, everything else equal to review2; harnesses 98/14/10; nine content mods; SigDump 2,677 (+11).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.6-dev-review3-ab51ec1-UMM-test.zip`, MVID `c133de77-77c2-4b69-a342-399488e088de`, UMM 1.0.6. It contains review2, whose package is kept.
-- **Next:** the author plays review3 (replays in §292 and §291). PR #151 (the audit report) is still open: ask the author before merging. No `main`, tag or release.
+- **Next:** the author plays review3 (replays in §292 and §291). PR #151 (the audit report, `docs/AUDIT_V104.md`) is merged (`2c8acf1`, author approval). No `main`, tag or release.
 
 **Earlier handover (31 December 2026, Claude): review1 playtest reviewed; the foundational valuation brief done (companion controls, effects with a price,
 Chronomancy); portrait and UI mods checked, on development as v1.0.6-dev review2. Not played; contained in review3 (above).** Read `docs/TACTICAL_AI.md` §291 and the
@@ -49,7 +49,7 @@ confirmed findings fixed (author request), on development as v1.0.6-dev review1.
 - **Commit range for review:** `65f3866` (code), then the docs and package commit.
 - **Log** (v1.0.5, module `4832af3a`): 2 fights, 450 commands, no AI Control exception. Fixed: poison on immune enemies, a bond that lost what +3
   passes, bonds cast again too early.
-- **Audit:** 13b disproven; 1, 9 and 15 partly right; the rest confirmed. PR #151 holds only the report and is not merged: ask the author.
+- **Audit:** 13b disproven; 1, 9 and 15 partly right; the rest confirmed. PR #151 holds only the report; merged later (`2c8acf1`).
 - **Rules:** late-ending switches use `LateShare` / `StopsNow` and `MayStop` / `MayStart`; what is on is appraised as absent; previews never use the
   game's dice; new static reads of units go into `CombatMath.ClearAttackCache`; self spells ask `ModInterop.ContingencyWouldTake`.
 - **Checks** on `65f3866`: Release 0 warnings; 1,921 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW` 21/21, `RELEASE-GATE passed`, 0 load

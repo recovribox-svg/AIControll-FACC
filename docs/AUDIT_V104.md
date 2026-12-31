@@ -1,5 +1,8 @@
 # Audit of AI Control Changes Since `v1.0.0` (`311a9ad..4e4ddb5`, `v1.0.0` → `v1.0.5`)
 
+> **Read with [the review](AUDIT_V104_REVIEW.md):** each finding was checked again there. Finding 13b was disproven, 1, 9 and 15 are partly right,
+> and the confirmed ones are fixed in `65f3866`.
+
 - **Repository:** `recovribox-svg/CombatAIPWOTR`
 - **Target Branch:** `claude/dreamy-pasteur-b9h3rn`
 - **Reviewed Range:** `311a9ad..4e4ddb5` (tag `v1.0.0` through `v1.0.4-dev choices1`, `v1.0.4-dev choices2`, and tag `v1.0.5`, 38 commits)

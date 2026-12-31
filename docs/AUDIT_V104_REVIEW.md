@@ -1,7 +1,7 @@
 # Review of the v1.0.0 to v1.0.5 audit (PR #151)
 
-31 December 2026, Claude. The audit is `docs/AUDIT_V104.md` in draft PR #151 (branch `antigravity/audit-v104`, commit `b72c7dd`); it is not
-merged. Each finding was first tried to be disproved against the current code, the decompiled game, the blueprint exports and the mods' DLLs.
+31 December 2026, Claude. The audit is `docs/AUDIT_V104.md` from PR #151 (branch `antigravity/audit-v104`, commit `b72c7dd`),
+merged as `2c8acf1`. Each finding was first tried to be disproved against the current code, the decompiled game, the blueprint exports and the mods' DLLs.
 All fixes are in commit `65f3866` on development. None has been played.
 
 ## Findings
