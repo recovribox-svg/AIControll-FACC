@@ -141,6 +141,49 @@ namespace ProfileAudit
                     "the setting is on by default and in older files, and a player's \"off\" stays");
             }
             catch (Exception ex) { Check(false, ex.ToString().Replace("\n", " ")); }
+            // ---- the foundational valuation brief: what an effect takes for what it gives ----
+            try
+            {
+                var engine = typeof(TacticalEngine);
+                var all = loaded.ToList();
+                T Bp<T>(string name) where T : SimpleBlueprint => all.OfType<T>().FirstOrDefault(x => x.name == name);
+                bool Has(BlueprintBuff buff, params BuffPartKind[] kinds)
+                {
+                    if (buff == null) return false;
+                    var read = BuffPartsReader.Read(buff);
+                    return kinds.All(k => read.Parts.Any(x => x.Kind == k));
+                }
+                bool OfToggle(string name, params BuffPartKind[] kinds) => Has(Bp<BlueprintActivatableAbility>(name)?.Buff, kinds);
+                Each("trade-offs: what a switch takes from its bearer is read beside what it gives",
+                    ("CrimsonBanner", OfToggle("CrimsonBannerToggleAbility", BuffPartKind.CritConfirm, BuffPartKind.CritConfirmArmor)),
+                    ("SunsetBelt", OfToggle("KnightsEmblemSunsetBeltActivatableAbility", BuffPartKind.EnergyResist, BuffPartKind.EnergyVulnerability, BuffPartKind.SpellEnergyDamage)),
+                    ("EmeraldChainmail", OfToggle("KnightsEmblemEmeraldChainmailActivatableAbility", BuffPartKind.ArmorClass, BuffPartKind.SharedParts, BuffPartKind.Retaliation)),
+                    ("PreciousTreat", OfToggle("PreciousTreatToggleAbility", BuffPartKind.Attack, BuffPartKind.SharedParts)),
+                    ("AnimalisticFireSelf", OfToggle("BaphometFireGloves_AnimalisticFireToggleAbilitySelf", BuffPartKind.SelfDamage, BuffPartKind.Damage)),
+                    ("AnimalisticFireMount", OfToggle("BaphometFireGloves_AnimalisticFireToggleAbilityMount", BuffPartKind.SelfDamage, BuffPartKind.Damage)),
+                    ("ComeAndGetMe", Has(Bp<BlueprintBuff>("ComeAndGetMeEffectBuff"), BuffPartKind.Dares, BuffPartKind.DamageTaken, BuffPartKind.ArmorClass)),
+                    ("IceSubdomain", OfToggle("IceSubdomainGreaterActivatableAbility", BuffPartKind.EnergyResist, BuffPartKind.EnergyVulnerability)),
+                    ("ImpromptuSneakAttack", OfToggle("ImpromptuSneakAttackToggleAbility", BuffPartKind.FlatFootsTargets)));
+                var isTradeOff = engine.GetMethod("IsTradeOff", Hidden);
+                var isHarmful = typeof(AbilityProfile).GetMethod("IsHarmfulBuff", Hidden, null, new[] { typeof(BlueprintBuff) }, null);
+                bool TradeOff(string name) => Bp<BlueprintActivatableAbility>(name) is BlueprintActivatableAbility t && (bool)isTradeOff.Invoke(null, new object[] { t });
+                Each("trade-offs: a free switch, all of it read, that costs its bearer something may be switched off again",
+                    new[] { "CrimsonBannerToggleAbility", "KnightsEmblemSunsetBeltActivatableAbility", "PreciousTreatToggleAbility",
+                            "BaphometFireGloves_AnimalisticFireToggleAbilitySelf" }.Select(n => (n, TradeOff(n))).ToArray());
+                Each("trade-offs: a switch that only gives, runs on a resource, or is chosen with each attack is not one of them",
+                    new[] { "InspireCourageToggleAbility", "PowerAttackToggleAbility", "MobilityUseAbility", "JusticeJudgmentAbility" }
+                        .Select(n => (n, !TradeOff(n))).ToArray());
+                Each("on an enemy: a weakness to an energy, energy defences that stop working, harder hits are penalties",
+                    new[] { "ShamanHexFlameCurseBuff", "WitchHexVulnerabilityCurseBuff", "ShamanHexMetalCurseBuff", "DLC5_GazeOfSithhudBuff" }
+                        .Select(n => (n, Bp<BlueprintBuff>(n) is BlueprintBuff b && (bool)isHarmful.Invoke(null, new object[] { b }))).ToArray());
+                Check(Uses(engine, "DebuffShareInWithPenalties", "TakesMore", "MoreTakenShare") && Uses(engine, "MoreTakenShare", "PartyEnergyShare", "OpenedShare", "PartyHitsOn") &&
+                      Uses(engine, "OpenedShare", "IsImmune", "EstimateDamage", "PartyEnergyShare"),
+                    "on an enemy: those are priced by the energies and the weapons the party has, and by the defences that enemy has");
+                Check(Uses(engine, "ReadBuffExtras", "ReadTradeOff") && Uses(engine, "AddTradeOffOff", "NetToggleValue", "SwitchOffWorth", "StopsNow", "LateShare") &&
+                      Uses(engine, "NetToggleValue", "ToggleValue"),
+                    "trade-offs: both sides are priced in one appraisal; a switch goes off by the same numbers and by when the game really stops it");
+            }
+            catch (Exception ex) { Check(false, ex.ToString().Replace("\n", " ")); }
             failures = bad;
             lines.Insert(0, $"V106-REVIEW2 checks: {checks}, failures: {bad}");
             return lines;

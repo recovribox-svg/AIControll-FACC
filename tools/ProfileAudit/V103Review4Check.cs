@@ -67,7 +67,8 @@ namespace ProfileAudit
                       Uses(engine, "CastsAgainst", "CastsOf", "AimShare") && Uses(typeof(EnemyThreat), "BestAbility", "NoteCast") &&
                       Uses(typeof(EnemyThreat), "AbilityHarm", "TakesOver"),
                     "B: save bonuses and immunities are priced against the casts of the round's assessment, a take-over as a lost ally");
-                Check(Uses(engine, "DebuffShareInWithPenalties", "ArmorPenaltyShare") && Uses(engine, "ArmorPenaltyShare", "EstimateWeaponAttack", "HitProbability"),
+                Check(Uses(engine, "DebuffShareInWithPenalties", "ArmorPenaltyShare") && Uses(engine, "ArmorPenaltyShare", "PartyHitsOn", "HitProbability") &&
+                      Uses(engine, "PartyHitsOn", "EstimateWeaponAttack"),
                     "B: a penalty to an enemy's armour class is priced by the party's hit chances");
 
                 // On-hit effects (Isekai's Drow Poison, the poisoned arrows).

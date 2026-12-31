@@ -267,6 +267,7 @@ namespace CompanionAI_Pathfinder.Analysis
                     }
                     return false;
             }
+            if (TryReadTradeOff(owner, c, list)) return true;
             try { return TryReadModComponent(owner, c, list); }
             catch (Exception ex)
             {

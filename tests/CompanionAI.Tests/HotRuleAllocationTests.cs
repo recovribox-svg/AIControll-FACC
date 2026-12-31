@@ -55,6 +55,9 @@ namespace CompanionAI.Tests
                 ("DisruptRules", () => s_Float = DisruptRules.FailChance(4, 18f, 12) + DisruptRules.SwingSpacing(3, false) +
                                                 DisruptRules.StillCasting(0.8f, 0.6f, 0.4f)),
                 ("DrawbackItemRules", () => s_Float = DrawbackItemRules.SelfDamageCost(0.3f, 40f, 10f, 90f, 5f, 60f)),
+                ("TradeOffRules", () => s_Float = TradeOffRules.ConfirmShare(0.6f, 0.1f, 2f, TradeOffRules.Certain) + TradeOffRules.VulnerabilityPerRound(20f, 0.3f) +
+                                                TradeOffRules.MoreTakenPerRound(20f, 8f, 4f) + TradeOffRules.DaredAttacks(20f, 8f, 0.5f, 3) +
+                                                TradeOffRules.IncorporealPerRound(20f, false) + TradeOffRules.SwitchOffWorth(-4f, 0.8f)),
                 ("EnemyMarkRules", () => s_Float = EnemyMarkRules.UnreadStandardMarkShare(0.12f, true, true, false)),
                 ("FlashStepRules", () => s_Int = FlashStepRules.NearestIndex(distances) + FlashStepRules.Attacks(true)),
                 ("GriffonAttackRules", () => s_Bool = GriffonAttackRules.FullAttack(true, true, false, false, false, false)),
@@ -99,7 +102,7 @@ namespace CompanionAI.Tests
                 ("WeaponSetRules", () => s_Bool = WeaponSetRules.Fresh(3, 3, false)),
             };
 
-            Assert.Equal(37, rules.Count);
+            Assert.Equal(38, rules.Count);
             var failures = new StringBuilder();
             foreach (var (name, call) in rules)
             {

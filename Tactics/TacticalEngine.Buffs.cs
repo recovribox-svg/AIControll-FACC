@@ -872,6 +872,8 @@ namespace CompanionAI_Pathfinder.Tactics
             else if (armor > 0f || concealment > 0f || tempHp > 0f || images > 0f || physicalDr > 0f || energyProtection.Count > 0)
                 notes.Add("nothing attacks it now");
 
+            keptPerRound -= extra.Suffered;   // ★ v1.0.6 review2: what it does to itself needs no attacker
+
             // ★ v0.3.21 (gaps): what its hits do to the enemy it would attack - a debuff (as the control section values one)
             // for the rounds it lasts, a kill once - by the chance that at least one hit lands each round.
             float onHitOnce = 0f;
@@ -1476,7 +1478,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 try { casterLevel = Math.Max(1, abilityCtx?.Params?.CasterLevel ?? 1); } catch { }
                 float attack = 0f, damage = 0f, armor = 0f, saves = 0f, strength = 0f, dexterity = 0f;
                 // ★ v1.0.3 review5: the shares of its own attacks that still land, and whether it can still cast.
-                float landing = 1f;
+                float landing = 1f, exposed = 0f;
                 bool any = false, silenced = false;
                 foreach (var p in parts)
                 {
@@ -1490,6 +1492,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         continue;
                     }
                     if (p.Kind == BuffPartKind.ForbidsSpells) { silenced |= BanReaches(p, abilityCtx, enemy); any = true; continue; }
+                    if (TakesMore(p)) { exposed += MoreTakenShare(ctx, enemy, p, amount); any = true; continue; }
                     if (p.Conditional) amount *= 0.5f;
                     float taken = -amount;   // a penalty is a negative bonus
                     switch (p.Kind)
@@ -1518,6 +1521,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v1.0.3 review4: its armour class by how much more often the party's weapon users would hit it.
                 float ac = Math.Max(0f, armor) + Math.Max(0f, dexterity) / 2f;
                 float acShare = ac > 0f && ctx.Unit.IsEnemy(enemy) ? ArmorPenaltyShare(ctx, enemy, ac) : 0.04f * ac;
+                acShare += CounterBuffRules.ArmorPenaltyShare(exposed);
                 return CounterBuffRules.CurseShare(ValueModel.DebuffShare(attack * armed, damage * armed, saves, strength * armed, acShare),
                     1f - landing, armed, silenced);
             }

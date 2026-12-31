@@ -21,6 +21,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public float Attack, Damage, PureDamage, Armor, Attacks, DamageShare;
             /// <summary>Worth once, and kept from it each round.</summary>
             public float Once, Kept;
+            /// <summary>★ v1.0.6 review2: what it does to itself each round, whether anybody attacks it or not.</summary>
+            public float Suffered;
             /// <summary>The share of criticals fortification newly negates.</summary>
             public float Fortified;
             public List<string> Notes;
@@ -59,6 +61,16 @@ namespace CompanionAI_Pathfinder.Tactics
                 case BuffPartKind.ExtraLimb:
                 case BuffPartKind.SharedFavoredEnemy:
                 case BuffPartKind.TouchAttacks:
+                case BuffPartKind.CritConfirm:
+                case BuffPartKind.CritConfirmArmor:
+                case BuffPartKind.EnergyVulnerability:
+                case BuffPartKind.EnergyOpened:
+                case BuffPartKind.SelfDamage:
+                case BuffPartKind.DamageTaken:
+                case BuffPartKind.Incorporeal:
+                case BuffPartKind.Dares:
+                case BuffPartKind.SpellEnergyDamage:
+                case BuffPartKind.SharedParts:
                     return true;
                 default:
                     return false;
@@ -73,6 +85,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var p in parts)
             {
                 float amount = PartAmount(p, caster, abilityCtx, ally, casterLevel, out _);
+                if (ReadTradeOff(ctx, caster, abilityCtx, casterLevel, ally, rounds, off, def, p, amount, own, ref sum)) continue;
                 if (p.Hand != EnchantedHand.Main)
                 {
                     ReadOtherHand(ctx, ally, off, p, amount, ref sum);
@@ -191,6 +204,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         var armour = off.Enemy?.Stats?.AC;
                         float gain = armour != null ? Math.Max(0, armour.ModifiedValue - armour.FlatFooted) : 0f;
+                        // ★ v1.0.6 review2: a flat-footed target takes sneak attacks as well (ImpromptuSneakAttack).
+                        float sneak = off.SneakDice > 0 && off.Enemy != null && !(off.Enemy.CombatState?.IsFlanked ?? false) &&
+                                      !CombatMath.ImmuneToPrecision(off.Enemy) ? 3.5f * off.SneakDice : 0f;
+                        if (sneak > 0f) { sum.PureDamage += sneak; sum.Note($"sneak attacks +{sneak:0.#}"); }
                         if (gain > 0f) { sum.Attack += gain; sum.Note($"targets flat-footed (+{gain:0})"); }
                         break;
                     }

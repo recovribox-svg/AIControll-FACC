@@ -1297,6 +1297,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var component in buff.ComponentsArray)
             {
                 if (!(component is AddFactContextActions facts)) continue;
+                if (BuffPartsReader.OnlyHurtsItself(facts)) continue;   // ★ v1.0.6 review2: a price that is read, not a danger to others
                 if (FactActionsAreHarmful(facts.Activated?.Actions, 0, visitingBuffs, visitingAbilities) ||
                     FactActionsAreHarmful(facts.NewRound?.Actions, 0, visitingBuffs, visitingAbilities) ||
                     FactActionsAreHarmful(facts.Deactivated?.Actions, 0, visitingBuffs, visitingAbilities) ||
@@ -1368,7 +1369,11 @@ namespace CompanionAI_Pathfinder.Tactics
         private static bool IsPenalty(BuffPart part)
         {
             if (part.Descriptor == Kingmaker.Enums.ModifierDescriptor.Penalty || part.Kind == BuffPartKind.OwnMissChance ||
-                part.Kind == BuffPartKind.WorseAttacks || part.Kind == BuffPartKind.ForbidsSpells) return true;
+                part.Kind == BuffPartKind.WorseAttacks || part.Kind == BuffPartKind.ForbidsSpells ||
+                part.Kind == BuffPartKind.EnergyVulnerability || part.Kind == BuffPartKind.EnergyOpened) return true;
+            // ★ v1.0.6 review2: damage more on each hit taken: the bearer's loss when it is above nothing.
+            if (part.Kind == BuffPartKind.DamageTaken)
+                return part.Value == null ? part.Fixed > 0 : part.Value.ValueType != ContextValueType.Simple || part.Value.Value > 0;
             // ★ v0.5.80 review: non-Simple ContextValues (Shared, Rank, Property...) multiplied by a negative
             // Multiplier (e.g. CorruptMagicBuff's -1 per dispelled effect) are penalties even though static Value is 0.
             if (part.Value != null)

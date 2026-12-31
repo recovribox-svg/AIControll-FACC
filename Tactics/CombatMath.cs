@@ -2261,7 +2261,7 @@ namespace CompanionAI_Pathfinder.Tactics
             HasFactComponent<Kingmaker.UnitLogic.FactLogic.AddImmunityToCriticalHits>(target) ||
             GhostStripsCriticals(target, WeaponRealityOf(weapon));
 
-        private static bool HasFactComponent<T>(UnitEntityData unit) where T : class
+        internal static bool HasFactComponent<T>(UnitEntityData unit) where T : class
         {
             if (unit == null) return false;
             try

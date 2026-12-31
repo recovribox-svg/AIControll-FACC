@@ -212,6 +212,19 @@ namespace CompanionAI_Pathfinder.Tactics
         {
             int whole = Mathf.RoundToInt(points);
             if (whole <= 0) return 0f;
+            float now = 0f, more = 0f;
+            foreach (var hit in PartyHitsOn(ctx, enemy))
+            {
+                float before = CombatMath.HitProbability(hit.Attack, hit.Armor);
+                if (!(before > 0f)) continue;
+                now += hit.Damage;
+                more += hit.Damage * (CombatMath.HitProbability(hit.Attack, hit.Armor - whole) / before - 1f);
+            }
+            return now > 0f ? CounterBuffRules.ArmorPenaltyShare(more / now) : 0f;
+        }
+
+        private static List<PartyHit> PartyHitsOn(TacticalContext ctx, UnitEntityData enemy)
+        {
             AppraisalFrame();
             if (!s_PartyHits.TryGetValue(enemy.UniqueId, out var hits))
             {
@@ -226,15 +239,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 s_PartyHits[enemy.UniqueId] = hits;
             }
-            float now = 0f, more = 0f;
-            foreach (var hit in hits)
-            {
-                float before = CombatMath.HitProbability(hit.Attack, hit.Armor);
-                if (!(before > 0f)) continue;
-                now += hit.Damage;
-                more += hit.Damage * (CombatMath.HitProbability(hit.Attack, hit.Armor - whole) / before - 1f);
-            }
-            return now > 0f ? CounterBuffRules.ArmorPenaltyShare(more / now) : 0f;
+            return hits;
         }
     }
 }

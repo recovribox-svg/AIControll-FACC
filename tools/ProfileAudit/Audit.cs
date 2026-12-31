@@ -443,7 +443,8 @@ namespace ProfileAudit
                         var penalties = new[] { BuffPartKind.Attack, BuffPartKind.Damage, BuffPartKind.ArmorClass, BuffPartKind.Saves,
                                                 BuffPartKind.ConditionalSaves, BuffPartKind.Strength, BuffPartKind.Dexterity,
                                                 BuffPartKind.Constitution, BuffPartKind.MentalStat, BuffPartKind.OwnMissChance,
-                                                BuffPartKind.WorseAttacks, BuffPartKind.ForbidsSpells };
+                                                BuffPartKind.WorseAttacks, BuffPartKind.ForbidsSpells, BuffPartKind.EnergyVulnerability,
+                                                BuffPartKind.EnergyOpened, BuffPartKind.DamageTaken, BuffPartKind.CritConfirmArmor };
                         bool readable = p.TargetBuffs.SelectMany(b => BuffPartsReader.Read(b).Parts).Any(x => penalties.Contains(x.Kind));
                         if (hasRandom) modelled.Add("randomized enemy control");
                         if (poison) modelled.Add("stat damage (native interval)");

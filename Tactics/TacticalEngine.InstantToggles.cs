@@ -130,6 +130,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     case AddCondition held when held.Condition == UnitCondition.MovementBan || held.Condition == UnitCondition.CantMove:
                         why = "it holds the unit in place"; return true;
                     case AddFamiliar _: why = "a familiar"; return true;
+                    case SuppressBuffs own when BuffPartsReader.SuppressesOnlyItsOwn(buff, own): break;
                     case SuppressBuffs _: why = "it suppresses other buffs"; return true;
                     case Kingmaker.UnitLogic.Buffs.Polymorph _: why = "a change of shape"; return true;
                     case ShareFeaturesWithPet _: why = "mounting"; return true;

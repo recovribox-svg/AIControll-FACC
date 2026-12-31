@@ -4307,6 +4307,7 @@ namespace CompanionAI_Pathfinder.Tactics
         internal static void ClearCombatCaches()
         {
             ReleaseAbilities.Clear();
+            s_PartyEnergy.Clear();
             s_Strikes.Clear();
             s_ChainDamage.Clear();
             s_ChainDamageFrame = -1;

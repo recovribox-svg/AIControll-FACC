@@ -177,7 +177,28 @@ namespace CompanionAI_Pathfinder.Analysis
         /// Serpent's Fang): <see cref="BuffPart.Component"/>.</summary>
         DamageProperty,
         /// <summary>Another natural weapon beside those it has (AddAdditionalLimb: a bite): <see cref="BuffPart.Natural"/>.</summary>
-        ExtraLimb
+        ExtraLimb,
+        // ★ v1.0.6 review2 (foundational valuation): what an effect takes from its bearer, and other plain numbers left unread.
+        /// <summary>On its bearer's critical confirmation rolls (TradeOffRules.Certain: every threat is a critical).</summary>
+        CritConfirm,
+        /// <summary>The bearer's armour class against confirmation rolls (minus TradeOffRules.Certain: every threat on it is one).</summary>
+        CritConfirmArmor,
+        /// <summary>Half as much again from one energy (AddEnergyVulnerability).</summary>
+        EnergyVulnerability,
+        /// <summary>Its energy resistances (Fixed 1) or immunities (Fixed 2) do not work (the Vulnerability Curse).</summary>
+        EnergyOpened,
+        /// <summary>It hurts its bearer each round.</summary>
+        SelfDamage,
+        /// <summary>Damage more on each weapon hit the bearer takes.</summary>
+        DamageTaken,
+        /// <summary>Incorporeal: half of what weapons and energy deal.</summary>
+        Incorporeal,
+        /// <summary>Whoever attacks the bearer in melee provokes an attack of opportunity from it (Come and Get Me).</summary>
+        Dares,
+        /// <summary>More damage from spells of one energy (AddOutgoingDamageTrigger): <see cref="BuffPart.EnergyType"/>.</summary>
+        SpellEnergyDamage,
+        /// <summary>The parts it gives the bearer's animal companion or the party: <see cref="BuffPart.Shared"/>.</summary>
+        SharedParts
     }
 
     /// <summary>★ v1.0.3: which of the wielder's weapons a weapon-enchantment part is on.</summary>
@@ -288,6 +309,9 @@ namespace CompanionAI_Pathfinder.Analysis
         public BlueprintBuff InfusedBuff;
         /// <summary>★ v1.0.3 review5: the component itself, where its own fields say when it works.</summary>
         public Kingmaker.Blueprints.BlueprintComponent Component;
+        /// <summary>★ v1.0.6 review2: what <see cref="BuffPartKind.SharedParts"/> gives, and to whom: the companion (true) or the party.</summary>
+        public List<BuffPart> Shared;
+        public bool SharedWithPet;
         /// <summary>★ v1.0.3: Improved Evasion.</summary>
         public bool Improved;
         /// <summary>★ v1.0.3: the hand whose weapon a weapon-enchantment part is on; its value is that hand's share of the attacks.</summary>
@@ -317,6 +341,7 @@ namespace CompanionAI_Pathfinder.Analysis
         }
 
         public override string ToString() =>
+            Shared != null ? $"{Kind}({(SharedWithPet ? "companion" : "party")}: {string.Join(", ", Shared)})" :
             $"{Kind}{(Kind == BuffPartKind.Saves && SaveShare < 1f ? $"({Stat})" : "")}{(EnergyType.HasValue ? $"({EnergyType.Value})" : "")} " +
             // ★ v1.0.3 review4: an on-hit effect has no amount; "OnHitBuff 0" read as worth nothing.
             (HitBuff != null ? HitBuff.name + (HitSave != SavingThrowType.Unknown ? $" ({HitSave})" : "") + (HitRounds > 0f ? $" {HitRounds:0.#}rd" : "") + (HitGuard != 0 ? $" not {HitGuard}-immune" : "") :
@@ -1007,6 +1032,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         // ★ v0.3.70 rage review: a spell prohibition a child buff gives behind conditions (Inspired Rage).
                         ReadGuardedBans(actions.Activated?.Actions, list, null, 0);
                         ReadRoundHeal(owner, actions, list);
+                        ReadTradeOffActions(owner, actions, list, depth);
                         break;
                     // ★ v0.3.21: Protective Luck (witch / shaman hex): whoever attacks the bearer gets misfortune before the
                     // roll (AddTargetBeforeAttackRollTrigger.ActionsOnAttacker -> a buff whose ModifyD20 rolls the attack

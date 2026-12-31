@@ -782,7 +782,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         if (w > 0f) reaching.Add((grant.Buff, w, grant));
                     }
                 // ★ v0.3.21 (audit review): harmful by what it does too (AbilityProfile.IsHarmfulBuff), not only the flag.
-                var useful = reaching.Where(r => r.Buff != null && !AbilityProfile.IsHarmfulBuff(r.Buff) && !Holds(ally, r.Buff) &&
+                var useful = reaching.Where(r => r.Buff != null && (s_ToggleNet || !AbilityProfile.IsHarmfulBuff(r.Buff)) && !Holds(ally, r.Buff) &&
                                                  (asAbsent || BuffStackingAnalyzer.Analyze(r.Buff, ally).IsEffective) &&
                                                  // ★ suppressed buffs (slice C1): a grant the bearer's form suppresses does nothing.
                                                  !BuffSuppression.OnArrival(r.Buff, ally, grantDescriptor, grantSchool)).ToList();
@@ -856,7 +856,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var ally in ToggleRecipients(ctx, p, enemies: false))
                     if (ally != unit) value -= AreaHarm(ctx, p, areaCtx, toggleCtx, ally, rounds, u => Holds(ally, u));
             }
-            if (value <= 0f) return 0f;
+            if (value <= 0f)
+            {
+                if (s_ToggleNet && details.Count > 0) note = ": " + string.Join("; ", details);
+                return s_ToggleNet ? value : 0f;
+            }
             helpfulOnly = helped > 0 && hindered == 0;
             // Preserve the daily-resource restraint for every new start/renewal spend, including non-round modes.
             // Already-paid time is not a new resource use. Unknown shapes retain the previous discount/fallback.
@@ -922,6 +926,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     if (!preview && p.Instant == InstantKind.Element) AddElementOff(ctx, toggle, p, others, list);
                     else if (!preview && IsSacredWeapon(toggle.Blueprint.Buff)) AddSacredWeaponOff(ctx, toggle, list);
+                    else if (!preview && IsTradeOff(toggle.Blueprint)) AddTradeOffOff(ctx, toggle, p, others, list);
                     else if (!preview) StopIfPointless(ctx, toggle, p);
                     continue;
                 }
