@@ -196,7 +196,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (ally != unit && (unit.IsEnemy(ally) || !ally.IsPlayerFaction)) continue;
                 if (ally.HPLeft >= ally.MaxHP) continue;
                 if (Vector3.Distance(ally.Position, center) > profile.AoERadius + ally.Corpulence) continue;
-                if (!profile.AreaReaches(c.Ability, ally) || !HealsRecipient(c.Ability, profile, ally)) continue;
+                if (!profile.AreaReaches(c.Ability, ally) || !HealsRecipient(c.Ability, profile, ally) || !BurstSight.Reaches(center, ally)) continue;
                 float heal = CombatMath.EstimateAbilityHeal(c.Ability, profile, ally);
                 if (heal > 0f) result.Add(new KeyValuePair<UnitEntityData, float>(ally, heal));
             }

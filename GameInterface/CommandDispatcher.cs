@@ -902,7 +902,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 var walk = WalkToArrival(mover, points, command, approachRadius);
                 for (int i = 1; i < walk.Count; i++)
                 {
-                    if (Analysis.AoeDangerAnalyzer.EnteringDanger(subject, walk[i - 1], walk[i], out string name, out var worstArea) > 0f)
+                    if (Analysis.AoeDangerAnalyzer.EnteringPlacedDanger(subject, walk[i - 1], walk[i], out string name, out var worstArea) > 0f)
                     {
                         area = name ?? "a harmful area";
                         enterFrom = walk[i - 1];

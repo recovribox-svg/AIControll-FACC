@@ -435,7 +435,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!u.Descriptor.State.IsConscious) continue;
                     var at = Predict(u, remaining, out bool walking);
                     if (BurstRules.SurelyInside(Vector3.Distance(at, plan.Point), reach, BurstRules.Uncertainty(walking, u.CurrentSpeedMps, remaining)) &&
-                        profile.AreaReaches(plan.Ability, u))
+                        profile.AreaReaches(plan.Ability, u) && BurstSight.Clear(plan.Point, at))
                         enemies++;
                     continue;
                 }
@@ -454,7 +454,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     var route = u.Descriptor.State.IsConscious ? TacticalEngine.ReadRoute(u, Route) : null;
                     if (route != null) inside = route.MayBeInside(plan.Point.x, plan.Point.z, reach, remaining);
-                    else inside = Vector3.Distance(u.Position, plan.Point) <= reach;
+                    else inside = Vector3.Distance(u.Position, plan.Point) <= reach && BurstSight.Reaches(plan.Point, u);
                 }
                 if (!inside || !profile.AreaReaches(plan.Ability, u)) continue;
                 // ★ Fusion coverage C3 (author's policy): an ally who may now be killed for good cancels the cast, whatever the

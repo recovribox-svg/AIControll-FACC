@@ -132,7 +132,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 float sum = 0f;
                 int reached = 0;
                 bool hurtsTurned = false;
-                foreach (var enemy in UnitsAround(ctx.Enemies, target.Position, profile.AoERadius).Where(e => profile.AreaReaches(ability, e)))
+                foreach (var enemy in UnitsReached(ctx.Enemies, target.Position, profile.AoERadius).Where(e => profile.AreaReaches(ability, e)))
                 {
                     if (ctx.TurnedAllies.Contains(enemy))
                     {
@@ -155,7 +155,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 float sum = 0f;
                 int shots = 0;
-                foreach (var enemy in UnitsAround(ctx.Enemies, target.Position, profile.AoERadius).Where(e => profile.AreaReaches(ability, e)))
+                foreach (var enemy in UnitsReached(ctx.Enemies, target.Position, profile.AoERadius).Where(e => profile.AreaReaches(ability, e)))
                 {
                     var shot = CombatMath.EstimateWeaponAttack(ctx.Unit, enemy, full: false);
                     if (shot == null || !shot.IsRanged) continue;

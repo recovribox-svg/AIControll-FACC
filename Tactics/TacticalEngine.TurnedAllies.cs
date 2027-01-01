@@ -54,7 +54,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (ally.Descriptor?.State?.IsConscious != false || enemies.Contains(ally)) continue;
                 bool caught = profile.IsProjectileArea ? geometry != null && System.Linq.Enumerable.Contains(geometry, ally)
                     : profile.AoETargets != Kingmaker.UnitLogic.Abilities.Components.TargetType.Ally &&
-                      Vector3.Distance(center, ally.Position) <= profile.AoERadius + ally.Corpulence && profile.AreaReaches(ability, ally);
+                      Vector3.Distance(center, ally.Position) <= profile.AoERadius + ally.Corpulence && profile.AreaReaches(ability, ally) && BurstSight.Reaches(center, ally);
                 if (caught) enemies.Add(ally);
             }
         }

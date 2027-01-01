@@ -73,6 +73,14 @@ namespace CompanionAI_Pathfinder.Tactics
                     read.Add(new KeyValuePair<ActionList, float>(BranchAction.GetValue(branch) as ActionList, weight));
                     total += weight;
                 }
+            // ★ v1.0.6: no branch has a weight: the game picks one of them evenly (ContextActionRandomize.RunAction).
+            if (read.Count == 0)
+                foreach (var branch in branches)
+                    if (branch != null)
+                    {
+                        read.Add(new KeyValuePair<ActionList, float>(BranchAction.GetValue(branch) as ActionList, 1f));
+                        total += 1f;
+                    }
             for (int i = 0; i < read.Count; i++) read[i] = new KeyValuePair<ActionList, float>(read[i].Key, read[i].Value / total);
             return read;
         }

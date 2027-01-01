@@ -16,6 +16,7 @@
     <Compile Include="..\..\Tactics\ActionRules.cs" Link="ActionRules.cs" />
     <Compile Include="..\..\Tactics\CoupDeGraceRules.cs" Link="CoupDeGraceRules.cs" />
     <Compile Include="..\..\Tactics\RiskMath.cs" Link="RiskMath.cs" />
+    <Compile Include="..\..\Tactics\AuraRules.cs" Link="AuraRules.cs" />
     <Compile Include="..\..\Tactics\ArrivalRule.cs" Link="ArrivalRule.cs" />
     <Compile Include="..\..\Tactics\UnlimitedToggleRules.cs" Link="UnlimitedToggleRules.cs" />
     <Compile Include="..\..\Tactics\TradeOffRules.cs" Link="TradeOffRules.cs" />

@@ -43,9 +43,9 @@ namespace CompanionAI_Pathfinder.Tactics
             var plans = new List<GatherSpot>();
             ctx.GatherSpots[key] = plans;
             var unit = ctx.Unit;
-            int Covered(Vector3 at) => ctx.Allies.Count(a => a != unit && Vector3.Distance(a.Position, at) <= radius + a.Corpulence);
+            int Covered(Vector3 at) => ctx.Allies.Count(a => a != unit && Vector3.Distance(a.Position, at) <= radius + a.Corpulence && BurstSight.Reaches(at, a));
             int here = Covered(unit.Position);
-            var left = ctx.Allies.Where(a => a != unit && Vector3.Distance(a.Position, unit.Position) > radius + a.Corpulence)
+            var left = ctx.Allies.Where(a => a != unit && (Vector3.Distance(a.Position, unit.Position) > radius + a.Corpulence || !BurstSight.Reaches(unit.Position, a)))
                           .OrderBy(a => HorizontalDistance(a.Position, unit.Position)).Take(6).ToList();
             if (left.Count == 0) return plans;
             float maxWalk = ctx.MoveRange * 0.95f;

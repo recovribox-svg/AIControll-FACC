@@ -236,8 +236,10 @@ namespace CompanionAI_Pathfinder.Tactics
             var ids = new HashSet<string>();
             try
             {
+                // ★ v1.0.6: not one that came along with an enemy (a gaze, a stench): it is where the enemy is, and dropping the
+                // waiting cast for it 13 times in one playtest only lost the cast.
                 foreach (var area in Analysis.AoeDangerAnalyzer.InsideDanger(unit).Areas)
-                    if (area != null) ids.Add(area.UniqueId);
+                    if (area != null && Analysis.AoeDangerAnalyzer.WalkingBearer(unit, area) == null) ids.Add(area.UniqueId);
             }
             catch { }
             return ids;

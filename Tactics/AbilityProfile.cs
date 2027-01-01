@@ -2431,13 +2431,19 @@ namespace CompanionAI_Pathfinder.Tactics
             return inner != null && inner.All(c => !(c is ContextConditionHitDice) && IsSafe(c));
         }
 
+        /// <summary>★ v1.0.6: "has a buff this area gave" reads the area the caller set up (CombatMath.AuraDanger); without one
+        /// the game's check reports an error.</summary>
+        private static bool IsSafeInArea(Condition c) =>
+            c is ContextConditionHasBuffFromThisAreaEffect &&
+            ContextData<Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AreaEffectContextData>.Current?.Entity != null;
+
         /// <summary>Read the same allowlisted native conditions under an existing effect context; never execute actions.</summary>
         internal static bool TryReadConditions(ConditionsChecker checker, MechanicsContext context,
                                                UnitEntityData target, out bool result)
         {
             result = false;
             if (checker == null || context == null || target == null ||
-                !(checker.Conditions ?? Array.Empty<Condition>()).All(IsSafe)) return false;
+                !(checker.Conditions ?? Array.Empty<Condition>()).All(c => IsSafe(c) || IsSafeInArea(c))) return false;
             try
             {
                 using (context.GetDataScope(new TargetWrapper(target))) result = checker.Check();

@@ -49,6 +49,11 @@ namespace CompanionAI_Pathfinder.Analysis
             /// <summary>★ v0.3.18 (test11): rounds its effect lasts after a failed save, outside the area too (Stinking
             /// Cloud's nausea); 0 when it ends on leaving or is unknown.</summary>
             public float LingerRounds { get; set; }
+            /// <summary>★ v1.0.6: the share of the danger the unit's spot avoids now, which walking into the area gives up: all of it
+            /// for an area that stays where it is, less for one its bearer can bring along (AuraRules.AvoidedShare).</summary>
+            public float EntryShare { get; set; } = 1f;
+            /// <summary>★ v1.0.6: what walking into it costs (<see cref="DangerLevel"/> times <see cref="EntryShare"/>).</summary>
+            public float EntryDanger => DangerLevel * EntryShare;
         }
 
         #endregion
@@ -80,7 +85,8 @@ namespace CompanionAI_Pathfinder.Analysis
                         continue;
 
                     // 유닛에게 위험한 AoE인지 확인
-                    if (IsEffectHarmfulToUnit(unit, aoe))
+                    // ★ v1.0.6: an aura its foe carries around is a reason only when a round in it is a serious harm.
+                    if (WalkingBearer(unit, aoe) != null ? AreaDangerOn(unit, aoe) >= 0.3f : IsEffectHarmfulToUnit(unit, aoe))
                         return true;
                 }
             }
@@ -105,6 +111,12 @@ namespace CompanionAI_Pathfinder.Analysis
         public static float EnteringDanger(UnitEntityData unit, Vector3 from, Vector3 to, out string name,
                                            out AreaEffectEntityData worstArea) =>
             EnteringDangerCore(unit, from, to, 0f, out name, out _, out _, out _, out _, out _, out _, out worstArea);
+
+        /// <summary>★ v1.0.6: the same for areas that stay where they are. One that travels with a foe is no reason to refuse a walk:
+        /// it comes to the unit wherever it goes (its danger is priced into the move, <see cref="DangerousEffect.EntryDanger"/>).</summary>
+        public static float EnteringPlacedDanger(UnitEntityData unit, Vector3 from, Vector3 to, out string name,
+                                                 out AreaEffectEntityData worstArea) =>
+            EnteringDangerCore(unit, from, to, 0f, out name, out _, out _, out _, out _, out _, out _, out worstArea, placedOnly: true);
 
         /// <summary>
         /// ★ v0.3.15: also whether <paramref name="to"/> itself lies in the worst area (the unit would stay in it, saving
@@ -154,7 +166,7 @@ namespace CompanionAI_Pathfinder.Analysis
         private static float EnteringDangerCore(UnitEntityData unit, Vector3 from, Vector3 to, float margin, out string name,
                                                 out float roundsLeft, out bool endsInside, out float stopChance,
                                                 out bool movementOnly, out float affectChance, out float lingerRounds,
-                                                out AreaEffectEntityData worstArea)
+                                                out AreaEffectEntityData worstArea, bool placedOnly = false)
         {
             lingerRounds = 0f;
             movementOnly = false;
@@ -182,19 +194,19 @@ namespace CompanionAI_Pathfinder.Analysis
                     bool enters = false;
                     for (int i = 1; i <= samples && !enters; i++)
                         enters = Covers(aoe, Vector3.Lerp(from, to, i / (float)samples), body);
-                    if (!enters) continue;
+                    if (!enters || placedOnly && WalkingBearer(unit, aoe) != null) continue;
                     var danger = EvaluateEffectDanger(unit, aoe, quiet: true);
                     // Hard control (Stinking Cloud's nausea, sleep, paralysis) also takes away the attack after the walk.
                     if (danger != null && danger.DangerLevel > 0f &&
                         (danger.IsMovementImpairing || ControlOf(aoe) == CompanionAI_Pathfinder.Tactics.ControlStrength.Hard))
                         stopChance = 1f - (1f - stopChance) * (1f - Mathf.Clamp01(danger.AffectChance));
                     if (danger != null && danger.DangerLevel > 0f && !IsMovementOnly(danger, aoe)) otherKind = true;
-                    if (danger == null || danger.DangerLevel <= worst) continue;
-                    worst = danger.DangerLevel;
+                    if (danger == null || danger.EntryDanger <= worst) continue;
+                    worst = danger.EntryDanger;
                     worstArea = aoe;
                     name = aoe.Context?.SourceAbilityContext?.Ability?.Name ?? danger.Name;
                     endsInside = Covers(aoe, to, body);
-                    roundsLeft = RoundsLeft(aoe);
+                    roundsLeft = RoundsToStay(unit, aoe);
                     movementOnly = IsMovementOnly(danger, aoe);
                     affectChance = Mathf.Clamp01(danger.AffectChance);
                     lingerRounds = danger.LingerRounds;
@@ -577,6 +589,28 @@ namespace CompanionAI_Pathfinder.Analysis
 
             /// <summary>Registered area membership can lag a move. Only the scoped exit search sets this.</summary>
             internal bool ExitCurrentClear;
+
+            /// <summary>★ v1.0.6: one for each of <see cref="Areas"/>: its danger, and the foe it travels with when that one can
+            /// walk after the unit.</summary>
+            internal readonly List<KeyValuePair<float, UnitEntityData>> Carried = new List<KeyValuePair<float, UnitEntityData>>();
+
+            /// <summary>★ v1.0.6: the share of the danger leaving to <paramref name="spot"/> really avoids: all of an area on the
+            /// ground, and of one that travels with a foe what that foe cannot bring back with its next move; weighed as
+            /// <see cref="Danger"/> adds them (the worst in full, a quarter of the others).</summary>
+            public float AvoidedAt(Vector3 spot, UnitEntityData unit)
+            {
+                int worst = -1;
+                for (int i = 0; i < Carried.Count; i++)
+                    if (worst < 0 || Carried[i].Key > Carried[worst].Key) worst = i;
+                float all = 0f, avoided = 0f;
+                for (int i = 0; i < Carried.Count; i++)
+                {
+                    float danger = Carried[i].Key * (i == worst ? 1f : 0.25f);
+                    all += danger;
+                    avoided += Carried[i].Value == null ? danger : danger * AvoidedShare(Areas[i], Carried[i].Value, unit, spot);
+                }
+                return all > 0f ? avoided / all : 1f;
+            }
         }
 
         /// <summary>
@@ -601,12 +635,13 @@ namespace CompanionAI_Pathfinder.Analysis
                     var danger = EvaluateEffectDanger(unit, aoe, quiet: true);
                     if (danger == null || danger.DangerLevel <= 0f) continue;
                     result.Areas.Add(aoe);
+                    result.Carried.Add(new KeyValuePair<float, UnitEntityData>(danger.DangerLevel, WalkingBearer(unit, aoe)));
                     if (danger.DangerLevel > worst)
                     {
                         rest += worst;
                         worst = danger.DangerLevel;
                         result.Name = aoe.Context?.SourceAbilityContext?.Ability?.Name ?? danger.Name;
-                        result.RoundsLeft = RoundsLeft(aoe);
+                        result.RoundsLeft = RoundsToStay(unit, aoe);
                         result.MovementOnly = IsMovementOnly(danger, aoe);
                         result.AffectChance = Mathf.Clamp01(danger.AffectChance);
                     }
@@ -894,7 +929,7 @@ namespace CompanionAI_Pathfinder.Analysis
         }
 
         /// <summary>Components that set an area up without acting on the units in it.</summary>
-        private static bool IsAreaSetupComponent(Type type) =>
+        internal static bool IsAreaSetupComponent(Type type) =>
             type == typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbilityAreaEffectMovement) ||
             type == typeof(Kingmaker.UnitLogic.Abilities.Components.AreaEffects.AbillityAreaEffectRoundFX) ||
             type == typeof(SpellDescriptorComponent) ||
@@ -1144,6 +1179,16 @@ namespace CompanionAI_Pathfinder.Analysis
                 result.AffectChance = AffectChance(unit, aoe);
                 result.DangerLevel = Mathf.Clamp01(dangerLevel) * result.AffectChance;
                 result.LingerRounds = LingerRounds(unit, aoe);
+                // ★ v1.0.6: an aura no spell of its own explains: what its actions do to this unit in a round, if all are read.
+                if (aoe.View != null && aoe.View.OnUnit && SourceProfile(aoe) == null &&
+                    CompanionAI_Pathfinder.Tactics.CombatMath.AuraDanger(unit, aoe, IsUnitInsideEffect(unit, aoe)) is float aura)
+                {
+                    result.DangerLevel = aura * result.AffectChance;
+                    if (Main.VerboseOn && CompanionAI_Pathfinder.Tactics.CombatMemory.FirstThisFight($"aura|{unit.UniqueId}|{aoe.Blueprint?.AssetGuid}"))
+                        Main.Verbose($"[AoeDanger] {unit.CharacterName}: a round in {result.Name} is a danger of {result.DangerLevel:F2}, read from what it does");
+                }
+                var bearer = WalkingBearer(unit, aoe);
+                if (bearer != null) result.EntryShare = AvoidedShare(aoe, bearer, unit, unit.Position);
 
                 if (!quiet)
                 {
@@ -1349,6 +1394,44 @@ namespace CompanionAI_Pathfinder.Analysis
                 return 1f;
             }
         }
+
+        private static readonly System.Reflection.FieldInfo AreaTargetField =
+            HarmonyLib.AccessTools.Field(typeof(AreaEffectEntityData), "m_Target");
+
+        /// <summary>
+        /// ★ v1.0.6: the foe of <paramref name="unit"/> that carries the area with it (a gaze, a stench, an aura) and can walk after
+        /// the unit; null for an area on the ground, a friend's, and one whose bearer is down, held or rooted.
+        /// </summary>
+        public static UnitEntityData WalkingBearer(UnitEntityData unit, AreaEffectEntityData aoe)
+        {
+            try
+            {
+                if (unit == null || aoe?.View == null || !aoe.View.OnUnit) return null;
+                var bearer = (AreaTargetField?.GetValue(aoe) as Kingmaker.Utility.TargetWrapper)?.Unit;
+                var state = bearer?.Descriptor?.State;
+                return state != null && bearer != unit && bearer.IsEnemy(unit) && state.IsConscious && state.CanMove &&
+                       bearer.CurrentSpeedMps > 0.1f ? bearer : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static float AvoidedShare(AreaEffectEntityData aoe, UnitEntityData bearer, UnitEntityData unit, Vector3 spot)
+        {
+            float radius = 10f;
+            try { radius = aoe.Blueprint.Size.Meters; } catch { }
+            Vector3 d = spot - bearer.Position;
+            d.y = 0f;
+            // One move action: 3 s of walking, as the engine counts a unit's own move.
+            return CompanionAI_Pathfinder.Tactics.AuraRules.AvoidedShare(d.magnitude - radius - unit.Corpulence, bearer.CurrentSpeedMps * 3f, true);
+        }
+
+        /// <summary>★ v1.0.6: the rounds of an area a move into it or a stay in it answers for: one for an area that comes along with
+        /// its bearer (the next round is decided again, wherever the unit stands), else the rounds it has left.</summary>
+        private static float RoundsToStay(UnitEntityData unit, AreaEffectEntityData aoe) =>
+            WalkingBearer(unit, aoe) != null ? Math.Min(1f, RoundsLeft(aoe)) : RoundsLeft(aoe);
 
         /// <summary>★ v0.3.15: rounds the area has left (an area without a known end: 10, longer than a fight).</summary>
         public static float RoundsLeft(AreaEffectEntityData aoe)

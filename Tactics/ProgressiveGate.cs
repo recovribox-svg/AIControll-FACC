@@ -148,7 +148,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (!center.HasValue) return 1f;
                 float best = 0f;
                 foreach (var e in enemies)
-                    if (Vector3.Distance(e.Position, center.Value) <= profile.AoERadius + e.Corpulence && profile.AreaReaches(ability, e))
+                    if (Vector3.Distance(e.Position, center.Value) <= profile.AoERadius + e.Corpulence && profile.AreaReaches(ability, e) && BurstSight.Reaches(center.Value, e))
                         best = Math.Max(best, CombatMath.EffectChance(caster, e, ability, profile, damage));
                 return best;
             }

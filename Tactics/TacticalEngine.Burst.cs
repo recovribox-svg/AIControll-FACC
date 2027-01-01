@@ -339,7 +339,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (enemy == null) continue;
                 var at = PredictedAt(ctx, enemy, landing, out bool walking);
                 float u = BurstRules.Uncertainty(walking, enemy.CurrentSpeedMps, landing);
-                if (BurstRules.SurelyInside(Vector3.Distance(at, plan.Point), plan.Radius + enemy.Corpulence, u)) inside.Add(enemy);
+                if (BurstRules.SurelyInside(Vector3.Distance(at, plan.Point), plan.Radius + enemy.Corpulence, u) && BurstSight.Clear(plan.Point, at)) inside.Add(enemy);
             }
             return inside;
         }

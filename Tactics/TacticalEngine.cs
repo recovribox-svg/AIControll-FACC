@@ -3394,6 +3394,12 @@ namespace CompanionAI_Pathfinder.Tactics
             return units.Where(u => Vector3.Distance(u.Position, center) <= radius + u.Corpulence).ToList();
         }
 
+        /// <summary>★ v1.0.6: whom a burst or area centred there reaches: in the radius and in a clear line (BurstSight).</summary>
+        private static List<UnitEntityData> UnitsReached(List<UnitEntityData> units, Vector3 center, float radius)
+        {
+            return units.Where(u => Vector3.Distance(u.Position, center) <= radius + u.Corpulence && BurstSight.Reaches(center, u)).ToList();
+        }
+
         #endregion
 
         #region Weapon attacks
@@ -6024,19 +6030,19 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (burst != null) areaCenter = burst.Point;
                 var burstInside = burst != null ? BurstEnemiesInside(ctx, burst) : null;
                 affectedEnemies = targetsType == Kingmaker.UnitLogic.Abilities.Components.TargetType.Ally
-                    ? new List<UnitEntityData>() : burstInside ?? UnitsAround(ctx.Enemies, target.Position, profile.AoERadius);
+                    ? new List<UnitEntityData>() : burstInside ?? UnitsReached(ctx.Enemies, areaCenter, profile.AoERadius);
                 affectedAllies = targetsType == Kingmaker.UnitLogic.Abilities.Components.TargetType.Enemy
                     ? new List<UnitEntityData>()
-                    : UnitsAround(burst != null ? ctx.Allies.Where(a => a != unit).ToList() : ctx.Allies, areaCenter, profile.AoERadius);
+                    : UnitsReached(burst != null ? ctx.Allies.Where(a => a != unit).ToList() : ctx.Allies, areaCenter, profile.AoERadius);
                 // ★ v1.0.3: scored from another spot, the caster is still in the middle of its own area.
                 if (ctx.CastCentre.HasValue && target == unit && !affectedAllies.Contains(unit)) affectedAllies.Insert(0, unit);
                 // ★ v0.3.8: who the area can affect at all (Sleep: creatures with few hit dice).
                 affectedEnemies = UseCurrentPoolRecipients(profile, sharedHd?.Supported == true, burst != null)
                     ? ctx.Enemies.Where(u => sharedHd.Selects(u) && (burstInside == null || burstInside.Contains(u)) &&
-                                             !CastOutcome.AreaSkips(unit, ability, u)).ToList()
+                                             BurstSight.Reaches(areaCenter, u) && !CastOutcome.AreaSkips(unit, ability, u)).ToList()
                     : affectedEnemies.Where(u => profile.AreaReaches(ability, u) && !CastOutcome.AreaSkips(unit, ability, u)).ToList();
                 affectedAllies = sharedHd?.Supported == true
-                    ? ctx.Allies.Where(u => sharedHd.Selects(u) && (burst == null || u != unit)).ToList()
+                    ? ctx.Allies.Where(u => sharedHd.Selects(u) && (burst == null || u != unit) && BurstSight.Reaches(areaCenter, u)).ToList()
                     : affectedAllies.Where(u => profile.AreaReaches(ability, u)).ToList();
                 if (burst != null)
                 {
@@ -6059,7 +6065,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var pitTake = ReadPitTake(ctx, ability, profile, affectedEnemies);   // ★ v1.0.3 review5: a pit that takes the last enemies
             List<UnitEntityData> DownedRecipients() => profile.IsProjectileArea
                 ? affectedAllies.Where(ctx.DownedAllies.Contains).ToList()
-                : UnitsAround(ctx.DownedAllies, areaCenter, profile.AoERadius)
+                : UnitsReached(ctx.DownedAllies, areaCenter, profile.AoERadius)
                     .Where(u => profile.AreaReaches(ability, u)).ToList();
             if (burst != null)
             {
@@ -8003,7 +8009,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (var area in areas)
             {
                 var effect = area.Effect;
-                actualCost += AreaStayCost(ctx, ctx.Unit, effect.DangerLevel, area.Rounds, area.EndsInside,
+                actualCost += AreaStayCost(ctx, ctx.Unit, effect.EntryDanger, area.Rounds, area.EndsInside,
                     area.MovementOnly, effect.AffectChance, effect.LingerRounds, () => 0f);
                 if (area.Stops) actualStop = Mathf.Clamp01(actualStop + effect.AffectChance);
             }
@@ -8085,6 +8091,9 @@ namespace CompanionAI_Pathfinder.Tactics
             else
                 value = inside.Danger * perRound * (inside.RoundsLeft >= 1f ? 2f : 1f);
             string label = $"Leave {inside.Name ?? "area"}";
+            // ★ v1.0.6 (review3 playtest): an aura comes after the unit with its bearer: only what the bearer cannot bring back with
+            // its next move counts. Units stepped 1.5 m out of a Bodak's gaze 64 times while it walked after them.
+            value *= inside.AvoidedAt(best.Value, unit);
             float preRisk = value;
             // ★ v0.3.70 P1: TeleportLandingSafe keeps a landing out of every harmful area; the melee unit's target is kept too.
             NoteEscape(ctx, "move:leave-area", label, best.Value, preRisk, 0f, keepsTarget);

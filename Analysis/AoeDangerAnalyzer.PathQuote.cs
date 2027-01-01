@@ -50,7 +50,7 @@ namespace CompanionAI_Pathfinder.Analysis
                     if (effect == null || !(effect.DangerLevel > 0f)) continue;
                     result.Add(new PathAreaDanger
                     {
-                        Effect = effect, Rounds = RoundsLeft(area), EndsInside = Covers(area, walk[walk.Count - 1], unit.Corpulence),
+                        Effect = effect, Rounds = RoundsToStay(unit, area), EndsInside = Covers(area, walk[walk.Count - 1], unit.Corpulence),
                         MovementOnly = IsMovementOnly(effect, area),
                         Stops = effect.IsMovementImpairing || ControlOf(area) == ControlStrength.Hard
                     });

@@ -8,7 +8,7 @@
 //     round is a save, then Constitution damage and Confusion.
 // The walk follows the game's structure: a saving throw (ContextActionSavingThrow, its fact's DC or a custom one) splits
 // ContextActionConditionalSaved into its failed and passed branches by the victim's chance to fail; a Conditional counts the
-// larger branch (its condition is not evaluated); an applied buff counts its poison doses (ValueModel.PoisonDoses), the
+// larger branch (its condition is evaluated only under a given context); an applied buff counts its poison doses (ValueModel.PoisonDoses), the
 // control of its conditions (AbilityProfile.BuffControl) and its own NewRound actions for the rounds left; immune victims get
 // nothing of a buff (BuffDescriptorImmunity, SpecificBuffImmunity), of ability damage or of negative levels. Until test 13
 // only a weapon trigger's direct ability damage was read (CombatMath.OnHit.cs), and a swarm's round not at all.
@@ -145,10 +145,16 @@ namespace CompanionAI_Pathfinder.Tactics
                                                fail, into, depth + 1, source, true, context);
                             break; // Unknown positive effects earn no credit; do not pick whichever branch is larger.
                         }
+                        // ★ v1.0.6: under a given context (an aura's) the conditions the game's check only reads are answered.
+                        if (context != null && AbilityProfile.TryReadConditions(conditional.ConditionsChecker, context, victim, out bool holds))
+                        {
+                            WalkAffliction(holds ? conditional.IfTrue : conditional.IfFalse, victim, dc, weight, fail, into, depth + 1, source, false, context);
+                            break;
+                        }
                         var yes = new Affliction();
                         var no = new Affliction();
-                        WalkAffliction(conditional.IfTrue, victim, dc, 1f, fail, yes, depth + 1, source);
-                        WalkAffliction(conditional.IfFalse, victim, dc, 1f, fail, no, depth + 1, source);
+                        WalkAffliction(conditional.IfTrue, victim, dc, 1f, fail, yes, depth + 1, source, false, context);
+                        WalkAffliction(conditional.IfFalse, victim, dc, 1f, fail, no, depth + 1, source, false, context);
                         into.Add(yes.Size >= no.Size ? yes : no, weight);
                         break;
                     }
@@ -157,6 +163,11 @@ namespace CompanionAI_Pathfinder.Tactics
                         break;
                     case ContextActionOnSwarmTargets targets:
                         WalkAffliction(targets.Actions, victim, dc, weight, fail, into, depth + 1, source, offensive, context);
+                        break;
+                    // ★ v1.0.6: one of several outcomes (a Bodak's gaze: an even chance of nothing).
+                    case ContextActionRandomize random:
+                        foreach (var branch in AbilityProfile.RandomBranchesOf(random))
+                            WalkAffliction(branch.Key, victim, dc, weight * branch.Value, fail, into, depth + 1, source, offensive, context);
                         break;
                     case ContextActionApplyBuff apply:
                         AddBuffAffliction(apply, victim, dc, weight, into, depth, source, offensive, context);
