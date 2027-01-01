@@ -10723,7 +10723,7 @@ an allocation count of an unchanged rule and passed three repeats); nine content
 ## 294. v1.0.7-dev review1: v1.0.6 playtest and the adversarial review (1 January 2027)
 
 Played: v1.0.6, module `f58dfe84`, two sets: 16 fights (8 turn-based, 8 real time; 650 commands) and 5 fights (2 turn-based, 3 real time; 428 commands). No AI Control exception. 53 slow
-decisions, the slowest 992 ms. The aura fix of §293 works: nobody stepped in and out of a gaze. Code `2d1c3ae`. Both modes unless noted. Not played.
+decisions, the slowest 992 ms. The aura fix of §293 works: nobody stepped in and out of a gaze. Code `2d1c3ae`. Both modes unless noted. Played (findings in §295).
 
 **From the logs**
 1. Real time: a Brimorak's Fireball went off 1.2 s before its forecast in every fight. The game's cast time is the length the animation is stretched to, and some
@@ -10756,3 +10756,39 @@ other line, the Fusion matrix and the summon detail equal v1.0.6; harnesses 98/1
 4. Real time: a target walks away from a melee companion. The companion decides again instead of following it across the field.
 5. A badly hurt companion in a narrow room: it steps back a short way if that helps.
 6. Large fights with Orvath: shorter pauses than before.
+
+## 295. v1.0.7-dev review2: review1 playtest (1 January 2027)
+
+Played: v1.0.7-dev review1, module `d7d76c4a`: 14 fights (4 turn-based, 10 real time; 1,044 commands). No AI Control exception. About 79 slow decisions, the slowest 1,084 ms (the first
+reading of Orvath's 180 abilities), others mostly 200 to 570 ms. Code `b4c5347`. Both modes unless noted. Not played.
+
+**From the log**
+1. Weapon bonds cast nearly every round: the Drow Magus cast Arcane Weapon Enhancement 13 times, for as little as 3.6 a round over the last 2.6 rounds of a fight.
+   - Cause: Tabletop Tweaks ("FixBurstStacking") makes Flaming, Frost and Shock end their burst versions as they start, and the other way round. The plan took both, got
+     one, and offered the pair again. `BondExclusions` reads such removals from the toggles' own buffs, and `BondRules.Choose` leaves the pairs out.
+   - A bond that is still on is now replaced only by one worth 1.25 times as much (`BondRules.ClearGain`), or when it ends with the round.
+2. Lunge switched on for 43.2 by Wenduag at 26 % HP, while she held a grapple and could not attack: its -2 armour class was all it gave. Reach, pounce and speed are worth nothing to a
+   unit that cannot attack; one that cannot walk gains reach only on an enemy the longer reach covers (`ItemReadingRules.ReachValue`). A move already spent no longer makes them worth
+   more (`MoveMetersOf`).
+3. Real time: Orvath put a Nabasu to sleep that Aeiluvetar was shooting; the running attack woke it and he cast again, six times in one fight, at values of 53 to 217. The sleep's rounds are now
+   multiplied by the chance that no attack already begun on the enemy hits (`SleepKept`), ordinary and fused.
+
+**Party deaths** (Wenduag and Seelah, real-time fight 4 against 19 enemies): traced. Seelah drank a potion each round until none was left. Wenduag withdrew twice, went back to attack at 26 % HP
+and was grabbing an enemy when two elementals hit her. Apart from Lunge no defect was found in those choices.
+
+**Seen, not changed**
+- Enlarge Person on an archer, bane chosen anew for each kind of enemy, and Invocation moves: each was worth its price.
+- Interrupted attacks were targets that died first; interrupted walks ended by the known rules.
+
+**Limits**
+- An ally's attack counts as its whole routine, also when part of it is over; an attack an ally has not begun is not foreseen.
+- The pairs are read from "removes that buff as it starts". Another way of excluding a property would not be seen.
+
+**Checks** on the packaged DLL: Release 0 warnings; 2,031 unit (15 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V107-REVIEW2` 6/6 (in the gate), `RELEASE-GATE passed`; every
+other line, the Fusion matrix, the summon detail and the unread list equal review1; harnesses 98/14/10; nine content mods read as before; SigDump 2,684 (unchanged). [Receipt](competence/V107_REVIEW2_CHECKS.json).
+
+**Replay**
+1. Tabletop Tweaks, a Magus, Paladin or Shaman with energy and burst properties, a fight of several rounds: one bond cast, then none until it runs out.
+2. Lunge while holding a grapple: not switched on. Lunge with an enemy just out of reach: still used.
+3. Real time: an archer shoots an enemy and a caster has a sleep spell. The sleep goes to an enemy nobody is attacking, or another spell is cast.
+4. The replays of §294 that were not looked for.

@@ -5,7 +5,7 @@
 [UMM ZIP](AI-Control-FACC-v1.0.7-dev-review1-2d1c3ae-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.7-dev-review1-2d1c3ae-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.7-dev-review1-2d1c3ae-UMM-test.sha256)
  · Design log §294 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Review](../docs/ADVERSARIAL_REVIEW_V106.md) · [Checks](../docs/competence/V107_REVIEW1_CHECKS.json).
 
-UMM **1.0.7**, checked source `2d1c3ae` on development, startup module `d7d76c4a-be3a-477b-b527-cce304619391`, **unplayed**.
+UMM **1.0.7**, checked source `2d1c3ae` on development, startup module `d7d76c4a-be3a-477b-b527-cce304619391`, **played** (findings in design log §295); contained in review2.
 Release 0 warnings; 2,016 unit + 27/21/3 script tests; ProfileAudit exit 0, `V107-REVIEW` 17/17 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,684.
 
 ## v1.0.6-dev review3: Wrath Tactics, Expanded Content, Kitchen Sink, Microscopic and the latest TabletopTweaks-Core, on top of review2 (31 December 2026, Claude)

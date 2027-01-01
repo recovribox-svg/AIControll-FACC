@@ -1439,8 +1439,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>
         /// ★ v1.0.7 review2 (v1.0.7 playtest): the chance a sleep on <paramref name="enemy"/> outlasts the attacks party members have
         /// already begun on it: a running full attack goes on, and its first hit wakes the sleeper. Real time: Orvath put the Nabasu
-        /// Aeiluvetar was shooting to sleep for 216.9, and the next arrow woke it, four times in two fights. Turn-based, no other
-        /// unit's attack is running.
+        /// Aeiluvetar was shooting to sleep (valued up to 216.9), the running attack woke it, and he cast again: six casts in one
+        /// fight. Turn-based, no other unit's attack is running.
         /// </summary>
         private static float SleepKept(TacticalContext ctx, UnitEntityData enemy)
         {
