@@ -416,6 +416,26 @@ namespace CompanionAI_Pathfinder.Tactics
                 IsRealTime, GameSeconds, note.Until, Round, note.Round, Vector3.Distance(unit.Position, note.Origin));
         }
 
+        /// <summary>★ v1.0.7 review3: unit|area → the rounds the unit lost by keeping out of an aura that travels with an enemy, and
+        /// the last one counted (turn-based the round, real time six seconds).</summary>
+        private static readonly Dictionary<string, KeyValuePair<int, int>> KeptOut = new Dictionary<string, KeyValuePair<int, int>>();
+
+        internal static void NoteKeptOut(UnitEntityData unit, Kingmaker.EntitySystem.Entities.AreaEffectEntityData aoe)
+        {
+            if (unit == null || string.IsNullOrEmpty(aoe?.UniqueId)) return;
+            int now = IsRealTime ? (int)(GameSeconds / 6d) : Round;
+            string key = $"{unit.UniqueId}|{aoe.UniqueId}";
+            if (!KeptOut.TryGetValue(key, out var known)) known = new KeyValuePair<int, int>(0, int.MinValue);
+            if (known.Value != now) KeptOut[key] = new KeyValuePair<int, int>(known.Key + 1, now);
+        }
+
+        /// <summary>Counted from the next round on: within the round the unit decided to keep out, its decision stands.</summary>
+        internal static int RoundsKeptOut(UnitEntityData unit, Kingmaker.EntitySystem.Entities.AreaEffectEntityData aoe)
+        {
+            if (KeptOut.Count == 0 || unit == null || aoe == null || !KeptOut.TryGetValue($"{unit.UniqueId}|{aoe.UniqueId}", out var known)) return 0;
+            return known.Value == (IsRealTime ? (int)(GameSeconds / 6d) : Round) ? known.Key - 1 : known.Key;
+        }
+
         public static bool WalkRefused(UnitEntityData unit, string optionKey)
         {
             if (!IsRealTime || RefusedWalks.Count == 0 || unit == null || optionKey == null) return false;
@@ -658,6 +678,7 @@ namespace CompanionAI_Pathfinder.Tactics
             RefusedWalks.Clear();
             AreaCrossings.Clear();
             AreaLaneBlocks.Clear();
+            KeptOut.Clear();
             GameInterface.CommandDispatcher.LastAreaCrossing = null;
             StuckSpots.Clear();   // ★ v0.3.29 test 6
             Crowds.Clear();       // ★ v1.0.3 review4

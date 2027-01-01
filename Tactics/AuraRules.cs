@@ -23,6 +23,24 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v1.0.7 review3 (author): how much of that share still counts after the unit has already lost
+        /// <paramref name="roundsKeptOut"/> rounds by keeping out of this aura. Its bearer may follow, or may be busy with others while
+        /// the unit stands by: a fight is not won from outside. After one lost round half of it, after two none; the chance that
+        /// entering takes the unit's action is still counted.
+        /// </summary>
+        public static float Patience(int roundsKeptOut) => roundsKeptOut <= 0 ? 1f : roundsKeptOut == 1 ? 0.5f : 0f;
+
+        /// <summary>
+        /// ★ v1.0.7 review3: what a unit set on whoever stands nearest does to its own side: its attack, as often as it is set on
+        /// them (<paramref name="turnChance"/>), when one of its own is nearest - where it starts and where it was going, half each.
+        /// </summary>
+        public static float OwnSideHarm(float turnChance, float attack, bool ownNearestHere, bool ownNearestThere)
+        {
+            if (!(turnChance > 0f) || !(attack > 0f)) return 0f;
+            return Math.Min(1f, turnChance) * attack * ((ownNearestHere ? 0.5f : 0f) + (ownNearestThere ? 0.5f : 0f));
+        }
+
+        /// <summary>
         /// An aura's round as the danger level the area prices use (AreaStayCost: danger x a round's worth x 2 for staying
         /// inside, a round's worth being a third of the unit's over a fight of three rounds): the share of the unit one round
         /// takes, hit points and the rest together.

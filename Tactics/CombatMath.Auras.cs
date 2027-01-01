@@ -64,6 +64,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     case ContextActionRemoveSelf _:
                     case ContextActionSpawnFx _:
                         break;
+                    // ★ v1.0.7 review3: an ability cast only to leave a marker (Tabletop Tweaks gives a Vescavor's gibber immunity so).
+                    case ContextActionCastSpell cast:
+                        if (!CastOnlyMarks(cast.Spell, depth)) return false;
+                        break;
                     case Kingmaker.Designers.EventConditionActionSystem.Actions.Conditional conditional:
                         if (!AuraActionsRead(conditional.IfTrue, ref harm, depth + 1) || !AuraActionsRead(conditional.IfFalse, ref harm, depth + 1)) return false;
                         break;
@@ -98,39 +102,81 @@ namespace CompanionAI_Pathfinder.Tactics
             return true;
         }
 
-        /// <summary>A buff that does nothing by itself (the day's immunity after a passed save).</summary>
+        /// <summary>A buff that does nothing by itself (the day's immunity after a passed save), or only ends itself after the fight.</summary>
         private static bool IsMarkerBuff(BlueprintBuff buff) =>
             (buff.ComponentsArray ?? Array.Empty<BlueprintComponent>()).All(c => c == null || c is Kingmaker.UnitLogic.Buffs.Components.IsPositiveEffect ||
-                c is Kingmaker.Blueprints.Classes.Spells.SpellDescriptorComponent);
+                c is Kingmaker.Blueprints.Classes.Spells.SpellDescriptorComponent ||
+                c is Kingmaker.Designers.Mechanics.Facts.CombatStateTrigger trigger && OnlyEndsItself(trigger.CombatStartActions) && OnlyEndsItself(trigger.CombatEndActions));
+
+        private static bool OnlyEndsItself(ActionList list) => list?.Actions == null || list.Actions.All(a => a == null || a is ContextActionRemoveSelf);
+
+        /// <summary>★ v1.0.7 review3: the ability's whole effect is marker buffs on its target: it does no harm.</summary>
+        private static bool CastOnlyMarks(BlueprintAbility ability, int depth)
+        {
+            if (ability?.ComponentsArray == null) return false;
+            bool any = false;
+            foreach (var component in ability.ComponentsArray)
+            {
+                if (component == null || component is Kingmaker.Blueprints.Classes.Spells.SpellDescriptorComponent) continue;
+                if (component.GetType() != typeof(Kingmaker.UnitLogic.Abilities.Components.AbilityEffectRunAction)) return false;
+                bool harm = false;
+                if (!AuraActionsRead(((Kingmaker.UnitLogic.Abilities.Components.AbilityEffectRunAction)component).Actions, ref harm, depth + 1) || harm) return false;
+                any = true;
+            }
+            return any;
+        }
 
         /// <summary>
         /// The danger level (AuraRules.DangerLevel) of one round of <paramref name="aura"/> for <paramref name="victim"/>: its
         /// round actions, and those of entering it when the victim is not inside, under the aura's own context and save DC; its
         /// conditions by the game's checks where they only read (a passed save's immunity, the creature types it spares).
-        /// Null when something in it is not read.
+        /// Null when something in it is not read. <paramref name="entryStop"/>: the chance that entering it takes the victim's
+        /// actions at once (★ v1.0.7 review3: a Vrock sent at a Vescavor Royal Guard was confused on the first metre);
+        /// <paramref name="entryTurn"/>: that it then attacks whoever stands nearest (the Vrock struck Camellia twice).
         /// </summary>
-        internal static float? AuraDanger(UnitEntityData victim, AreaEffectEntityData aura, bool inside)
+        internal static float? AuraDanger(UnitEntityData victim, AreaEffectEntityData aura, bool inside, out float entryStop, out float entryTurn)
         {
+            entryStop = entryTurn = 0f;
             var blueprint = aura?.Blueprint;
             if (victim == null || !AuraIsRead(blueprint)) return null;
             var context = aura.Context;
             int dc = context?.Params?.DC ?? 0;
             var source = context?.MaybeCaster;
-            var round = new Affliction();
-            var entry = new Affliction();
+            Affliction round, entry;
             using (ContextData<AreaEffectContextData>.Request().Setup(aura))
             {
-                foreach (var component in blueprint.ComponentsArray)
-                {
-                    if (!(component is AbilityAreaEffectRunAction run)) continue;
-                    WalkAffliction(run.Round, victim, dc, 1f, null, round, 0, source, false, context);
-                    if (!inside) WalkAffliction(run.UnitEnter, victim, dc, 1f, null, entry, 0, source, false, context);
-                }
+                ReadAuraActions(blueprint, victim, dc, source, context, inside, out round, out entry);
             }
+            entryStop = Math.Max(0f, Math.Min(1f, entry.HardChance));
+            entryTurn = Math.Max(0f, Math.Min(1f, entry.TurnChance));
             // Entering and the round after give the same control (a Vescavor's confusion, replaced, not added): one of them counts.
             entry.Control = Math.Max(0f, entry.Control - round.Control);
             round.Add(entry, 1f);
             return AuraRules.DangerLevel(AfflictionShare(round, victim), round.HitPoints / Math.Max(1f, victim.HPLeft));
+        }
+
+        /// <summary>
+        /// What the area's round and its entry do. ★ v1.0.7 review3: a mod that replaces an area's actions may leave the old ones
+        /// "disabled" beside them (Tabletop Tweaks' gibber). The game does not look at that mark on an area and runs both, but the
+        /// second finds what the first left (the confusion, the immunity) and does nothing more: the larger of the two counts,
+        /// not their sum.
+        /// </summary>
+        private static void ReadAuraActions(BlueprintAbilityAreaEffect blueprint, UnitEntityData victim, int dc, UnitEntityData source,
+                                            MechanicsContext context, bool inside, out Affliction round, out Affliction entry)
+        {
+            round = new Affliction();
+            entry = new Affliction();
+            Affliction oldRound = null, oldEntry = null;
+            foreach (var component in blueprint.ComponentsArray)
+            {
+                if (!(component is AbilityAreaEffectRunAction run)) continue;
+                if (run.Disabled && oldRound == null) { oldRound = new Affliction(); oldEntry = new Affliction(); }
+                WalkAffliction(run.Round, victim, dc, 1f, null, run.Disabled ? oldRound : round, 0, source, false, context);
+                if (!inside) WalkAffliction(run.UnitEnter, victim, dc, 1f, null, run.Disabled ? oldEntry : entry, 0, source, false, context);
+            }
+            if (oldRound == null) return;
+            if (oldRound.Size > round.Size) round = oldRound;
+            if (oldEntry.Size > entry.Size) entry = oldEntry;
         }
     }
 }

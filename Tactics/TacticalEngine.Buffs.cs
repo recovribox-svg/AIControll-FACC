@@ -1873,6 +1873,15 @@ namespace CompanionAI_Pathfinder.Tactics
                 // Strength-to-damage flag.
                 if (off.AttackStat == StatType.Unknown) ReadWeaponStats(ally, ally.Body?.PrimaryHand?.MaybeWeapon, off);
                 try { off.SneakDice = Math.Max(0, ally.Stats.SneakAttack.ModifiedValue); } catch { }
+                // ★ v1.0.7 review3: an ally that loses its coming rounds (confused: it acts normally one time in four; held,
+                // stunned) gets that much less from attacking better. Lann offered a confused Vrock Bull's Strength.
+                if (ally != ctx.Unit)
+                {
+                    float acts = UnitStatus.ActsShare(ally, ctx.ExpectedRounds);
+                    off.DamagePerRound *= acts;
+                    off.HitsPerRound *= acts;
+                    off.FirstAttack *= acts;
+                }
             }
             catch (Exception ex)
             {

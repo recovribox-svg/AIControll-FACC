@@ -776,6 +776,12 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, review107bLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += review107bFailures;
 
+            // ★ v1.0.7 review3: auras that take the actions of whoever enters, and allies that lose their rounds.
+            var review107cLines = V107Review3Check.Run(loaded.Values, out int review107cFailures);
+            foreach (var line in review107cLines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, review107cLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += review107cFailures;
+
             var reasonLines = UnreadReasons.Run(File.ReadAllText(output), options.UnreadDocument, out int reasonFailures);
             foreach (var line in reasonLines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, reasonLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));

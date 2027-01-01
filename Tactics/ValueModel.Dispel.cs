@@ -132,6 +132,14 @@ namespace CompanionAI_Pathfinder.Tactics
             return total;
         }
 
+        /// <summary>★ v1.0.7 review3: the share of the next <paramref name="horizon"/> rounds a creature still acts when an effect
+        /// takes <paramref name="lostPerRound"/> of each of its next <paramref name="roundsLeft"/> rounds.</summary>
+        public static float ActsShare(float lostPerRound, float roundsLeft, float horizon)
+        {
+            if (!(horizon > 0f) || !(roundsLeft > 0f) || !(lostPerRound > 0f)) return 1f;
+            return 1f - Math.Min(1f, lostPerRound) * Math.Min(1f, roundsLeft / horizon);
+        }
+
         /// <summary>
         /// ★ coverage4 (freeing an ally under an enemy's control): the rounds an effect still holds within a horizon of
         /// <paramref name="rounds"/> when its bearer re-saves each round and a pass ends it (Dominate's NewRound Will save,

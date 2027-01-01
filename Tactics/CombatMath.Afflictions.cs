@@ -39,6 +39,10 @@ namespace CompanionAI_Pathfinder.Tactics
             /// <summary>★ v0.3.29 test 1: the chance one application controls the victim at all (<see cref="Control"/> over
             /// it is how long), so repeated hits count it once over (<see cref="Repeated"/>).</summary>
             public float ControlChance;
+            /// <summary>★ v1.0.7 review3: the part of it that takes every action (confusion, stun, paralysis).</summary>
+            public float HardChance;
+            /// <summary>★ v1.0.7 review3: of it, the chance that the victim attacks whoever stands nearest.</summary>
+            public float TurnChance;
 
             public bool IsEmpty => HitPoints <= 0f && NegativeLevels <= 0f && Control <= 0f && Points.Values.All(v => v <= 0f);
 
@@ -52,6 +56,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 NegativeLevels += other.NegativeLevels * weight;
                 Control += other.Control * weight;
                 ControlChance += other.ControlChance * weight;
+                HardChance += other.HardChance * weight;
+                TurnChance += other.TurnChance * weight;
                 foreach (var entry in other.Points) AddPoints(entry.Key, entry.Value * weight);
             }
 
@@ -71,6 +77,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 many.Control = ValueModel.RepeatedControl(Control, ControlChance, applications);
                 many.ControlChance = Math.Min(1f, ControlChance) > 0f && applications > 1f
                     ? 1f - (float)Math.Pow(1f - Math.Min(1f, ControlChance), applications) : ControlChance * applications;
+                many.HardChance = ControlChance > 0f ? many.ControlChance * Math.Min(1f, HardChance / ControlChance) : 0f;
+                many.TurnChance = ControlChance > 0f ? many.ControlChance * Math.Min(1f, TurnChance / ControlChance) : 0f;
                 return many;
             }
 
@@ -211,9 +219,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     : Math.Min(poison.Ticks - 1, Mathf.FloorToInt(AfflictionRounds - 1f));
                 into.AddPoints(poison.Stat, weight * each * ValueModel.PoisonDoses(doseFail, Math.Max(0, later), poison.SuccesfullSaves));
             }
-            // Its control (its conditions), for the rounds it lasts.
-            var control = AbilityProfile.BuffControl(buff);
-            if (control == ControlStrength.Hard) into.Control += weight * rounds;
+            // Its control (its conditions), for the rounds it lasts. ★ v1.0.7 review3: none the victim is immune to.
+            var control = AbilityProfile.BuffControlOver(buff, victim, out float turns);
+            into.TurnChance += weight * turns;
+            if (control == ControlStrength.Hard) { into.Control += weight * rounds; into.HardChance += weight; }
             else if (control == ControlStrength.Soft) into.Control += weight * 0.4f * rounds;
             if (control == ControlStrength.Hard || control == ControlStrength.Soft) into.ControlChance += weight;
             // Its own round actions (a custom poison: MandragoraSwarmPoisonBuff), from the next round on.

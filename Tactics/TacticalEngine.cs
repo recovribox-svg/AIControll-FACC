@@ -1703,6 +1703,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 risk.AreaEffect = worstArea;
                 risk.Cost += AreaStayCost(ctx, unit, danger, roundsLeft, endsInside, movementOnly, affect, linger,
                                           () => ProvokeRisk(ctx, destination, 1f, spoiledByHit: 0f)?.Cost ?? 0f);
+                // ★ v1.0.7 review3: and an aura that confuses it may set it on its own side: the Vrock struck Camellia twice.
+                float turned = AoeDangerAnalyzer.EntryTurnChance(unit, worstArea);
+                if (turned > 0f)
+                    risk.Cost += AuraRules.OwnSideHarm(turned, OffenceOf(ctx, unit).DamagePerRound,
+                                                       OwnSideNearest(ctx, unit.Position), OwnSideNearest(ctx, destination));
             }
 
             // ★ v0.3.14 (test5): badly hurt, walking to where more enemies can hit it before its next turn: the higher chance
@@ -1960,6 +1965,15 @@ namespace CompanionAI_Pathfinder.Tactics
             // ★ v0.3.29 test 2 (R3): with the real hits of the melee enemies whose full attack lands there (SpotDrop).
             float exposure = SpotDrop(ctx, unit, destination) - SpotDrop(ctx, unit, unit.Position);
             return exposure > 0.02f ? exposure * AllyWorth(ctx, unit) * RiskTolerance(ctx) : 0f;
+        }
+
+        /// <summary>★ v1.0.7 review3: the unit nearest to <paramref name="spot"/> is one of its own side.</summary>
+        private static bool OwnSideNearest(TacticalContext ctx, Vector3 spot)
+        {
+            float own = float.MaxValue, other = float.MaxValue;
+            foreach (var ally in ctx.Allies) if (ally != ctx.Unit) own = Math.Min(own, HorizontalDistance(ally.Position, spot));
+            foreach (var enemy in ctx.Enemies) other = Math.Min(other, HorizontalDistance(enemy.Position, spot));
+            return own < other;
         }
 
         /// <summary>

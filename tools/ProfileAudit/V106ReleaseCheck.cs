@@ -80,7 +80,7 @@ namespace ProfileAudit
                 // ---- where it counts ----
                 Check(Uses(danger, "EvaluateEffectDangerCore", "AuraDanger", "WalkingBearer", "AvoidedShare", "SourceProfile"),
                     "an aura no analysed spell explains is as dangerous as its round is to this unit (its save, its immunities)");
-                Check(Uses(math, "AuraDanger", "AfflictionShare", "WalkAffliction", "Max") && Uses(math, "AfflictionShare", "EnergyDrainImmune"), "a creature immune to energy drain is not in danger from a gaze");
+                Check(Uses(math, "AuraDanger", "AfflictionShare", "ReadAuraActions", "Max") && Uses(math, "ReadAuraActions", "WalkAffliction") && Uses(math, "AfflictionShare", "EnergyDrainImmune"), "a creature immune to energy drain is not in danger from a gaze");
                 Check(Uses(danger, "EnteringDangerCore", "get_EntryDanger", "RoundsToStay", "WalkingBearer") && Uses(engine, "ThroughAreaPathFailure", "get_EntryDanger") &&
                       Uses(danger, "TryQuotePathAreas", "RoundsToStay"), "walking into one costs what the spot before it really avoided, one round at a time");
                 Check(Uses(engine, "AddLeaveAreaCandidate", "AvoidedAt"), "leaving one is worth what its bearer cannot bring back");

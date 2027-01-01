@@ -52,6 +52,11 @@ namespace CompanionAI_Pathfinder.Analysis
             /// <summary>★ v1.0.6: the share of the danger the unit's spot avoids now, which walking into the area gives up: all of it
             /// for an area that stays where it is, less for one its bearer can bring along (AuraRules.AvoidedShare).</summary>
             public float EntryShare { get; set; } = 1f;
+            /// <summary>★ v1.0.7 review3: the chance that an aura read from its own actions takes every action from a unit the
+            /// moment it enters (a Vescavor's gibber): what the unit walked there for does not happen.</summary>
+            public float EntryStop { get; set; }
+            /// <summary>★ v1.0.7 review3: the chance that it then attacks whoever stands nearest (confusion).</summary>
+            public float EntryTurn { get; set; }
             /// <summary>★ v1.0.6: what walking into it costs (<see cref="DangerLevel"/> times <see cref="EntryShare"/>).</summary>
             public float EntryDanger => DangerLevel * EntryShare;
         }
@@ -200,9 +205,16 @@ namespace CompanionAI_Pathfinder.Analysis
                     if (danger != null && danger.DangerLevel > 0f &&
                         (danger.IsMovementImpairing || ControlOf(aoe) == CompanionAI_Pathfinder.Tactics.ControlStrength.Hard))
                         stopChance = 1f - (1f - stopChance) * (1f - Mathf.Clamp01(danger.AffectChance));
+                    // ★ v1.0.7 review3: and an aura that confuses whoever enters it, also one its bearer can bring along: later
+                    // is not now, and now the action is lost. Priced by what staying out avoids (a tenth, a metre before the
+                    // edge), a Vrock walked into a gibber it failed to resist 60 % of the time and turned on its own side.
+                    else if (danger != null && danger.DangerLevel > 0f && danger.EntryStop > 0f)
+                        stopChance = 1f - (1f - stopChance) * (1f - Mathf.Clamp01(danger.EntryStop));
                     if (danger != null && danger.DangerLevel > 0f && !IsMovementOnly(danger, aoe)) otherKind = true;
-                    if (danger == null || danger.EntryDanger <= worst) continue;
-                    worst = danger.EntryDanger;
+                    if (danger == null) continue;
+                    float entryDanger = danger.EntryStop > 0f ? Math.Max(danger.EntryDanger, 0.01f) : danger.EntryDanger;
+                    if (entryDanger <= worst) continue;
+                    worst = entryDanger;
                     worstArea = aoe;
                     name = aoe.Context?.SourceAbilityContext?.Ability?.Name ?? danger.Name;
                     endsInside = Covers(aoe, to, body);
@@ -1109,6 +1121,10 @@ namespace CompanionAI_Pathfinder.Analysis
             return danger;
         }
 
+        /// <summary>★ v1.0.7 review3: the chance that entering <paramref name="aoe"/> sets <paramref name="unit"/> on whoever stands nearest.</summary>
+        internal static float EntryTurnChance(UnitEntityData unit, AreaEffectEntityData aoe) =>
+            unit == null || aoe == null ? 0f : EvaluateEffectDanger(unit, aoe, quiet: true)?.EntryTurn ?? 0f;
+
         /// <summary>★ v1.0.5: per unit and area, what <see cref="EvaluateEffectDangerCore"/> found this decision (null: no danger).
         /// Callers only read it.</summary>
         private static readonly Dictionary<UnitEntityData, Dictionary<AreaEffectEntityData, DangerousEffect>> s_DangerReads =
@@ -1181,14 +1197,18 @@ namespace CompanionAI_Pathfinder.Analysis
                 result.LingerRounds = LingerRounds(unit, aoe);
                 // ★ v1.0.6: an aura no spell of its own explains: what its actions do to this unit in a round, if all are read.
                 if (aoe.View != null && aoe.View.OnUnit && SourceProfile(aoe) == null &&
-                    CompanionAI_Pathfinder.Tactics.CombatMath.AuraDanger(unit, aoe, IsUnitInsideEffect(unit, aoe)) is float aura)
+                    CompanionAI_Pathfinder.Tactics.CombatMath.AuraDanger(unit, aoe, IsUnitInsideEffect(unit, aoe), out float entryStop, out float entryTurn) is float aura)
                 {
                     result.DangerLevel = aura * result.AffectChance;
+                    result.EntryStop = entryStop * result.AffectChance;
+                    result.EntryTurn = entryTurn * result.AffectChance;
                     if (Main.VerboseOn && CompanionAI_Pathfinder.Tactics.CombatMemory.FirstThisFight($"aura|{unit.UniqueId}|{aoe.Blueprint?.AssetGuid}"))
                         Main.Verbose($"[AoeDanger] {unit.CharacterName}: a round in {result.Name} is a danger of {result.DangerLevel:F2}, read from what it does");
                 }
                 var bearer = WalkingBearer(unit, aoe);
-                if (bearer != null) result.EntryShare = AvoidedShare(aoe, bearer, unit, unit.Position);
+                // ★ v1.0.7 review3: less each round the unit already lost by keeping out of it (AuraRules.Patience).
+                if (bearer != null) result.EntryShare = AvoidedShare(aoe, bearer, unit, unit.Position) *
+                                                        CompanionAI_Pathfinder.Tactics.AuraRules.Patience(CompanionAI_Pathfinder.Tactics.CombatMemory.RoundsKeptOut(unit, aoe));
 
                 if (!quiet)
                 {

@@ -3693,6 +3693,30 @@ namespace CompanionAI_Pathfinder.Tactics
             return strength;
         }
 
+        /// <summary>
+        /// ★ v1.0.7 review3: the control <paramref name="buff"/> has over <paramref name="victim"/>: the conditions the victim is
+        /// immune to take nothing from it (the game keeps the buff and ignores them). Without a victim, <see cref="BuffControl"/>.
+        /// <paramref name="turns"/>: the share of its rounds it spends attacking whoever stands nearest (the game's confusion roll:
+        /// one in four; AttackNearest: each).
+        /// </summary>
+        internal static ControlStrength BuffControlOver(BlueprintBuff buff, UnitEntityData victim, out float turns)
+        {
+            turns = 0f;
+            var strength = ControlStrength.None;
+            if (buff == null) return strength;
+            if (buff.GetComponent<Kingmaker.UnitLogic.FactLogic.ChangeFaction>() != null || buff.GetComponent<SetFleeOrApproachLogic>() != null)
+                return ControlStrength.Hard;
+            foreach (var condition in ConditionsOf(buff))
+            {
+                if (victim?.Descriptor?.State?.HasConditionImmunity(condition) == true) continue;
+                var s = ClassifyCondition(condition);
+                if (s > strength) strength = s;
+                if (condition == UnitCondition.AttackNearest) turns = 1f;
+                else if (condition == UnitCondition.Confusion) turns = Math.Max(turns, 0.25f);
+            }
+            return strength;
+        }
+
         // F2: a surviving application keeps its own conditions; immunity to one component cannot erase another buff.
         internal static ControlStrength BuffControlOn(BuffApplication occurrence, UnitEntityData target, out bool immuneConditions)
         {

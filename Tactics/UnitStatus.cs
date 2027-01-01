@@ -26,6 +26,32 @@ namespace CompanionAI_Pathfinder.Tactics
         };
 
         /// <summary>
+        /// ★ v1.0.7 review3: the share of the next <paramref name="horizon"/> rounds <paramref name="unit"/> acts for its side: less
+        /// the rounds a hold, a stun or sleep has left, and three in four of a confusion's (the game's roll: act normally, do
+        /// nothing, hurt itself, attack the nearest). 1 for a unit under none of them, read without looking at its buffs.
+        /// </summary>
+        public static float ActsShare(UnitEntityData unit, float horizon)
+        {
+            try
+            {
+                var state = unit?.Descriptor?.State;
+                if (state == null) return 1f;
+                bool held = CombatMath.IsDisabled(unit);
+                if (!held && !state.HasCondition(UnitCondition.Confusion) && !state.HasCondition(UnitCondition.AttackNearest)) return 1f;
+                float left = 0f;
+                bool found = false;
+                foreach (var buff in unit.Buffs.Enumerable)
+                {
+                    if (buff?.Blueprint == null || buff.IsSuppressed || AbilityProfile.BuffControl(buff.Blueprint) != ControlStrength.Hard) continue;
+                    found = true;
+                    left = Math.Max(left, buff.IsPermanent ? horizon : (float)buff.TimeLeft.TotalSeconds / 6f);
+                }
+                return ValueModel.ActsShare(held ? 1f : 0.75f, found ? left : horizon, horizon);
+            }
+            catch { return 1f; }
+        }
+
+        /// <summary>
         /// "nauseated, prone (can stand up)" - the unit's notable conditions and states, empty when there are none.
         /// Every "cannot act" line names them: 93 such lines in six turn-based logs could not be traced to a cause.
         /// </summary>
