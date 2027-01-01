@@ -13,8 +13,20 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (1 January 2027, Claude): review2 playtest reviewed, auras and immunity fixed, and stable v1.0.7 released to the repository at the author's
-request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §296, the [receipt](docs/competence/V107_RELEASE_CHECKS.json) and the
+**Current handover (1 January 2027, Claude): v1.0.7 playtest reviewed, and teleports before a melee burst lands (author request, both modes), on
+development as v1.0.8-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §297 and the [receipt](docs/competence/V108_REVIEW1_CHECKS.json).
+- **Commit range for review:** `40ef415` (code), then the docs and package commit.
+- **Log** (v1.0.7, module `496f2a7c`): 22 fights, no AI Control exception, no teleport issued in any. Orvath lost 129 HP while a cast waited; no escape was offered before or after.
+- **Forecast** (`AnticipationRules`, `TacticalEngine.Anticipate.cs`): melee enemies by target, arrival and whole routine. Use it in any new rule that asks "what is coming".
+- **Teleport spots:** use `FindRetreatPoint(teleports: true)` or `LandingSpot`; never the walk's checks of the way.
+- **Real time:** `ShouldReplanOnConvergence` looks at units in `CanEscape` only; `OrderForeseenEscape` puts a slide before the main action.
+- **Checks** on `40ef415`: Release 0 warnings; 2,059 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-REVIEW` 9/9, `RELEASE-GATE passed`, everything else
+  equal to v1.0.7; harnesses 98/14/10; nine content mods; SigDump 2,686 (unchanged).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.8-dev-review1-40ef415-UMM-test.zip`, MVID `dcceebd7-0ac8-4d3e-9832-1d1b3cc18294`, UMM 1.0.8. No `main`, tag or release.
+- **Next:** the author plays review1 (replay in §297).
+
+**Earlier handover (1 January 2027, Claude): review2 playtest reviewed, auras and immunity fixed, and stable v1.0.7 released to the repository at the author's
+request; `main` brought to the release revision. Published by the author; played (findings in §297).** Read `docs/TACTICAL_AI.md` §296, the [receipt](docs/competence/V107_RELEASE_CHECKS.json) and the
 [release notes](release/CHANGELOG_v1.0.7.md) (everything since v1.0.6). Both modes.
 - **Commit range for review:** `dd59213`, `3cb1986` (code), then the release commit.
 - **Log** (review2, module `9e548304`): 18 fights, 1,261 commands, no AI Control exception. Orvath's Vrock walked into a Vescavor's gibber, was confused and struck Camellia.
@@ -24,8 +36,7 @@ request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §
 - **Checks** on `3cb1986`: Release 0 warnings; 2,050 unit + 27/21/3 script tests; ProfileAudit exit 0, `V107-REVIEW3` 15/15, `RELEASE-GATE passed`; harnesses 98/14/10;
   nine content mods; SigDump 2,686 (+2).
 - **Release:** `release/CompanionAI_Pathfinder_v1.0.7.zip`, MVID `496f2a7c-d6e5-4e96-8e03-ce0b5296e858`, ZIP SHA-256 `c16b09b2…`.
-- **Author action:** create tag `v1.0.7` on `main` and the GitHub release (steps in `release/README.md`).
-- **Next:** the author plays v1.0.7 (replay in §296). The aura fixes are not yet seen in play; dominated allies were checked in the code only.
+- **Next:** done (v1.0.8-dev review1, above).
 
 **Earlier handover (1 January 2027, Claude): v1.0.7-dev review1 playtest reviewed, three fixes (author request), on development as v1.0.7-dev review2.
 Played (findings in §296); contained in v1.0.7 (above).** Read `docs/TACTICAL_AI.md` §295 and the [receipt](docs/competence/V107_REVIEW2_CHECKS.json). Both modes.

@@ -1,0 +1,43 @@
+{
+  "review": "v1.0.8-dev review1: v1.0.7 playtest, anticipatory teleports",
+  "date": "2027-01-01",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "90baf6e",
+  "request": "Author: review the v1.0.7 logs and fix defects; squishy or ranged characters with a teleport should use it before melee enemies overwhelm them, at healthy HP too; in turn-based mode as well.",
+  "played_input": {
+    "module": "496f2a7c-d6e5-4e96-8e03-ce0b5296e858",
+    "build": "v1.0.7 (release)",
+    "fights": "22 (9 turn-based, 13 real time)",
+    "log_sha256": "901391b9d6a2fb2ef57ee912ed2c17c21166fe0b66ee53738f3ddcbed4fd9761",
+    "combat_log_sha256": "a9dfe993e7ef204e3fe20c8b328a78af7d0ebcec72c62f7a50519e3c7f69a9fe",
+    "ai_control_errors": "none",
+    "teleports_issued": 0
+  },
+  "commits": {
+    "code": "40ef415"
+  },
+  "checked_source": "40ef415a56a20919fa89d3d1335c99f6a7d238cc",
+  "later_source_change": "none",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "2,059 passed (9 new)",
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": "exit 0 on the packaged DLL; 0 load failures; V108-REVIEW 9/9 (new, in the gate), RELEASE-GATE passed",
+    "report_vs_v107": "same inputs: only the new section (and timing lines) differ; Fusion matrix, summon detail and unread list byte-identical",
+    "mod_content": "nine content mods: content reports identical",
+    "harnesses": "98/14/10, the Tome harness with both TabletopTweaks-Core versions",
+    "sigdump": "2,686 (unchanged)"
+  },
+  "not_checked_offline": [
+    "the forecast, the teleports and the re-decision in a running game"
+  ],
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v1.0.8-dev-review1-40ef415-UMM-test.zip",
+    "mvid": "dcceebd7-0ac8-4d3e-9832-1d1b3cc18294",
+    "dll_sha256": "8e088e401be96e084f790c9a8a0a7e29f85ea3fe0309bbc96183c9e113b89d02",
+    "zip_sha256": "62b2907bd402650242607ca522361922ebb27415160f33320b5bca1b13ef681e",
+    "umm": "1.0.8"
+  },
+  "gameplay_status": "unplayed"
+}

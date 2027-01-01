@@ -10842,3 +10842,53 @@ counts of read areas change (+5, +2); Fusion matrix, summon detail and unread li
 1. Vescavors, both modes: characters with a good Will save, or immune to mind-affecting effects, attack them at once. Others use something better from outside if they have it, and go in after a round or two if not.
 2. A Bodak or Nabasu with an undead or warded character: no hesitation at the edge of the gaze.
 3. An enemy that dominates a companion: nobody attacks the companion, and a dispel may free it.
+
+## 297. v1.0.8-dev review1: teleports before the burst lands (1 January 2027)
+
+**Input.** v1.0.7 (module `496f2a7c`): 22 fights, 9 turn-based and 13 in real time, about 1,000 commands, no AI Control exception. **No teleport was issued in any of them.**
+
+**Why** (fight 18, real time). Orvath, 197 HP, was ordered to cast Grease. The command waited 2.2 s for the surprise round and initiative; four Smilodons, a Mastodon and a swarm reached him and he lost 129 HP. His next decision came
+at 15 % HP, with no teleport among the options.
+1. Only enemies that already reach the unit counted. Before the rush there was nothing to escape from.
+2. Teleport spots were searched as walks: a spot was refused when the straight way to it crossed a harmful area or a wall. With nineteen area spots around him, none was left.
+3. An enemy's danger is shared among everybody it could reach, also when it is running at this unit.
+4. The escape was worth rounds of an average unit of his level (43 each), against a Grease worth 376.
+5. Nothing looked at him again while his command waited.
+
+**The forecast** (`AnticipationRules`, `TacticalEngine.Anticipate.cs`; both modes, author request)
+- For a caster or archer (`PrefersBackline`) with a teleport aimed at a point, at any HP; also for any unit that is badly hurt or held in place.
+- Each melee enemy counts by whom it is going for (its commands, its last target), when it arrives, its whole routine from then on, and the levels its hits drain. Real time: what lands within a round (6 s). Turn-based: a full attack in reach,
+  one attack after a move, a charge beyond that.
+- A burst is lethal at a 20 % chance to go down, or half of the HP left. Below that the ordinary rules apply.
+- Spots: 16 directions at three distances, on the walkable surface, outside harmful areas, within reach of the fight. They are ranked by the same forecast. An enemy with other party members nearer to it shares its attention, so spots behind the
+  front line come out best.
+- Worth: the lower chance to go down, times up to three rounds; a round is worth the level's or half of the best main action, at most four times the level's. Against a lethal burst a spell slot is not saved.
+- Not twice in a row: no second foreseen escape in the round after one. Enemies that reach the unit again still count (§288).
+
+**Real time**
+- A teleport that leaves the main action (Orvath's Dimensional Slide) goes before it when the burst would land first. No quick buff goes before an escape.
+- While an action has not started, it is decided again when two melee enemies, or one whose full attack takes a third of the HP left, have turned on the unit (`ShouldReplanOnConvergence`; four looks a second, only for units that can teleport
+  away). A quiet wait ends for the same reason.
+
+**All teleports away** (also from enemies already on the unit, and to far spots): only the landing is checked, not the way (`FindRetreatPoint(teleports)`).
+
+**Log:** `[Escape]` once a round for each unit concerned: who comes, the expected damage, the chance to go down, and the best spot's worth or that there is none.
+
+**Cost:** read only for units that hold such a teleport; full attacks are read once a round; the spots are searched only when the burst is lethal. No allocation in the rules.
+
+**Seen, not changed**
+- Seelah (fight 4) fell to two Enervations (9 levels), Camellia (17) to an opening rush, Lann and Aeiluvetar (13) to a Corpulent Spectre's drain. Of these only Aeiluvetar had a teleport (a scroll); the forecast now counts drained levels.
+- No decision behind the others was found to rest on a misread value.
+
+**Limits**
+- Nothing can start before the game lets the unit act. A rush that lands whole within the surprise round still hits.
+- Only melee bursts are forecast, not enemy spells or archers.
+- Turn-based, an enemy's path is its straight distance.
+
+**Checks** on the packaged DLL: Release 0 warnings; 2,059 unit (9 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V108-REVIEW` 9/9 (in the gate), `RELEASE-GATE passed`, everything else equal to v1.0.7; Fusion matrix, summon detail and unread list
+equal; harnesses 98/14/10; nine content mods read as before; SigDump 2,686 (unchanged). [Receipt](competence/V108_REVIEW1_CHECKS.json).
+
+**Replay**
+1. Real time: a caster or archer with Dimension Door or a slide, several melee enemies running at it. It should be gone before they arrive, and the log should show `[Escape]`.
+2. The same turn-based.
+3. An easy fight, or enemies busy with the front line: no teleport.

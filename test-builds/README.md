@@ -1,5 +1,13 @@
 # Test builds
 
+## v1.0.8-dev review1: teleports before a melee burst lands, on top of v1.0.7 (1 January 2027, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.8-dev-review1-40ef415-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.8-dev-review1-40ef415-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.8-dev-review1-40ef415-UMM-test.sha256)
+ · Design log §297 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V108_REVIEW1_CHECKS.json).
+
+UMM **1.0.8**, checked source `40ef415` on development, startup module `dcceebd7-0ac8-4d3e-9832-1d1b3cc18294`, **not played**.
+Release 0 warnings; 2,059 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-REVIEW` 9/9 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,686.
+
 ## v1.0.7-dev review2: review1 playtest fixes, on top of review1 (1 January 2027, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.7-dev-review2-b4c5347-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.7-dev-review2-b4c5347-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.7-dev-review2-b4c5347-UMM-test.sha256)
