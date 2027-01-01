@@ -55,8 +55,23 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         public void HandleUnitRunCommand(UnitCommand command)
         {
-            if (!Main.Enabled || command == null || _playerClickDepth <= 0) return;
-            NotePlayerClickCommand(command);
+            if (!Main.Enabled || command == null) return;
+            NoteCastOfOthers(command);
+            if (_playerClickDepth > 0) NotePlayerClickCommand(command);
+        }
+
+        /// <summary>
+        /// ★ v1.0.8 review2: a party member's cast somebody else ordered - Buff It 2 The Limit at the start of a fight, a Wrath
+        /// Tactics rule, the player - is on its way to its target like one of the AI's own, which the engine notes itself: the other
+        /// companions do not cast the same spell on the same target meanwhile (real time).
+        /// </summary>
+        private static void NoteCastOfOthers(UnitCommand command)
+        {
+            if (!(command is Kingmaker.UnitLogic.Commands.UnitUseAbility cast) || cast.Ability == null || cast.TargetUnit == null) return;
+            var caster = cast.Executor;
+            if (caster == null || !caster.IsPlayerFaction || !caster.IsInCombat) return;
+            try { Tactics.TacticalEngine.NoteOrderedCast(caster, cast.Ability, cast.TargetUnit, command); }
+            catch (System.Exception ex) { Main.Verbose($"[Cmd] {caster.CharacterName}: cast not noted: {ex.Message}"); }
         }
 
         public static void Subscribe()

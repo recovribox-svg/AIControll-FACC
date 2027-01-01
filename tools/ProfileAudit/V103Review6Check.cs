@@ -104,6 +104,7 @@ namespace ProfileAudit
                     var cases = new List<(string, bool)>();
                     foreach (string name in known.Keys)
                     {
+                        if (name == "ModifyD20Once") continue;   // CodexLib's (V108Review2Check)
                         var type = types.FirstOrDefault(t => t.Name == name && !t.IsNested);
                         bool ok = false;
                         string why = name;

@@ -117,6 +117,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     var spell = cast.CastByTarget ? null : StrikeRelayed(cast.Spell);
                     if (spell == null || !SameStrike(ref strike, spell)) return false;
                 }
+                // ★ v1.0.8 review2: Dark Codex adds "the caster also uses <ability>" to Demonic Charge; what that ability gives the
+                // caster comes on top of the teleport.
+                else if (type.FullName == "CodexLib.ContextActionCastSpellOnCaster") { }
                 else return false;
             }
             return true;

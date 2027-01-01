@@ -788,6 +788,12 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, review108Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += review108Failures;
 
+            // ★ v1.0.8 review2: shadow spells; Mythic Spells, Buff It 2 The Limit and Dark Codex.
+            var shadowLines = V108Review2Check.Run(loaded.Values, options.ModAssemblies, out int shadowFailures);
+            foreach (var line in shadowLines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, shadowLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += shadowFailures;
+
             var reasonLines = UnreadReasons.Run(File.ReadAllText(output), options.UnreadDocument, out int reasonFailures);
             foreach (var line in reasonLines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, reasonLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));

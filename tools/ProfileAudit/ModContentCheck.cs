@@ -165,6 +165,9 @@ namespace ProfileAudit
                 try { step.Invoke(null, null); }
                 catch (Exception ex) { result.StepErrors.Add($"{step.DeclaringType.Name}.{step.Name}: {Root(ex)}"); }
             }
+            // Dark Codex creates its blueprints one guarded step at a time, after the game's own are loaded, and hooks the loader itself.
+            foreach (var step in CodexMain(mod) == null ? new List<MethodInfo>() : StepsOf(CodexMain(mod).GetMethod("OnBlueprintsLoaded", All))
+                .Concat(StepsOf(CodexMain(mod).GetMethod("OnBlueprintsLoadedLast", All)))) Run(step, 1);
             foreach (var postfix in InitPostfixes(mod))
             {
                 var steps = stepwise ? StepsOf(postfix) : new List<MethodInfo>();
@@ -223,6 +226,24 @@ namespace ProfileAudit
             }
             MakeContext(mod, entry, errors);
             PrepareContentFolder(mod, folder);
+            PrepareCodex(mod, Path.GetDirectoryName(mod.Location), folder + Path.DirectorySeparatorChar, logger);
+        }
+
+        private static Type CodexMain(Assembly mod) => mod.GetName().Name == "DarkCodex" ? mod.GetType("Shared.Main") : null;
+
+        /// <summary>Dark Codex works through a library (CodexLib) that asks the running mod's place, log and patcher of a scope, and
+        /// finds the ids of its blueprints in files beside its DLL.</summary>
+        private static void PrepareCodex(Assembly mod, string from, string folder, object logger)
+        {
+            if (CodexMain(mod) is not Type main) return;
+            foreach (var file in Directory.GetFiles(from).Where(f => !f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+                File.Copy(file, Path.Combine(folder, Path.GetFileName(file)), true);
+            var harmony = new HarmonyLib.Harmony("DarkCodex");
+            main.GetField("ModPath", All).SetValue(null, folder);
+            main.GetField("harmony", All).SetValue(null, harmony);
+            var library = Assembly.Load(mod.GetReferencedAssemblies().First(a => a.Name == "CodexLib"));
+            Activator.CreateInstance(library.GetType("CodexLib.Scope", true), folder, logger, harmony, false);   // stays open: the steps run in it
+            library.GetType("CodexLib.BleedBuff", true).GetMethod("Create", All)?.Invoke(null, null);
         }
 
         /// <summary>Kitchen Sink reads its blueprints from files kept inside its DLL and needs its place and its weapon categories

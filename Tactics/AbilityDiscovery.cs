@@ -60,7 +60,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         // .GetConvertedAbilityData keeps those whose IsVisible() is true).
                         foreach (var conv in a.GetConversions().ToList())
                         {
-                            if (conv?.Blueprint == null || !a.Blueprint.HasVariant(conv.Blueprint)) continue;
+                            if (conv?.Blueprint == null || !IsOwnVariant(a.Blueprint, conv.Blueprint)) continue;
                             if (conv.IsVisible()) Add(conv);
                             else leftOut.Add(conv.Name);
                         }
@@ -101,7 +101,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 foreach (var conv in conversions)
                 {
-                    if (conv?.Blueprint == null || a.Blueprint.HasVariant(conv.Blueprint)) continue;
+                    if (conv?.Blueprint == null || IsOwnVariant(a.Blueprint, conv.Blueprint)) continue;
                     // ★ v0.3.19 (class audit B2): a conversion of the same spell is a different option when it adds
                     // metamagic - Warpriest Fervor (AbilityData.GetConversions: the spell quickened, on the caster, paid with
                     // Fervor) and Combat Healer (quickened cures, an extra slot). Dropped as "the same blueprint", a
@@ -179,6 +179,15 @@ namespace CompanionAI_Pathfinder.Tactics
             return result;
         }
 
+        /// <summary>
+        /// ★ v1.0.8 review2 (player report: an Oracle with every illusion feat never cast Shadow Evocation): a variant of the
+        /// parent's own (AbilityVariants). The game's HasVariant also answers yes for every spell a shadow container can copy
+        /// (AbilityShadowSpell.IsSpellAvailable), so each copy that is no variant of another spell - Fireball, Web, Glitterdust -
+        /// was taken for a variant "handled above" and dropped; only the summons and the elemental variants were left.
+        /// </summary>
+        internal static bool IsOwnVariant(BlueprintAbility parent, BlueprintAbility child) =>
+            parent?.AbilityVariants?.Variants.HasReference(child) == true;
+
         internal static bool CanOfferPotionHandoff(AbilityData ability, bool quickSlot)
         {
             var delivery = ability?.GetDeliverBlueprint();
@@ -235,6 +244,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public static string Key(AbilityData a) =>
             $"{a.Blueprint.AssetGuid}|{a.Spellbook?.Blueprint?.AssetGuid}|{a.SourceItem?.UniqueId}|{MetamagicTag(a)}" +
             (a.ConvertedFrom != null ? $"|conv{SafeLevel(a.ConvertedFrom)}" : "") +
+            // ★ v1.0.8 review2: one spell copied by two shadow spells of a level is two options.
+            (a.ShadowSpellSettings != null ? $"|shadow:{a.ConvertedFrom?.Blueprint?.AssetGuid}" : "") +
             (a.PotionForOther ? "|potion-for-other" : "") + AbilityProfile.FusionIdentityOf(a);
 
         /// <summary>★ v0.3.18: conversions of one spell from slots of one level are the same option.

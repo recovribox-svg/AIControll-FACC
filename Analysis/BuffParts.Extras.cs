@@ -186,6 +186,9 @@ namespace CompanionAI_Pathfinder.Analysis
                     });
                     return true;
                 case AddConditionImmunity terrain when terrain.Condition == UnitCondition.DifficultTerrain:
+                // ★ v1.0.8 review2: no fall and no trip (flying creatures; Dark Codex gives the Demon's wings the game's feature for it).
+                case AddConditionImmunity fall when fall.Condition == UnitCondition.Prone:
+                case ManeuverImmunity trip when trip.Type == Kingmaker.RuleSystem.Rules.CombatManeuver.Trip:
                     list.NonCombat = true;
                     return true;
                 case AddEffectContextFastHealing heal when heal.Bonus != null:
@@ -262,6 +265,7 @@ namespace CompanionAI_Pathfinder.Analysis
                         // Small and hard to price: read, given nothing.
                         case AddMechanicsFeature.MechanicsFeatureType.ImprovedUnarmedStrike:
                         case AddMechanicsFeature.MechanicsFeatureType.CannotBeFlanked:
+                        case AddMechanicsFeature.MechanicsFeatureType.Flying:
                             list.NonCombat = true;
                             return true;
                     }

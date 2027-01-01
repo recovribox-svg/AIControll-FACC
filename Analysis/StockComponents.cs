@@ -27,6 +27,7 @@ namespace CompanionAI_Pathfinder.Analysis
     public static class StockComponents
     {
         private const string TweaksAssembly = "TabletopTweaks-Core";
+        private const string CodexAssembly = "CodexLib";
 
         private sealed class Translation
         {
@@ -56,6 +57,13 @@ namespace CompanionAI_Pathfinder.Analysis
                 (from, to) => ((AttackBonusAgainstTarget)to).CheckCaster || ((AttackBonusAgainstTarget)to).CheckCasterFriend),
             ["BuffExtraEffectsRequirements"] = new Translation(typeof(BuffExtraEffects), (from, to) =>
                 Copy(from, "CheckedBuff", to, "m_CheckedBuff") && Copy(from, "ExtraEffectBuff", to, "m_ExtraEffectBuff")),
+            // ★ v1.0.8 review2: CodexLib's d20 that is rerolled once a round for each kind of roll (Dark Codex's Fortune hexes): for some
+            // rolls, which the game's component says with a chance.
+            ["ModifyD20Once"] = new Translation(typeof(ModifyD20), (from, to) =>
+            {
+                if (Field<bool>(from, "OncePerRound")) ((ModifyD20)to).WithChance = true;
+                return true;
+            }),
             ["AddAdditionalWeaponDamage"] = new Translation(typeof(AdditionalDiceOnAttack), ExtraDice),
             ["AddAdditionalWeaponDamageOnHit"] = new Translation(typeof(AdditionalDiceOnAttack), ExtraDiceOnHit)
         };
@@ -75,7 +83,8 @@ namespace CompanionAI_Pathfinder.Analysis
             var type = component.GetType();
             if (!ByType.TryGetValue(type, out var translation))
             {
-                if (type.Assembly != typeof(BlueprintComponent).Assembly && type.Assembly.GetName().Name == TweaksAssembly)
+                if (type.Assembly != typeof(BlueprintComponent).Assembly && 
+                    type.Assembly.GetName().Name == (type.Name == "ModifyD20Once" ? CodexAssembly : TweaksAssembly))
                     Known.TryGetValue(type.Name, out translation);
                 ByType[type] = translation;
             }

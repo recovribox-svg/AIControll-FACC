@@ -222,6 +222,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 case UnusedReason.NoAllyHealing: return "does not heal allies (character setting)";
                 case UnusedReason.NoAllyBuffing: return "does not buff allies (character setting)";
                 case UnusedReason.PlayersChoice: return "it leaves a creature nobody can hurt: the player's to cast";
+                case UnusedReason.StrongerShadowCopy: return "the same shadow spell offers a stronger copy of this kind";
                 case UnusedReason.Scored: return "scored, not chosen";
                 default: return best > 0f ? "scored but never issued" : "no score recorded";
             }

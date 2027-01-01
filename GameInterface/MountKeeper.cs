@@ -138,7 +138,8 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (attempt != null && (attempt.Failures >= MountRules.MaxFailures || now < attempt.RetryAt)) return;
 
             var toggle = TacticalEngine.MountToggle(unit);
-            if (toggle == null || UserAbilityPolicy.Blocks(unit, toggle)) return;
+            // ★ v1.0.8 review2: with Buff It 2 The Limit told to end Saddle Up after fights, the player wants them on foot.
+            if (toggle == null || UserAbilityPolicy.Blocks(unit, toggle) || ModInterop.BuffItEndsAfterFight(unit, toggle)) return;
             var order = TacticalEngine.MountOrder(unit, toggle, out var mount);
             if (order == null || GameAPI.HasPendingCommands(mount) ||
                 TacticalEngine.HorizontalDistance(unit.Position, mount.Position) > MaxWalk) return;

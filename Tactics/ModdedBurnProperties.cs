@@ -60,6 +60,10 @@ namespace CompanionAI_Pathfinder.Tactics
             if (getter == null) return false;
             if (getter.GetType() == typeof(KineticistBurnPropertyGetter))
             { basis = (KineticistBurnPropertyGetter)getter; return true; }
+            // ★ v1.0.8 review2: Dark Codex's own burn getter (CodexLib 1.8.3, read): the accepted burn, the same numbers as the game's getter
+            // without multipliers. Elemental Embodiment's constant +1 does not change what more burn costs.
+            if (getter.GetType().FullName == "CodexLib.PropertyKineticistBurn")
+            { basis = new KineticistBurnPropertyGetter { Settings = getter.Settings }; return true; }
             // Native settings are applied to native burn below the property and rank layers. The inspected
             // optional composite contract still requires unchanged settings at every nested provider boundary.
             if (getter.Settings != null) return false;

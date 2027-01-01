@@ -114,7 +114,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 // A variant (Command - Halt, a kineticist blast's form) is expanded from its parent: ConvertedFrom, and the
                 // parent has it among its variants. Any other conversion (a Cure from a Bless slot) is not followed.
                 var from = ability.ConvertedFrom?.Blueprint;
-                bool fromHasIt = from != null && from != blueprint && from.HasVariant(blueprint);
+                // ★ v1.0.8 review2: and every copy of a shadow spell: blocking Shadow Conjuration blocks all it can be cast as.
+                bool fromHasIt = from != null && from != blueprint && (ability.ShadowSpellSettings != null || from.HasVariant(blueprint));
                 // A held touch charge: the spell it was cast as (its own blueprint is the touch delivery).
                 var origin = ability.StickyTouch?.Blueprint;
                 return UserAbilityRules.MatchAbility<BlueprintAbility, BlueprintGuid, AbilityTree>(scope, blueprint, from, fromHasIt, origin, default);

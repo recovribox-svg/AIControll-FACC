@@ -238,6 +238,8 @@ namespace CompanionAI_Pathfinder.Tactics
         internal DecisionTimings Timings;
         internal UnusedWitness.Group Unused;
         internal Dictionary<BlueprintAbility, List<AbilityData>> BookCopies;
+        /// <summary>★ v1.0.8 review2: how much of a shadow spell's creatures the enemies believe, by the spell cast.</summary>
+        internal Dictionary<AbilityData, float> ShadowSummonShares;
         // Point-dispel area worth is recipient-independent and lives only for this decision. NaN means unread.
         internal Dictionary<AreaEffectEntityData, float> AreaRemovalValues;
         internal int AreaRemovalVersion;
@@ -1124,6 +1126,8 @@ namespace CompanionAI_Pathfinder.Tactics
             if (book == null) return ValueModel.LimitedUseDiscount(ctx.SlotDifficulty);
             var policy = ctx.Settings?.SpellPolicy ?? SpellResourcePolicy.Standard;
             if (policy == SpellResourcePolicy.Aggressive) return 0f;
+            // ★ v1.0.8 review2: a spell cast at will spends nothing (Dark Codex's Demon Lord teleport; the game says so with -1).
+            if (book.GetAvailableForCastSpellCount(ability) < 0) return 0f;
             return ValueModel.SpellSlotDiscount(ctx.SlotDifficulty, policy == SpellResourcePolicy.Progressive ? ValueModel.ConservativeRestraint : 1f,
                                                 ProgressiveGate.EffectiveSlotLevel(ability), book.MaxSpellLevel);
         }
@@ -3774,9 +3778,12 @@ namespace CompanionAI_Pathfinder.Tactics
             bool attackFromHere = list.Any(c => ResolvesAttackFromHere(ctx, c));
             List<PureSummonEntry> pureSummons = null;
             List<RodProbeEntry> rodProbes = null;
+            var weakerCopies = WeakerShadowCopies(ctx);   // ★ v1.0.8 review2 (TacticalEngine.ShadowSpells.cs)
             foreach (var ability in ctx.AllowedAbilities)   // ★ v0.3.14: shared with real time
             {
                 int witness = ctx.Unused?.Observe(ability) ?? -1;
+                if (weakerCopies != null && ability.ConvertedFrom != null && weakerCopies.Contains(ability))
+                { ctx.Unused?.Record(witness, UnusedReason.StrongerShadowCopy); continue; }
                 long checksStarted = ctx.Timings != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 try
                 {
@@ -4135,7 +4142,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         catch (Exception ex) { Main.Verbose($"[Summon] {entry.Ability.Name}: {ex.Message}"); }
                         int lvl = Math.Max(0, entry.Ability.SpellLevel);
                         float baseWorth = creatures ?? (3f + 3f * lvl) * fallbackHorizon * 0.5f * fallbackEnemyFactor;
-                        raw = DecisionMemoRules.SummonRawValue(baseWorth, CombatMath.ShadowShare(entry.Ability, null),
+                        raw = DecisionMemoRules.SummonRawValue(baseWorth, ShadowSummonShare(ctx, entry.Ability),
                             entry.Profile.SummonCatchesAllies, crowd, easy, summonRole);
                     }
                     string candidateKey = $"abl:{CombatMemory.AbilityKey(entry.Ability)}{MetamagicTag(entry.Ability)}:{ctx.Unit.UniqueId}";
@@ -4221,6 +4228,12 @@ namespace CompanionAI_Pathfinder.Tactics
             $"{ability?.Blueprint?.AssetGuid}|{ability?.SourceItem?.UniqueId}|{ally?.UniqueId}";
 
         private static void ReportOnce(string key, string message) => AbilityDiscovery.ReportOnce(key, message);
+
+        /// <summary>A cast the engine did not order is on its way (CommandTrace).</summary>
+        internal static void NoteOrderedCast(UnitEntityData caster, AbilityData ability, UnitEntityData target, UnitCommand command)
+        {
+            if (CombatMemory.IsRealTime) CombatMemory.NotePendingCast(caster, ability, target, command, PendingRadius(ability));
+        }
 
         /// <summary>The radius a pending cast covers around its target (0 for one that takes only its target).</summary>
         private static float PendingRadius(AbilityData ability)
@@ -4574,7 +4587,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 ctx.BookCopies = new Dictionary<BlueprintAbility, List<AbilityData>>();
                 foreach (var book in ctx.AllowedAbilities)
                 {
-                    if (book.Spellbook == null || book.SourceItem != null || book.StickyTouch != null) continue;
+                    // ★ v1.0.8 review2: a shadow copy is not the spell a scroll holds: half of it may be disbelieved.
+                    if (book.Spellbook == null || book.SourceItem != null || book.StickyTouch != null || book.ShadowSpellSettings != null) continue;
                     if (!ctx.BookCopies.TryGetValue(book.Blueprint, out var copies))
                         ctx.BookCopies.Add(book.Blueprint, copies = new List<AbilityData>());
                     copies.Add(book);
@@ -5557,7 +5571,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     Offensive = IsOffensive(why),
                     // ★ v0.3.25: getting a held state back (psionic focus) is a buff for the restraint rule too.
                     PureBuff = IsPureBuff(why),
-                    Label = $"{(ability.SourceItem != null ? "Item:" : "")}{ability.Name}{metamagic}->{(summonPoint.HasValue ? "a spot near the fight" : target.CharacterName)}({why}){risk?.Tag}" +
+                    Label = $"{(ability.SourceItem != null ? "Item:" : "")}{ability.Name}{ShadowNote(ability)}{metamagic}->{(summonPoint.HasValue ? "a spot near the fight" : target.CharacterName)}({why}){risk?.Tag}" +
                             (approach?.Detours == true ? $" ({approach.Detour})" : "") +
                             (provoke != null ? $" [casting provokes {provoke.Attacks}{(provoke.DropChance >= 0.1f ? $", {provoke.DropChance:P0} down" : "")}]" : "") +
                             (rollProvoke != null ? $" [ray provokes {rollProvoke.Attacks}{(rollProvoke.DropChance >= 0.1f ? $", {rollProvoke.DropChance:P0} down" : "")}]" : "") +
@@ -7444,7 +7458,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         float easy = daily ? 1f - RestDiscount(ctx, ability) : 1f;
                         float summonRole = RoleWeight(ctx, RoleCategory.Summon) *
                                            RoleRules.OpeningSummonFactor(ctx.Settings.Role, ctx.Round, ownSummons);
-                        value += DecisionMemoRules.SummonRawValue(baseWorth, CombatMath.ShadowShare(ability, null),
+                        value += DecisionMemoRules.SummonRawValue(baseWorth, ShadowSummonShare(ctx, ability),
                             profile.SummonCatchesAllies, crowd, easy, summonRole);
                         reasons.Add("summon" + (ownSummons > 0 ? $" ({ownSummons} of its own fighting: x{crowd:0.##})" : "") +
                                     (easy < 0.995f ? $" (easy fight x{easy:0.##})" : ""));

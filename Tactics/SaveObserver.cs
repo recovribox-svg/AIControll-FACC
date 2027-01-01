@@ -143,7 +143,9 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 if (evt == null || evt.WasAlreadyDead) return;
                 var seenAbility = evt.Reason?.Ability?.Blueprint ?? evt.Reason?.Context?.SourceAbility;
-                if (seenAbility != null && evt.Type != SavingThrowType.Unknown) TypeSeen[seenAbility.AssetGuid.ToString()] = evt.Type;
+                // ★ v1.0.8 review2: the Will save against a shadow copy is the disbelief: a shadow Web's own save stays Reflex.
+                if (seenAbility != null && evt.Type != SavingThrowType.Unknown &&
+                    !(evt.Type == SavingThrowType.Will && (evt.Reason?.Context?.IsShadow == true || evt.Reason?.Ability?.ShadowSpellSettings != null))) TypeSeen[seenAbility.AssetGuid.ToString()] = evt.Type;
                 var target = evt.Initiator;
                 var caster = evt.Reason?.Caster;
                 if (target == null || caster == null || !caster.IsPlayerFaction || !caster.IsEnemy(target)) return;

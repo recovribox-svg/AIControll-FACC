@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Enums.Damage;
 using Kingmaker.RuleSystem.Rules.Damage;
@@ -62,16 +63,43 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 s_ElementUnit = caster;
                 s_ElementAssumed = element;
-                ClearEstimateMemo();
+                ForgetElementReads();
             }
 
             public void Dispose()
             {
                 s_ElementUnit = null;
                 s_ElementAssumed = null;
-                ClearEstimateMemo();
+                ForgetElementReads();
             }
         }
+
+        private static void ForgetElementReads()
+        {
+            ClearEstimateMemo();
+            DamageContexts.Clear();
+            SrContexts.Clear();
+            AbilityProfile.ClearConditionCache();
+        }
+
+        /// <summary>
+        /// ★ v1.0.8 review2 (player log): the cast's descriptor with the element its caster gives it, as the game swaps it in the
+        /// cast itself (ChangeSpellElementalDamage.ReplaceDescriptor on RuleCastSpell). A preview kept the blueprint's: Camellia
+        /// turns every spell to cold, and her Fire Storm was read as 84 where it dealt 132 - the bonuses to cold spells of her
+        /// bloodline and her gear ask the descriptor.
+        /// </summary>
+        private static void DescribeAsCast(Kingmaker.UnitLogic.Abilities.AbilityExecutionContext context, AbilityData ability)
+        {
+            if (!context.SpellDescriptor.IsElementalDescriptor()) return;
+            var element = SpellElementOf(ability.Caster?.Unit);
+            if (!element.HasValue) return;
+            var arrives = element.Value.GetDamageEnergyDescriptor();
+            context.RemoveSpellDescriptor(ElementDescriptors);
+            context.AddSpellDescriptor(arrives == SpellDescriptor.None ? SpellDescriptor.Fire : arrives);
+        }
+
+        private const SpellDescriptor ElementDescriptors = SpellDescriptor.Fire | SpellDescriptor.Acid | SpellDescriptor.Cold |
+                                                           SpellDescriptor.Electricity | SpellDescriptor.Sonic;
 
         /// <summary>The packet with the element it arrives with.</summary>
         internal static ContextActionDealDamage AsDealt(AbilityData ability, ContextActionDealDamage dmg)

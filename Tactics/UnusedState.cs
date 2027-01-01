@@ -29,6 +29,8 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v1.0.6 review2: an effect with a consequence only the player can want (Temporal Stasis: a creature nobody can hurt
         /// any more keeps the fight going).</summary>
         PlayersChoice,
+        /// <summary>★ v1.0.8 review2: a shadow spell's copy that a stronger one of the same kind, from the same slot, stands for.</summary>
+        StrongerShadowCopy,
         /// <summary>A candidate was formed in this decision and lost to another option, or to a later selection bar.</summary>
         Scored
     }

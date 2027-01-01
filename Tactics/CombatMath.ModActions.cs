@@ -9,6 +9,7 @@ using Kingmaker.Items;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.RuleSystem.Rules.Damage;
+using Kingmaker.UnitLogic;
 
 namespace CompanionAI_Pathfinder.Tactics
 {
@@ -70,9 +71,23 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>The chance the shot of a gunslinger's deed lets its effects through: they need the hit, and - some of them - a target
         /// sneak attacks work on. 1 for a deed that needs no hit.</summary>
+        /// <summary>★ v1.0.8 review2: the chance of the attack roll an ability makes as a condition of its effects, with the weapon the
+        /// condition names or the one in hand.</summary>
+        private static float RollConditionChance(UnitEntityData caster, UnitEntityData target, AbilityProfile profile)
+        {
+            if (target == null) return 0f;
+            var weapon = Made((AbilityProfile.ModField(profile.RollCondition, "Weapon") as Kingmaker.Blueprints.BlueprintItemWeaponReference)?.Get()) ??
+                         (AbilityProfile.ModField(profile.RollCondition, "CanBeRanged") is true ? caster.GetFirstWeapon() : caster.GetThreatHandMelee()?.Weapon);
+            if (weapon == null) return 0f;
+            int bonus = Rulebook.Trigger(new RuleCalculateAttackBonus(caster, target, weapon, 0)).Result;
+            int armor = Rulebook.Trigger(new RuleCalculateAC(caster, target, ModdedFirearms.AttackTypeOf(caster, target, weapon))).Result;
+            return UnityEngine.Mathf.Clamp(HitProbability(bonus, armor), 0.05f, 0.95f) * LandsPastDefences(caster, target);
+        }
+
         internal static float GunShotDelivery(UnitEntityData caster, UnitEntityData target, AbilityProfile profile)
         {
             if (profile.GunShot == GunShotKind.None || profile.GunShot == GunShotKind.Miss || profile.GunShot == GunShotKind.Air) return 1f;
+            if (profile.GunShot == GunShotKind.Weapon) return target == null ? 0f : EstimateWeaponAttack(caster, target, full: false)?.FirstHitChance ?? 0f;
             var gun = ModdedFirearms.HeldGun(caster);
             if (gun == null || target == null) return 0f;
             if (profile.GunShotNeedsSneak && ImmuneToPrecision(target)) return 0f;

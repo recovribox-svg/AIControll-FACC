@@ -321,6 +321,16 @@ namespace CompanionAI_Pathfinder.UI
                 if (!known.Tags.Contains(tag) && known.Tags.Count < 4) known.Tags.Add(tag);
                 return;
             }
+            // ★ v1.0.8 review2: the shadow spell a copy is cast through has no option of its own, but can be blocked as a whole.
+            var container = identity.ShadowSpellSettings != null ? identity.ConvertedFrom?.Blueprint : null;
+            if (container != null && !byGuid.ContainsKey(container.AssetGuid.ToString()))
+            {
+                string shadowGuid = container.AssetGuid.ToString();
+                var shadow = new Row { Guid = shadowGuid, Key = container.AssetGuid, Name = NameOf(container.Name, container.name), Kind = AbilityBlockEntry.AbilityKind };
+                shadow.Tags.Add(tag);
+                byGuid[shadowGuid] = shadow;
+                rows.Add(shadow);
+            }
             // The family: the blueprint's variant parent, or the parent it was expanded from when that one has it as a variant.
             BlueprintAbility parent = bp.Parent;
             if (parent == null)

@@ -89,7 +89,9 @@ namespace CompanionAI_Pathfinder.Tactics
         /// seen here - the "AI manages activatable abilities" setting is the switch for that.</remarks>
         public static bool PlayerOwnsToggle(UnitEntityData unit, Kingmaker.UnitLogic.ActivatableAbilities.ActivatableAbility toggle) =>
             PlayerToggled.Count > 0 && (Settings.ModSettings.Instance?.RespectPlayerToggles ?? true) &&
-            PlayerToggled.Contains(ToggleKey(unit, toggle));
+            PlayerToggled.Contains(ToggleKey(unit, toggle)) ||
+            // ★ v1.0.8 review2: one the player has Buff It 2 The Limit run for a number of rounds is that mod's.
+            GameInterface.ModInterop.BuffItCountsRounds(unit, toggle);
 
         /// <summary>
         /// The combat round. Turn-based: the game's round number. ★ v0.3.14: real time has no rounds, so it is six seconds
@@ -200,6 +202,12 @@ namespace CompanionAI_Pathfinder.Tactics
                                 Main.Log($"[Toggle] {unit.CharacterName}: {toggle.Name} not switched on again after the fight (on a list)");
                                 continue;
                             }
+                            // ★ v1.0.8 review2: the player has Buff It 2 The Limit switch it off after fights.
+                            if (GameInterface.ModInterop.BuffItEndsAfterFight(unit, toggle))
+                            {
+                                Main.Log($"[Toggle] {unit.CharacterName}: {toggle.Name} not switched on again after the fight (Buff It 2 The Limit ends it)");
+                                continue;
+                            }
                             var bp = toggle.Blueprint;
                             if (TacticalEngine.IsBlastModifier(bp) && unit.ActivatableAbilities.Enumerable.Any(t =>
                                 t?.Blueprint?.Group == bp.Group && PlayerToggled.Contains(ToggleKey(unit, t)))) continue;
@@ -251,7 +259,7 @@ namespace CompanionAI_Pathfinder.Tactics
         public static void NotePendingCast(UnitEntityData caster, AbilityData ability, UnitEntityData target, UnitCommand command, float radius = 0f)
         {
             if (!IsRealTime || caster == null || target == null || ability?.Blueprint == null || command == null) return;
-            PendingCasts.RemoveAll(p => p.Command.IsFinished || GameSeconds > p.Until);
+            PendingCasts.RemoveAll(p => p.Command.IsFinished || p.Command == command || GameSeconds > p.Until);
             PendingCasts.Add(new PendingCast { Caster = caster, Target = target, Ability = AbilityKey(ability), Radius = radius, Command = command, Until = GameSeconds + 8d });
         }
 
@@ -710,8 +718,18 @@ namespace CompanionAI_Pathfinder.Tactics
             if (bp == null) return "none";
             // ★ v0.3.25 (test2 logs): the GUID's text once per blueprint, not a new string for every lookup.
             if (!GuidTexts.TryGetValue(bp, out var text)) GuidTexts[bp] = text = bp.AssetGuid.ToString();
+            // ★ v1.0.8 review2: a shadow Fireball is not the Fireball: another slot, another save, another failure.
+            if (ability.ConvertedFrom != null && ability.ShadowSpellSettings != null)
+            {
+                var from = (bp, ability.ConvertedFrom.Blueprint);
+                if (!ShadowKeys.TryGetValue(from, out var shadow)) ShadowKeys[from] = shadow = text + "|shadow:" + from.Item2.AssetGuid;
+                text = shadow;
+            }
             return ability.MagicHackData == null ? text : text + AbilityProfile.FusionIdentityOf(ability);
         }
+
+        private static readonly Dictionary<(Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility), string> ShadowKeys =
+            new Dictionary<(Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility), string>();
 
         private static readonly Dictionary<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, string> GuidTexts =
             new Dictionary<Kingmaker.UnitLogic.Abilities.Blueprints.BlueprintAbility, string>();

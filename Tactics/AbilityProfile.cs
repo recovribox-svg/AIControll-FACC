@@ -2977,6 +2977,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     result = true;
                 }
+                // ★ v1.0.8 review2: other mods' conditions whose answer is known (AbilityProfile.AssumedConditions.cs).
+                else if (TryAssume(checker, ability, out var assumed, out var rest))
+                {
+                    result = rest == null ? assumed : CheckFor(rest, ability, target, caster);
+                }
                 // ★ v1.0.3 review5: a kinetic blast's first target is delivery layer 0 (the full damage); the jumps have their own
                 // reader (AppliesAtDeliveryLayer).
                 else if (TryReadDeliveryLayer(checker, 0, out bool firstLayer))

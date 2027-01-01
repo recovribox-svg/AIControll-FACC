@@ -51,7 +51,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 keep = UnlimitedToggleRules.Allowed(settings.KeepUnlimitedToggles, settings.AiManagesToggles, inCombat,
                                                     Game.Instance?.Player?.CapitalPartyMode ?? false, IsPartyDriven(unit)) &&
-                       KeepRefusal(unit, toggle) == null;
+                       KeepRefusal(unit, toggle) == null && !ModInterop.BuffItEndsAfterFight(unit, toggle);
             }
             catch (Exception ex) { Main.Verbose($"[Toggle] keep after fight {toggle.Name}: {ex.Message}"); }
             verdict.Keep = keep;

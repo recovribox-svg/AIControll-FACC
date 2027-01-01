@@ -17,6 +17,8 @@ using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.Utility;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Commands;
 using UnityEngine;
@@ -41,6 +43,7 @@ namespace CompanionAI_Pathfinder.Tactics
             if (target == null || !unit.IsEnemy(target)) { why = "not an enemy"; return 0f; }
             if (ctx.TurnedAllies.Contains(target)) { why = "an ally under an enemy's control"; return 0f; }
             if (profile.ModUse == ModUse.StartossComet) return StartossCometValue(ctx, profile, target, out why);
+            if (profile.ModUse == ModUse.BladedDash) return BladedDashValue(ctx, profile, target, out why);
 
             // ★ the Flying Kick's single attack takes the place of one attack of the flurry that follows: together the full attack.
             bool charge = profile.ModUse == ModUse.DimensionalAssault;
@@ -54,6 +57,39 @@ namespace CompanionAI_Pathfinder.Tactics
             if (profile.ModUse == ModUse.FullAttack || InRangeNow(unit, target.Position, est.Reach, true)) return value;
             // The mods put the unit beside the target without attacks of opportunity; it then stands there.
             float cost = LandingCost(ctx, ModLanding(unit, target, profile.ModUse), charge ? -2 : 0);
+            if (cost > 0.5f) why += $" (landing -{cost:0.#})";
+            return value - cost;
+        }
+
+        /// <summary>
+        /// ★ v1.0.8 review2: Dark Codex's Bladed Dash. One attack at the full bonus on the target, or (Greater) on every enemy the
+        /// dash passes; the unit ends in front of the target, where the target is looking, and the way provokes nothing.
+        /// </summary>
+        private static float BladedDashValue(TacticalContext ctx, AbilityProfile profile, UnitEntityData target, out string why)
+        {
+            var unit = ctx.Unit;
+            why = "no melee weapon";
+            if (unit.GetThreatHandMelee()?.Weapon == null) return 0f;
+            Vector3 landing = target.Position + Quaternion.Euler(0f, target.Orientation, 0f) * Vector3.forward *
+                              (unit.Corpulence + target.Corpulence + GameConsts.MinWeaponRange.Meters);
+            int limit = AbilityProfile.ModField(profile.ModSource, "TargetLimit") is int count ? count : 1;
+            float width = ((profile.ModSource as AbilityDeliverProjectile)?.LineWidth ?? 1.Feet()).Meters / 2f;
+            float value = 0f;
+            int reached = 0;
+            // The dash gives its one attack to the first enemy on the way.
+            foreach (var enemy in ctx.Enemies.OrderBy(e => (e.Position - unit.Position).sqrMagnitude))
+            {
+                if (reached >= limit) break;
+                if (enemy != target && DistanceToSegment(enemy.Position, unit.Position, landing) > width + enemy.Corpulence) continue;
+                if (ctx.TurnedAllies.Contains(enemy)) { why = "an ally under an enemy's control on the way"; return 0f; }
+                var est = CombatMath.EstimateWeaponAttack(unit, enemy, full: false);
+                if (est == null || est.IsRanged) continue;
+                value += DamageValue(enemy, est) * WakeFactor(enemy, est.ExpectedDamage) * AttackWeight(ctx, enemy, false);
+                reached++;
+            }
+            if (value <= 0f) { why = "nothing to gain"; return 0f; }
+            why = $"dmg:{reached} on the way";
+            float cost = LandingCost(ctx, landing, 0);
             if (cost > 0.5f) why += $" (landing -{cost:0.#})";
             return value - cost;
         }
@@ -208,15 +244,17 @@ namespace CompanionAI_Pathfinder.Tactics
             why = null;
             var unit = ctx.Unit;
             if (target == null || !unit.IsEnemy(target)) return 0f;
-            var gun = ModdedFirearms.HeldGun(unit);
-            if (gun == null) return 0f;
+            bool anyWeapon = profile.GunShot == GunShotKind.Weapon;
+            var gun = anyWeapon ? null : ModdedFirearms.HeldGun(unit);
+            if (gun == null && !anyWeapon) return 0f;
             float value = 0f, hit;
             var est = CombatMath.EstimateWeaponAttack(unit, target, full: false);
-            if (est == null || !est.IsRanged) return 0f;
+            if (est == null || (anyWeapon ? est.IsRanged && !(AbilityProfile.ModField(profile.ModSource, "CanBeRanged") is true) : !est.IsRanged)) return 0f;
             hit = est.FirstHitChance;
             switch (profile.GunShot)
             {
                 case GunShotKind.Shot:
+                case GunShotKind.Weapon:
                     value = DamageValue(target, est) * WakeFactor(target, est.ExpectedDamage);
                     break;
                 case GunShotKind.DeadShot:
@@ -243,12 +281,12 @@ namespace CompanionAI_Pathfinder.Tactics
                 float falls = hit * (1f - ValueModel.SkillCheckChance(target.Stats.SkillMobility.ModifiedValue, 20));
                 value += DamageValue(target, 7f * falls, falls) + (target.CanBeKnockedOff() ? falls * ControlShare(ControlStrength.Soft, false, false) * worth : 0f);
             }
-            if (profile.GunShot != GunShotKind.Whip && ProvokeObserver.WeaponProvokes(unit, est.Weapon))
+            if (profile.GunShot != GunShotKind.Whip && est.IsRanged && ProvokeObserver.WeaponProvokes(unit, est.Weapon))
             {
                 var provoke = AttackRollProvokeRisk(ctx, unit.Position, 1);
                 if (provoke != null) value = value * (1f - provoke.StopChance) - provoke.Cost;
             }
-            if (value > 0f) { value *= AttackWeight(ctx, target, profile.GunShot != GunShotKind.Whip); why = "dmg:shot"; }
+            if (value > 0f) { value *= AttackWeight(ctx, target, profile.GunShot != GunShotKind.Whip && est.IsRanged); why = anyWeapon ? "dmg:attack" : "dmg:shot"; }
             return value;
         }
 

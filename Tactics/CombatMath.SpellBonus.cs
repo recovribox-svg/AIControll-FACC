@@ -40,8 +40,9 @@ namespace CompanionAI_Pathfinder.Tactics
             if (caster == null || target == null || context == null || dmg?.DamageType == null || dmg.Value == null) return average;
             if (!AnswersSpellDamage(caster, target)) return average;
             if (ability.Blueprint.GetComponent<Kingmaker.UnitLogic.Class.Kineticist.AbilityKineticist>() != null) return average;
-            // The game would roll a shadow spell's disbelief in the same rule.
-            if (context.IsShadow || ability.ShadowSpellSettings != null) return average;
+            // The game rolls the disbelief in the same rule once the context is a shadow's (a shadow creature's ability). ★ v1.0.8
+            // review2: a shadow copy's own context becomes one only as it is cast (RuleCastSpell), so its bonuses can be read.
+            if (context.IsShadow) return average;
             SpellDamageCasters.TryGetValue(caster, out var answering);
             try
             {

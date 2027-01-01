@@ -253,6 +253,9 @@ namespace CompanionAI_Pathfinder.Tactics
             AppraisalFrame();
             if (buffs.Any(b => PolymorphFacts.Form(b) != null))
                 return AppraiseShifterForm(ctx, ability, profile, buffs, ally);
+            // ★ v1.0.8 review2: a spell that puts a weapon it makes in the hand (Dark Codex: Flame Blade, Divine Trident, Produce
+            // Flame) takes the unit's own weapon away. What the made weapon does is not estimated, so the trade is the player's.
+            if (buffs.Any(AbilityProfile.MakesWeapon)) return new BuffAppraisal { Modelled = true, Detail = "replaces the weapon in hand, left to the player" };
             var parts = new List<BuffPart>();
             var unread = new HashSet<string>();
             var giver = ability.Caster?.Unit ?? ctx.Unit;

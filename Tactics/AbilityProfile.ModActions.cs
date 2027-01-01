@@ -36,11 +36,14 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Kitchen Sink: the next melee attack carries the channelled energy, if it hits.</summary>
         ChannelSmite,
         /// <summary>Kitchen Sink: the channel's dice are shared out over this round's melee hits.</summary>
-        ChannelSmitePool
+        ChannelSmitePool,
+        /// <summary>Dark Codex: a teleport past the target and one attack on it (Bladed Dash), or on every enemy on the way.</summary>
+        BladedDash
     }
 
-    /// <summary>How a gunslinger deed fires (Kitchen Sink: ContextActionGunShot.Kind).</summary>
-    public enum GunShotKind { None, Shot, Miss, Air, DeadShot, Whip, NoDamage }
+    /// <summary>How a gunslinger deed fires (Kitchen Sink: ContextActionGunShot.Kind), or ★ v1.0.8 review2 a deed's one attack with the
+    /// weapon in hand (Dark Codex: ContextActionAttack, Targeted Strike).</summary>
+    public enum GunShotKind { None, Shot, Miss, Air, DeadShot, Whip, NoDamage, Weapon }
 
     public sealed partial class AbilityProfile
     {
@@ -53,7 +56,8 @@ namespace CompanionAI_Pathfinder.Tactics
             ["MicroscopicContentExpansion.NewComponents.AbilityCustomFlyingKick"] = ModUse.FlyingKick,
             ["MicroscopicContentExpansion.NewComponents.AbilityCustomDimensionalAssault"] = ModUse.DimensionalAssault,
             ["MicroscopicContentExpansion.NewComponents.AbilityCustomDimensionalDervish"] = ModUse.DimensionalDervish,
-            ["MicroscopicContentExpansion.NewComponents.AbilityCustomStartossComet"] = ModUse.StartossComet
+            ["MicroscopicContentExpansion.NewComponents.AbilityCustomStartossComet"] = ModUse.StartossComet,
+            ["CodexLib.AbilityDeliverTeleportTrample"] = ModUse.BladedDash
         };
 
         public ModUse ModUse { get; private set; }
@@ -62,7 +66,8 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>A mod's ability that is a weapon attack.</summary>
         public bool IsModAttack => ModUse == ModUse.Whirlwind || ModUse == ModUse.FullAttack || ModUse == ModUse.FlyingKick ||
-                                     ModUse == ModUse.DimensionalAssault || ModUse == ModUse.DimensionalDervish || ModUse == ModUse.StartossComet;
+                                     ModUse == ModUse.DimensionalAssault || ModUse == ModUse.DimensionalDervish || ModUse == ModUse.StartossComet ||
+                                     ModUse == ModUse.BladedDash;
 
         /// <summary>Used on the caster itself, whatever it does to the enemies around.</summary>
         public bool ModActsFromCaster => ModUse == ModUse.Whirlwind || ModUse == ModUse.MenacingShot || ModUse == ModUse.QuickClear || IsChannelSmite;
@@ -79,6 +84,10 @@ namespace CompanionAI_Pathfinder.Tactics
         internal bool GunShotDisarms { get; private set; }
         internal bool GunShotGrounds { get; private set; }
 
+        /// <summary>★ v1.0.8 review2: the buff puts a weapon of its own in the bearer's main hand (CodexLib.AddTemporaryWeapon).</summary>
+        internal static bool MakesWeapon(BlueprintBuff buff) =>
+            buff?.ComponentsArray.Any(c => c?.GetType().FullName == "CodexLib.AddTemporaryWeapon") == true;
+
         private void ReadModActions(BlueprintAbility blueprint)
         {
             foreach (var component in blueprint?.ComponentsArray ?? new BlueprintComponent[0])
@@ -86,6 +95,13 @@ namespace CompanionAI_Pathfinder.Tactics
             var actions = blueprint?.GetComponent<AbilityEffectRunAction>()?.Actions?.Actions;
             if (actions == null) return;
             if (ReadChannelSmite(blueprint, actions)) return;
+            RollCondition = FindRollCondition(actions);
+            if (actions.Length == 1 && actions[0]?.GetType().FullName == "CodexLib.ContextActionAttack")
+            {
+                GunShot = GunShotKind.Weapon;
+                ModSource = actions[0];
+                return;
+            }
             foreach (var action in actions)
             {
                 string name = action?.GetType().FullName;

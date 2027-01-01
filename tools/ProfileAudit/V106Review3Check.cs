@@ -125,7 +125,8 @@ namespace ProfileAudit
                     else if (name == "TabletopTweaks-Core")
                     {
                         ttt = true;
-                        var known = ((System.Collections.IDictionary)typeof(StockComponents).GetField("Known", Hidden).GetValue(null)).Keys.Cast<string>().ToList();
+                        var known = ((System.Collections.IDictionary)typeof(StockComponents).GetField("Known", Hidden).GetValue(null)).Keys.Cast<string>()
+                                         .Where(k => k != "ModifyD20Once").ToList();   // CodexLib's
                         Type[] types;
                         try { types = assembly.GetTypes(); } catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t != null).ToArray(); }
                         var missing = known.Where(k => types.All(t => t.Name != k)).ToList();

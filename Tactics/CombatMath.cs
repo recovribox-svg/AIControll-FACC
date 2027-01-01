@@ -775,6 +775,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 var ctx = ability.CreateExecutionContext(target, ParamsOf(ability));
                 ctx.RecalculateRanks();
+                DescribeAsCast(ctx, ability);
                 return ctx;
             }
             catch (Exception ex)
@@ -1884,6 +1885,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float p = resistancePass ?? SpellResistancePass(caster, target, ability);
             if (profile.NeedsAttackRoll) p *= SpellAttackHitChance(caster, target, ability);
             if (profile.GunShot != GunShotKind.None) p *= GunShotDelivery(caster, target, profile);   // ★ v1.0.6 review3
+            if (profile.RollCondition != null) p *= RollConditionChance(caster, target, profile);   // ★ v1.0.8 review2
             return p;
         }
 

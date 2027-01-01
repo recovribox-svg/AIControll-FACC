@@ -137,6 +137,8 @@
     <Compile Include="..\..\Tactics\WeaponEffectRules.cs" Link="WeaponEffectRules.cs" />
     <Compile Include="..\..\Tactics\StandingToggleRules.cs" Link="StandingToggleRules.cs" />
     <Compile Include="..\..\Tactics\CastClockRules.cs" Link="CastClockRules.cs" />
+    <Compile Include="..\..\Tactics\ShadowLineUpRules.cs" Link="ShadowLineUpRules.cs" />
+    <Compile Include="..\..\Tactics\AssumedConditionRules.cs" Link="AssumedConditionRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

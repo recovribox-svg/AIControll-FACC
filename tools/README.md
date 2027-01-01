@@ -83,7 +83,8 @@ failed setup steps and component types nobody reads. The mod's DLL must first go
 `--private-access <in> <out> <game dll folder> <assemblies...>` for a mod compiled against publicized assemblies, and
 `--externals <in> <out>` for the engine DLLs its setup asks for icons and prefabs. It runs third-party code: only use it on a
 mod you would install, in a private work folder, and never commit the mod or its output. A verdict is reader recognition, not a
-cast. Steps that need the running game fail and are listed.
+cast. Steps that need the running game fail and are listed. Dark Codex is started by its own plug-in order (`CodexMain`): rewrite
+both DarkCodex.dll and CodexLib.dll with `--private-access`, and put CodexLib.dll beside the tool.
 
 ProfileAudit is strict by default: a failed/empty load returns 1 and replaces any stale report with INCOMPLETE.
 For a known small number of unrelated failures, pass `--allow-failures N` among the dump arguments (for example,

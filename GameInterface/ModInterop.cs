@@ -10,7 +10,7 @@ using UnityModManagerNet;
 
 namespace CompanionAI_Pathfinder.GameInterface
 {
-    public static class ModInterop
+    public static partial class ModInterop
     {
         /// <summary>
         /// ★ v1.0.6 (audit 6): Chronomancy's Contingency, once cast, takes the next spell of up to the sixth level its caster casts on

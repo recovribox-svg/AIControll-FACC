@@ -538,7 +538,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         Main.Log($"[Held] {unit.CharacterName}: {toggle.Name} not switched on again after the fight (on a list)");
                         continue;
                     }
-                    if (!ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup)) { guids.Remove(guid); continue; }
+                    if (!ToggleLockRules.CanSwitchOn(toggle.Blueprint.WeightInGroup) || GameInterface.ModInterop.BuffItEndsAfterFight(unit, toggle))
+                    { guids.Remove(guid); continue; }
                     if (!toggle.IsAvailable) continue;   // its state is not back yet
                     guids.Remove(guid);
                     toggle.IsOn = true;
