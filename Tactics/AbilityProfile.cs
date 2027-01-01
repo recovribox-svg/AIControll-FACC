@@ -3717,6 +3717,25 @@ namespace CompanionAI_Pathfinder.Tactics
             return strength;
         }
 
+        /// <summary>★ v1.0.7 review3: the whole buff is conditions <paramref name="victim"/> is immune to.</summary>
+        internal static bool OnlyImmuneConditions(BlueprintBuff buff, UnitEntityData victim)
+        {
+            var state = victim?.Descriptor?.State;
+            if (buff?.ComponentsArray == null || state == null) return false;
+            bool any = false;
+            foreach (var component in buff.ComponentsArray)
+            {
+                UnitCondition condition;
+                if (component == null || component is SpellDescriptorComponent) continue;
+                if (component is AddCondition add) condition = add.Condition;
+                else if (component is Kingmaker.Designers.Mechanics.Buffs.BuffStatusCondition status) condition = status.Condition;
+                else return false;
+                if (!state.HasConditionImmunity(condition)) return false;
+                any = true;
+            }
+            return any;
+        }
+
         // F2: a surviving application keeps its own conditions; immunity to one component cannot erase another buff.
         internal static ControlStrength BuffControlOn(BuffApplication occurrence, UnitEntityData target, out bool immuneConditions)
         {

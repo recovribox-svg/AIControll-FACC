@@ -123,7 +123,9 @@ namespace CompanionAI_Pathfinder.Tactics
                         var kind = KindOf(deal);
                         if (kind == DealKind.AbilityDamage) into.AddPoints(deal.AbilityType, amount);
                         else if (kind == DealKind.EnergyDrain) into.NegativeLevels += amount;
-                        else into.HitPoints += amount;
+                        // ★ v1.0.7 review3: none of an energy the victim is immune to, unless the source's damage may change its type.
+                        else if (context == null || !ImmuneToDamagePacket(victim, deal) ||
+                                 Analysis.AoeDangerAnalyzer.DamageMayChange(context, source)) into.HitPoints += amount;
                         break;
                     }
                     case ContextActionSavingThrow save:
@@ -197,7 +199,10 @@ namespace CompanionAI_Pathfinder.Tactics
                                               UnitEntityData source, bool offensive = false, MechanicsContext context = null)
         {
             var buff = apply.Buff;
-            if (buff == null || apply.ToCaster || BuffBlockedFor(victim, buff, source)) return;
+            if (buff == null || apply.ToCaster) return;
+            // ★ v1.0.7 review3: asked with the descriptor the buff inherits from what gives it, as the game does (RuleCanApplyBuff).
+            var parent = context != null && !apply.IgnoreParentContext ? context.SpellDescriptor : Kingmaker.Blueprints.Classes.Spells.SpellDescriptor.None;
+            if (BuffImmune(victim, buff, source, parent)) return;
             // ★ v0.3.30 C06R4: an Ignore-stacking attached effect already on this victim adds no fresh ticks. Its existing
             // instance is priced separately at every spot, including after the original attacker disappears.
             if (AttachedApplicationHeld(victim, buff)) return;

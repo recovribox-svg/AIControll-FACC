@@ -984,12 +984,33 @@ namespace CompanionAI_Pathfinder.Analysis
                     if (!ReadAreaActions(saved.Succeed, buffs, damage, depth + 1) || !ReadAreaActions(saved.Failed, buffs, damage, depth + 1))
                         return false;
                 }
+                // ★ v1.0.7 review3: one of several outcomes: each of them is asked.
+                else if (type == typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRandomize))
+                {
+                    var branches = CompanionAI_Pathfinder.Tactics.AbilityProfile.RandomBranchesOf((Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRandomize)action);
+                    if (branches.Count == 0) return false;
+                    foreach (var branch in branches)
+                        if (!ReadAreaActions(branch.Key, buffs, damage, depth + 1)) return false;
+                }
+                else if (type == typeof(Kingmaker.Designers.EventConditionActionSystem.Actions.RandomAction))
+                {
+                    foreach (var outcome in ((Kingmaker.Designers.EventConditionActionSystem.Actions.RandomAction)action).Actions)
+                        if (!ReadAreaActions(outcome.Action, buffs, damage, depth + 1)) return false;
+                }
+                // ★ v1.0.7 review3: a cast that only leaves a marker does nothing to the unit (Tabletop Tweaks' gibber).
+                else if (type == typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionCastSpell))
+                {
+                    if (!CompanionAI_Pathfinder.Tactics.CombatMath.CastOnlyMarks(((Kingmaker.UnitLogic.Mechanics.Actions.ContextActionCastSpell)action).Spell, 0)) return false;
+                }
                 else if (type == typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff))
                 {
                     var apply = (Kingmaker.UnitLogic.Mechanics.Actions.ContextActionApplyBuff)action;
                     // A buff put on without the area's context (IgnoreParentContext) carries neither its caster nor its
                     // descriptor: the immunity question would be another one, so it stays unread.
-                    if (apply.ToCaster || apply.IgnoreParentContext || apply.Buff == null) return false;
+                    if (apply.Buff == null) return false;
+                    if (apply.ToCaster) continue;   // ★ v1.0.7 review3: the area's own caster, not the unit in it
+                    if (CompanionAI_Pathfinder.Tactics.CombatMath.IsMarkerBuff(apply.Buff)) continue;   // ★ v1.0.7 review3
+                    if (apply.IgnoreParentContext) return false;
                     buffs.Add(apply.Buff);
                 }
                 else if (type == typeof(Kingmaker.UnitLogic.Mechanics.Actions.ContextActionDealDamage))
@@ -1019,7 +1040,7 @@ namespace CompanionAI_Pathfinder.Analysis
         ///   component on the caster that handles RulePrepareDamage.
         /// The caster is read once per frame.
         /// </summary>
-        private static bool DamageMayChange(Kingmaker.UnitLogic.Mechanics.MechanicsContext context, UnitEntityData caster)
+        internal static bool DamageMayChange(Kingmaker.UnitLogic.Mechanics.MechanicsContext context, UnitEntityData caster)
         {
             try
             {
@@ -1073,14 +1094,19 @@ namespace CompanionAI_Pathfinder.Analysis
         {
             if (unit == null || aoe == null) return false;
             var effects = AreaEffectsOf(aoe.Blueprint);
-            if (effects == null) return false;
+            if (effects == null && !(aoe.View != null && aoe.View.OnUnit)) return false;
             int frame = Time.frameCount;
             if (frame != s_ImmuneFrame) { s_ImmuneThisFrame.Clear(); s_ImmuneFrame = frame; }
             if (s_ImmuneThisFrame.TryGetValue((unit, aoe), out bool known)) return known;
             bool immune;
             try
             {
-                immune = ImmuneToEffects(unit, effects, aoe.Context, aoe.Context?.MaybeCaster);
+                immune = effects != null && ImmuneToEffects(unit, effects, aoe.Context, aoe.Context?.MaybeCaster) ||
+                         // ★ v1.0.7 review3 (author: a unit immune to an enemy's aura need not worry about it): nor what an aura read
+                         // from its own actions does to it as it is now (immune to the condition, the drain, its save passed before).
+                         aoe.View != null && aoe.View.OnUnit &&
+                         CompanionAI_Pathfinder.Tactics.CombatMath.AuraDanger(unit, aoe, IsUnitInsideEffect(unit, aoe), out float stop, out _) is float harm &&
+                         harm <= 0f && stop <= 0f;
             }
             catch
             {
@@ -1098,6 +1124,8 @@ namespace CompanionAI_Pathfinder.Analysis
             var descriptor = context?.SpellDescriptor ?? SpellDescriptor.None;
             foreach (var buff in effects.Buffs)
                 if (!CompanionAI_Pathfinder.Tactics.CombatMath.BuffImmune(unit, buff, caster, descriptor) &&
+                    // ★ v1.0.7 review3: or it gives only conditions the unit is immune to.
+                    !CompanionAI_Pathfinder.Tactics.AbilityProfile.OnlyImmuneConditions(buff, unit) &&
                     // ★ v1.0.6 review2: or suppressed by the area's school.
                     !CompanionAI_Pathfinder.Tactics.BuffSuppression.Blocks(unit, buff, descriptor, context?.SpellSchool ?? SpellSchool.None)) return false;
             // The blueprint's damage type counts only when nothing can change it before it lands.

@@ -1579,7 +1579,12 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         internal static bool ImmuneToDamagePacket(UnitEntityData target, ContextActionDealDamage dmg)
         {
-            if (target == null || dmg?.DamageType == null || KindOf(dmg) != DealKind.HitPoints) return false;
+            if (target == null || dmg == null) return false;
+            // ★ v1.0.7 review3: negative levels and ability damage by their own immunities.
+            var kind = KindOf(dmg);
+            if (kind == DealKind.EnergyDrain) return EnergyDrainImmune(target);
+            if (kind == DealKind.AbilityDamage) return AbilityDamageImmune(target, dmg.AbilityType, dmg.Drain);
+            if (dmg.DamageType == null) return false;
             try
             {
                 var type = dmg.DamageType;

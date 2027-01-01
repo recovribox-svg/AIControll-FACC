@@ -95,12 +95,24 @@ namespace ProfileAudit
                 Check(controls.Count > 100 && controls.All(b => Over(b)[0].ToString() == Before(b)), $"for a victim with no immunity the {controls.Count} controlling buffs read as before");
                 var turned = Over(all.First(b => b.AssetGuid.ToString() == "886c7407dc629dc499b9f1465ff382df"));
                 Check(Math.Abs(Convert.ToSingle(turned[1]) - 0.25f) < 0.001f, "one confused round in four goes to whoever stands nearest, as the game rolls it");
-                Check(Uses(typeof(AbilityProfile), "BuffControlOver", "HasConditionImmunity") && Uses(math, "AddBuffAffliction", "BuffControlOver", "BuffBlockedFor") &&
+                Check(Uses(typeof(AbilityProfile), "BuffControlOver", "HasConditionImmunity") && Uses(math, "AddBuffAffliction", "BuffControlOver", "BuffImmune") &&
                       Uses(typeof(AbilityProfile), "IsSafeInArea", "get_Current"),
                     "a unit immune to the condition or the buff, or that passed this area's save before, is not stopped by it");
                 Check(Uses(engine, "MoveRisk", "EntryTurnChance", "OwnSideHarm", "OwnSideNearest"), "what a confused unit may do to its own side is part of the price");
                 Check(Uses(engine, "NoteConfirmedLaneBlocks", "WalkingBearer", "NoteKeptOut") && Uses(danger, "EvaluateEffectDangerCore", "AvoidedShare", "RoundsKeptOut", "Patience"),
                     "a round lost by keeping out of an aura that comes along with its bearer halves what keeping out is worth, a second one ends it");
+
+                // ---- any aura a unit is immune to (author rule) ----
+                var auras = blueprints.OfType<BlueprintScriptableObject>().SelectMany(b => b.ComponentsArray ?? Array.Empty<BlueprintComponent>())
+                    .OfType<Kingmaker.UnitLogic.Buffs.Components.AddAreaEffect>().Select(a => a.AreaEffect)
+                    .Where(a => a != null && a.CanTargetEnemies).Distinct().ToList();
+                var open = auras.Where(a => AoeDangerAnalyzer.AreaEffectsOf(a) == null && !(bool)typeof(CombatMath).GetMethod("AuraIsRead", Hidden).Invoke(null, new object[] { a })).ToList();
+                Check(auras.Count > 300 && open.Count <= 60, $"{auras.Count} auras reach enemies; {open.Count} (encounter triggers, party items) do something no reader follows");
+                var gazes = new[] { "VescavorQueenGibberAreaEffect", "WildGazeAreaEffect", "DeepestFearAreaEffect" }.Select(n => auras.FirstOrDefault(a => a.name == n)).ToList();
+                Check(gazes.All(a => a != null && AoeDangerAnalyzer.AreaEffectsOf(a)?.Buffs.Length > 0), "a gibber's, a gaze's and a fear aura's buffs are each asked of the unit's immunities");
+                Check(Uses(danger, "ImmuneToAreaEffects", "ImmuneToEffects", "AuraDanger") && Uses(danger, "ImmuneToEffects", "BuffImmune", "OnlyImmuneConditions", "ImmuneToDamagePacket") &&
+                      Uses(danger, "IsEffectHarmfulToUnit", "ImmuneToAreaEffects", "Admits"),
+                    "an area or aura a unit is immune to is no danger to it, on any route that asks: buffs, conditions, energy, negative levels, ability damage, a save passed before");
 
                 // ---- where it counts ----
                 Check(Uses(danger, "EvaluateEffectDangerCore", "AuraDanger", "set_EntryStop") && Uses(danger, "EnteringDangerCore", "get_EntryStop", "get_EntryDanger"),

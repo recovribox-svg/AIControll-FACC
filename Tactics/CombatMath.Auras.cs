@@ -103,7 +103,7 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>A buff that does nothing by itself (the day's immunity after a passed save), or only ends itself after the fight.</summary>
-        private static bool IsMarkerBuff(BlueprintBuff buff) =>
+        internal static bool IsMarkerBuff(BlueprintBuff buff) =>
             (buff.ComponentsArray ?? Array.Empty<BlueprintComponent>()).All(c => c == null || c is Kingmaker.UnitLogic.Buffs.Components.IsPositiveEffect ||
                 c is Kingmaker.Blueprints.Classes.Spells.SpellDescriptorComponent ||
                 c is Kingmaker.Designers.Mechanics.Facts.CombatStateTrigger trigger && OnlyEndsItself(trigger.CombatStartActions) && OnlyEndsItself(trigger.CombatEndActions));
@@ -111,7 +111,7 @@ namespace CompanionAI_Pathfinder.Tactics
         private static bool OnlyEndsItself(ActionList list) => list?.Actions == null || list.Actions.All(a => a == null || a is ContextActionRemoveSelf);
 
         /// <summary>★ v1.0.7 review3: the ability's whole effect is marker buffs on its target: it does no harm.</summary>
-        private static bool CastOnlyMarks(BlueprintAbility ability, int depth)
+        internal static bool CastOnlyMarks(BlueprintAbility ability, int depth)
         {
             if (ability?.ComponentsArray == null) return false;
             bool any = false;
