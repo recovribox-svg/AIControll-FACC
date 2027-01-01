@@ -10719,3 +10719,40 @@ an allocation count of an unchanged rule and passed three repeats); nine content
 2. A paralysed Bodak: a wounded companion may walk out of its gaze.
 3. Channel Positive Energy near a corner: cast only for the undead it can see.
 4. The replays of §291 and §292 that were not seen: effects with a price, Chronomancy, firearms, Wrath Tactics rules.
+
+## 294. v1.0.7-dev review1: v1.0.6 playtest and the adversarial review (1 January 2027)
+
+Played: v1.0.6, module `f58dfe84`, two sets: 16 fights (8 turn-based, 8 real time; 650 commands) and 5 fights (2 turn-based, 3 real time; 428 commands). No AI Control exception. 53 slow
+decisions, the slowest 992 ms. The aura fix of §293 works: nobody stepped in and out of a gaze. Code `2d1c3ae`. Both modes unless noted. Not played.
+
+**From the logs**
+1. Real time: a Brimorak's Fireball went off 1.2 s before its forecast in every fight. The game's cast time is the length the animation is stretched to, and some
+   creatures skip the wind-up. `CastClock` measures start to act per animation set, cast style and native time, and later casts of the kind are forecast by it (aim point,
+   re-checks, time left to break an enemy's cast). Until one is seen the native time stands. The flight of a projectile was counted already and is still added.
+2. Real time: an action chosen in reach whose target walks off became an unpriced chase. After 2 m with more than 1 m to go it is decided again (`ReplanForChase`).
+3. A badly hurt unit looked for a way out at one distance only. 60 % and 35 % of the walk are tried too (`RetreatShares`).
+4. A teleport whose best landing is taken or unsafe tries the next two aims (`KeepTeleportAim`).
+5. The party's attacks on an enemy, which price an armour penalty, are read once a round and armour class (`PartyHitsOn`). Appraise Foe was among the costliest abilities in 34 of 53 slow decisions.
+
+**From the review:** twelve findings, with evidence, in [ADVERSARIAL_REVIEW_V106.md](ADVERSARIAL_REVIEW_V106.md). The one players will notice: self buffs after a fight are now really renewed.
+
+**Seen, not changed**
+- Avoid Friendly Fire was off for several companions, arcan among them (author); hits on allies there are the priced choice.
+- "Explosion of Rot" on Skeletal Champions: they belonged to the enemy.
+- No teleport was cast. Orvath's Dimension Door was priced at 39 to 65 and lost to better spells.
+- Aeiluvetar was drained to death beside a Corpulent Spectre while shooting. Attacking was worth more than leaving until leaving was as deadly. Change 3 may or may not have helped.
+
+**Limits**
+- The first cast of each kind in a session still uses the native time.
+- The speed of Orvath's decisions is improved by one known part only.
+
+**Checks** on the packaged DLL: Release 0 warnings; 2,016 unit (19 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V107-REVIEW` 17/17 (in the gate), `RELEASE-GATE passed`; every
+other line, the Fusion matrix and the summon detail equal v1.0.6; harnesses 98/14/10; nine content mods read as before; SigDump 2,684 (+3, -1). [Receipt](competence/V107_REVIEW1_CHECKS.json).
+
+**Replay**
+1. After a fight, both modes: long self buffs are renewed one after another once the party stands still, and stop when a fight, dialogue or cutscene starts.
+2. Real time: give an order at the moment a fight ends. It is carried out.
+3. Real time, several fights with a caster of area spells: "[Burst] fight summary" shows forecasts near 0 s from the second cast of a kind on.
+4. Real time: a target walks away from a melee companion. The companion decides again instead of following it across the field.
+5. A badly hurt companion in a narrow room: it steps back a short way if that helps.
+6. Large fights with Orvath: shorter pauses than before.

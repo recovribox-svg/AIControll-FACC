@@ -1,0 +1,56 @@
+{
+ "review": "v1.0.7-dev review1: v1.0.6 playtest (two sets) and the adversarial review of the whole mod",
+ "date": "2027-01-01",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "6fc9ea6",
+ "request": "Author: review and bugfix both log sets; a comprehensive adversarial review of the whole mod.",
+ "played_input": {
+  "module": "f58dfe84-6ad8-4e3b-b7cb-02d96f332354",
+  "build": "v1.0.6",
+  "sets": [
+   {
+    "fights": "16 (8 turn-based, 8 real time)",
+    "commands": "650 issued, 649 with an end row: 398 succeeded, 79 interrupted after acting, 171 before, 1 failed",
+    "slow_decisions": 15,
+    "log_sha256": "c9dc4a1dd68f02e822ccfd22917a46415302cacc891de457be947d4a559f7e64",
+    "combat_log_sha256": "bf516f51e89cadae0f5453742a4a1d8e9afa58a74bc1c93851ca72335e49c89e"
+   },
+   {
+    "fights": "5 (2 turn-based, 3 real time)",
+    "commands": "428 issued: 297 succeeded, 73 interrupted after acting, 58 before",
+    "slow_decisions": 38,
+    "log_sha256": "dcb30f42afc7a9ac5358cfaed48ec28796644b41508a1f8ea016099ca4450366",
+    "combat_log_sha256": "932192e4850477cb8602774013c4ad8e885938c711d65a0675b2b73a52109d9b"
+   }
+  ],
+  "ai_control_errors": "none"
+ },
+ "review_document": "docs/ADVERSARIAL_REVIEW_V106.md",
+ "commits": {
+  "code": "2d1c3ae"
+ },
+ "checked_source": "2d1c3ae",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "2,016 passed (19 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 0 load failures; V107-REVIEW 17/17 (new, in the gate), RELEASE-GATE passed. One older check (V0370-RELEASE-REVIEW) now follows the withdrawal's pricing into RetreatSpotWorth, where it moved; CAST-DISRUPT and EVIDENCE look for CastTimeOf",
+  "report_vs_v106": "same inputs: every other line equal (timings apart); Fusion matrix, summon detail and unread list byte-identical",
+  "mod_content": "nine content mods: summaries equal (log times and generated text ids apart)",
+  "harnesses": "98/14/10, the Tome harness with both TabletopTweaks-Core versions",
+  "sigdump": "2,684 (+3, -1; the new ones are in the supplied game and engine assemblies)"
+ },
+ "not_checked_offline": [
+  "any of the changes in a running game",
+  "the gain in speed"
+ ],
+ "package": {
+  "zip": "test-builds/AI-Control-FACC-v1.0.7-dev-review1-2d1c3ae-UMM-test.zip",
+  "mvid": "d7d76c4a-be3a-477b-b527-cce304619391",
+  "dll_sha256": "236afea55110391896c60ed8c5dde4682c8c0895c24ce93dae11fbc8c763c25b",
+  "zip_sha256": "27a735a60749d69d55e15d61fff65f2c765ac8306fc59543dd3e0b752c51ed46",
+  "umm": "1.0.7"
+ },
+ "gameplay_status": "unplayed"
+}

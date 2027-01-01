@@ -13,7 +13,21 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (1 January 2027, Claude): review3 playtest reviewed, two fixes, and stable v1.0.6 released to the repository at the author's
+**Current handover (1 January 2027, Claude): v1.0.6 playtest (two sets) reviewed and the whole mod reviewed adversarially (author requests), on
+development as v1.0.7-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §294, [the review](docs/ADVERSARIAL_REVIEW_V106.md) (findings, what was not read line by line, open points) and the
+[receipt](docs/competence/V107_REVIEW1_CHECKS.json). Both modes.
+- **Commit range for review:** `2d1c3ae` (code), then the docs and package commit.
+- **Logs** (v1.0.6, module `f58dfe84`): 16 + 5 fights, 1,078 commands, no AI Control exception.
+- **Cast times, real time** (`CastClock`, `CastClockRules`): measured in play. Ask `BurstWatch.CastTimeOf`, never the native time alone.
+- **After a fight:** the game's brain tick skips groups out of combat. Anything that must run then belongs in `PreBuffUpdater` (`RealTimeController.ProcessPendingBuffs`).
+- **Trying a second aim or spot** with `ScoreAbility`: put back `FriendlyFireVeto`, `DeathTriggerHarm` and `FriendlyFireNote` when it is not taken.
+- **Armour penalties** (`PartyHitsOn`): the party's attacks are kept for a round and armour class.
+- **Checks** on `2d1c3ae`: Release 0 warnings; 2,016 unit + 27/21/3 script tests; ProfileAudit exit 0, `V107-REVIEW` 17/17, `RELEASE-GATE passed`, everything else
+  equal to v1.0.6; harnesses 98/14/10; nine content mods; SigDump 2,684 (+3, -1).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.7-dev-review1-2d1c3ae-UMM-test.zip`, MVID `d7d76c4a-be3a-477b-b527-cce304619391`, UMM 1.0.7. No `main`, tag or release.
+- **Next:** the author plays review1 (replay in §294).
+
+**Earlier handover (1 January 2027, Claude): review3 playtest reviewed, two fixes, and stable v1.0.6 released to the repository at the author's
 request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §293, the [receipt](docs/competence/V106_RELEASE_CHECKS.json) and the
 [release notes](release/CHANGELOG_v1.0.6.md) (everything since v1.0.5). Both modes.
 - **Commit range for review:** `51364da` (code), then the release commit.
@@ -24,8 +38,8 @@ request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §
 - **Checks** on `51364da`: Release 0 warnings; 1,997 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-RELEASE` 15/15, `RELEASE-GATE passed`, everything
   else equal to review3; harnesses 98/14/10; nine content mods; SigDump 2,682 (+5).
 - **Release:** `release/CompanionAI_Pathfinder_v1.0.6.zip`, MVID `f58dfe84-6ad8-4e3b-b7cb-02d96f332354`, ZIP SHA-256 `ed25d2b8…`. The played review3 package is kept.
-- **Author action:** create tag `v1.0.6` on `main` and the GitHub release (steps in `release/README.md`).
-- **Next:** the author plays v1.0.6 (replay in §293).
+- **Published** by the author (tag `v1.0.6` at `6fc9ea6`) and played.
+- **Next:** done (v1.0.7-dev review1, above).
 
 **Earlier handover (31 December 2026, Claude): compatibility with Wrath Tactics 1.45.1, Expanded Content 0.14.01, Kitchen Sink 0.9.0, Microscopic Content
 Expansion 1.22.0 and TabletopTweaks-Core 0.7.17 (author requests), on development as v1.0.6-dev review3. Played (findings in §293); contained in v1.0.6 (above).** Read `docs/TACTICAL_AI.md` §292 and the
