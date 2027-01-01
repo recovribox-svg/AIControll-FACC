@@ -13,8 +13,22 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (1 January 2027, Claude): v1.0.7-dev review1 playtest reviewed, three fixes (author request), on development as v1.0.7-dev review2.
-Not played.** Read `docs/TACTICAL_AI.md` §295 and the [receipt](docs/competence/V107_REVIEW2_CHECKS.json). Both modes.
+**Current handover (1 January 2027, Claude): review2 playtest reviewed, auras and immunity fixed, and stable v1.0.7 released to the repository at the author's
+request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §296, the [receipt](docs/competence/V107_RELEASE_CHECKS.json) and the
+[release notes](release/CHANGELOG_v1.0.7.md) (everything since v1.0.6). Both modes.
+- **Commit range for review:** `dd59213`, `3cb1986` (code), then the release commit.
+- **Log** (review2, module `9e548304`): 18 fights, 1,261 commands, no AI Control exception. Orvath's Vrock walked into a Vescavor's gibber, was confused and struck Camellia.
+- **Immunity (author rule):** an area or aura a unit is immune to is no danger to it. `AoeDangerAnalyzer.ImmuneToAreaEffects` is the one test; ask it in any new area code.
+- **Entering an aura:** `EntryStop` (the action lost), `AuraRules.OwnSideHarm` (confusion), `AuraRules.Patience` (nobody is kept out all fight).
+- **Allies that lose rounds:** `UnitStatus.ActsShare` scales help with attacks.
+- **Checks** on `3cb1986`: Release 0 warnings; 2,050 unit + 27/21/3 script tests; ProfileAudit exit 0, `V107-REVIEW3` 15/15, `RELEASE-GATE passed`; harnesses 98/14/10;
+  nine content mods; SigDump 2,686 (+2).
+- **Release:** `release/CompanionAI_Pathfinder_v1.0.7.zip`, MVID `496f2a7c-d6e5-4e96-8e03-ce0b5296e858`, ZIP SHA-256 `c16b09b2…`.
+- **Author action:** create tag `v1.0.7` on `main` and the GitHub release (steps in `release/README.md`).
+- **Next:** the author plays v1.0.7 (replay in §296). The aura fixes are not yet seen in play; dominated allies were checked in the code only.
+
+**Earlier handover (1 January 2027, Claude): v1.0.7-dev review1 playtest reviewed, three fixes (author request), on development as v1.0.7-dev review2.
+Played (findings in §296); contained in v1.0.7 (above).** Read `docs/TACTICAL_AI.md` §295 and the [receipt](docs/competence/V107_REVIEW2_CHECKS.json). Both modes.
 - **Commit range for review:** `b4c5347` (code), then the docs and package commit.
 - **Log** (review1, module `d7d76c4a`): 14 fights, 1,044 commands, no AI Control exception.
 - **Bonds** (`BondExclusions`, `BondRules`): properties whose buffs end each other (Tabletop Tweaks' energy and burst pairs) are not planned together; a bond that is on
@@ -24,7 +38,7 @@ Not played.** Read `docs/TACTICAL_AI.md` §295 and the [receipt](docs/competence
 - **Checks** on `b4c5347`: Release 0 warnings; 2,031 unit + 27/21/3 script tests; ProfileAudit exit 0, `V107-REVIEW2` 6/6, `RELEASE-GATE passed`, everything else
   equal to review1; harnesses 98/14/10; nine content mods; SigDump 2,684 (unchanged).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.7-dev-review2-b4c5347-UMM-test.zip`, MVID `9e548304-fc46-42d0-8f65-f8c36dd42ff7`, UMM 1.0.7. The played review1 package is kept. No `main`, tag or release.
-- **Next:** the author plays review2 (replay in §295).
+- **Next:** done (v1.0.7, above).
 
 **Earlier handover (1 January 2027, Claude): v1.0.6 playtest (two sets) reviewed and the whole mod reviewed adversarially (author requests), on
 development as v1.0.7-dev review1. Played (findings in §295); contained in review2 (above).** Read `docs/TACTICAL_AI.md` §294, [the review](docs/ADVERSARIAL_REVIEW_V106.md) (findings, what was not read line by line, open points) and the

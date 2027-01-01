@@ -1,0 +1,26 @@
+{
+  "build_label": "AI Control v1.0.7",
+  "kind": "stable-release-package",
+  "version": "1.0.7",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "3cb1986f352beb19861f58e4185ee98b8733ce5c",
+  "integration_note": "v1.0.7-dev review2 (b4c5347, played) plus its playtest fixes: auras that confuse or stop whoever enters them, and immunity to an aura on every route.",
+  "previous_release": "1.0.6",
+  "dll": {
+    "mvid": "496f2a7c-d6e5-4e96-8e03-ce0b5296e858",
+    "sha256": "03b520103cf4b635ec8c4048501dbf385488aa3b0872034d36cc41d0fd80ea6b",
+    "size": 2320384
+  },
+  "manifest_sha256": "ba245f0abdaa8d47191f95c97c07fd5fe91ea4e7fad879e8ad398f7a265cc989",
+  "zip_sha256": "c16b09b26a4319b6b59bdbdeb2f4a8535ff582655ddd2770c014404902279ead",
+  "zip_size": 926397,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V107_RELEASE_CHECKS.json",
+  "gameplay_status": "review2 was played (18 fights, both modes, no AI Control error); the aura fixes after it are not yet played.",
+  "scope": "Stable v1.0.7. The author creates tag v1.0.7 and the GitHub release. See release/CHANGELOG_v1.0.7.md.",
+  "release": true,
+  "public_release_published": false
+}

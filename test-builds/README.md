@@ -5,7 +5,7 @@
 [UMM ZIP](AI-Control-FACC-v1.0.7-dev-review2-b4c5347-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.7-dev-review2-b4c5347-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.7-dev-review2-b4c5347-UMM-test.sha256)
  · Design log §295 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V107_REVIEW2_CHECKS.json).
 
-UMM **1.0.7**, checked source `b4c5347` on development, startup module `9e548304-fc46-42d0-8f65-f8c36dd42ff7`, **unplayed**. It contains review1, whose played package is kept.
+UMM **1.0.7**, checked source `b4c5347` on development, startup module `9e548304-fc46-42d0-8f65-f8c36dd42ff7`, **played** (findings in design log §296); contained in v1.0.7. It contains review1, whose played package is kept.
 Release 0 warnings; 2,031 unit + 27/21/3 script tests; ProfileAudit exit 0, `V107-REVIEW2` 6/6 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,684.
 
 ## v1.0.7-dev review1: v1.0.6 playtest fixes and the adversarial review, on top of v1.0.6 (1 January 2027, Claude)

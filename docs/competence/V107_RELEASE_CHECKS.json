@@ -1,0 +1,45 @@
+{
+ "review": "v1.0.7: review2 playtest, aura fixes, stable release",
+ "date": "2027-01-01",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "ce97ae7",
+ "request": "Author: review and bugfix the review2 logs (a summoned Vrock attacked Camellia; check dominated allies), release if ready; an aura must not stop immune characters, nor keep the others away all fight; a character immune to an enemy aura need not worry about entering it or being in it.",
+ "played_input": {
+  "module": "9e548304-fc46-42d0-8f65-f8c36dd42ff7",
+  "build": "v1.0.7-dev review2",
+  "fights": "18, both modes",
+  "commands": "1,261",
+  "slow_decisions": "slowest 1,092 ms, others up to 570 ms",
+  "log_sha256": "2b88e85be296b1f7b96a5f392573a1f7a61476484596370aa9ac127b5cfc2993",
+  "combat_log_sha256": "e3ad0c6951d1fb30381a392120156bda92e3c13697219e282b3ae1a06ea003fe",
+  "ai_control_errors": "none"
+ },
+ "commits": {
+  "code": "dd59213, 3cb1986"
+ },
+ "checked_source": "3cb1986f352beb19861f58e4185ee98b8733ce5c",
+ "later_source_change": "none",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "2,050 passed (19 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 0 load failures; V107-REVIEW3 15/15 (new, in the gate), RELEASE-GATE passed",
+  "report_vs_review2": "same inputs: besides the new section, 5 more areas and 2 more auras read whole (V101-REVIEW, V106-RELEASE counts); Fusion matrix, summon detail and unread list byte-identical",
+  "mod_content": "nine content mods: summaries equal (log times and generated text ids apart)",
+  "harnesses": "98/14/10, the Tome harness with both TabletopTweaks-Core versions",
+  "sigdump": "2,686 (+2: RandomAction.Actions, ActionAndWeight.Action, in the supplied game assembly)"
+ },
+ "not_checked_offline": [
+  "any of the aura changes in a running game",
+  "dominated allies: no domination occurred in the log; every route was read in the code only"
+ ],
+ "package": {
+  "zip": "release/CompanionAI_Pathfinder_v1.0.7.zip",
+  "mvid": "496f2a7c-d6e5-4e96-8e03-ce0b5296e858",
+  "dll_sha256": "03b520103cf4b635ec8c4048501dbf385488aa3b0872034d36cc41d0fd80ea6b",
+  "zip_sha256": "c16b09b26a4319b6b59bdbdeb2f4a8535ff582655ddd2770c014404902279ead",
+  "umm": "1.0.7"
+ },
+ "gameplay_status": "review2 played; the fixes after it unplayed"
+}

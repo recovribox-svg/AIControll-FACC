@@ -10760,7 +10760,7 @@ other line, the Fusion matrix and the summon detail equal v1.0.6; harnesses 98/1
 ## 295. v1.0.7-dev review2: review1 playtest (1 January 2027)
 
 Played: v1.0.7-dev review1, module `d7d76c4a`: 14 fights (4 turn-based, 10 real time; 1,044 commands). No AI Control exception. About 79 slow decisions, the slowest 1,084 ms (the first
-reading of Orvath's 180 abilities), others mostly 200 to 570 ms. Code `b4c5347`. Both modes unless noted. Not played.
+reading of Orvath's 180 abilities), others mostly 200 to 570 ms. Code `b4c5347`. Both modes unless noted. Played (findings in §296).
 
 **From the log**
 1. Weapon bonds cast nearly every round: the Drow Magus cast Arcane Weapon Enhancement 13 times, for as little as 3.6 a round over the last 2.6 rounds of a fight.
@@ -10792,3 +10792,53 @@ other line, the Fusion matrix, the summon detail and the unread list equal revie
 2. Lunge while holding a grapple: not switched on. Lunge with an enemy just out of reach: still used.
 3. Real time: an archer shoots an enemy and a caster has a sleep spell. The sleep goes to an enemy nobody is attacking, or another spell is cast.
 4. The replays of §294 that were not looked for.
+
+## 296. v1.0.7: review2 playtest, auras and immunity, stable release (1 January 2027)
+
+Played: v1.0.7-dev review2, module `9e548304`: 18 fights, both modes, 1,261 commands. No AI Control exception. Slowest decision 1,092 ms, others up to 570 ms. review2's three fixes held: one
+bond per need, Lunge off when it cost more, no sleep on an enemy being hit. Code `dd59213` and `3cb1986`. Both modes. Not played.
+
+**The Vrock that attacked Camellia** (fight 5, turn-based)
+- Orvath's Vrock, driven by AI Control, was sent to attack a Vescavor Royal Guard, entered its gibber, failed the Will save (about 60 %) and was confused. The game's confusion then set it on the
+  nearest creature, Camellia, twice.
+- The walk was valued at 11.9 against 10.1 for a Stunning Screech. The risk was discounted because the aura travels with its bearer, the loss of the action on entering was not counted, and Tabletop
+  Tweaks' version of the gibber was not read at all. The same unread aura was priced at 100 % for others, who ended turns idle beside it.
+
+**Entering an aura** (`CombatMath.Auras.cs`, `AuraRules`, `MoveRisk`)
+1. The chance that entering takes the unit's action (`EntryStop`) lowers what the walk was for. Before, only other areas did this.
+2. Confusion adds what the unit may do to its own side: its attack, one round in four, when one of its own is nearest (`OwnSideHarm`).
+3. Nobody is kept out all fight (author). The price of the round inside halves after a round lost by keeping out and is gone after two (`Patience`, `CombatMemory.NoteKeptOut`); the chance to lose the action
+   still counts, so a better option elsewhere still wins. Nothing is gained by walking away from an aura that follows.
+4. Tabletop Tweaks' gibber is read: the old actions it leaves "disabled" beside the new ones, and the cast that only leaves the immunity marker.
+
+**Immunity** (author rule: an aura a character is immune to is no worry, entering it or standing in it). `AoeDangerAnalyzer.ImmuneToAreaEffects` is the one test and every route asks it:
+- each buff with the descriptor it inherits from the area (`RuleCanApplyBuff`), and buffs that are only conditions the unit is immune to (`OnlyImmuneConditions`);
+- energy, negative levels and ability damage;
+- for auras, what their actions do to the unit as it is now: the day's immunity after a passed save counts.
+- Random outcomes, marker buffs and effects on the bearer alone are read. Of 363 stock auras that reach enemies, 58 do something no reader follows, mostly encounter triggers and party items. For those only the immunities the
+  game asks before an area takes a unit in count.
+
+**Allies that lose their rounds.** Lann cast Bull's Strength on the confused Vrock. Help with attacks counts the share of rounds the ally still acts for its side (`UnitStatus.ActsShare`).
+
+**Dominated allies.** No domination occurred in this log. Every route that aims at, walks to or could hit an ally was read for it: weapon attacks, spells, areas, lines, bursts, charges, leaps, teleports, cleaves,
+attacks of opportunity and new targets within a full attack. All ask `TurnedAllies`. No defect found.
+
+**Seen, not changed**
+- Turn-based: potions that healed but "ended without acting". ToyBox's patch of `ItemSlot.RemoveItem` throws when the last item of a stack is used up, and the game then interrupts the command. The heal stays and no action is
+  spent.
+- Friendly fire by Magic Deceiver bursts: priced, and chosen by characters whose "Avoid Friendly Fire" is switched off.
+- Party deaths: traced, no single wrong decision behind one.
+
+**Limits**
+- What confusion may do to the unit's own side is an average by who is nearest at the start and at the end of the walk.
+- A kill among an aura's outcomes stays unread, so an immunity to the rest of such an aura does not clear it.
+
+**Checks** on the packaged DLL: Release 0 warnings; 2,050 unit (19 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V107-REVIEW3` 15/15 (in the gate), `RELEASE-GATE passed`; besides the new section only the
+counts of read areas change (+5, +2); Fusion matrix, summon detail and unread list equal; harnesses 98/14/10; nine content mods read as before; SigDump 2,686 (+2). [Receipt](competence/V107_RELEASE_CHECKS.json).
+
+**Release:** `release/CompanionAI_Pathfinder_v1.0.7.zip`, MVID `496f2a7c-d6e5-4e96-8e03-ce0b5296e858`, [notes](../release/CHANGELOG_v1.0.7.md).
+
+**Replay**
+1. Vescavors, both modes: characters with a good Will save, or immune to mind-affecting effects, attack them at once. Others use something better from outside if they have it, and go in after a round or two if not.
+2. A Bodak or Nabasu with an undead or warded character: no hesitation at the edge of the gaze.
+3. An enemy that dominates a companion: nobody attacks the companion, and a dispel may free it.
