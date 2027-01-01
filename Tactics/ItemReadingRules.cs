@@ -9,6 +9,22 @@ namespace CompanionAI_Pathfinder.Tactics
         private const float ReachSlackMeters = 0.25f;
 
         /// <summary>
+        /// ★ v1.0.7 review2 (v1.0.7 playtest): what <paramref name="feet"/> more reach gives once: like the last metres of the walk to an
+        /// enemy still out of reach (<see cref="MovementSpeedValue"/>). A unit that cannot walk gains its attacks only on an enemy the
+        /// new reach itself covers; one that cannot attack gains nothing. Wenduag, holding a grapple with her move spent, switched
+        /// Lunge on for 43.2 and took its -2 AC at 26 % HP.
+        /// </summary>
+        public static float ReachValue(float feet, bool canAttack, bool canWalk, float distanceToEnemy, float meleeReach,
+            float moveRangeMeters, float offencePerRound, float expectedRounds)
+        {
+            if (!canAttack) return 0f;
+            if (canWalk) return MovementSpeedValue(feet, true, distanceToEnemy, meleeReach, moveRangeMeters, offencePerRound, expectedRounds);
+            float gap = distanceToEnemy - Math.Max(0.5f, meleeReach);
+            return feet > 0f && offencePerRound > 0f && expectedRounds > 0f && gap > ReachSlackMeters && gap <= feet * FeetToMeters
+                ? offencePerRound * Math.Min(1f, expectedRounds) : 0f;
+        }
+
+        /// <summary>
         /// Value of a positive tactical speed bonus (e.g. Expeditious Retreat, Longstrider, Animal Aspect Raptor)
         /// for one recipient. Credits only melee combatants who currently have a positive weapon routine and need extra
         /// ground movement to close to melee reach against their primary target; returns exact 0 when ranged, already

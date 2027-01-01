@@ -943,11 +943,11 @@ namespace CompanionAI_Pathfinder.Tactics
             float speedGain = 0f;
             if (speedBonus > 0f)
             {
-                if (!off.Ranged && off.Enemy != null && off.DamagePerRound > 0f)
+                if (!off.Ranged && off.Enemy != null && off.DamagePerRound > 0f && CanWalkOn(ally) && CanAttackWith(ally))
                 {
                     float dist = Vector3.Distance(ally.Position, off.Enemy.Position);
                     float meleeReach = Math.Max(1.8f, off.Weapon?.AttackRange.Meters ?? 1.8f);
-                    float moveRange = ally == ctx.Unit ? ctx.MoveRange : ((ally.Stats?.Speed?.ModifiedValue ?? 30) * 0.3048f);
+                    float moveRange = MoveMetersOf(ctx, ally);
                     speedGain = ItemReadingRules.MovementSpeedValue(speedBonus, true, dist, meleeReach, moveRange,
                         off.DamagePerRound * (off.Caster ? 0.5f : 1f), rounds);
                     if (speedGain > 0f) notes.Add($"speed +{speedBonus:0} ft");
@@ -1006,7 +1006,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 {
                     float dist = Vector3.Distance(ally.Position, off.Enemy.Position);
                     float meleeReach = Math.Max(1.8f, off.Weapon?.AttackRange.Meters ?? 1.8f);
-                    float moveRange = ally == ctx.Unit ? ctx.MoveRange : ((ally.Stats?.Speed?.ModifiedValue ?? 30) * 0.3048f);
+                    float moveRange = MoveMetersOf(ctx, ally);
                     float armorSpeedGain = ItemReadingRules.MovementSpeedValue(10f, true, dist, meleeReach, moveRange,
                         off.DamagePerRound * (off.Caster ? 0.5f : 1f), rounds);
                     if (armorSpeedGain > 0f) { offenceValue += armorSpeedGain; notes.Add("armor speed penalty removed"); }

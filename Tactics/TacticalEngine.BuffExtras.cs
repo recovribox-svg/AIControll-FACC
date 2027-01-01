@@ -111,14 +111,14 @@ namespace CompanionAI_Pathfinder.Tactics
                         // Attacks from further away: like the last metres of the walk to an enemy still out of reach.
                         float feet = Increment(ally, StatType.Reach, p, amount);
                         if (!(feet > 0f) || off.Ranged || off.Enemy == null) break;
-                        float gain = ItemReadingRules.MovementSpeedValue(feet, true, Vector3.Distance(ally.Position, off.Enemy.Position), MeleeReachOf(off),
-                            MoveMetersOf(ctx, ally), off.DamagePerRound * own, rounds);
+                        float gain = ItemReadingRules.ReachValue(feet, CanAttackWith(ally), CanWalkOn(ally), Vector3.Distance(ally.Position, off.Enemy.Position),
+                            MeleeReachOf(off), MoveMetersOf(ctx, ally), off.DamagePerRound * own, rounds);
                         if (gain > 0f) { sum.Once += gain; sum.Note($"reach +{feet:0} ft"); }
                         break;
                     }
                     case BuffPartKind.Pounce:
                     {
-                        if (off.Enemy == null) break;
+                        if (off.Enemy == null || !CanAttackWith(ally)) break;
                         float gain = own * BuffExtraRules.PounceOnce(off.DamagePerRound, off.FirstAttack,
                             Vector3.Distance(ally.Position, off.Enemy.Position) - MeleeReachOf(off), MoveMetersOf(ctx, ally), off.Ranged,
                             ally.Descriptor?.State?.Features?.Pounce ?? false);
@@ -344,7 +344,23 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static float MeleeReachOf(Offence off) => Math.Max(1.8f, off.Weapon?.AttackRange.Meters ?? 1.8f);
 
+        /// <summary>
+        /// One move's metres for a buff that lasts. ★ v1.0.7 review2: also for the unit deciding once its move is spent (MoveRange is 0
+        /// then, and every enemy counted as a long walk away: speed and reach were worth more after walking than before).
+        /// </summary>
         private static float MoveMetersOf(TacticalContext ctx, UnitEntityData ally) =>
-            ally == ctx.Unit ? ctx.MoveRange : (ally.Stats?.Speed?.ModifiedValue ?? 30) * 0.3048f;
+            ally == ctx.Unit && ctx.MoveRange > 0f ? ctx.MoveRange : (ally.Stats?.Speed?.ModifiedValue ?? 30) * 0.3048f;
+
+        private static bool CanWalkOn(UnitEntityData ally)
+        {
+            try { return ally.Descriptor.State.CanMove; } catch { return true; }
+        }
+
+        /// <summary>Not held from attacking: a unit that holds a grapple or is pinned has no standard action.</summary>
+        private static bool CanAttackWith(UnitEntityData ally)
+        {
+            try { return ally.Descriptor.State.CanAct && !ally.Descriptor.State.HasCondition(UnitCondition.CantUseStandardActions); }
+            catch { return true; }
+        }
     }
 }

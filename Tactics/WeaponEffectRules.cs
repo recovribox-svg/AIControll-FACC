@@ -171,6 +171,9 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Rounds left on a bond at which the same bond is worth casting again.</summary>
         public const float RenewLeft = 1f;
 
+        /// <summary>A bond that is on is replaced by one worth this many times as much (as a unique buff's move, ValueModel.BuffSwitchGain).</summary>
+        public const float ClearGain = 1.25f;
+
         /// <summary>
         /// ★ v1.0.6: what casting the bond is worth over the fight's <paramref name="rounds"/>, all values a round: over what is on
         /// the item now while that lasts (<paramref name="left"/> rounds, 0 for nothing), over the bare item after it. A bond no
@@ -179,7 +182,9 @@ namespace CompanionAI_Pathfinder.Tactics
         public static float CastWorth(float with, float now, float bare, float rounds, float left)
         {
             float covered = Math.Max(0f, Math.Min(rounds, left));
-            bool same = with <= now * 1.1f + 0.5f;
+            // ★ v1.0.7 review2 (v1.0.7 playtest): a change by clearly more than what the bond gives now. The Drow Magus spent a
+            // swift action and an arcane pool point on 3.6 a round for the last 2.6 rounds of a fight.
+            bool same = with <= now * 1.1f + 0.5f || with - bare <= (now - bare) * ClearGain + 0.5f;
             if (covered > 0f && same && (left > RenewLeft || covered >= rounds)) return 0f;
             return (with - now) * covered + (with - bare) * (rounds - covered);
         }
@@ -191,8 +196,9 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         /// <param name="enhancementGain">the worth of +1, +2 ... (index 0 is +1)</param>
         /// <param name="weights">what each property takes of the toggles' group, when that is not its cost</param>
+        /// <param name="excludes">★ v1.0.7 review2: for each property, the ones (bits) that cannot be on beside it</param>
         public static int Choose(int budget, int enhancementRoom, int[] costs, float[] gains, float[] enhancementGain, int count,
-                                 int forced, out float worth, int[] weights = null, int groupSize = int.MaxValue)
+                                 int forced, out float worth, int[] weights = null, int groupSize = int.MaxValue, int[] excludes = null)
         {
             worth = float.MinValue;
             int best = forced, sets = 1 << Math.Min(16, count);
@@ -201,14 +207,16 @@ namespace CompanionAI_Pathfinder.Tactics
                 if ((set & forced) != forced) continue;
                 int cost = 0, weight = 0;
                 float value = 0f;
+                bool apart = false;
                 for (int i = 0; i < count && i < 16; i++)
-                    if ((set & (1 << i)) != 0) 
+                    if ((set & (1 << i)) != 0)
                     {
+                        if (excludes != null && (excludes[i] & set) != 0) apart = true;
                         cost += costs[i];
                         value += gains[i];
                         if (weights != null) weight += weights[i];
                     }
-                if (cost > budget && set != forced || weight > groupSize && set != forced) continue;
+                if (apart && set != forced || cost > budget && set != forced || weight > groupSize && set != forced) continue;
                 int plain = Math.Min(Math.Max(0, enhancementRoom), budget - cost);
                 if (plain > 0 && enhancementGain != null && enhancementGain.Length > 0)
                     value += enhancementGain[Math.Min(plain, enhancementGain.Length) - 1];

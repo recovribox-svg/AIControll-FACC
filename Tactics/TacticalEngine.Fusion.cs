@@ -250,6 +250,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 // ★ v1.0.3 (issue 1): the buff's own re-save each round, as for an ordinary cast (ExpectedHold). An ally caught keeps
                 // the whole time as its cost.
                 if (!friendly) horizon = ExpectedHold(ctx, ability, buff, recipient, horizon);
+                if (!friendly && sleeping) horizon *= SleepKept(ctx, recipient);
                 if (!(horizon > 0f)) continue;
                 if (pooled)
                 {

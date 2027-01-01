@@ -1436,6 +1436,25 @@ namespace CompanionAI_Pathfinder.Tactics
             return s_CoupDeGraceAllies != null && s_CoupDeGraceAllies.Any(a => a.Reaches(enemy)) ? 0f : 0.5f;
         }
 
+        /// <summary>
+        /// ★ v1.0.7 review2 (v1.0.7 playtest): the chance a sleep on <paramref name="enemy"/> outlasts the attacks party members have
+        /// already begun on it: a running full attack goes on, and its first hit wakes the sleeper. Real time: Orvath put the Nabasu
+        /// Aeiluvetar was shooting to sleep for 216.9, and the next arrow woke it, four times in two fights. Turn-based, no other
+        /// unit's attack is running.
+        /// </summary>
+        private static float SleepKept(TacticalContext ctx, UnitEntityData enemy)
+        {
+            float kept = 1f;
+            foreach (var ally in ctx.Allies)
+            {
+                if (ally == null || ally == ctx.Unit) continue;
+                if (!(ally.Commands?.Standard is UnitAttack attack) || attack.IsFinished || attack.TargetUnit != enemy) continue;
+                var est = CombatMath.EstimateWeaponAttack(ally, enemy, attack.IsAttackFull);
+                if (est != null && est.ExpectedDamage > 0f) kept *= 1f - Mathf.Clamp01(est.AnyHitChance);
+            }
+            return kept;
+        }
+
         /// <summary>A party member who can deliver a Coup de Grace, and how far it can come for one.</summary>
         private sealed class CoupDeGraceAlly
         {
@@ -6842,6 +6861,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!ticked && buffs.Count > 0 && profile.Pit == null && profile.RandomizedOutcomes.Count == 0)
                     {
                         rounds = ExpectedHold(ctx, ability, buffs, enemy, rounds);
+                        if ((profile.Control & CCType.Sleep) != 0) rounds *= SleepKept(ctx, enemy);
                         if (!(rounds > 0f)) continue;
                     }
                     bool revealOnly = buffs.Count > 0 && buffs.All(OnlyRevealUtility);

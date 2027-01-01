@@ -193,7 +193,8 @@ namespace CompanionAI_Pathfinder.Tactics
             for (int i = 0; i < considered.Count; i++) if (considered[i].Forced) forced |= 1 << i;
             int chosenBits = BondRules.Choose(budget, 5 - own, considered.Select(o => o.Enchant.EnchantmentCost).ToArray(), considered.Select(o => o.Gain).ToArray(),
                                               plain, considered.Count, forced, out _,
-                                              considered.Select(o => o.Toggle.Blueprint.Group == pool.Group ? o.Toggle.Blueprint.WeightInGroup : 0).ToArray(), budget);
+                                              considered.Select(o => o.Toggle.Blueprint.Group == pool.Group ? o.Toggle.Blueprint.WeightInGroup : 0).ToArray(), budget,
+                                              BondExclusions(considered));
             var chosen = considered.Where((o, i) => (chosenBits & (1 << i)) != 0).ToList();
             var set = chosen.Where(o => !item.HasEnchantment(o.Enchant) || present.Contains(o.Enchant)).Select(o => o.Enchant).ToList();
             int spare = Math.Min(Math.Max(0, 5 - own), budget - set.Sum(e => e.EnchantmentCost));
@@ -217,6 +218,42 @@ namespace CompanionAI_Pathfinder.Tactics
                 string.Join(", ", options.OrderByDescending(o => o.Gain).Take(8).Select(o => $"{o.Toggle.Name} {o.Gain:0.0}/rd (cost {o.Enchant.EnchantmentCost})")) +
                 (plain.Length > 0 ? $", +1 {plain[0]:0.0}/rd" : ""));
             return plan;
+        }
+
+        /// <summary>
+        /// ★ v1.0.7 review2 (v1.0.7 playtest): for each property, the others (bits) the game cannot keep on beside it: a toggle whose
+        /// buff removes the other's as it starts (ContextActionRemoveBuff under AddFactContextActions.Activated), and ending its buff
+        /// switches a toggle off. Tabletop Tweaks writes the energy properties and their burst versions so. The Drow Magus planned
+        /// Shock with Shocking Burst, got one of them, and was offered the same pair again every round.
+        /// </summary>
+        private static int[] BondExclusions(List<BondOption> options)
+        {
+            int[] excludes = null;
+            for (int i = 0; i < options.Count; i++)
+                foreach (var removed in RemovedOnStart(options[i].Toggle.Blueprint))
+                    for (int j = 0; j < options.Count; j++)
+                    {
+                        if (j == i || options[j].Toggle.Blueprint.Buff != removed) continue;
+                        excludes = excludes ?? new int[options.Count];
+                        excludes[i] |= 1 << j;
+                        excludes[j] |= 1 << i;
+                    }
+            return excludes;
+        }
+
+        private static readonly Dictionary<BlueprintActivatableAbility, BlueprintBuff[]> s_RemovedOnStart =
+            new Dictionary<BlueprintActivatableAbility, BlueprintBuff[]>();
+
+        /// <summary>The buffs <paramref name="toggle"/>'s own buff removes as it starts. Blueprint data: read once.</summary>
+        private static BlueprintBuff[] RemovedOnStart(BlueprintActivatableAbility toggle)
+        {
+            if (s_RemovedOnStart.TryGetValue(toggle, out var known)) return known;
+            var removed = new List<BlueprintBuff>();
+            foreach (var component in toggle.Buff?.ComponentsArray ?? Array.Empty<BlueprintComponent>())
+                foreach (var action in (component as Kingmaker.UnitLogic.Mechanics.Components.AddFactContextActions)?.Activated?.Actions ?? Array.Empty<Kingmaker.ElementsSystem.GameAction>())
+                    if (action is Kingmaker.UnitLogic.Mechanics.Actions.ContextActionRemoveBuff remove && remove.Buff != null)
+                        removed.Add(remove.Buff);
+            return s_RemovedOnStart[toggle] = removed.ToArray();
         }
 
         private static int IndexOfPlain(this BlueprintItemEnchantment[] plain, BlueprintItemEnchantment enchant) => Array.IndexOf(plain, enchant);
