@@ -77,7 +77,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                         return SummonTurnBridge.OnBrainTick(unit);
                     // A directly controllable unit: TurnControllerTick_Postfix drives it (the game does not come here
                     // for such a unit in turn-based combat).
-                    Main.Verbose($"[TickBrain] {unitName}: 턴제 모드 - TurnControllerTick에서 처리");
+                    Main.Verbose($"[TickBrain] {unitName}: turn-based - handled in TurnControllerTick");
                     return false;
                 }
                 else
@@ -123,7 +123,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
             catch (Exception ex)
             {
-                Main.Error($"TickBrain 패치 오류: {ex.Message}\n{ex.StackTrace}");
+                Main.Error($"TickBrain patch error: {ex.Message}\n{ex.StackTrace}");
                 return true;
             }
         }
@@ -257,14 +257,14 @@ namespace CompanionAI_Pathfinder.GameInterface
             {
                 if (!Main.Enabled)
                 {
-                    Main.Verbose("모드 비활성화 상태");
+                    Main.Verbose("the mod is switched off");
                     return;
                 }
 
                 var currentUnit = __instance.CurrentTurn?.Rider;
                 if (currentUnit == null)
                 {
-                    Main.Verbose("CurrentTurn.Rider가 null");
+                    Main.Verbose("CurrentTurn.Rider is null");
                     return;
                 }
 
@@ -282,7 +282,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                     // ★ v0.3.19 (release): once per unit and reason (a summon's turn repeated it every round).
                     if (currentUnit.IsPlayerFaction)
                         Tactics.AbilityDiscovery.ReportOnce($"notcontrolled|{currentUnit.UniqueId}|{reason}", () =>
-                            $"유닛 제어 대상 아님: {unitName} - {reason}" +
+                            $"not controlled by the AI: {unitName} - {reason}" +
                             (currentUnit.IsDirectlyControllable && reason != "dead" && reason != "unconscious"
                                 ? " (the game waits for your orders)" : ""));
                     return;
@@ -293,7 +293,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
             catch (Exception ex)
             {
-                Main.Error($"StartTurn 패치 오류: {ex.Message}\n{ex.StackTrace}");
+                Main.Error($"StartTurn patch error: {ex.Message}\n{ex.StackTrace}");
             }
         }
 
@@ -514,7 +514,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
             catch (Exception ex)
             {
-                Main.Error($"TurnControllerTick 패치 오류: {ex.Message}\n{ex.StackTrace}");
+                Main.Error($"TurnControllerTick patch error: {ex.Message}\n{ex.StackTrace}");
             }
         }
     }
@@ -545,6 +545,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             Tactics.RealTimeTactics.ClearQuiet();   // ★ v0.3.20 (audit PERF-001)
             RealTimeController.ClearWrathHandoff();   // ★ v0.3.21
             RealTimeController.ClearHarvestTries();   // ★ v0.3.28 test 12
+            RealTimeController.Instance.ClearUpkeep();   // ★ v1.0.7
             // ★ summon control: per-fight state of driven summons (pacing entries, the served turn, the adoption count).
             RealTimeController.Instance.ForgetSummonPacing();
             SummonTurnBridge.Reset();
@@ -699,10 +700,11 @@ namespace CompanionAI_Pathfinder.GameInterface
             {
                 // v0.2.10: 전투 종료 시 모든 AI 명령 취소
                 // Move 명령뿐 아니라 Attack(접근 포함), UseAbility 등 모든 명령이 이동을 유발할 수 있음
+                // ★ v1.0.7 (review): the AI's orders only - one the player gave, or a cutscene's, goes on.
                 if (unit.Commands != null && unit.Commands.HasUnfinished())
                 {
-                    Main.Log($"[CombatEventHandler] {unitName}: Cancelling all commands (left combat)");
-                    unit.Commands.InterruptAll();
+                    Main.Verbose($"[CombatEventHandler] {unitName}: the AI's commands cancelled (left combat)");
+                    unit.Commands.InterruptAll(c => !c.IsFinished && c.IsInterruptible && !c.Cutscene && !CommandDispatcher.IsPlayerCommand(c));
                 }
 
                 // v0.2.2: queueOnBusy=true로 호출하여 명령 실행 중이면 대기열에 추가

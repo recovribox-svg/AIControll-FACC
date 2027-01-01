@@ -245,6 +245,17 @@ namespace CompanionAI_Pathfinder.Tactics
 
         /// <summary>"unit id" → toggles (blueprint GUIDs) the AI's spending ended, on before the AI first switched them.</summary>
         private static readonly Dictionary<string, HashSet<string>> s_EndedByAi = new Dictionary<string, HashSet<string>>();
+        /// <summary>★ v1.0.7 (review): the game the notes belong to. Loading a save makes a new Player; the notes of the
+        /// abandoned game would switch toggles on that were never on in the loaded one.</summary>
+        private static readonly WeakReference s_EndedIn = new WeakReference(null);
+
+        private static void ForgetOtherGame()
+        {
+            var player = Kingmaker.Game.Instance?.Player;
+            if (ReferenceEquals(s_EndedIn.Target, player)) return;
+            s_EndedByAi.Clear();
+            s_EndedIn.Target = player;
+        }
 
         /// <summary>A buff whose only components are its start and end actions: it does nothing but carry what depends on it.</summary>
         private static bool IsMarkerState(BlueprintBuff buff)
@@ -483,6 +494,7 @@ namespace CompanionAI_Pathfinder.Tactics
                                      "not switched on again by the AI (on a list)");
                             continue;
                         }
+                        ForgetOtherGame();
                         if (!s_EndedByAi.TryGetValue(unit.UniqueId, out var guids)) s_EndedByAi[unit.UniqueId] = guids = new HashSet<string>();
                         guids.Add(toggle.Blueprint.AssetGuid.ToString());
                         Main.Log($"[Held] {unit.CharacterName}: {ability.Name} ends {toggle.Name} with {blueprint.Name} - " +
@@ -496,8 +508,12 @@ namespace CompanionAI_Pathfinder.Tactics
             }
         }
 
-        internal static bool HasEndedToggles(UnitEntityData unit) =>
-            unit != null && s_EndedByAi.TryGetValue(unit.UniqueId, out var guids) && guids.Count > 0;
+        internal static bool HasEndedToggles(UnitEntityData unit)
+        {
+            if (unit == null || s_EndedByAi.Count == 0) return false;
+            ForgetOtherGame();
+            return s_EndedByAi.TryGetValue(unit.UniqueId, out var guids) && guids.Count > 0;
+        }
 
         /// <summary>
         /// Out of combat: the first toggle the AI's spending ended (NoteEndedByAi) whose state is back goes on again, as the

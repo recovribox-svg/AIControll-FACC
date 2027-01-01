@@ -135,6 +135,7 @@
     <Compile Include="..\..\Tactics\CounterBuffRules.cs" Link="CounterBuffRules.cs" />
     <Compile Include="..\..\Tactics\WeaponEffectRules.cs" Link="WeaponEffectRules.cs" />
     <Compile Include="..\..\Tactics\StandingToggleRules.cs" Link="StandingToggleRules.cs" />
+    <Compile Include="..\..\Tactics\CastClockRules.cs" Link="CastClockRules.cs" />
     <Compile Include="..\..\Settings\AbilityBlocklist.cs" Link="AbilityBlocklist.cs" />
     <Compile Include="..\..\Settings\SettingsSanitizer.cs" Link="SettingsSanitizer.cs" />
   </ItemGroup>

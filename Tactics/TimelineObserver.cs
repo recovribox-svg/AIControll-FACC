@@ -183,7 +183,7 @@ namespace CompanionAI_Pathfinder.Tactics
             var record = new BreakRecord
             {
                 Attacker = unit, Enemy = enemy, Cast = use, IssuedAt = Now,
-                PredictedCastLeft = BurstWatch.NativeCastTime(use, BurstRules.StandardCastSeconds) - use.TimeSinceStart,
+                PredictedCastLeft = BurstWatch.CastTimeOf(use, BurstRules.StandardCastSeconds) - use.TimeSinceStart,
                 Credited = c.Label != null && (c.Label.Contains("[breaks ") || c.Label.Contains("disrupt"))
             };
             float distance = TacticalEngine.HorizontalDistance(unit.Position, enemy.Position);

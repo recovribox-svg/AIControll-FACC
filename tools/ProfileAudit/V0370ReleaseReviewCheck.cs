@@ -49,7 +49,8 @@ namespace ProfileAudit
             Check(Calls(engine, "GrappleReleaseValue", "BadlyHurt") && Calls(engine, "GrappleReleaseValue", "WalksOnRelease") &&
                   Calls(engine, "GrappleReleaseValue", "WithdrawWorth") && Calls(engine, "GrappleReleaseValue", "GrappleKeepWhileStuck") &&
                   Calls(engine, "AddMovementCandidates", "WithdrawWorth") && Calls(engine, "WithdrawWorth", "FindRetreatPoint") &&
-                  Calls(engine, "WithdrawWorth", "MoveRisk") && Calls(engine, "WithdrawWorth", "SpotDrop"),
+                  Calls(engine, "WithdrawWorth", "RetreatSpotWorth") && Calls(engine, "RetreatSpotWorth", "MoveRisk") &&   // ★ v1.0.7: several distances
+                  Calls(engine, "RetreatSpotWorth", "SpotDrop"),
                   "a badly hurt holder's keep value is charged the withdrawal letting go allows, priced by the withdraw option's own code");
             var init = typeof(Kingmaker.UnitLogic.Parts.UnitPartGrappleInitiator).GetMethod("Init", all);
             var dispose = typeof(Kingmaker.UnitLogic.Parts.UnitPartGrappleInitiator).GetMethod("OnDispose", all);

@@ -88,6 +88,16 @@ namespace CompanionAI_Pathfinder.GameInterface
         private readonly HashSet<string> _pendingBuffUnits = new HashSet<string>();
         private const float PENDING_BUFF_RETRY_INTERVAL = 1.0f;
         private readonly Dictionary<string, float> _pendingBuffLastCheck = new Dictionary<string, float>();
+        /// <summary>★ v1.0.7: (unit, ability) pairs already cast since the last fight: each long self buff once per break.</summary>
+        private readonly HashSet<string> _upkeepIssued = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>★ v1.0.7: a fight starts - what was still waiting belongs to the last break.</summary>
+        public void ClearUpkeep()
+        {
+            _pendingBuffUnits.Clear();
+            _pendingBuffLastCheck.Clear();
+            _upkeepIssued.Clear();
+        }
 
 
         #endregion
@@ -246,6 +256,8 @@ namespace CompanionAI_Pathfinder.GameInterface
                     Tactics.RealTimeTactics.ShouldReplanInArea(unit, out replanWhy) ||
                     // ★ v0.3.27 (0.3.26 log): an enemy the walk did not count is in its way now.
                     Tactics.RealTimeTactics.ShouldReplanOnNewThreat(unit, out replanWhy) ||
+                    // ★ v1.0.7: an action chosen in place is walking after a target that has walked off.
+                    Tactics.RealTimeTactics.ShouldReplanOnChase(unit, out replanWhy) ||
                     // ★ v0.3.29 test 3: a walk to touch range whose target is in reach of the touch already.
                     // ★ v0.3.29 test 4: or a walk to a free side of an enemy that is in reach of the weapon already.
                     Tactics.RealTimeTactics.ShouldEndArrivedWalk(unit, out replanWhy))
@@ -421,7 +433,7 @@ namespace CompanionAI_Pathfinder.GameInterface
 
             // 해시 기반 오프셋 계산
             int hash = unitId.GetHashCode();
-            int phaseIndex = Math.Abs(hash) % PHASE_DIVISIONS;
+            int phaseIndex = (hash & 0x7fffffff) % PHASE_DIVISIONS;   // ★ v1.0.7: Math.Abs(int.MinValue) throws
             float offset = (phaseIndex / (float)PHASE_DIVISIONS) * MAX_PHASE_OFFSET;
 
             // 캐시 저장
@@ -1331,7 +1343,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (!_pendingBuffUnits.Contains(unitId))
             {
                 _pendingBuffUnits.Add(unitId);
-                Main.Log($"[RT] {unit.Descriptor?.CharacterName}: Queued for pending buff");
+                Main.Verbose($"[RT] {unit.Descriptor?.CharacterName}: its self buffs wait until it is free");
             }
         }
 
@@ -1341,6 +1353,9 @@ namespace CompanionAI_Pathfinder.GameInterface
         public void ProcessPendingBuffs()
         {
             if (_pendingBuffUnits.Count == 0) return;
+            // ★ v1.0.7 (review): nobody is served in a fight, a dialogue, a cutscene, a pause or a load, nor while the party
+            // walks; the units keep their place.
+            if (OutOfCombatModeBlock() != null || PartyOnTheMove()) return;
 
             float currentTime = UnityEngine.Time.time;
             var unitsToRemove = new List<string>();
@@ -1357,9 +1372,9 @@ namespace CompanionAI_Pathfinder.GameInterface
 
                 // 유닛 찾기
                 var unit = Kingmaker.Game.Instance.State.Units
-                    .FirstOrDefault(u => u.UniqueId == unitId);
+                    .FirstOrDefault(u => u != null && u.UniqueId == unitId);
 
-                if (unit == null || unit.HPLeft <= 0)
+                if (unit == null || !(unit.Descriptor?.State?.IsConscious ?? false))
                 {
                     unitsToRemove.Add(unitId);
                     continue;
@@ -1377,9 +1392,9 @@ namespace CompanionAI_Pathfinder.GameInterface
                     continue;
                 }
 
-                // 버프 적용 시도
-                ApplyPermanentBuffsOutOfCombat(unit);
-                unitsToRemove.Add(unitId);
+                // ★ v1.0.7: taken off first; the call puts the unit back when more is left to cast or switch on.
+                _pendingBuffUnits.Remove(unitId);
+                ApplyPermanentBuffsOutOfCombat(unit, queueOnBusy: true);
             }
 
             foreach (var unitId in unitsToRemove)
@@ -1409,11 +1424,18 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
             // ★ v0.3.17: only units the AI controls (main character / companions / per-character AI settings); every
             // party member was buffed after combat, whatever the settings said.
-            if (!CustomBrainPatch.ShouldControlUnit(unit))
+            if (!CustomBrainPatch.ShouldControlUnit(unit) || SummonControl.IsOrdinarySummon(unit))   // ★ v1.0.7: a summon leaves with its fight
                 return;
 
             string unitName = unit.Descriptor?.CharacterName ?? "Unknown";
             string unitId = unit.UniqueId;
+
+            // ★ v1.0.7 (review): not into the dialogue or cutscene that often follows a fight, nor while others still fight.
+            if (OutOfCombatModeBlock() != null)
+            {
+                if (queueOnBusy) QueuePendingBuff(unit);
+                return;
+            }
 
             if (!(unit.Descriptor?.State?.CanAct ?? false))
             {
@@ -1437,8 +1459,8 @@ namespace CompanionAI_Pathfinder.GameInterface
 
             // ★ v0.3.25 (Psionics): a trance the AI's spending ended goes back on once its focus is back (one per call:
             // the next call sees the toggle's command running and waits).
-            if (Tactics.TacticalEngine.RestoreEndedToggles(unit)) return;
-            if (!recasts) return;
+            if (Tactics.TacticalEngine.RestoreEndedToggles(unit)) { QueuePendingBuff(unit); return; }
+            if (!recasts) { WaitForEndedToggles(unit); return; }
 
             // ★ v0.3.28 test 10: Soul Power on the fight's corpses, before they are left behind (heals burn first).
             if (TryHarvestSouls(unit)) return;
@@ -1451,13 +1473,17 @@ namespace CompanionAI_Pathfinder.GameInterface
             // ★ user-ability-blacklist: listed ones are left out before the first castable is picked, so one cannot hold up
             // the others.
             var unappliedPermanentBuffs = AbilityClassifier.GetUnappliedPermanentBuffs(unit)
-                .Where(c => c.Ability != null && !Tactics.UserAbilityPolicy.Blocks(unit, c.Ability) && IsWorthKeepingUp(c.Ability, unit))
+                .Where(c => c.Ability != null && !_upkeepIssued.Contains(UpkeepKey(unit, c.Ability)) &&
+                            !Tactics.UserAbilityPolicy.Blocks(unit, c.Ability) && IsWorthKeepingUp(c.Ability, unit))
                 .ToList();
             if (unappliedPermanentBuffs.Count > 0)
                 Main.Verbose($"[RT] {unitName}: Found {unappliedPermanentBuffs.Count} unapplied permanent buffs");
 
             if (unappliedPermanentBuffs.Count == 0)
+            {
+                WaitForEndedToggles(unit);
                 return;
+            }
 
             // ★ v0.3.19 (release review): the first castable one. Only the first was tried: one that could not target
             // the caster stopped every other buff after it from ever being cast.
@@ -1467,10 +1493,27 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (nativeAbility == null)
             {
                 Main.Verbose($"[RT] {unitName}: no unapplied permanent buff can be cast on itself now");
+                WaitForEndedToggles(unit);
                 return;
             }
 
+            // ★ v1.0.7 (review): the game's brain tick skips groups out of combat, so the one call at the end of a fight cast
+            // one buff and nobody came back for the next. The unit stays in the queue (PreBuffUpdater serves it) until
+            // nothing is left; each ability once per break, so a buff that does not show as active is not cast again.
+            _upkeepIssued.Add(UpkeepKey(unit, nativeAbility));
             IssueOutOfCombatBuff(unit, nativeAbility, unitName);
+            QueuePendingBuff(unit);
+        }
+
+        private static string UpkeepKey(UnitEntityData unit, AbilityData ability) =>
+            unit.UniqueId + "|" + Tactics.CombatMemory.AbilityKey(ability);
+
+        /// <summary>★ v1.0.7: a toggle the AI's spending ended goes on again once its state is back: looked at every 5 s.</summary>
+        private void WaitForEndedToggles(UnitEntityData unit)
+        {
+            if (!(Settings.ModSettings.Instance?.AiManagesToggles ?? true) || !Tactics.TacticalEngine.HasEndedToggles(unit)) return;
+            QueuePendingBuff(unit);
+            _pendingBuffLastCheck[unit.UniqueId] = UnityEngine.Time.time + 4f;
         }
 
         private UnitUseAbility IssueOutOfCombatBuff(UnitEntityData unit, AbilityData nativeAbility, string unitName)
@@ -1547,10 +1590,10 @@ namespace CompanionAI_Pathfinder.GameInterface
                 {
                     if (unit == null) continue;
                     if (!unit.IsPlayerFaction) continue;
-                    if (unit.HPLeft <= 0) continue;
+                    if (!(unit.Descriptor?.State?.IsConscious ?? false)) continue;
                     if (unit.CombatState?.IsInCombat ?? false) continue;
 
-                    ApplyPermanentBuffsOutOfCombat(unit);
+                    ApplyPermanentBuffsOutOfCombat(unit, queueOnBusy: true);
                 }
             }
             catch (Exception ex)

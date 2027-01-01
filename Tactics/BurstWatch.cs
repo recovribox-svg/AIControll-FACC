@@ -121,6 +121,13 @@ namespace CompanionAI_Pathfinder.Tactics
             catch { return fallback; }
         }
 
+        /// <summary>★ v1.0.7: the seconds a running cast takes to go off: its native time as casts of its kind really took.</summary>
+        internal static float CastTimeOf(UnitUseAbility use, float fallback)
+        {
+            float native = NativeCastTime(use, fallback);
+            return use == null || !CombatMemory.IsRealTime ? native : CastClock.Seconds(use.Executor, use.Ability, native);
+        }
+
         public static void Subscribe()
         {
             if (s_Instance != null) return;
@@ -244,6 +251,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
         public void HandleUnitCommandDidAct(UnitCommand command)
         {
+            CastClock.Note(command);   // ★ v1.0.7: every cast of the fight, also the enemies'
             if (command == null || Entries.Count == 0) return;
             try
             {
@@ -403,7 +411,7 @@ namespace CompanionAI_Pathfinder.Tactics
             float remaining;
             if (cmd.IsStarted)
             {
-                float cast = cmd is UnitUseAbility use ? NativeCastTime(use, plan.Cast) : plan.Cast;
+                float cast = cmd is UnitUseAbility use ? CastTimeOf(use, plan.Cast) : plan.Cast;
                 remaining = Math.Max(0f, cast - cmd.TimeSinceStart) + plan.Delay + flight;
             }
             else

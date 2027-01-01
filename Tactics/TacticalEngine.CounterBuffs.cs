@@ -205,7 +205,19 @@ namespace CompanionAI_Pathfinder.Tactics
         private struct PartyHit { public int Attack, Armor; public float Damage; }
 
         /// <summary>The party's weapon attacks on an enemy, for one frame (cleared with the other appraisal reads).</summary>
-        private static readonly Dictionary<string, List<PartyHit>> s_PartyHits = new Dictionary<string, List<PartyHit>>();
+        private static readonly Dictionary<string, PartyHits> s_PartyHits = new Dictionary<string, PartyHits>();
+
+        /// <summary>★ v1.0.7: kept for the round while the enemy's armour class and the party's size stay the same. It was read again
+        /// by every decision with an armour penalty to price: eight allies' attacks on every enemy, 20 to 60 ms (Appraise Foe, Aid
+        /// Another). Only numbers are kept, no units.</summary>
+        private sealed class PartyHits
+        {
+            public int Fight, Round, Armor, Allies;
+            public List<PartyHit> Hits;
+        }
+
+        /// <summary>A new fight starts without the last one's reads.</summary>
+        internal static void ForgetPartyHits() => s_PartyHits.Clear();
 
         /// <summary>The share of <paramref name="enemy"/>'s worth a penalty of <paramref name="points"/> to its armour class takes.</summary>
         private static float ArmorPenaltyShare(TacticalContext ctx, UnitEntityData enemy, float points)
@@ -225,20 +237,21 @@ namespace CompanionAI_Pathfinder.Tactics
 
         private static List<PartyHit> PartyHitsOn(TacticalContext ctx, UnitEntityData enemy)
         {
-            AppraisalFrame();
-            if (!s_PartyHits.TryGetValue(enemy.UniqueId, out var hits))
+            int armor = enemy.Stats?.AC?.ModifiedValue ?? 0;
+            if (s_PartyHits.TryGetValue(enemy.UniqueId, out var kept) && kept.Fight == CombatMemory.Fight && kept.Round == CombatMemory.Round &&
+                kept.Armor == armor && kept.Allies == ctx.Allies.Count) return kept.Hits;
+            var hits = new List<PartyHit>();
+            foreach (var ally in ctx.Allies)
             {
-                hits = new List<PartyHit>();
-                foreach (var ally in ctx.Allies)
-                {
-                    if (hits.Count >= CounterBuffRules.Enemies) break;
-                    if (ally == null || CombatMath.IsDisabled(ally) || PureMagePolicy.IsActive(ally)) continue;
-                    var est = CombatMath.EstimateWeaponAttack(ally, enemy, full: false);
-                    if (est == null || !(est.ExpectedDamage > 0f)) continue;
-                    hits.Add(new PartyHit { Attack = est.FirstAttackBonus, Armor = est.FirstArmorClass, Damage = est.ExpectedDamage });
-                }
-                s_PartyHits[enemy.UniqueId] = hits;
+                if (hits.Count >= CounterBuffRules.Enemies) break;
+                if (ally == null || CombatMath.IsDisabled(ally) || PureMagePolicy.IsActive(ally)) continue;
+                var est = CombatMath.EstimateWeaponAttack(ally, enemy, full: false);
+                if (est == null || !(est.ExpectedDamage > 0f)) continue;
+                hits.Add(new PartyHit { Attack = est.FirstAttackBonus, Armor = est.FirstArmorClass, Damage = est.ExpectedDamage });
             }
+            if (enemy.View != null)   // not in the scene yet: nobody can be priced against it, so nothing is kept
+                s_PartyHits[enemy.UniqueId] = new PartyHits
+                    { Fight = CombatMemory.Fight, Round = CombatMemory.Round, Armor = armor, Allies = ctx.Allies.Count, Hits = hits };
             return hits;
         }
     }

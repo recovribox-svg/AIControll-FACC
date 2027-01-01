@@ -100,6 +100,7 @@ namespace CompanionAI_Pathfinder.Tactics
             bool counted = ctx.AimCounted;
             string friendly = ctx.FriendlyFireNote;
             float harm = ctx.DeathTriggerHarm;
+            bool veto = ctx.FriendlyFireVeto;   // ★ v1.0.7: the last spot tried had left its own here
             foreach (var plan in GatherSpots(ctx, profile.AoERadius))
             {
                 float scored;
@@ -118,6 +119,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     ctx.AimCounted = counted;
                     ctx.FriendlyFireNote = friendly;
                     ctx.DeathTriggerHarm = harm;
+                    ctx.FriendlyFireVeto = veto;
                 }
                 float walk = RealTimeWalk(ctx, ctx.Unit, plan.Spot, out var intercept);
                 var walkRisk = MergeRisk(plan.Risk?.Copy(), intercept);

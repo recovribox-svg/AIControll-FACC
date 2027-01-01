@@ -201,6 +201,8 @@ namespace CompanionAI_Pathfinder.Tactics
             /// again (<see cref="ShouldReplanOnNewThreat"/>).
             /// </summary>
             public bool ProvokesIfThreatened;
+            /// <summary>★ v1.0.7: chosen from where the unit stood: no walk was priced (<see cref="ShouldReplanOnChase"/>).</summary>
+            public bool InPlace;
             /// <summary>★ v0.3.27: the enemies in the fight, and those engaging the unit, when the option was chosen.</summary>
             public HashSet<string> Enemies;
             public HashSet<string> Engagers;
@@ -275,6 +277,31 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
             catch { }
+            return false;
+        }
+
+        /// <summary>
+        /// ★ v1.0.7: an action chosen without a walk is following a target that has walked off (RealTimeReplanRules.ReplanForChase).
+        /// </summary>
+        public static bool ShouldReplanOnChase(UnitEntityData unit, out string why)
+        {
+            why = null;
+            try
+            {
+                foreach (var command in unit.Commands.Raw)
+                {
+                    if (command == null || command.IsStarted || command.IsFinished || command.TargetUnit == null) continue;
+                    if (!IssuedAtHp.TryGetValue(command, out var issued) || !issued.InPlace) continue;
+                    float walked = TacticalEngine.HorizontalDistance(unit.Position, issued.From);
+                    float left = TacticalEngine.HorizontalDistance(unit.Position, command.ApproachPoint) - Math.Max(0f, command.ApproachRadius);
+                    if (!RealTimeReplanRules.ReplanForChase(issued.InPlace, command.IsStarted, walked, left)) continue;
+                    Reconsider(unit, command);
+                    why = $"{command.TargetUnit.CharacterName} walked off: {walked:0.0} m after it already, {left:0.0} m to go, and the action was " +
+                          "chosen from where it stood";
+                    return true;
+                }
+            }
+            catch (Exception ex) { Main.Verbose($"[RT-Tactics] {unit.CharacterName}: chase check: {ex.Message}"); }
             return false;
         }
 
@@ -772,6 +799,8 @@ namespace CompanionAI_Pathfinder.Tactics
                                           (candidate.Label?.Contains(TacticalEngine.Disengage.IntoTag) ?? false),
                             // ★ v0.3.27 (0.3.26 log): what a walk to a target counted (ShouldReplanOnNewThreat).
                             WatchesWay = watches,
+                            InPlace = candidate.Kind != CandidateKind.Move && !candidate.NeedsMove && !candidate.MoveFirst &&
+                                      !candidate.FullAttackApproach,
                             AnswersHpLoss = AnswersHpLoss(unit, candidate),
                             ProvokesIfThreatened = watches && TacticalEngine.ProvokesWhenThreatened(unit, candidate),
                             Enemies = watches ? new HashSet<string>(EnemiesInFight(unit).Select(e => e.UniqueId)) : null,

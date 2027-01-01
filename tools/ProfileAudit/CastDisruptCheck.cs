@@ -73,7 +73,7 @@ namespace ProfileAudit
                 var engine = typeof(TacticalEngine);
                 var read = Body(engine, "ReadCasting");
                 Check(Calls(read, typeof(AbilityData), "get_CanBeInterruptedWithDamage") && Calls(read, typeof(UnitCommand), "get_IsActed") &&
-                      Calls(read, typeof(UnitCommand), "get_IsRunning") && Calls(read, typeof(BurstWatch), "NativeCastTime"),
+                      Calls(read, typeof(UnitCommand), "get_IsRunning") && Calls(read, typeof(BurstWatch), "CastTimeOf"),
                       "ReadCasting finds the casts by the native condition and their time left");
                 Check(Calls(Body(engine, "CastingFor"), typeof(CombatMemory), "get_IsRealTime"), "only real time looks for casts to break");
                 var assess = Body(engine, "AssessCast");

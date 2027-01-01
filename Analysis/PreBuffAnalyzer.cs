@@ -499,7 +499,7 @@ namespace CompanionAI_Pathfinder.Analysis
 
             foreach (var target in partyMembers)
             {
-                if (target == null || target.HPLeft <= 0)
+                if (target == null || !(target.Descriptor?.State?.IsConscious ?? false))
                     continue;
 
                 // 타겟팅 가능 여부

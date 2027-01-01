@@ -4323,6 +4323,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>★ v0.5.0 audit (HYG-01): drop retained entity/context caches at combat boundaries.</summary>
         internal static void ClearCombatCaches()
         {
+            ForgetPartyHits();
             ReleaseAbilities.Clear();
             s_PartyEnergy.Clear();
             s_Strikes.Clear();
@@ -5240,7 +5241,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (turned != null)
                 {
                     var straightHits = ctx.ScoredInfusionHits;
-                    bool straightCounted = ctx.AimCounted;
+                    bool straightCounted = ctx.AimCounted, straightVeto = ctx.FriendlyFireVeto;
+                    float straightHarm = ctx.DeathTriggerHarm;
                     ctx.ScoredInfusionHits = straightHits == null ? null : new List<InfusionHit>();
                     float turnedValue;
                     string turnedWhy, turnedInfusion;
@@ -5263,6 +5265,10 @@ namespace CompanionAI_Pathfinder.Tactics
                     {
                         ctx.ScoredInfusionHits = straightHits;
                         ctx.AimCounted = straightCounted;
+                        // ★ v1.0.7: the kept aim's own death harm and veto too; the refused aim's stood in the candidate.
+                        ctx.FriendlyFireVeto = straightVeto;
+                        ctx.FriendlyFireNote = friendlyFire;
+                        ctx.DeathTriggerHarm = straightHarm;
                         turnedNote = null;
                     }
                 }
@@ -5283,6 +5289,8 @@ namespace CompanionAI_Pathfinder.Tactics
                         var hereHits = ctx.ScoredInfusionHits;
                         bool hereCounted = ctx.AimCounted;
                         string hereFriendly = ctx.FriendlyFireNote;
+                        bool hereVeto = ctx.FriendlyFireVeto;
+                        float hereHarm = ctx.DeathTriggerHarm;
                         ctx.ScoredInfusionHits = hereHits == null ? null : new List<InfusionHit>();
                         float upValue;
                         string upWhy, upInfusion;
@@ -5317,6 +5325,8 @@ namespace CompanionAI_Pathfinder.Tactics
                             ctx.ScoredInfusionHits = hereHits;
                             ctx.AimCounted = hereCounted;
                             ctx.FriendlyFireNote = hereFriendly;
+                            ctx.FriendlyFireVeto = hereVeto;
+                            ctx.DeathTriggerHarm = hereHarm;
                         }
                     }
                 }
@@ -7022,8 +7032,11 @@ namespace CompanionAI_Pathfinder.Tactics
                 // own share may stand last in the list) - most of them for a moment only.
                 bool selfOnlyBuffs = ctx.Settings?.NoAllyBuffing == true;
                 bool stopsSpells = (recipients.Count > 5 || selfOnlyBuffs) && allBuffs.Any(StopsSpells);
-                foreach (var ally in stopsSpells || selfOnlyBuffs ? recipients : recipients.Take(5))
+                // ★ v1.0.7: five recipients it is new to; who already has it no longer takes one of the five places.
+                int placesLeft = stopsSpells || selfOnlyBuffs ? int.MaxValue : 5;
+                foreach (var ally in recipients)
                 {
+                    if (placesLeft <= 0) break;
                     bool withheld = !MayBuff(ctx.Settings, unit, ally);
                     // ★ v0.3.21 (gaps): a buff that only carries a read aura is valued by the aura (below), not on its bearer.
                     var buffs = allBuffs.Where(b => profile.BuffAppliesTo(b, ability, ally) != EffectApplies.No &&
@@ -7054,6 +7067,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         continue;
                     }
                     if (buffs.Any(b => ally.Buffs.HasFact(b))) continue;                    // already active
+                    placesLeft--;
                     // ★ v0.3.8: an enchanting ability whose enchantment is still on the weapon.
                     if (profile.Enchants && profile.EnchantmentsPresent(unit, ally) == true) continue;
                     if (profile.Heals.Any(h => profile.AppliesTo(h, ability, ally) != EffectApplies.No)) continue;
@@ -8213,15 +8227,37 @@ namespace CompanionAI_Pathfinder.Tactics
             preRisk = 0f;
             float dangerHere = IncomingDamage(ctx, unit, unit.Position);
             if (!(dangerHere > 0f)) return 0f;
-            point = FindRetreatPoint(ctx, distance ?? (ctx.HasMove ? ctx.MoveRange : unit.CurrentSpeedMps * 3f));
-            if (!point.HasValue) return 0f;
+            // ★ v1.0.7 (v1.0.6 playtest): shorter walks too. Only the full move was tried: where every spot at that distance was
+            // behind a wall, in an area or no farther from the enemies, a badly hurt unit had no way out at all.
+            float full = distance ?? (ctx.HasMove ? ctx.MoveRange : unit.CurrentSpeedMps * 3f);
+            float best = 0f;
+            foreach (float share in RetreatShares)
+            {
+                var spot = FindRetreatPoint(ctx, full * share);
+                if (!spot.HasValue) continue;
+                float worth = RetreatSpotWorth(ctx, spot.Value, out var walk, out float gain);
+                if (point.HasValue && worth <= best) continue;
+                best = worth;
+                point = spot;
+                risk = walk;
+                preRisk = gain;
+            }
+            return best;
+        }
+
+        /// <summary>The shares of a full walk a badly hurt unit's withdrawal tries.</summary>
+        private static readonly float[] RetreatShares = { 1f, 0.6f, 0.35f };
+
+        private static float RetreatSpotWorth(TacticalContext ctx, Vector3 spot, out Disengage risk, out float preRisk)
+        {
+            var unit = ctx.Unit;
             // ★ v0.3.18 (review): the walk is priced like every other move (MoveRisk: the game's own
             // disengage checks, Mobility, the attacks' drop chance, areas on the way). A flat half of the
             // engagers' Threat was added to the danger there, outside the danger scale: once the fight's
             // calibration lowered the scale, withdrawing from a single enemy was never worth it.
-            risk = MoveRisk(ctx, point.Value, ownSafetyCounted: true);   // ★ v0.3.28 test 2: pHere - pThere below
+            risk = MoveRisk(ctx, spot, ownSafetyCounted: true);   // ★ v0.3.28 test 2: pHere - pThere below
             float pHere = SpotDrop(ctx, unit, unit.Position);   // ★ v0.3.29 test 2 (R3)
-            float pThere = SpotDrop(ctx, unit, point.Value);
+            float pThere = SpotDrop(ctx, unit, spot);
             preRisk = (pHere - pThere) * AllyWorth(ctx, unit);
             return preRisk * (1f - (risk?.StopChance ?? 0f)) - (risk?.Cost ?? 0f);
         }

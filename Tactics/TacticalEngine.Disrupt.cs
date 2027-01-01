@@ -87,7 +87,7 @@ namespace CompanionAI_Pathfinder.Tactics
                     if (!(enemy?.Commands?.Standard is UnitUseAbility use) || !use.IsRunning || use.IsActed || use.Cutscene) continue;
                     var spell = use.Ability;
                     if (spell?.Blueprint == null || !spell.CanBeInterruptedWithDamage) continue;
-                    float left = BurstWatch.NativeCastTime(use, BurstRules.StandardCastSeconds) - use.TimeSinceStart;
+                    float left = BurstWatch.CastTimeOf(use, BurstRules.StandardCastSeconds) - use.TimeSinceStart;
                     if (!(left > DisruptRules.MarginSeconds)) continue;
                     bool fresh = !CastInfos.TryGetValue(use, out var info);
                     if (fresh)

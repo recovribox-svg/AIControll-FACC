@@ -36,5 +36,18 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         public static bool ReplanForProvoke(bool provokes, bool started, bool threatenedNow, bool countedWhenChosen, bool canAttack) =>
             provokes && !started && threatenedNow && !countedWhenChosen && canAttack;
+
+        /// <summary>How far an action chosen without a walk may follow its target before it is decided again.</summary>
+        public const float ChaseMeters = 2f;
+
+        /// <summary>
+        /// ★ v1.0.7 (v1.0.6 playtest): an action chosen from where the unit stood whose target has walked off since. The game
+        /// walks after it, however far and past whatever, and none of it was priced: a Coup de Grace followed its victim for
+        /// 13.9 m into a Lightning Bolt's line and never struck, arcan's Explosive Runes walked 7.9 m, a Shocking Grasp took 11 s.
+        /// It is decided again once the unit has gone <see cref="ChaseMeters"/> and is not nearly there; the same action can win
+        /// again, as one that walks first.
+        /// </summary>
+        public static bool ReplanForChase(bool chosenInPlace, bool started, float walked, float left) =>
+            chosenInPlace && !started && walked >= ChaseMeters && left > 1f;
     }
 }

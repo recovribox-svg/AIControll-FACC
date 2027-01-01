@@ -75,7 +75,7 @@ namespace ProfileAudit
                     "R1: the flank compared at the roll is the engine's own forecast");
                 var noteBreak = Body(observer, "NoteBreak");
                 Check(Calls(noteBreak, typeof(DisruptRules), "WeaponHitSeconds") && Calls(noteBreak, typeof(DisruptRules), "AbilityHitSeconds") &&
-                      Calls(noteBreak, typeof(BurstWatch), "NativeCastTime"),
+                      Calls(noteBreak, typeof(BurstWatch), "CastTimeOf"),
                     "R4: the break forecast uses the engine's own timing rules and the native cast time");
                 // Read only: nothing in the observer issues, interrupts or triggers.
                 var all = observer.GetMethods(Hidden | BindingFlags.DeclaredOnly).SelectMany(m => SaveBoostCheck.ReferencedMembers(m)).ToList();

@@ -2535,17 +2535,19 @@ namespace CompanionAI_Pathfinder.Tactics
             return true;
         }
 
-        private static readonly Dictionary<ItemEntityWeapon, KeyValuePair<int, int>> CritStats = new Dictionary<ItemEntityWeapon, KeyValuePair<int, int>>();
+        // ★ v1.0.7: by wielder too. The "weapon" of a ray or a touch is made once and shared, and the range is the wielder's (Improved Critical).
+        private static readonly Dictionary<(UnitEntityData Caster, ItemEntityWeapon Weapon), KeyValuePair<int, int>> CritStats =
+            new Dictionary<(UnitEntityData, ItemEntityWeapon), KeyValuePair<int, int>>();
         private static int s_CritStatsFrame = -1;
 
         /// <summary>★ v0.3.28 test 6: a weapon's critical range and multiplier (RuleCalculateWeaponStats), once a frame.</summary>
         internal static void CriticalOf(UnitEntityData caster, ItemEntityWeapon weapon, out int range, out int multiplier)
         {
             if (Time.frameCount != s_CritStatsFrame) { CritStats.Clear(); s_CritStatsFrame = Time.frameCount; }
-            if (!CritStats.TryGetValue(weapon, out var crit))
+            if (!CritStats.TryGetValue((caster, weapon), out var crit))
             {
                 var stats = Rulebook.Trigger(new RuleCalculateWeaponStats(caster, weapon));
-                CritStats[weapon] = crit = new KeyValuePair<int, int>(stats.CriticalRange, stats.CriticalMultiplier);
+                CritStats[(caster, weapon)] = crit = new KeyValuePair<int, int>(stats.CriticalRange, stats.CriticalMultiplier);
             }
             range = crit.Key;
             multiplier = crit.Value;

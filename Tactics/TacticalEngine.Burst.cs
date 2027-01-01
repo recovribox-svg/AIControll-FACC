@@ -97,7 +97,9 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 bool wand = ability.SourceItemUsableBlueprint != null && ability.SourceItemUsableBlueprint.Type == UsableItemType.Wand;
                 bool immediate = ability.Blueprint.Animation == UnitAnimationActionCastSpell.CastAnimationStyle.Immediate;
-                return BurstRules.CastSeconds(realTime, ability.RequireFullRoundAction, ability.SourceItem != null, wand, immediate);
+                float native = BurstRules.CastSeconds(realTime, ability.RequireFullRoundAction, ability.SourceItem != null, wand, immediate);
+                // ★ v1.0.7: as long as casts of this kind really took (CastClock).
+                return realTime ? CastClock.Seconds(ability.Caster?.Unit, ability, native) : native;
             }
             catch { return realTime ? BurstRules.StandardCastSeconds : 0f; }
         }

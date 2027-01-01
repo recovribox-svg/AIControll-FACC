@@ -859,8 +859,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 var set = new HashSet<UnitMode>(combo.Concat(kept));
                 var changes = modes.Where(m => set.Contains(m) != m.On).ToList();
                 if (changes.Count == 0) continue;
-                if (changes.Any(m => !m.On && !m.Toggle.IsAvailable)) continue;
-                if (changes.Any(m => m.On && m.StaysUntilRoundEnd)) continue;
+                // ★ v1.0.7: a switch another mod locks is not assumed changed, as for weapon attacks (ApplyModes would leave it).
+                if (changes.Any(m => !m.On && (!m.Toggle.IsAvailable || !ToggleLockRules.CanSwitchOn(m.Toggle.Blueprint.WeightInGroup)))) continue;
+                if (changes.Any(m => m.On && (m.StaysUntilRoundEnd || !ToggleLockRules.CanSwitchOff(m.Toggle.Blueprint.WeightInGroup)))) continue;
                 if (changes.Any(m => CombatMemory.ToggleSwitchedThisRound(unit, m.Toggle))) continue;
                 float gain = valueOf(set) - asTheyStand;
                 if (gain > bestGain) { bestGain = gain; best = set; }

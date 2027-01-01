@@ -54,7 +54,7 @@ namespace CompanionAI_Pathfinder
 
             try
             {
-                Log($"{modEntry.Info.DisplayName} 초기화 중...");   // ★ v0.3.12: name from Info.json
+                Log($"{modEntry.Info.DisplayName} starting...");   // ★ v0.3.12: name from Info.json
                 Log($"[Build] v{modEntry.Info.Version} module={typeof(Main).Module.ModuleVersionId:D}");
 
                 // 설정 로드
@@ -75,10 +75,10 @@ namespace CompanionAI_Pathfinder
                 int patchCount = 0;
                 foreach (var method in patchedMethods)
                 {
-                    Log($"  패치됨: {method.DeclaringType?.Name}.{method.Name}");
+                    Log($"  patched: {method.DeclaringType?.Name}.{method.Name}");
                     patchCount++;
                 }
-                Log($"총 {patchCount}개 메서드 패치 완료");
+                Log($"{patchCount} methods patched");
 
                 // 콜백 등록
                 modEntry.OnToggle = OnToggle;
@@ -111,13 +111,13 @@ namespace CompanionAI_Pathfinder
                 PreBuffController.Initialize();
 
                 Enabled = true;
-                Log($"{modEntry.Info.DisplayName} v{modEntry.Info.Version} 로드 완료!");
+                Log($"{modEntry.Info.DisplayName} v{modEntry.Info.Version} loaded");
 
                 return true;
             }
             catch (Exception ex)
             {
-                Error($"모드 로드 실패: {ex}");
+                Error($"the mod could not load: {ex}");
                 return false;
             }
         }
@@ -173,10 +173,10 @@ namespace CompanionAI_Pathfinder
                 if (targetMethod == null)
                 {
                     SetPatchStatus("PatchStatus_MissingTickBrain");
-                    Error("TickBrain 메서드를 찾을 수 없습니다!");
+                    Error("TickBrain was not found!");
 
                     // 모든 메서드 나열해서 디버깅
-                    Log("AiBrainController의 모든 메서드:");
+                    Log("All methods of AiBrainController:");
                     foreach (var m in typeof(AiBrainController).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance))
                     {
                         Log($"  - {m.Name} ({(m.IsStatic ? "static" : "instance")}, {(m.IsPrivate ? "private" : "public")})");
@@ -184,7 +184,7 @@ namespace CompanionAI_Pathfinder
                     return;
                 }
 
-                Log($"TickBrain 메서드 발견: {targetMethod.DeclaringType?.Name}.{targetMethod.Name}");
+                Log($"TickBrain found: {targetMethod.DeclaringType?.Name}.{targetMethod.Name}");
 
                 // Prefix 메서드 찾기
                 var prefixMethod = AccessTools.Method(
@@ -195,7 +195,7 @@ namespace CompanionAI_Pathfinder
                 if (prefixMethod == null)
                 {
                     SetPatchStatus("PatchStatus_MissingPrefix");
-                    Error("TickBrain_Prefix 메서드를 찾을 수 없습니다!");
+                    Error("TickBrain_Prefix was not found!");
                     return;
                 }
 
@@ -207,7 +207,7 @@ namespace CompanionAI_Pathfinder
 
                 TickBrainPatched = true;
                 SetPatchStatus("PatchStatus_Success");
-                Log("★ TickBrain 수동 패치 성공!");
+                Log("★ TickBrain patched");
 
                 // ★ v0.2.78: CombatController 패치 추가
                 PatchCombatControllerManually();
@@ -215,7 +215,7 @@ namespace CompanionAI_Pathfinder
             catch (Exception ex)
             {
                 SetPatchStatus("PatchStatus_Failed", ex.Message);
-                Error($"TickBrain 수동 패치 실패: {ex.Message}\n{ex.StackTrace}");
+                Error($"TickBrain could not be patched: {ex.Message}\n{ex.StackTrace}");
             }
         }
 
@@ -247,16 +247,16 @@ namespace CompanionAI_Pathfinder
                             startTurnMethod,
                             postfix: new HarmonyMethod(startTurnPostfix)
                         );
-                        Log("  패치됨: CombatController.StartTurn");
+                        Log("  patched: CombatController.StartTurn");
                     }
                     else
                     {
-                        Error("StartTurn_Postfix 메서드를 찾을 수 없습니다!");
+                        Error("StartTurn_Postfix was not found!");
                     }
                 }
                 else
                 {
-                    Error("CombatController.StartTurn 메서드를 찾을 수 없습니다!");
+                    Error("CombatController.StartTurn was not found!");
                 }
 
                 // ★ v0.3.14: CombatController.Activate/Deactivate are no longer patched. They are the controller's
@@ -268,11 +268,11 @@ namespace CompanionAI_Pathfinder
                 // IsDirectlyControllable 유닛에게 AI를 호출하기 위해 필요
                 PatchTurnControllerTickManually();
 
-                Log("★ CombatController 수동 패치 완료!");
+                Log("★ CombatController patched");
             }
             catch (Exception ex)
             {
-                Error($"CombatController 수동 패치 실패: {ex.Message}\n{ex.StackTrace}");
+                Error($"CombatController could not be patched: {ex.Message}\n{ex.StackTrace}");
             }
         }
 
@@ -303,23 +303,23 @@ namespace CompanionAI_Pathfinder
                             tickMethod,
                             postfix: new HarmonyMethod(tickPostfix)
                         );
-                        Log("  패치됨: TurnController.Tick");
+                        Log("  patched: TurnController.Tick");
                         // ★ summon control: the turn-based bridge needs this patch, the brain prefix and Prepare.
                         PatchTurnControllerPrepareManually();
                     }
                     else
                     {
-                        Error("TurnControllerTick_Postfix 메서드를 찾을 수 없습니다!");
+                        Error("TurnControllerTick_Postfix was not found!");
                     }
                 }
                 else
                 {
-                    Error("TurnController.Tick 메서드를 찾을 수 없습니다!");
+                    Error("TurnController.Tick was not found!");
                 }
             }
             catch (Exception ex)
             {
-                Error($"TurnController.Tick 패치 실패: {ex.Message}\n{ex.StackTrace}");
+                Error($"TurnController.Tick could not be patched: {ex.Message}\n{ex.StackTrace}");
             }
         }
 
@@ -339,18 +339,18 @@ namespace CompanionAI_Pathfinder
                 var postfix = AccessTools.Method(typeof(GameInterface.SummonTurnBridge), "Prepare_Postfix");
                 if (prepare == null || prefix == null || postfix == null)
                 {
-                    Error("TurnController.Prepare 패치 대상을 찾을 수 없습니다 - turn-based summon control stays off");
+                    Error("TurnController.Prepare was not found - turn-based summon control stays off");
                     return;
                 }
                 HarmonyInstance.Patch(prepare, prefix: new HarmonyMethod(prefix), postfix: new HarmonyMethod(postfix));
                 GameInterface.SummonControl.TurnBridgeBound = TickBrainPatched;
-                Log("  패치됨: TurnController.Prepare (summon turn bridge" +
+                Log("  patched: TurnController.Prepare (summon turn bridge" +
                     (GameInterface.SummonControl.TurnBridgeBound ? ")" : " - not bound: TickBrain patch missing)"));
             }
             catch (Exception ex)
             {
                 GameInterface.SummonControl.TurnBridgeBound = false;
-                Error($"TurnController.Prepare 패치 실패 (turn-based summon control stays off): {ex.Message}\n{ex.StackTrace}");
+                Error($"TurnController.Prepare could not be patched (turn-based summon control stays off): {ex.Message}\n{ex.StackTrace}");
             }
         }
 
@@ -363,7 +363,7 @@ namespace CompanionAI_Pathfinder
 
             if (value)
             {
-                Log($"{ModEntry?.Info?.DisplayName} 활성화됨");
+                Log($"{ModEntry?.Info?.DisplayName} switched on");
                 CombatEventHandler.Subscribe();
                 CommandTrace.Subscribe();
                 MountPathHandler.Subscribe();
@@ -379,7 +379,7 @@ namespace CompanionAI_Pathfinder
             }
             else
             {
-                Log($"{ModEntry?.Info?.DisplayName} 비활성화됨");
+                Log($"{ModEntry?.Info?.DisplayName} switched off");
                 CombatEventHandler.Unsubscribe();
                 CommandTrace.Unsubscribe();
                 Tactics.DamageObserver.Unsubscribe();

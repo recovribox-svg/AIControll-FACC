@@ -132,7 +132,6 @@ namespace CompanionAI_Pathfinder.Tactics
             s_AppraisalFrame = frame;
             s_Offence.Clear();
             s_Defence.Clear();
-            s_PartyHits.Clear();
             s_AlignmentCover.Clear();
             if (s_LastAppraisal.Count > 512) s_LastAppraisal.Clear();
         }

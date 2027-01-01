@@ -51,6 +51,9 @@ namespace CompanionAI_Pathfinder.GameInterface
             _nextQuiverCheck = Time.time + 0.5f;
             RealTimeController.Instance.DismissPartyHazardsOutOfCombat();
             RealTimeController.Instance.PrepareQuiversOutOfCombat();
+            // ★ v1.0.7 (review): the after-fight self buffs of units that were busy when the fight ended.
+            try { RealTimeController.Instance.ProcessPendingBuffs(); }
+            catch (System.Exception ex) { Main.Verbose($"[RT] after-fight self buffs: {ex.Message}"); }
             try { Tactics.TacticalEngine.RestoreWeaponSetsAfterClaws(); }
             catch (System.Exception ex) { Main.Verbose($"[WeaponSet] after claws: {ex.Message}"); }
             try { MountKeeper.MountUpOutOfCombat(); }
@@ -201,7 +204,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             // 각 캐스터별로 분석
             foreach (var caster in party)
             {
-                if (caster == null || caster.HPLeft <= 0)
+                if (caster == null || !IsUp(caster))
                     continue;
                 // ★ v0.3.17: only casters the AI controls (the control settings); anyone in the party can be a target.
                 if (!CustomBrainPatch.ShouldControlUnit(caster))
@@ -336,14 +339,16 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
         }
 
+        private static bool IsUp(UnitEntityData unit) => unit?.Descriptor?.State?.IsConscious ?? false;   // ★ v1.0.7: Diehard fights on below 0
+
         /// <summary>
         /// 버프 요청 유효성 확인
         /// </summary>
         private bool IsValidRequest(BuffRequest request)
         {
-            if (request.Caster == null || request.Caster.HPLeft <= 0)
+            if (request.Caster == null || !IsUp(request.Caster))
                 return false;
-            if (request.Target == null || request.Target.HPLeft <= 0)
+            if (request.Target == null || !IsUp(request.Target))
                 return false;
             if (request.Ability == null)
                 return false;
@@ -438,7 +443,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 {
                     if (unit == null) continue;
                     if (!unit.IsPlayerFaction) continue;
-                    if (unit.HPLeft <= 0) continue;
+                    if (!IsUp(unit)) continue;
                     // ★ summon control: a summoned creature (not a pet) is neither a pre-buff caster nor a recipient -
                     // the routine is the party's out-of-combat upkeep, and a summon never gets a settings row.
                     if (SummonControl.IsOrdinarySummon(unit)) continue;

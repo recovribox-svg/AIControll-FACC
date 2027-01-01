@@ -720,7 +720,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 CombatMemory.NoteAreaLaneBlock(unit, area);
                 ReportOnce($"laneblock|{CombatMemory.Fight}|{unit.UniqueId}|{area.UniqueId}",
                     () => $"[Dismiss] {unit.CharacterName}: held back by {area.Blueprint?.name} - best approach {approach.Label}=" +
-                          $"{approachValue:0.#}, chose {(chosen?.Label ?? "nothing")}={chosen?.Value ?? 0f:0.#}");
+                          $"{approachValue:0.#} before its risk ({approach.Value:0.#} with it), chose {(chosen?.Label ?? "nothing")}={chosen?.Value ?? 0f:0.#}");
             }
             catch (Exception ex)
             {
