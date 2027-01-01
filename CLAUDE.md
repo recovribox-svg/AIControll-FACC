@@ -13,8 +13,21 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (1 January 2027, Claude): v1.0.6 playtest (two sets) reviewed and the whole mod reviewed adversarially (author requests), on
-development as v1.0.7-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §294, [the review](docs/ADVERSARIAL_REVIEW_V106.md) (findings, what was not read line by line, open points) and the
+**Current handover (1 January 2027, Claude): v1.0.7-dev review1 playtest reviewed, three fixes (author request), on development as v1.0.7-dev review2.
+Not played.** Read `docs/TACTICAL_AI.md` §295 and the [receipt](docs/competence/V107_REVIEW2_CHECKS.json). Both modes.
+- **Commit range for review:** `b4c5347` (code), then the docs and package commit.
+- **Log** (review1, module `d7d76c4a`): 14 fights, 1,044 commands, no AI Control exception.
+- **Bonds** (`BondExclusions`, `BondRules`): properties whose buffs end each other (Tabletop Tweaks' energy and burst pairs) are not planned together; a bond that is on
+  is replaced for a clear gain only (`ClearGain`).
+- **Reach, pounce, speed:** nothing for a unit that cannot attack (`CanAttackWith`, `ItemReadingRules.ReachValue`). Use `MoveMetersOf` for a buff that lasts.
+- **Sleep, real time:** counts the attacks allies have already begun on the target (`SleepKept`); ask it in any new route that puts an enemy to sleep.
+- **Checks** on `b4c5347`: Release 0 warnings; 2,031 unit + 27/21/3 script tests; ProfileAudit exit 0, `V107-REVIEW2` 6/6, `RELEASE-GATE passed`, everything else
+  equal to review1; harnesses 98/14/10; nine content mods; SigDump 2,684 (unchanged).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.7-dev-review2-b4c5347-UMM-test.zip`, MVID `9e548304-fc46-42d0-8f65-f8c36dd42ff7`, UMM 1.0.7. The played review1 package is kept. No `main`, tag or release.
+- **Next:** the author plays review2 (replay in §295).
+
+**Earlier handover (1 January 2027, Claude): v1.0.6 playtest (two sets) reviewed and the whole mod reviewed adversarially (author requests), on
+development as v1.0.7-dev review1. Played (findings in §295); contained in review2 (above).** Read `docs/TACTICAL_AI.md` §294, [the review](docs/ADVERSARIAL_REVIEW_V106.md) (findings, what was not read line by line, open points) and the
 [receipt](docs/competence/V107_REVIEW1_CHECKS.json). Both modes.
 - **Commit range for review:** `2d1c3ae` (code), then the docs and package commit.
 - **Logs** (v1.0.6, module `f58dfe84`): 16 + 5 fights, 1,078 commands, no AI Control exception.
@@ -25,7 +38,7 @@ development as v1.0.7-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §29
 - **Checks** on `2d1c3ae`: Release 0 warnings; 2,016 unit + 27/21/3 script tests; ProfileAudit exit 0, `V107-REVIEW` 17/17, `RELEASE-GATE passed`, everything else
   equal to v1.0.6; harnesses 98/14/10; nine content mods; SigDump 2,684 (+3, -1).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.7-dev-review1-2d1c3ae-UMM-test.zip`, MVID `d7d76c4a-be3a-477b-b527-cce304619391`, UMM 1.0.7. No `main`, tag or release.
-- **Next:** the author plays review1 (replay in §294).
+- **Next:** done (review2, above).
 
 **Earlier handover (1 January 2027, Claude): review3 playtest reviewed, two fixes, and stable v1.0.6 released to the repository at the author's
 request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §293, the [receipt](docs/competence/V106_RELEASE_CHECKS.json) and the
