@@ -1,0 +1,26 @@
+{
+  "build_label": "v1.0.6",
+  "kind": "stable-release-package",
+  "version": "1.0.6",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "51364dadb67a052130528bfd45020e4fde15b740",
+  "integration_note": "v1.0.6-dev review3 (ab51ec1, played) plus its playtest fixes: auras that travel with an enemy, and bursts behind walls.",
+  "previous_release": "1.0.5",
+  "dll": {
+    "mvid": "f58dfe84-6ad8-4e3b-b7cb-02d96f332354",
+    "sha256": "e09c68907bff4cd1bc07387cd397f86421a9cdae8f8757d7fce1a5fb81d7b4d8",
+    "size": 2307584
+  },
+  "manifest_sha256": "2694f88957ca4c5392dd975b82b72f27b25f734b4d5247811e696b84b87e01d2",
+  "zip_sha256": "ed25d2b8048669708e423e57a07a715e6a9db947433ab529cc380f3b717403ce",
+  "zip_size": 920907,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V106_RELEASE_CHECKS.json",
+  "gameplay_status": "review3 was played (22 fights, both modes, no AI Control error); the two fixes after it are not yet played.",
+  "scope": "Stable v1.0.6. The author creates tag v1.0.6 and the GitHub release. See release/CHANGELOG_v1.0.6.md.",
+  "release": true,
+  "public_release_published": false
+}

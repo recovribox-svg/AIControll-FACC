@@ -1,0 +1,46 @@
+{
+ "review": "v1.0.6 release: review3 playtest (auras that travel with an enemy, bursts behind walls)",
+ "date": "2027-01-01",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "b3dd13a",
+ "request": "Author: review and bugfix, then release.",
+ "played_input": {
+  "module": "c133de77-77c2-4b69-a342-399488e088de",
+  "build": "v1.0.6-dev review3",
+  "fights": "22 (turn-based 1-3, 7-13, 15, 17, 20-22; real time 4-6, 14, 16, 18, 19)",
+  "log_sha256": "9cd7224f7b17b371a3c230a4ceaf42613f423911a62e7a7433ecf21d05963ed2",
+  "combat_log_sha256": "ae9db0af4a67a3a3e678f7fd79cbd331f67360ba0938fc11ac828f099a4f89c1",
+  "commands": "1,238 issued: 833 succeeded, 206 interrupted after acting, 198 interrupted before acting, 1 without an end row",
+  "ai_control_errors": "none",
+  "slow_decisions": 92
+ },
+ "commits": {
+  "code": "51364da"
+ },
+ "checked_source": "51364da",
+ "checked_source_full": "51364dadb67a052130528bfd45020e4fde15b740",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "1,997 passed (10 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; 0 load failures; V106-RELEASE 15/15 (new, in the gate), RELEASE-GATE passed",
+  "report_vs_review3": "same inputs: every other line equal (timings apart); Fusion matrix and summon detail byte-identical",
+  "mod_content": "nine content mods: summaries and every line equal to review3",
+  "harnesses": "98/14/10 on the packaged DLL. TomeBurn with TabletopTweaks-Core 0.7.17 failed once (V080-DISMISS-AREA: 3,608 bytes in an allocation count, rule unchanged) and passed three repeats",
+  "sigdump": "2,682 (+5, all in the supplied game assemblies)"
+ },
+ "not_checked_offline": [
+  "either fix in a running game",
+  "the game's sight geometry (the same method is called)",
+  "the mods of review3, absent from the played log"
+ ],
+ "package": {
+  "zip": "release/CompanionAI_Pathfinder_v1.0.6.zip",
+  "mvid": "f58dfe84-6ad8-4e3b-b7cb-02d96f332354",
+  "dll_sha256": "e09c68907bff4cd1bc07387cd397f86421a9cdae8f8757d7fce1a5fb81d7b4d8",
+  "zip_sha256": "ed25d2b8048669708e423e57a07a715e6a9db947433ab529cc380f3b717403ce",
+  "umm": "1.0.6"
+ },
+ "gameplay_status": "review3 played; the fixes after it are not"
+}

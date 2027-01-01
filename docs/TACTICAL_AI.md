@@ -10676,3 +10676,46 @@ mods; SigDump 2,677 (+11). [Receipt](competence/V106_REVIEW3_CHECKS.json).
 3. Scatter weapon: not fired through an ally.
 4. A cleric with Channel Smite next to undead: smite first, then attack.
 5. A monk with Flying Kick or Dimensional Assault: used to reach an enemy, not to land among several.
+
+## 293. v1.0.6-dev review3 playtest: auras that travel with an enemy, bursts behind walls; v1.0.6 released (1 January 2027)
+
+Played: review3, module `c133de77`, 22 fights (15 turn-based, 7 real time): 1,238 commands issued, 833 succeeded, 206 interrupted after acting, 198 before. No
+AI Control exception. 92 slow decisions, the slowest 639 ms. Code `51364da`. Both modes unless noted. Not played.
+
+**1. An aura was priced like an area on the ground** (`AuraRules`, `CombatMath.Auras.cs`, `AoeDangerAnalyzer`)
+- Evidence, real time: 64 "Leave BodakDeathGazeAreaEffect", 14 Nabasu and 7 Vescavor, in steps of 1.5 m every 0.6 s while the Bodak walked after them; 13
+  waiting casts dropped. Turn-based: options "[into BodakDeathGazeAreaEffect]" at -30 to -157; an undead Ferocious Skeletal Champion, immune to the gaze, idle
+  for 15 turns.
+- What it does: an area no analysed spell explains had its descriptor's danger ("Death") at 100 %. `AuraDanger` now reads the area's own actions for this unit:
+  random branches (a Bodak's gaze does nothing half the time), saves, the conditions the game's checks only read, immunities. `AuraIsRead` accepts an area only
+  when every action in it is read (107 of 490); the others keep the earlier reading.
+- Where it is: `WalkingBearer` is the foe that carries the area and can walk. Leaving, and entering, count `AvoidedShare`: the metres beyond the edge over the
+  bearer's walk of one move. A bearer that is down, held or rooted has an area like any other.
+- Real time: such an area refuses no walk (`EnteringPlacedDanger`) and drops no waiting cast.
+
+**2. A burst counted enemies behind walls** (`BurstSight`)
+- Evidence: Seelah's Channel Positive Energy, worth 129 against skeletons behind a corner, was cast and reached none.
+- The game takes a burst's targets in a clear line from its centre (`GameHelper.IsUnitInRange` → `CheckLOS`). The same test is asked now, once a frame for each
+  line, for enemies hit, allies hurt or healed, the re-check before a cast goes off, and the spots to gather the party. Allies still walking are counted as before.
+- Use `UnitsReached`, not `UnitsAround`, for a new burst or area.
+
+**Seen, not changed**
+- Aeiluvetar ended a turn with a 47-point shot refused: the path was longer than a move and ended without a clear shot, so there was no spot to advance to.
+- Real-time walks in crowded places end after a few seconds by the stuck clocks (about 20).
+- The log's only foreign errors name WrathPatches (components on another blueprint).
+- None of the five mods of §292 appears in this log: their support is still unplayed.
+
+**Limits**
+- An aura's bearer is assumed to follow with its full move; its own choice of target is not forecast.
+- A sight line counts when it is clear from the centre's eyes or from the ground there, so a low wall never hides a target.
+- Auras that kill or cast a spell keep the descriptor reading.
+
+**Checks** on the packaged DLL: Release 0 warnings; 1,997 unit (10 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V106-RELEASE` 15/15 (in the gate),
+`RELEASE-GATE passed`; every other line, the Fusion matrix and the summon detail equal review3; harnesses 98/14/10 (the Tome harness with the newer TabletopTweaks stopped once on
+an allocation count of an unchanged rule and passed three repeats); nine content mods read as before; SigDump 2,682 (+5). [Receipt](competence/V106_RELEASE_CHECKS.json).
+
+**Replay**
+1. Bodak or Nabasu, both modes: companions attack it or shoot others; nobody steps back and forth; undead summons ignore the gaze.
+2. A paralysed Bodak: a wounded companion may walk out of its gaze.
+3. Channel Positive Energy near a corner: cast only for the undead it can see.
+4. The replays of §291 and §292 that were not seen: effects with a price, Chronomancy, firearms, Wrath Tactics rules.

@@ -5,7 +5,7 @@
 [UMM ZIP](AI-Control-FACC-v1.0.6-dev-review3-ab51ec1-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.6-dev-review3-ab51ec1-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.6-dev-review3-ab51ec1-UMM-test.sha256)
  · Design log §292 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V106_REVIEW3_CHECKS.json).
 
-UMM **1.0.6**, checked source `ab51ec1` on development, startup module `c133de77-77c2-4b69-a342-399488e088de`, **unplayed**. It contains review2.
+UMM **1.0.6**, checked source `ab51ec1` on development, startup module `c133de77-77c2-4b69-a342-399488e088de`, **played** (findings in design log §293); contained in v1.0.6. It contains review2.
 Release 0 warnings; 1,987 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW3` 22/22 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,677.
 
 ## v1.0.6-dev review2: review1 playtest fixes, companion controls, effects with a price, Chronomancy, on top of review1 (31 December 2026, Claude)

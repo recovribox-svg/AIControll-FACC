@@ -9,14 +9,14 @@ replaces your companions' combat AI with a tactical one. Each companion estimate
 supported attacks, spells, abilities, items and movement, then chooses among them. It works in **turn-based** and
 **real-time** combat.
 
-**Current repository package: v1.0.5** —
-[download ZIP](release/CompanionAI_Pathfinder_v1.0.5.zip?raw=true) ·
-[identity](release/CompanionAI_Pathfinder_v1.0.5.identity.json) ·
-[checksums](release/CompanionAI_Pathfinder_v1.0.5.sha256) ·
-[release notes](release/CHANGELOG_v1.0.5.md)
+**Current repository package: v1.0.6** —
+[download ZIP](release/CompanionAI_Pathfinder_v1.0.6.zip?raw=true) ·
+[identity](release/CompanionAI_Pathfinder_v1.0.6.identity.json) ·
+[checksums](release/CompanionAI_Pathfinder_v1.0.6.sha256) ·
+[release notes](release/CHANGELOG_v1.0.6.md)
 
-v1.0.5's last test build was played in both modes without an AI Control error. The fixes made after it passed the automated
-checks and are not yet played. Validation results: [v1.0.5](docs/competence/V105_RELEASE_CHECKS.json).
+v1.0.6's last test build was played in both modes without an AI Control error. The fixes made after it passed the automated
+checks and are not yet played. Validation results: [v1.0.6](docs/competence/V106_RELEASE_CHECKS.json).
 Published tags and release assets are listed separately under [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
 
 ---
@@ -24,7 +24,7 @@ Published tags and release assets are listed separately under [GitHub Releases](
 ## Contents
 
 - [What it does](#what-it-does)
-- [What's new in v1.0.5](#whats-new-in-v105)
+- [What's new in v1.0.6](#whats-new-in-v106)
 - [Install](#install)
 - [Settings](#settings)
 - [Abilities AI must not use](#abilities-ai-must-not-use)
@@ -83,7 +83,19 @@ spending; *Aggressive* makes offensive spell slots more attractive. Target defen
 
 ---
 
-## What's new in v1.0.5
+## What's new in v1.0.6
+
+- **Two settings:** "Do Not Buff Allies" per character, and lasting toggles that cost nothing stay on after a fight.
+- **Effects that help and hurt** (Crimson Banner, Sunset Belt and others) are weighed against the enemies in reach.
+- **Gazes and auras** are judged by what they do to each character, and nobody runs from an enemy that carries one along.
+- **Walls:** bursts no longer count enemies or allies behind a corner.
+- **Mods:** Kitchen Sink with its firearms, Microscopic Content Expansion, Chronomancy, and the latest Wrath Tactics, Expanded
+  Content and Tabletop Tweaks-Core.
+- **Fixed:** poison on immune enemies, weapon bonds, walking on the spot, and the confirmed findings of a full code audit.
+
+Details: [v1.0.6 notes](release/CHANGELOG_v1.0.6.md).
+
+v1.0.5, since v1.0.3:
 
 - **Choices the AI now makes itself:** special arrows for each target, the properties of Divine Weapon Bond, Arcane Pool and
   similar bonds, Hampered for rogues, demon aspects, fighting styles, spell elements and other free switches.
@@ -120,7 +132,7 @@ v1.0.0, since v0.6.70:
   between casters.
 - **Magic Fusion only** for Magic Deceivers, the panel in ten languages, and faster decisions in big fights.
 
-Full list and known limitations: [v1.0.5 notes](release/CHANGELOG_v1.0.5.md) · [v1.0.3 notes](release/CHANGELOG_v1.0.3.md) · [v1.0.1 notes](release/CHANGELOG_v1.0.1.md) · [v1.0.0 notes](release/CHANGELOG_v1.0.0.md).
+Full list and known limitations: [v1.0.6 notes](release/CHANGELOG_v1.0.6.md) · [v1.0.5 notes](release/CHANGELOG_v1.0.5.md) · [v1.0.3 notes](release/CHANGELOG_v1.0.3.md) · [v1.0.1 notes](release/CHANGELOG_v1.0.1.md) · [v1.0.0 notes](release/CHANGELOG_v1.0.0.md).
 The release archive includes a build identity and checksum. Packaging and automated checks do not establish that every
 supported mechanic has been exercised in game.
 
@@ -129,7 +141,7 @@ supported mechanic has been exercised in game.
 ## Install
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) for the game (the mod requires version 0.27.0 or newer).
-2. Download [CompanionAI_Pathfinder_v1.0.5.zip](release/CompanionAI_Pathfinder_v1.0.5.zip?raw=true).
+2. Download [CompanionAI_Pathfinder_v1.0.6.zip](release/CompanionAI_Pathfinder_v1.0.6.zip?raw=true).
 3. **Fully exit the game.** In Unity Mod Manager, open the *Mods* tab and drag the ZIP onto the window.
    - Or extract it to `<game>\Mods\CompanionAI_Pathfinder\`.
 4. Start the game and press **Ctrl+F10** to open the settings.
@@ -237,7 +249,7 @@ What it does **not** change:
 - **WorldCrawl, Psionics, ExpandedContent, Kitchen Sink, Microscopic Content Expansion, Chronomancy, Maiar and IsekaiMod:** AI Control reads most of the combat spells,
   abilities and toggles they add and uses them like the game's own. A few stay the player's choice, such as Chronomancy's
   contingencies, wishes, and toggles that change a spell's damage type. Checked on the versions of December 2026.
-- **Kitchen Sink firearms** *(development builds from v1.0.6)*: shots, misfires, reloading and the gunslinger's deeds follow the mod's own rules. Switches such as
+- **Kitchen Sink firearms**: shots, misfires, reloading and the gunslinger's deeds follow the mod's own rules. Switches such as
   Deadeye and Steady Aim stay the player's.
 - **Custom NPC Portraits, Portraits All In One and UI Overhaul:** no conflict found. They change none of the game code AI Control changes, and AI Control
   does not touch portraits. A white portrait usually means the save names a picture file that is no longer there. To check, switch AI Control off in
@@ -254,7 +266,7 @@ What it does **not** change:
 2. Send `Log.txt` from the affected session:
    - where: `<game>\Wrath_Data\Managed\UnityModManager\Log.txt`, or the *Logs* tab in Unity Mod Manager;
    - its first lines identify your version, for example
-     `[Build] v1.0.5 module=4832af3a-bd8d-4f02-9eba-4d421eaad9e1`.
+     `[Build] v1.0.6 module=f58dfe84-6ad8-4e3b-b7cb-02d96f332354`.
 3. If you have an exported `combatLog.txt`, include the matching session's file to help compare decisions with
    actual outcomes. Keep different builds/sessions clearly labelled.
 4. Debug logging is not needed unless asked for. When requested, enable it before reproducing the issue and retain
@@ -270,10 +282,10 @@ Selected actions are logged with candidate values; quiet real-time waits may be 
 
 ## Versions and test builds
 
-- **Repository packages:** [release folder](release/README.md), including v0.3.50–v1.0.3 and current v1.0.5,
+- **Repository packages:** [release folder](release/README.md), including v0.3.50–v1.0.5 and current v1.0.6,
   with identities, checksums and validation limits. Updating `main` does not create a GitHub Release.
 - **Published releases:** [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
-- **Release notes:** [v1.0.5](release/CHANGELOG_v1.0.5.md) · [v1.0.3](release/CHANGELOG_v1.0.3.md) · [v1.0.1](release/CHANGELOG_v1.0.1.md) · [v1.0.0](release/CHANGELOG_v1.0.0.md) · [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
+- **Release notes:** [v1.0.6](release/CHANGELOG_v1.0.6.md) · [v1.0.5](release/CHANGELOG_v1.0.5.md) · [v1.0.3](release/CHANGELOG_v1.0.3.md) · [v1.0.1](release/CHANGELOG_v1.0.1.md) · [v1.0.0](release/CHANGELOG_v1.0.0.md) · [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
   [v0.3.26](release/CHANGELOG_v0.3.26.md) · [v0.3.25](release/CHANGELOG_v0.3.25.md) ·
   [older](release/).
 - **Test builds:** development builds for play-testing, in [test-builds](test-builds/README.md). They are not releases.

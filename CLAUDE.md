@@ -13,8 +13,22 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (31 December 2026, Claude): compatibility with Wrath Tactics 1.45.1, Expanded Content 0.14.01, Kitchen Sink 0.9.0, Microscopic Content
-Expansion 1.22.0 and TabletopTweaks-Core 0.7.17 (author requests), on development as v1.0.6-dev review3. Not played.** Read `docs/TACTICAL_AI.md` §292 and the
+**Current handover (1 January 2027, Claude): review3 playtest reviewed, two fixes, and stable v1.0.6 released to the repository at the author's
+request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §293, the [receipt](docs/competence/V106_RELEASE_CHECKS.json) and the
+[release notes](release/CHANGELOG_v1.0.6.md) (everything since v1.0.5). Both modes.
+- **Commit range for review:** `51364da` (code), then the release commit.
+- **Log** (review3, module `c133de77`): 22 fights, 1,238 commands, no AI Control exception. None of review3's five mods appears in it.
+- **Auras** (`AuraRules`, `CombatMath.Auras.cs`): an area carried by an enemy is priced by its own actions and by what its bearer cannot bring back with a move.
+  Ask `AoeDangerAnalyzer.WalkingBearer` in new area code; use `DangerousEffect.EntryDanger` for walking in.
+- **Walls** (`BurstSight`): use `UnitsReached`, not `UnitsAround`, for a new burst or area.
+- **Checks** on `51364da`: Release 0 warnings; 1,997 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-RELEASE` 15/15, `RELEASE-GATE passed`, everything
+  else equal to review3; harnesses 98/14/10; nine content mods; SigDump 2,682 (+5).
+- **Release:** `release/CompanionAI_Pathfinder_v1.0.6.zip`, MVID `f58dfe84-6ad8-4e3b-b7cb-02d96f332354`, ZIP SHA-256 `ed25d2b8…`. The played review3 package is kept.
+- **Author action:** create tag `v1.0.6` on `main` and the GitHub release (steps in `release/README.md`).
+- **Next:** the author plays v1.0.6 (replay in §293).
+
+**Earlier handover (31 December 2026, Claude): compatibility with Wrath Tactics 1.45.1, Expanded Content 0.14.01, Kitchen Sink 0.9.0, Microscopic Content
+Expansion 1.22.0 and TabletopTweaks-Core 0.7.17 (author requests), on development as v1.0.6-dev review3. Played (findings in §293); contained in v1.0.6 (above).** Read `docs/TACTICAL_AI.md` §292 and the
 [receipt](docs/competence/V106_REVIEW3_CHECKS.json). Both modes.
 - **Commit range for review:** `ab51ec1` (code), then the docs and package commit.
 - **Wrath Tactics:** an unanswered request is repeated (`WrathHandoff.AskAgain`); walks of units it manages carry `AiCanInterruptMark` (`CommandDispatcher.Run`).
@@ -25,7 +39,7 @@ Expansion 1.22.0 and TabletopTweaks-Core 0.7.17 (author requests), on developmen
 - **Checks** on `ab51ec1`: Release 0 warnings; 1,987 unit + 27/21/3 script tests; ProfileAudit exit 0, `V106-REVIEW3` 22/22 (give it the mods' DLLs with `--mod-assembly`),
   `RELEASE-GATE passed`, everything else equal to review2; harnesses 98/14/10; nine content mods; SigDump 2,677 (+11).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.6-dev-review3-ab51ec1-UMM-test.zip`, MVID `c133de77-77c2-4b69-a342-399488e088de`, UMM 1.0.6. It contains review2, whose package is kept.
-- **Next:** the author plays review3 (replays in §292 and §291). PR #151 (the audit report, `docs/AUDIT_V104.md`) is merged (`2c8acf1`, author approval). No `main`, tag or release.
+- **Next:** done (v1.0.6, above). PR #151 (the audit report, `docs/AUDIT_V104.md`) is merged (`2c8acf1`, author approval). No `main`, tag or release.
 
 **Earlier handover (31 December 2026, Claude): review1 playtest reviewed; the foundational valuation brief done (companion controls, effects with a price,
 Chronomancy); portrait and UI mods checked, on development as v1.0.6-dev review2. Not played; contained in review3 (above).** Read `docs/TACTICAL_AI.md` §291 and the
