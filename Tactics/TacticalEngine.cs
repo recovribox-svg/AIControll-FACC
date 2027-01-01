@@ -41,6 +41,9 @@ namespace CompanionAI_Pathfinder.Tactics
         internal bool ShifterFury;
         internal TacticalEngine.GriffonPlan Griffon;
         internal TacticalEngine.TeleportPlan Teleport;
+        /// <summary>★ v1.0.8: a teleport away from a lethal burst still coming, and the chance the burst lands before the main action.</summary>
+        internal bool ForeseenEscape;
+        internal float DownMeanwhile;
         internal float TeleportReach, TeleportPayoff, TeleportFullPayoff;
         /// <summary>★ v0.3.70 P1: what a teleport's landing must keep for this option (a cone's or a line's recipients).</summary>
         internal Func<Vector3, bool> TeleportKeeps;
@@ -798,6 +801,9 @@ namespace CompanionAI_Pathfinder.Tactics
                     main = quickened;
                 }
             }
+
+            // ★ v1.0.8: real time, a teleport away from a lethal burst comes before what the burst would interrupt.
+            OrderForeseenEscape(ctx, usable, ref quick, ref main);
 
             Candidate chosen = null;
             if (quick != null) chosen = quick;
@@ -4360,6 +4366,7 @@ namespace CompanionAI_Pathfinder.Tactics
             ReleaseAbilities.Clear();
             s_PartyEnergy.Clear();
             s_Strikes.Clear();
+            ClearAnticipation();   // ★ v1.0.8
             s_ChainDamage.Clear();
             s_ChainDamageFrame = -1;
             s_ActiveEnemies = null;
@@ -8296,7 +8303,9 @@ namespace CompanionAI_Pathfinder.Tactics
             return preRisk * (1f - (risk?.StopChance ?? 0f)) - (risk?.Cost ?? 0f);
         }
 
-        private static Vector3? FindRetreatPoint(TacticalContext ctx, float distance, Func<Vector3, bool> accept = null)
+        /// <param name="teleports">★ v1.0.8 (v1.0.7 log, fight 18): the unit arrives there without walking: nothing on the way counts, neither
+        /// an area it would cross nor a wall. Orvath, seven enemies and nineteen area spots around him, was offered no spot at all.</param>
+        private static Vector3? FindRetreatPoint(TacticalContext ctx, float distance, Func<Vector3, bool> accept = null, bool teleports = false)
         {
             var unit = ctx.Unit;
             var allies = ctx.Allies.Where(a => a != unit).ToList();
@@ -8315,6 +8324,15 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 float angle = i * 30f * Mathf.Deg2Rad;
                 var candidate = unit.Position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
+                if (teleports)
+                {
+                    if (!LandingSpot(ref candidate) || accept != null && !accept(candidate) ||
+                        AoeDangerAnalyzer.IsPositionDangerous(unit, candidate)) continue;
+                    float clear = ctx.Enemies.Min(e => Vector3.Distance(candidate, e.Position) - e.Corpulence) -
+                                  0.15f * Vector3.Distance(candidate, allyCenter);
+                    if (clear > bestScore) { bestScore = clear; best = candidate; }
+                    continue;
+                }
                 if (accept != null && !accept(candidate)) continue;
                 // ★ v0.3.14: never step back into a harmful area.
                 if (AoeDangerAnalyzer.EnteringDanger(unit, unit.Position, candidate, out _) > 0f) continue;

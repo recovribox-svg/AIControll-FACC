@@ -283,7 +283,7 @@ namespace ProfileAudit
         internal static string Gate(string report, int sectionFailures, int loadFailures, int allowedLoadFailures)
         {
             var required = new[] { "ITEM-READING", "FUSION-COVERAGE", "SUMMON-KITS", "V070-ROLES", "V080-DISMISS-AREA",
-                                   "V090-M4 ", "V090-M4B", "V090-M4C", "V100-RC", "V101-REVIEW", "V103-FEEDBACK", "V103-MODS", "V103-REVIEW4", "V103-REVIEW5", "V103-REVIEW6", "V103-RELEASE", "V104-CHOICES", "V104-CHOICES2", "V105-REVIEW", "V106-REVIEW", "V106-REVIEW2", "V106-REVIEW3", "V106-RELEASE", "V107-REVIEW", "V107-REVIEW2", "V107-REVIEW3", "UNREAD-REASONS" };
+                                   "V090-M4 ", "V090-M4B", "V090-M4C", "V100-RC", "V101-REVIEW", "V103-FEEDBACK", "V103-MODS", "V103-REVIEW4", "V103-REVIEW5", "V103-REVIEW6", "V103-RELEASE", "V104-CHOICES", "V104-CHOICES2", "V105-REVIEW", "V106-REVIEW", "V106-REVIEW2", "V106-REVIEW3", "V106-RELEASE", "V107-REVIEW", "V107-REVIEW2", "V107-REVIEW3", "V108-REVIEW", "UNREAD-REASONS" };
             var absent = required.Where(r => report.IndexOf(Environment.NewLine + r, StringComparison.Ordinal) < 0 &&
                                              !report.StartsWith(r, StringComparison.Ordinal)).ToList();
             int failedLines = report.Split('\n').Count(l => l.Contains(" FAILED") || l.Contains("FAILED:"));

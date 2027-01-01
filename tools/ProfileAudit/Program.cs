@@ -782,6 +782,12 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, review107cLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += review107cFailures;
 
+            // ★ v1.0.8: teleports before a burst lands.
+            var review108Lines = V108ReviewCheck.Run(loaded.Values, out int review108Failures);
+            foreach (var line in review108Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, review108Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += review108Failures;
+
             var reasonLines = UnreadReasons.Run(File.ReadAllText(output), options.UnreadDocument, out int reasonFailures);
             foreach (var line in reasonLines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, reasonLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));

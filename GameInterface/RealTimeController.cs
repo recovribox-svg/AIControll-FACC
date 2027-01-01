@@ -256,6 +256,8 @@ namespace CompanionAI_Pathfinder.GameInterface
                     Tactics.RealTimeTactics.ShouldReplanInArea(unit, out replanWhy) ||
                     // ★ v0.3.27 (0.3.26 log): an enemy the walk did not count is in its way now.
                     Tactics.RealTimeTactics.ShouldReplanOnNewThreat(unit, out replanWhy) ||
+                    // ★ v1.0.8 (author request): melee enemies turned on a caster or archer that can teleport away.
+                    Tactics.RealTimeTactics.ShouldReplanOnConvergence(unit, out replanWhy) ||
                     // ★ v1.0.7: an action chosen in place is walking after a target that has walked off.
                     Tactics.RealTimeTactics.ShouldReplanOnChase(unit, out replanWhy) ||
                     // ★ v0.3.29 test 3: a walk to touch range whose target is in reach of the touch already.

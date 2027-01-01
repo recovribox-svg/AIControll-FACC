@@ -312,6 +312,10 @@ namespace CompanionAI_Pathfinder.Tactics
             internal float Gross, WalkGivenUp;
             /// <summary>What the spot must still do (out of a reach, out of a swarm); null when nothing beyond safety.</summary>
             internal Func<Vector3, bool> Holds;
+            /// <summary>★ v1.0.8: a lethal burst is forecast (AddForeseenEscapes); what of the best main action it costs if that is tried
+            /// first, real time, and the chance the unit goes down meanwhile.</summary>
+            internal bool Foreseen;
+            internal float MainLost, DownMeanwhile;
         }
 
         private const int MaxEscapeQuotes = 8;
@@ -364,8 +368,13 @@ namespace CompanionAI_Pathfinder.Tactics
         /// </summary>
         private static void AddTeleportEscape(TacticalContext ctx, List<Candidate> candidates, TurnMemory memory)
         {
+            NoteCanEscape(ctx);   // ★ v1.0.8: watched between decisions (RealTimeTactics.ShouldReplanOnConvergence)
             if (ctx.TeleportAbilities == null || !ctx.TeleportAbilities.Exists(a => a.CanTargetPoint)) return;
             var unit = ctx.Unit;
+            // ★ v1.0.8 (author request): before the burst lands, at any HP.
+            bool foreseen = false;
+            try { foreseen = AddForeseenEscapes(ctx, candidates, memory); }
+            catch (Exception ex) { Main.Verbose($"[Teleport] {unit.CharacterName}: forecast: {ex.Message}"); }
             // ★ v1.0.4 choices2: a caster or archer with enemies on it, at any HP, whether or not it can walk.
             bool pressed = false;
             try { pressed = AddPressureEscapes(ctx, candidates); }
@@ -380,14 +389,14 @@ namespace CompanionAI_Pathfinder.Tactics
                 if (c.Kind == CandidateKind.Move && c.Key != null && (!walks.TryGetValue(c.Key, out float v) || c.Value > v))
                     walks[c.Key] = c.Value;
             // ★ v0.3.70 F4 (author request): safe spots farther than a walk reaches, within the teleport's own range.
-            try { if (!pressed) AddFarEscapes(ctx); }
+            try { if (!pressed && !foreseen) AddFarEscapes(ctx); }
             catch (Exception ex) { Main.Verbose($"[Teleport] {unit.CharacterName}: far escape spots: {ex.Message}"); }
             var quotes = ctx.EscapeQuotes.OrderByDescending(q => q.Gross - q.WalkGivenUp).ToArray();
             // ★ v0.5.50 review: the best escape walk the unit can still take after its main action (ValueModel.TeleportEscapeWorth).
             float bestEscapeWalk = 0f;
             foreach (var quote in quotes)
                 if (walks.TryGetValue(quote.Key, out float w) && w > bestEscapeWalk) bestEscapeWalk = w;
-            if (pressed)
+            if (pressed || foreseen)
                 foreach (var walk in walks)
                     if (walk.Key.StartsWith(FiveFootStepKey, StringComparison.Ordinal) && walk.Value > bestEscapeWalk) bestEscapeWalk = walk.Value;
 
@@ -406,7 +415,9 @@ namespace CompanionAI_Pathfinder.Tactics
                 foreach (var quote in quotes)
                 {
                     if (aims >= SpotRules.PricedSpots) break;
-                    float unpriced = ValueModel.TeleportEscapeWorth(quote.Gross, quote.WalkGivenUp, bestMain, bestEscapeWalk, spendsMain, reserve);
+                    // ★ v1.0.8: a slot kept for an easier fight is no use to a unit that goes down with it.
+                    float unpriced = ValueModel.TeleportEscapeWorth(quote.Gross + (spendsMain ? quote.MainLost : 0f), quote.WalkGivenUp,
+                                                                    bestMain, bestEscapeWalk, spendsMain, quote.Foreseen ? 1f : reserve);
                     // ★ Flash Step: an escape that also attacks the enemy nearest the spot (a shot, mostly).
                     float attack = 0f;
                     if (flashStep)
@@ -483,6 +494,8 @@ namespace CompanionAI_Pathfinder.Tactics
             exposure += PassengerCost(ctx, plan);
             best.Value = payoff - provoke - exposure;
             best.CastRiskCost = provoke;
+            best.ForeseenEscape = bestQuote.Foreseen;
+            best.DownMeanwhile = bestQuote.DownMeanwhile;
             if (!(best.Value > 0f) || BelowItemBar(best.Ability, best.Value))
             {
                 ctx.Unused?.Record(witness, best.Value > 0f ? UnusedReason.ItemBar : UnusedReason.NoGain, best.Value);
@@ -530,7 +543,7 @@ namespace CompanionAI_Pathfinder.Tactics
             {
                 float distance = range * share;
                 if (distance < walked + 1.5f || ctx.EscapeQuotes.Count >= MaxEscapeQuotes) continue;
-                var point = FindRetreatPoint(ctx, distance, accept);
+                var point = FindRetreatPoint(ctx, distance, accept, teleports: true);
                 if (!point.HasValue) continue;
                 float gross = source.Gross + (atSpot - SpotDrop(ctx, unit, point.Value)) * worth;
                 if (!(gross > source.Gross)) continue;

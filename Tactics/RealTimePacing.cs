@@ -44,6 +44,8 @@ namespace CompanionAI_Pathfinder.Tactics
             public int Allies;
             /// <summary>★ v0.5.0 audit (LOGIC-04): conscious party members currently below CriticalAllyHpRatio (40% HP).</summary>
             public int CriticalAllies;
+            /// <summary>★ v1.0.8: melee enemies going for a unit that can teleport away (0 for the others).</summary>
+            public int Converging;
         }
 
         /// <summary>
@@ -53,6 +55,6 @@ namespace CompanionAI_Pathfinder.Tactics
         public static bool ShouldWake(double now, double until, Snapshot then, Snapshot current) =>
             now >= until || current.Hp < then.Hp || current.EngagedBy != then.EngagedBy || current.Areas > then.Areas ||
             current.Enemies != then.Enemies || current.Allies < then.Allies ||
-            current.CriticalAllies > then.CriticalAllies;
+            current.CriticalAllies > then.CriticalAllies || current.Converging > then.Converging;
     }
 }

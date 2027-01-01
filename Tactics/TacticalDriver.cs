@@ -70,6 +70,7 @@ namespace CompanionAI_Pathfinder.Tactics
             memory.LastSlot = IssuedSlot(candidate.Slot, command);
             memory.LastKind = candidate.Kind;
             memory.LastIssuePosition = unit.Position;
+            if (candidate.ForeseenEscape) TacticalEngine.NoteEscapeIssued(unit);   // ★ v1.0.8
         }
 
         /// <summary>A rejected option: not tried again this round, and its enemy is unreachable when no path got there.</summary>
@@ -206,6 +207,10 @@ namespace CompanionAI_Pathfinder.Tactics
             /// <summary>★ v0.3.27: the enemies in the fight, and those engaging the unit, when the option was chosen.</summary>
             public HashSet<string> Enemies;
             public HashSet<string> Engagers;
+            /// <summary>★ v1.0.8: melee enemies going for the unit when the option was chosen, for a unit that can teleport away
+            /// (-1: not watched), and the game second of the next look.</summary>
+            public int Converging = -1;
+            public double NextLook;
         }
 
         /// <summary>★ v0.3.27: the enemies in the fight the engine can see (TacticalEngine's context reads the same).</summary>
@@ -400,6 +405,37 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v1.0.8 (author request: anticipatory teleports): melee enemies turned on a caster or archer that can teleport away while its
+        /// action has not started (the surprise round, a cooldown, a walk). Orvath's Grease waited 2.2 s in fight 18 of the
+        /// v1.0.7 log and the next decision came at 15 % HP. Four looks a second at most, and once per command.
+        /// </summary>
+        public static bool ShouldReplanOnConvergence(UnitEntityData unit, out string why)
+        {
+            why = null;
+            if (!TacticalEngine.CanEscape(unit)) return false;
+            try
+            {
+                foreach (var command in unit.Commands.Raw)
+                {
+                    if (command == null || command.IsStarted || command.IsFinished) continue;
+                    if (!IssuedAtHp.TryGetValue(command, out var issued) || issued.Converging < 0 || issued.AnswersHpLoss) continue;
+                    double now = Kingmaker.Game.Instance.TimeController.GameTime.TotalSeconds;
+                    if (now < issued.NextLook) continue;
+                    issued.NextLook = now + 0.25d;
+                    int count = TacticalEngine.Converging(unit, true, out float strongest);
+                    if (!AnticipationRules.DecideAgain(issued.Converging, count, strongest, CombatMath.HpBeforeDown(unit))) continue;
+                    int then = issued.Converging;
+                    Reconsider(unit, command);
+                    why = $"{count} melee {(count == 1 ? "enemy is" : "enemies are")} going for it ({then} when '{command.GetType().Name}' was chosen) " +
+                          "and it can teleport away";
+                    return true;
+                }
+            }
+            catch (Exception ex) { Main.Verbose($"[RT-Tactics] {unit.CharacterName}: convergence check: {ex.Message}"); }
+            return false;
+        }
+
+        /// <summary>
         /// ★ v0.3.27: the walk is dropped to be decided again, not because it failed: its option stays open (the next
         /// decision learns nothing from the interrupted command), priced now with the newcomer.
         /// </summary>
@@ -442,7 +478,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
                 catch { }
             }
-            return RealTimeReplanRules.KeepsAfterDamage(healsItself, walksAway);
+            // ★ v1.0.8: and a teleport away from a burst that is coming.
+            return RealTimeReplanRules.KeepsAfterDamage(healsItself, walksAway || candidate.ForeseenEscape);
         }
 
         /// <summary>
@@ -727,6 +764,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 }
             }
             catch { }
+            // ★ v1.0.8: a unit that can teleport away wakes for melee enemies that turn on it.
+            try { if (TacticalEngine.CanEscape(unit)) snapshot.Converging = TacticalEngine.Converging(unit, false, out _); } catch { }
             return snapshot;
         }
 
@@ -804,7 +843,9 @@ namespace CompanionAI_Pathfinder.Tactics
                             AnswersHpLoss = AnswersHpLoss(unit, candidate),
                             ProvokesIfThreatened = watches && TacticalEngine.ProvokesWhenThreatened(unit, candidate),
                             Enemies = watches ? new HashSet<string>(EnemiesInFight(unit).Select(e => e.UniqueId)) : null,
-                            Engagers = watches ? EngagersOf(unit) : null
+                            Engagers = watches ? EngagersOf(unit) : null,
+                            Converging = !candidate.ForeseenEscape && TacticalEngine.CanEscape(unit)
+                                ? TacticalEngine.Converging(unit, false, out _) : -1
                         });
                         return true;
                     }

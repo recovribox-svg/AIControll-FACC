@@ -82,7 +82,7 @@ namespace CompanionAI_Pathfinder.Tactics
             foreach (float distance in new[] { Math.Min(range, oneMove), range * 0.6f, range * 0.9f })
             {
                 if (distance < 3f || (ctx.EscapeQuotes?.Count ?? 0) >= MaxEscapeQuotes) continue;
-                var point = FindRetreatPoint(ctx, distance, accept);
+                var point = FindRetreatPoint(ctx, distance, accept, teleports: true);
                 if (!point.HasValue) continue;
                 float there = IncomingDamage(ctx, unit, point.Value);
                 float gross = Math.Max((dropHere - SpotDrop(ctx, unit, point.Value)) * worth,
