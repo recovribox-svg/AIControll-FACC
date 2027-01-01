@@ -10892,3 +10892,50 @@ equal; harnesses 98/14/10; nine content mods read as before; SigDump 2,686 (unch
 1. Real time: a caster or archer with Dimension Door or a slide, several melee enemies running at it. It should be gone before they arrive, and the log should show `[Escape]`.
 2. The same turn-based.
 3. An easy fight, or enemies busy with the front line: no teleport.
+
+## 298. v1.0.8-dev review2: shadow spells, Dark Codex, Buff It 2 The Limit (1 January 2027)
+
+**Input.** A player's v1.0.6 logs (module `f58dfe84`): Daeran as a Shadow Mystery Oracle who hardly ever cast an illusion. The author also asked for compatibility with Buff It 2 The Limit 1.23.0 and Dark Codex 1.9.6 (CodexLib 1.8.3),
+and for a look at Wrath Tactics in the same logs. Only what still exists in v1.0.8-dev review1 was changed. Both modes unless noted.
+
+**Why no shadow spell was cast.** Shadow Conjuration, Shadow Evocation, their greater forms, Shades and Tabletop Tweaks' Shadow Enchantment are containers: what is cast is a copy of another spell. Discovery drops a spell's variants when the
+container offers them itself, and asked the game's `HasVariant`. For a shadow container that answers yes for every spell it can copy, so the plain copies were thrown away: 117 over the game's six containers. The Shadow Mystery (Expanded Content) grants
+the game's own shadow spells, so nothing in that mod had to change.
+
+**Shadow spells now** (`AbilityDiscovery.IsOwnVariant`, `ShadowLineUpRules`, `TacticalEngine.ShadowSpells.cs`)
+- Only a container's real variants are left out. The copies compete like any spell: their share of reality, the disbelief save at the caster's own DC and the level of the slot were already priced. Feats and gear for Illusion raise that DC, so a
+  caster built for it gets more from them. There is no bonus for the school.
+- Shades copies 72 spells. Before anything is priced, the copies are ranked by the copied spell's level and the strongest of each use are kept (damage, control, others; area and single target; different elements, saves and effects first). Summons
+  keep their own comparison (§224).
+- Shadow creatures count by the Will saves of the enemies present against this caster, not by an even chance.
+- A shadow copy has its own key for failures and the block list, does not stand in for the real spell in the "slots before items" rule, and its disbelief save is not learnt as the spell's own.
+- The log names the shadow spell a copy is cast through.
+
+**Other findings in the logs**
+1. **Mythic Spells:** its "mythic cast" test counted both branches, so an ordinary cast was given the mythic numbers as well (Nenio's Disintegrate: about 119 dealt, 202 to 209 expected). An ordinary cast now takes the ordinary branch
+   (`AbilityProfile.AssumedConditions.cs`).
+2. **A caster that turns its spells to another element** (Camellia, cold): the preview kept the blueprint's element, so bonuses for cold spells were missed (Fire Storm read as 84, dealt 132). The preview now describes the cast as the game does.
+3. **Spell bonuses on shadow copies** are read.
+
+**Buff It 2 The Limit** (`ModInterop.BuffIt.cs`; read by name, nothing happens without the mod)
+- Clash in the logs: that mod ended Piranha Strike and a spirit enchantment after the fight, and AI Control, which restores what it found on, switched them on again. A toggle that mod ends is now left off, one it runs for a number of rounds is left to it.
+- Real time: a cast ordered by another mod or the player counts as on its way, so a second companion does not cast the same on the same target.
+- Limit: its single entry for Shifter's Fury is not matched to the separate weapon choices.
+
+**Dark Codex** (126 of its 128 setup steps were run on the game's data; the other two need the running game)
+- Read now: rerolls once a round (its Fortune hexes), its burn getter, Demonic Charge as a teleport, Bladed Dash, Targeted Strike, effects behind an attack roll, flying and trip immunity as effects without a combat price.
+- A spell it lets a caster use at will pays no slot price.
+- Left to the player: spells that put a weapon in the hand (Flame Blade, Divine Trident, Produce Flame), Kinetic Blade Rush, its channel forms and energy channel, mobile gathering, passive Cackle and Chant, and its Blood and Commanding infusions.
+
+**Wrath Tactics:** 1.35.1 in the logs. 583 commands issued, no clash. The "Wrath Tactics first" switch was off, so its rules and the AI took turns; a player who wants the rules to go first switches it on.
+
+**Seen, not changed:** idle turns without a target in reach, casts interrupted because the target died, and exceptions of other mods. No AI Control exception.
+
+**Checks** on the packaged DLL: Release 0 warnings; 2,070 unit (11 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V108-SHADOW` 28/28 (in the gate), `RELEASE-GATE passed`; Fusion matrix equal. Changed readings: eight abilities and toggles no longer
+list flying, prone or trip immunity as unread; no value changed. Harnesses 98/14/10; nine content mods and Dark Codex; SigDump 2,698 (+12, all in the supplied game assembly). [Receipt](competence/V108_REVIEW2_CHECKS.json).
+
+**Replay** (not played yet)
+1. A Shadow Oracle, or anyone with Shadow Conjuration or Shadow Evocation on the bar: `[Coverage]` lists the copies, and casts name the shadow spell they go through. In an easy fight the higher slots are still saved.
+2. The same against enemies with high Will saves: real spells should win more often.
+3. Buff It 2 The Limit set to end a toggle after fights: it stays off.
+4. Dark Codex: a hexer with Fortune, a demon with Demonic Charge.

@@ -1,0 +1,49 @@
+{
+  "review": "v1.0.8-dev review2: shadow spells, Dark Codex, Buff It 2 The Limit, Mythic Spells",
+  "date": "2027-01-01",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "4a1c342",
+  "request": "Author: review a player's v1.0.6 logs (Shadow Mystery Oracle that does not favour illusion spells), fix what still exists in v1.0.8-dev review1; establish compatibility with Buff It 2 The Limit and Dark Codex; check Wrath Tactics.",
+  "played_input": {
+    "module": "f58dfe84-6ad8-4e3b-b7cb-02d96f332354",
+    "build": "v1.0.6 (release)",
+    "log_sha256": "4ca9fcfb96ccf5c46acacf299b676e813f30982c1a7074c4a391f70806f3bf05",
+    "combat_log_sha256": "ddaf3990a62c9b65cbaf4a4b4f16b69741a51f6aa6c880762106f85f91d0f3fe",
+    "ai_control_errors": "none"
+  },
+  "mods_checked": {
+    "BuffIt2TheLimit": "1.23.0",
+    "DarkCodex": "1.9.6",
+    "CodexLib": "1.8.3.1",
+    "WrathTactics in the player's log": "1.35.1"
+  },
+  "commits": {
+    "code": "7af0377"
+  },
+  "checked_source": "7af03773274719c3f75cc6a4a63bdfac114daba3",
+  "later_source_change": "none",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "2,070 passed (11 new)",
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": "exit 0 on the packaged DLL; 0 load failures; V108-SHADOW 28/28 (new, in the gate), RELEASE-GATE passed",
+    "report_vs_review1": "same inputs: the new section, and 8 abilities and toggles whose flying, prone and trip immunity are read (no value changed; one summon kit line and the unread list with them); Fusion matrix byte-identical",
+    "mod_content": "Dark Codex: 126 of 128 setup steps run (private-access rewritten copies); nine content mods: changes only in the same immunity readings",
+    "harnesses": "98/14/10, the Tome harness with both TabletopTweaks-Core versions",
+    "sigdump": "2,698 (+12, all in the supplied game assembly)"
+  },
+  "not_checked_offline": [
+    "shadow copies chosen and cast in a running game, and their decision time there",
+    "Buff It 2 The Limit and Dark Codex in a running game",
+    "Dark Codex steps CreateChannelForm and CreateAccursedStrike"
+  ],
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v1.0.8-dev-review2-7af0377-UMM-test.zip",
+    "mvid": "a46f3ea6-6611-43bf-b5bb-cd3464f2c306",
+    "dll_sha256": "63369c16464987ce6baa3b453755ab25ca9abf85b572121abd665e2aa1905925",
+    "zip_sha256": "9c4ab1ea62e1a506267e428ec03e12045e12a5deb15fe6d6e70c2c8f53e02278",
+    "umm": "1.0.8"
+  },
+  "gameplay_status": "unplayed"
+}

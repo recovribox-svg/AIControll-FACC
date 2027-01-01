@@ -13,8 +13,21 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (1 January 2027, Claude): v1.0.7 playtest reviewed, and teleports before a melee burst lands (author request, both modes), on
-development as v1.0.8-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §297 and the [receipt](docs/competence/V108_REVIEW1_CHECKS.json).
+**Current handover (1 January 2027, Claude): a player's Shadow Oracle logs (v1.0.6) reviewed, shadow spells offered again, Dark Codex and Buff It 2 The Limit
+compatibility (author requests), on development as v1.0.8-dev review2. Not played.** Read `docs/TACTICAL_AI.md` §298 and the [receipt](docs/competence/V108_REVIEW2_CHECKS.json). Both modes.
+- **Commit range for review:** `7af0377` (code), then the docs and package commit.
+- **Shadow spells:** the game's `HasVariant` says yes for every spell a shadow container copies. Use `AbilityDiscovery.IsOwnVariant`, never `HasVariant`. Copies are narrowed by `ShadowLineUpRules`
+  before pricing; shadow creatures count by `ShadowSummonShare`.
+- **Other mods' conditions with a known answer** go into `AbilityProfile.TryAssume` (Mythic Spells' mythic cast, CodexLib's attack roll).
+- **Buff It 2 The Limit:** ask `ModInterop.BuffItEndsAfterFight` / `BuffItCountsRounds` in any new route that switches a toggle on. Casts others order are noted by `CommandTrace.NoteCastOfOthers`.
+- **Dark Codex:** CodexLib types are read by name (`AbilityProfile.ModActions.cs`, `StockComponents`, `ModdedBurnProperties`). Spells that make a weapon stay with the player.
+- **Checks** on `7af0377`: Release 0 warnings; 2,070 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-SHADOW` 28/28 (give it `BuffIt2TheLimit.dll` and the rewritten `CodexLib.dll` with
+  `--mod-assembly`), `RELEASE-GATE passed`; harnesses 98/14/10; nine content mods and Dark Codex; SigDump 2,698 (+12).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.8-dev-review2-7af0377-UMM-test.zip`, MVID `a46f3ea6-6611-43bf-b5bb-cd3464f2c306`, UMM 1.0.8. It contains review1, whose unplayed package it replaces. No `main`, tag or release.
+- **Next:** the author plays review2 (replay in §298, then §297).
+
+**Earlier handover (1 January 2027, Claude): v1.0.7 playtest reviewed, and teleports before a melee burst lands (author request, both modes), on
+development as v1.0.8-dev review1. Not played; contained in review2 (above).** Read `docs/TACTICAL_AI.md` §297 and the [receipt](docs/competence/V108_REVIEW1_CHECKS.json).
 - **Commit range for review:** `40ef415` (code), then the docs and package commit.
 - **Log** (v1.0.7, module `496f2a7c`): 22 fights, no AI Control exception, no teleport issued in any. Orvath lost 129 HP while a cast waited; no escape was offered before or after.
 - **Forecast** (`AnticipationRules`, `TacticalEngine.Anticipate.cs`): melee enemies by target, arrival and whole routine. Use it in any new rule that asks "what is coming".
@@ -23,7 +36,7 @@ development as v1.0.8-dev review1. Not played.** Read `docs/TACTICAL_AI.md` §29
 - **Checks** on `40ef415`: Release 0 warnings; 2,059 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-REVIEW` 9/9, `RELEASE-GATE passed`, everything else
   equal to v1.0.7; harnesses 98/14/10; nine content mods; SigDump 2,686 (unchanged).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.8-dev-review1-40ef415-UMM-test.zip`, MVID `dcceebd7-0ac8-4d3e-9832-1d1b3cc18294`, UMM 1.0.8. No `main`, tag or release.
-- **Next:** the author plays review1 (replay in §297).
+- **Next:** done (review2, above).
 
 **Earlier handover (1 January 2027, Claude): review2 playtest reviewed, auras and immunity fixed, and stable v1.0.7 released to the repository at the author's
 request; `main` brought to the release revision. Published by the author; played (findings in §297).** Read `docs/TACTICAL_AI.md` §296, the [receipt](docs/competence/V107_RELEASE_CHECKS.json) and the

@@ -1,0 +1,23 @@
+{
+  "build_label": "v1.0.8-dev review2",
+  "kind": "development-test-package",
+  "version": "1.0.8",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "7af03773274719c3f75cc6a4a63bdfac114daba3",
+  "note": "review1 plus shadow spells, Dark Codex, Buff It 2 The Limit and Mythic Spells (player report and author request). Not played.",
+  "dll": {
+    "mvid": "a46f3ea6-6611-43bf-b5bb-cd3464f2c306",
+    "sha256": "63369c16464987ce6baa3b453755ab25ca9abf85b572121abd665e2aa1905925",
+    "size": 2347520
+  },
+  "manifest_sha256": "8c8babf4a74691f7382c1a7b0eb13108108c2db17eec043ef17b9b21c10ecb9c",
+  "zip_sha256": "9c4ab1ea62e1a506267e428ec03e12045e12a5deb15fe6d6e70c2c8f53e02278",
+  "zip_size": 937217,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V108_REVIEW2_CHECKS.json",
+  "gameplay_status": "unplayed",
+  "release": false
+}
