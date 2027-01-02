@@ -4,6 +4,7 @@ obj/
 dist/
 *.pdb
 *.cache
+TestResults/
 
 # Local copies of game reference assemblies (copyrighted; copied from your own install by Build.ps1)
 References/
@@ -11,11 +12,25 @@ References/
 # IDE
 .vs/
 .idea/
+.vscode/
 *.user
 *.suo
 
-# Logs
+# Logs, including the ones players send (never commit them)
 *.log
+Log.txt
+combatLog.txt
+GameLogFull.txt
+Player.log
+
+# Saves and blueprint exports (game content)
+*.zks
+*.jbp
+*.binz
+
+# Local environment files
+.env
+.env.*
 
 # OS
 Thumbs.db
