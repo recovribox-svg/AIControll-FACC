@@ -5,7 +5,7 @@ based on development `980cf26`. **Not played.** Manifest stays 0.3.52; no `main`
 
 Plan: [FUSION_OUTCOME_EFFECTS_PLAN.md](FUSION_OUTCOME_EFFECTS_PLAN.md). Checks:
 [FUSION_F4_CHECKS.json](competence/FUSION_F4_CHECKS.json). Package:
-[outcome1](../test-builds/AI-Control-FACC-v0.3.52-dev-outcome1-f5ccb40-UMM-test.zip), startup MVID
+outcome1 (`test-builds/AI-Control-FACC-v0.3.52-dev-outcome1-f5ccb40-UMM-test.zip`), startup MVID
 `fbc220a5-e4af-42eb-b386-e72ec1b61247`.
 
 ## What changed for the player

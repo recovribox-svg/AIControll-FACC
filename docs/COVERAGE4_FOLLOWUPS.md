@@ -7,7 +7,7 @@
 2. Movement changes for current deficiencies, such as Seelah finding no way out of two swarms.
 3. Any Fusion coverage programme work that can be done now.
 
-**Package:** [coverage5](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage5-2b9d8ed-UMM-test.zip)
+**Package:** coverage5 (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage5-2b9d8ed-UMM-test.zip`)
 - startup MVID `3d6cdb2b-74b2-40dd-9e5c-4cae541b1d7f`;
 - UMM 0.3.60;
 - checks: [COVERAGE5_CHECKS.json](competence/COVERAGE5_CHECKS.json);

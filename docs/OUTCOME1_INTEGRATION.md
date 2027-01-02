@@ -38,9 +38,9 @@ bounded path witness. Compiled-route audits pass for all of them; no unrelated r
   The compatible corpus is not the complete S1 stock summon supplement.
 
 [Full checks and private-artifact hashes](competence/OUTCOME1_INTEGRATION_CHECKS.json).
-[outcome2 UMM ZIP](../test-builds/AI-Control-FACC-v0.3.52-dev-outcome2-04a7b9f-UMM-test.zip?raw=true),
-[identity](../test-builds/AI-Control-FACC-v0.3.52-dev-outcome2-04a7b9f-UMM-test.identity.json),
-[checksum](../test-builds/AI-Control-FACC-v0.3.52-dev-outcome2-04a7b9f-UMM-test.sha256).
+outcome2 UMM ZIP (`test-builds/AI-Control-FACC-v0.3.52-dev-outcome2-04a7b9f-UMM-test.zip`),
+identity (`test-builds/AI-Control-FACC-v0.3.52-dev-outcome2-04a7b9f-UMM-test.identity.json`),
+checksum (`test-builds/AI-Control-FACC-v0.3.52-dev-outcome2-04a7b9f-UMM-test.sha256`).
 ZIP SHA-256 `9c84960e25ff22925462b53ee6ac1ec2dcaa42ff6544d637e0a2d77b8f517486`. ZIP contains only the checked mod DLL and unchanged Info.json, no native/verification dependencies.
 
 ## Replay and remaining work

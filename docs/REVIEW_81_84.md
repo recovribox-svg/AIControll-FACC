@@ -266,7 +266,7 @@ Checked runtime source **`2d8a9b561591f5f174a31a83243858a0de896822`**, startup M
   Native area spawning was inspected directly in IL; child-context construction is tested through `CloneFor`.
   These are blueprint/part/scalar/compiled-route checks, **not actor, path, Harmony, timing or gameplay tests**.
 
-Play **[review1 UMM test ZIP](../test-builds/AI-Control-FACC-v0.3.60-dev-review1-2d8a9b5-UMM-test.zip?raw=true)**;
+Play **review1 UMM test ZIP (`test-builds/AI-Control-FACC-v0.3.60-dev-review1-2d8a9b5-UMM-test.zip`)**;
 identity/checksum sidecars and the receipt record full DLL/ZIP hashes. ZIP SHA-256 `8989b793a43cbd40652b4d8e645d6c6c71414c7ff2317de09d324c9879621f4a`. UMM must show **0.3.60**, startup module `9d4c4d08`.
 The validated DLL is frozen across later documentation commits. This is an unplayed development test, not a stable release.
 

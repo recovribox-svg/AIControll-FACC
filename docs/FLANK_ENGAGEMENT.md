@@ -12,7 +12,7 @@ stacked on PR #85, which is stacked on #84 → #83 → #82 → #81; nothing is m
 
 Checks: [ENGAGE_F1_CHECKS.json](competence/ENGAGE_F1_CHECKS.json). Compiler and references:
 [ENGAGE_F1_BUILD_PROVENANCE.json](competence/ENGAGE_F1_BUILD_PROVENANCE.json). Package:
-[engage1](../test-builds/AI-Control-FACC-v0.3.60-dev-engage1-7f749bb-UMM-test.zip), startup MVID
+engage1 (`test-builds/AI-Control-FACC-v0.3.60-dev-engage1-7f749bb-UMM-test.zip`), startup MVID
 `ac0cde8e-a80a-4b29-a3d7-fc093836b517`. It contains slices A–D and the PR #85 corrections.
 
 ## The problem

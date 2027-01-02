@@ -32,8 +32,8 @@ Counts without selection edges and possible selection exposure are separate; pre
 
 PR #20 was reviewed against this register, its linked notes, the original programme text and the production callers,
 then merged into development (`452c761`) with follow-up commits `cf62263`, `4c63578` and `7e89a16`. Historical competence2 package:
-[`AI-Control-FACC-v0.3.30-dev-competence2-7e89a16-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.3.30-dev-competence2-7e89a16-UMM-test.zip?raw=true)
-(MVID `0ed42ac5-d9ce-4f88-a339-388028b036c3`; [identity](../test-builds/AI-Control-FACC-v0.3.30-dev-competence2-7e89a16-UMM-test.identity.json)).
+`AI-Control-FACC-v0.3.30-dev-competence2-7e89a16-UMM-test.zip`
+(MVID `0ed42ac5-d9ce-4f88-a339-388028b036c3`; identity (`test-builds/AI-Control-FACC-v0.3.30-dev-competence2-7e89a16-UMM-test.identity.json`)).
 The review reproduced the candidate's 518 tests, real-DLL build, package bytes and 11 added references, then found:
 
 | Review finding | Evidence | Disposition |
@@ -68,7 +68,7 @@ records those fixes; this programme does not reimplement them.
 
 ## Self-review and current development evidence (8 November 2026, Codex)
 
-The mapping corrections and their concrete regressions are in [PHASE_B_VALIDATION.md](competence/PHASE_B_VALIDATION.md#self-review-findings). The production-reader check now uses the existing [competence3b package](../test-builds/AI-Control-FACC-v0.3.30-dev-competence3b-3443d94-UMM-test.zip?raw=true), source `3443d94`, MVID `740e7ec5-27f8-4575-9187-258b0f61f426`. It includes Claude's `cfd8f0a` reveal, decision-cost, three-round unique-buff settle and cast-time bonus fixes, plus the named burn-fallback diagnostic. This mapping PR introduces no runtime changes.
+The mapping corrections and their concrete regressions are in [PHASE_B_VALIDATION.md](competence/PHASE_B_VALIDATION.md#self-review-findings). The production-reader check now uses the existing competence3b package (`test-builds/AI-Control-FACC-v0.3.30-dev-competence3b-3443d94-UMM-test.zip`), source `3443d94`, MVID `740e7ec5-27f8-4575-9187-258b0f61f426`. It includes Claude's `cfd8f0a` reveal, decision-cost, three-round unique-buff settle and cast-time bonus fixes, plus the named burn-fallback diagnostic. This mapping PR introduces no runtime changes.
 
 The author update and [§126](TACTICAL_AI.md#126-competence2-played-invisible-enemies-an-eleven-member-party-profane-invocation-bomb-damage-competence3) report competence2 played for **6 TB and 8 RT fights**, higher enemy difficulty and an eleven-member party, with no mod errors. New raw logs were not supplied for this self-review. That is inherited gameplay evidence for competence2; **competence3b and the C06 candidate remain unplayed**. The unchanged development baseline passes 531 unit tests. Strict/PARTIAL handling of the expanded corpus stays explicit; reveal (3) and cast-time bonus (2) checks now accompany the existing readers.
 
@@ -78,7 +78,7 @@ DarkCodex Elemental Scion replaces `BurnNumberProperty`, used by the Psychokinet
 
 **Superseded by competence2** (see the integration section above); kept for the record.
 
-[UMM test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-competence1-4f8a8b7-UMM-test.zip?raw=true) · [package identity](../test-builds/AI-Control-FACC-v0.3.30-dev-competence1-4f8a8b7-UMM-test.identity.json) · [implementation and checks](competence/IMPLEMENTATION.md).
+UMM test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-competence1-4f8a8b7-UMM-test.zip`) · package identity (`test-builds/AI-Control-FACC-v0.3.30-dev-competence1-4f8a8b7-UMM-test.identity.json`) · [implementation and checks](competence/IMPLEMENTATION.md).
 Runtime source `4f8a8b72581ff783fc8a7d8f54005bdb3f189a9c`, DLL MVID `a22f23e0-64b2-4b76-b6bb-aa274edac6a8`.
 Packaged bytes match the checked build; the archive contains only the mod DLL and unchanged manifest.
 This task-branch candidate awaits review/integration and paired gameplay/performance acceptance.

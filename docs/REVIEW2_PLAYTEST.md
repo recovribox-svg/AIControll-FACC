@@ -20,8 +20,8 @@ All ten prior stack PRs (#81–90) were open when inspected. No merge, developme
 The new draft correction PR follows **#81 → … → #90** and targets `claude/dreamy-pasteur-b9h3rn`.
 
 Checked new source **`d669ec1bb0af2b0a7d5df872e19db9c1cbe6ae93`**, startup MVID **`e1aa77fe-fef8-4496-aae9-9c751d2974ec`**; UMM stays **0.3.60**.
-[review2fix1 ZIP](../test-builds/AI-Control-FACC-v0.3.60-dev-review2fix1-d669ec1-UMM-test.zip?raw=true), [identity](../test-builds/AI-Control-FACC-v0.3.60-dev-review2fix1-d669ec1-UMM-test.identity.json),
-[checksum](../test-builds/AI-Control-FACC-v0.3.60-dev-review2fix1-d669ec1-UMM-test.sha256). SHA-256 **`e2a3d3922c62c0dcc3415a0254facc3bbc15a661957b852f064326824216905e`**.
+review2fix1 ZIP (`test-builds/AI-Control-FACC-v0.3.60-dev-review2fix1-d669ec1-UMM-test.zip`), identity (`test-builds/AI-Control-FACC-v0.3.60-dev-review2fix1-d669ec1-UMM-test.identity.json`),
+checksum (`test-builds/AI-Control-FACC-v0.3.60-dev-review2fix1-d669ec1-UMM-test.sha256`). SHA-256 **`e2a3d3922c62c0dcc3415a0254facc3bbc15a661957b852f064326824216905e`**.
 The checked DLL is frozen across later documentation commits.
 [Checks](competence/REVIEW2_PLAYTEST_CHECKS.json) / [compiler/reference provenance](competence/REVIEW2_PLAYTEST_BUILD_PROVENANCE.json).
 

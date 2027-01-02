@@ -186,7 +186,7 @@ all older archives. Ardub integration remains on the backburner.
 
 - Runtime source: `be0da2c5ff2d949ccf223c982dc2b01000c165c1`.
 - Package commit: `8a1363435811eb1fe4b38c845481c7f7784d5165`.
-- [UMM test ZIP](../test-builds/AI-Control-FACC-native-cast-chance-be0da2c-UMM-test.zip?raw=true)
+- UMM test ZIP (`test-builds/AI-Control-FACC-native-cast-chance-be0da2c-UMM-test.zip`)
   and [install/checklist](../test-builds/README.md).
 - UMM remains **0.3.22**. Startup must identify module
   `bccf1618-8aa9-4a3d-9c3f-d68075ebafb8`.

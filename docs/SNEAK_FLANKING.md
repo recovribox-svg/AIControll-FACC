@@ -6,7 +6,7 @@ author's feature document, rewritten). Valuation only, in both modes. Branch `cl
 Manifest stays 0.3.60; no `main`, tag or release change.
 
 Checks: [SNEAK_FLANKING_CHECKS.json](competence/SNEAK_FLANKING_CHECKS.json). Package:
-[sneak1](../test-builds/AI-Control-FACC-v0.3.60-dev-sneak1-86f8e82-UMM-test.zip), startup MVID
+sneak1 (`test-builds/AI-Control-FACC-v0.3.60-dev-sneak1-86f8e82-UMM-test.zip`), startup MVID
 `e432cb9a-6656-4b8c-9789-28d8c3a4e4dd`. It contains slices A, B and C too.
 
 ## What changed for the player

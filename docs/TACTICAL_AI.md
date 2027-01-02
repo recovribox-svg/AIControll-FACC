@@ -4761,7 +4761,7 @@ or issue commands. The tooltip remains unproven. General movement, commitment, r
 stuck cancellation and legacy RT selection are unchanged. Manifest 0.3.30; Claude reviews/integrates;
 no main/development push, merge or release.
 
-C07 checked source `e2473e8`, [receipt](competence/C07_MAGUS_CHECKS.json) and [magus1 identity](../test-builds/AI-Control-FACC-v0.3.30-dev-magus1-e2473e8-UMM-test.identity.json): 607 unit + 11 inventory, Magus 32 / supplementary 44 and inherited checks pass; real-reference Release 0 warnings, 29/29 signatures resolve. Compatible/supplementary audits pass; original full-corpus failure remains separate.
+C07 checked source `e2473e8`, [receipt](competence/C07_MAGUS_CHECKS.json) and magus1 identity (`test-builds/AI-Control-FACC-v0.3.30-dev-magus1-e2473e8-UMM-test.identity.json`): 607 unit + 11 inventory, Magus 32 / supplementary 44 and inherited checks pass; real-reference Release 0 warnings, 29/29 signatures resolve. Compatible/supplementary audits pass; original full-corpus failure remains separate.
 
 
 ## 140. Approved movement: step/full-attack preflight (12 November 2026)
@@ -4779,7 +4779,7 @@ paths or commands execute offline. Final receipt/test identity records all check
 Area-exit geometry is separate; no commitment, retreat, pathfinder or stuck-cancellation change in this task.
 Manifest 0.3.30; Claude reviews/integrates; gameplay and matched Unity timing pending.
 
-Checked source `ee24df1`, [receipt](competence/MOVEMENT_STEP_CHECKS.json) and [step1 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-step1-ee24df1-UMM-test.zip), startup MVID `9523fbe4-edb2-46b5-9fbe-e430636c9634`. 607 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `ee24df1`, [receipt](competence/MOVEMENT_STEP_CHECKS.json) and step1 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-step1-ee24df1-UMM-test.zip`), startup MVID `9523fbe4-edb2-46b5-9fbe-e430636c9634`. 607 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 141. Approved movement: native reachable area exits (12 November 2026)
@@ -4801,7 +4801,7 @@ Final receipt/test identity records unit/native checks, actual-reference Release
 export audits. No general commitment, retreat, pathfinder, swarm exit geometry or stuck-cancellation retuning.
 Manifest 0.3.30; Claude reviews/integrates; gameplay/matched Unity performance pending.
 
-Checked source `e806f4d`, [receipt](competence/MOVEMENT_EXIT_CHECKS.json) and [exit1 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-exit1-e806f4d-UMM-test.zip), startup MVID `905bb172-799c-44cb-a46a-ff208a31dab4`. 607 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 4/4 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `e806f4d`, [receipt](competence/MOVEMENT_EXIT_CHECKS.json) and exit1 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-exit1-e806f4d-UMM-test.zip`), startup MVID `905bb172-799c-44cb-a46a-ff208a31dab4`. 607 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 4/4 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 142. Exit1 broad review: constant debuff context cost (12 November 2026)
@@ -4825,7 +4825,7 @@ remains a documented gap. No general movement/commitment/retreat/pathfinder/stuc
 Final receipt records real-reference Release, all tests and compatible/supplementary audits separately from
 the original full corpus's named enum load failure. TB/shared RT replay and matched Unity timing remain.
 
-Checked source `318b52f`, [receipt](competence/EXIT1_REVIEW_CHECKS.json) and [review1 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-review1-318b52f-UMM-test.zip), startup MVID `ffce03c5-bfe3-414f-b6bd-4a946d673dbf`. 607 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `318b52f`, [receipt](competence/EXIT1_REVIEW_CHECKS.json) and review1 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-review1-318b52f-UMM-test.zip`), startup MVID `ffce03c5-bfe3-414f-b6bd-4a946d673dbf`. 607 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 143. Approved exits: native entity-bound geometry (12 November 2026)
@@ -4849,7 +4849,7 @@ Native Unity bounds/physics/navmesh and post-issue movement are not executed off
 recapture an actor; no claim that all repeated exits are fixed. General pursuit, commitment, retreat, swarm
 search, pathfinder and stuck cancellation are unchanged. Final receipt records exact tests/build/scopes.
 
-Checked source `9145404`, [receipt](competence/MOVEMENT_BOUNDS_CHECKS.json) and [exit2 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-exit2-9145404-UMM-test.zip), startup MVID `36d0bc00-2822-419e-a10a-d3a60bd536fa`. 629 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 17/17 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `9145404`, [receipt](competence/MOVEMENT_BOUNDS_CHECKS.json) and exit2 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-exit2-9145404-UMM-test.zip`), startup MVID `36d0bc00-2822-419e-a10a-d3a60bd536fa`. 629 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 17/17 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 144. Exit1 follow-up: friendly treatment coordination (12 November 2026)
@@ -4871,7 +4871,7 @@ full unit/native suite and real-reference Release recorded in the receipt. No tw
 is executed offline. Replay shared RT concurrent treatment, interruption/retry, two different recipients,
 ordinary heals and TB. No claim of two consumed cures or a guaranteed skill-check success.
 
-Checked source `9464c2d`, [receipt](competence/TREATMENT_PENDING_CHECKS.json) and [review2 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-review2-9464c2d-UMM-test.zip), startup MVID `a21cbb58-f176-4d4a-8ec2-cf912910bc3e`. 629 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `9464c2d`, [receipt](competence/TREATMENT_PENDING_CHECKS.json) and review2 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-review2-9464c2d-UMM-test.zip`), startup MVID `a21cbb58-f176-4d4a-8ec2-cf912910bc3e`. 629 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 145. Requested Eldritch Archer support (12 November 2026)
@@ -4895,7 +4895,7 @@ guarded without speculative full-routine credit. Pure Mage and ordinary ranged p
 only; legacy RT, general movement/commitment/retreat/pathfinder/stuck policies are not retuned. Gameplay and
 matched Unity timing pending. The requested Shifter/Ulbrig work is separate.
 
-Checked source `5ddcbca`, [receipt](competence/ELDRITCH_ARCHER_CHECKS.json) and [archer1 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-archer1-5ddcbca-UMM-test.zip), startup MVID `8e6a8470-b08a-41d6-9771-0b995ae18465`. 629 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 5/5 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `5ddcbca`, [receipt](competence/ELDRITCH_ARCHER_CHECKS.json) and archer1 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-archer1-5ddcbca-UMM-test.zip`), startup MVID `8e6a8470-b08a-41d6-9771-0b995ae18465`. 629 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 5/5 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 ## 146. Shifter forms, minor aspects and native Fury (12 November 2026)
 
@@ -4922,7 +4922,7 @@ normal native command/resource execution, no general movement/commitment/retreat
 Full checked identities/results follow the source commit; actual Ulbrig/Fury replay and matched Unity timing
 remain pending. Manifest 0.3.30; Claude reviews/integrates, no main/development push, merge or release.
 
-Checked source `f904c39`, [receipt](competence/SHIFTER_CHECKS.json) and [shifter1 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-shifter1-f904c39-UMM-test.zip), startup MVID `875cf339-de55-4d04-89f9-d5235ec7ecbe`. 647 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 73/73 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `f904c39`, [receipt](competence/SHIFTER_CHECKS.json) and shifter1 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-shifter1-f904c39-UMM-test.zip`), startup MVID `875cf339-de55-4d04-89f9-d5235ec7ecbe`. 647 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 73/73 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 ## 147. Shifter1 mixed-mode review: read native campaign-flag guards (12 November 2026)
 
@@ -4940,7 +4940,7 @@ arrow-roll sampling and an explicitly authorized post-preflight advance fallback
 No movement/commitment/retreat/pathfinder/stuck change in this PR. Full verification/package identities follow
 checked source; manifest 0.3.30, Claude reviews/integrates, no main/development push, merge or release.
 
-Checked source `a58de3e`, [receipt](competence/SHIFTER1_REVIEW_CHECKS.json) and [review3 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-review3-a58de3e-UMM-test.zip), startup MVID `d3873816-d1f0-4bc4-bc80-dc5e5e681a3b`. 647 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `a58de3e`, [receipt](competence/SHIFTER1_REVIEW_CHECKS.json) and review3 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-review3-a58de3e-UMM-test.zip`), startup MVID `d3873816-d1f0-4bc4-bc80-dc5e5e681a3b`. 647 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 ## 148. Shifter1 review: exclude ambiguous Eldritch Archer ray samples
 
@@ -4954,7 +4954,7 @@ changes, guessed packet division or learned non-kinetic multiplier. [Evidence an
 Eight unit boundaries and four compiled native-route additions cover identity and observation order. The check adds
 no forecast, scan or path work. Movement fallback is a separate authorized task; gameplay remains pending.
 
-Checked source `3f66960`, [receipt](competence/EA_CORRELATED_SAMPLING_CHECKS.json) and [review4 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-review4-3f66960-UMM-test.zip), startup MVID `b7d068bd-340a-43b7-94fe-f12f51b0c74a`. 655 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `3f66960`, [receipt](competence/EA_CORRELATED_SAMPLING_CHECKS.json) and review4 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-review4-3f66960-UMM-test.zip`), startup MVID `b7d068bd-340a-43b7-94fe-f12f51b0c74a`. 655 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 ## 149. Shifter1 review: authorized advance fallback after attack-path refusal
 
@@ -4974,7 +4974,7 @@ Offline scheduling and actual native-candidate/status checks cover the bounds, a
 closing/repricing routes. Game paths, commands and Unity timing remain replay checks. General retreat, commitment,
 pathfinding and stuck-walk cancellation are unchanged.
 
-Checked source `45c3b4d`, [receipt](competence/REJECTED_APPROACH_ADVANCE_CHECKS.json) and [review5 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-review5-45c3b4d-UMM-test.zip), startup MVID `b3359daf-c8e5-4bb6-9245-d6be013a4d15`. 664 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `45c3b4d`, [receipt](competence/REJECTED_APPROACH_ADVANCE_CHECKS.json) and review5 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-review5-45c3b4d-UMM-test.zip`), startup MVID `b3359daf-c8e5-4bb6-9245-d6be013a4d15`. 664 unit + 11 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 ## 150. Integration review of Codex PR #21-#45 (12 November 2026, Claude)
 
@@ -5135,7 +5135,7 @@ search. Separate follow-up: recovery re-created a plain advance after that exact
 Known Death from Above/Release Grapple/Focused Shot and shared-HD Fusion gaps remain explicit. No general movement,
 retreat, commitment, pathfinder, stuck-cancellation or scoring-budget change. Manifest remains 0.3.30.
 
-Checked source `4392e51`, [receipt](competence/REVIEW5_PLAYTEST_CHECKS.json) and [review6 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-review6-4392e51-UMM-test.zip), startup MVID `3f9c3355-3c65-4477-b059-dd370eb20d2b`. 664 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `4392e51`, [receipt](competence/REVIEW5_PLAYTEST_CHECKS.json) and review6 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-review6-4392e51-UMM-test.zip`), startup MVID `3f9c3355-3c65-4477-b059-dd370eb20d2b`. 664 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 ## 153. Review5 playtest: recovery cannot repeat an actually refused plain move
 
@@ -5152,7 +5152,7 @@ claimed to be capped at three. Four unit scheduling cases and four actual candid
 cover the correction; form-reference 14 and all inherited checks remain. Native paths/gameplay/timing need replay.
 No general movement, commitment, retreat, pathfinder, stuck-cancellation, budget or value-model change.
 
-Checked source `3cb6422`, [receipt](competence/REVIEW5_RECOVERY_KEY_CHECKS.json) and [review7 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-review7-3cb6422-UMM-test.zip), startup MVID `6383a7b3-201b-4c76-a335-027ee5ef4f8e`. 668 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `3cb6422`, [receipt](competence/REVIEW5_RECOVERY_KEY_CHECKS.json) and review7 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-review7-3cb6422-UMM-test.zip`), startup MVID `6383a7b3-201b-4c76-a335-027ee5ef4f8e`. 668 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 ## 154. Focused Shot: a before-cast damage buff and one ranged weapon attack
 
@@ -5174,7 +5174,7 @@ weapon damage-delta/critical approximations remain. In TB/RT compare one shot ve
 negative Intelligence, DR/immunity, existing buffs, provocation and native action use. Final receipt records
 all units/inventory, real-reference Release and distinct compatible/supplementary/full-export audit scopes.
 
-Checked source `b890309`, [receipt](competence/FOCUSED_SHOT_CHECKS.json) and [focused1 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-focused1-b890309-UMM-test.zip), startup MVID `22e24115-7500-4df6-828a-305f0075e591`. 668 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 10/10 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `b890309`, [receipt](competence/FOCUSED_SHOT_CHECKS.json) and focused1 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-focused1-b890309-UMM-test.zip`), startup MVID `22e24115-7500-4df6-828a-305f0075e591`. 668 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 10/10 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 155. Spell boosts: jointly affordable activation costs
@@ -5198,7 +5198,7 @@ DC/CL/Persistent/Quicken action/native eligibility, policies, movement and final
 financial alias/order/overflow/unknown/reset cases and native scalar/metadata/compiled routes are checked;
 initialized caster, actual spending and matched Unity timing require the focused TB/RT replay.
 
-Checked source `7480e83`, [receipt](competence/JOINT_SPELL_COSTS_CHECKS.json) and [jointcost1 test ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-jointcost1-7480e83-UMM-test.zip), startup MVID `ff8df076-59e9-468b-81c2-8f2d39302458`. 692 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 13/13 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `7480e83`, [receipt](competence/JOINT_SPELL_COSTS_CHECKS.json) and jointcost1 test ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-jointcost1-7480e83-UMM-test.zip`), startup MVID `ff8df076-59e9-468b-81c2-8f2d39302458`. 692 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 13/13 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 156. Summon control: implementation (13 November 2026, Claude; not played)
@@ -5338,7 +5338,7 @@ Existing frame memo, native driver/dispatch/action checks and default-off summon
 and compiled-route/state-transition checks complement all combined regressions. Manifest becomes 0.3.50 under
 explicit author instruction; module/ZIP identities are distinct. Native gameplay and matched timing remain pending.
 
-Checked source `ebfac70`, [receipt](competence/V0350_INTEGRATION_CHECKS.json) and [integration1 test ZIP](../test-builds/AI-Control-FACC-v0.3.50-dev-integration1-ebfac70-UMM-test.zip), startup MVID `0b54fad9-fc28-483c-a87a-3f1e9f0efd62`. 705 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 27/27 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `ebfac70`, [receipt](competence/V0350_INTEGRATION_CHECKS.json) and integration1 test ZIP (`test-builds/AI-Control-FACC-v0.3.50-dev-integration1-ebfac70-UMM-test.zip`), startup MVID `0b54fad9-fc28-483c-a87a-3f1e9f0efd62`. 705 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 27/27 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 158. v0.3.50 integration1 playtest: Invocation replacement, swarm protection and discovery
@@ -5378,7 +5378,7 @@ recorded below after checked source. Regress both modes, initial and near-cap In
 and mixed threats, normal conversions/metamagic/items, and matched large-kit/summon timing. New fixes remain
 unplayed; manifest 0.3.50, no main/tag/release.
 
-Checked source `ae92697`, [receipt](competence/V0350_PLAYTEST_CHECKS.json) and [review1 test ZIP](../test-builds/AI-Control-FACC-v0.3.50-dev-review1-ae92697-UMM-test.zip), startup MVID `25818a75-297f-47de-aea3-5cf93d0a9d09`. 730 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
+Checked source `ae92697`, [receipt](competence/V0350_PLAYTEST_CHECKS.json) and review1 test ZIP (`test-builds/AI-Control-FACC-v0.3.50-dev-review1-ae92697-UMM-test.zip`), startup MVID `25818a75-297f-47de-aea3-5cf93d0a9d09`. 730 unit + 27 inventory tests and native checks pass; actual-reference Release 0 warnings/errors; 0/0 added signatures resolve. Compatible/supplementary audit scopes pass; original full-corpus enum failure remains distinct. Gameplay/matched Unity timing pending.
 
 
 ## 159. Review1 swarm/mixed playtests and v0.3.50 stable package
@@ -6632,7 +6632,7 @@ Checked source **`2d8a9b5`**, MVID **`9d4c4d08-9419-41da-b4e1-81c60270fc45`**: R
 **27/18/3 scripts**, ProfileAudit **A33/B19/C33/D25**, native **98/14/10**, Magus **44** pass. All unrelated report rows
 and full **8,709/15,494** Fusion coverage equal untouched #84 on the same inputs. The historical 607-stock manifest
 matches; the complete old corpus is not claimed (three extra graph files unavailable). **0 added/removed native refs**.
-Frozen [review1 ZIP](../test-builds/AI-Control-FACC-v0.3.60-dev-review1-2d8a9b5-UMM-test.zip?raw=true), UMM **0.3.60**, SHA-256 `8989b793a43cbd40652b4d8e645d6c6c71414c7ff2317de09d324c9879621f4a`.
+Frozen review1 ZIP (`test-builds/AI-Control-FACC-v0.3.60-dev-review1-2d8a9b5-UMM-test.zip`), UMM **0.3.60**, SHA-256 `8989b793a43cbd40652b4d8e645d6c6c71414c7ff2317de09d324c9879621f4a`.
 Play every A–D replay and review witness before integration; review the separately described remaining risks first.
 
 ## 194. Review follow-ups planned; F1 flank prediction from the game's engagement rules (17 November 2026, Claude; not played)
@@ -6767,7 +6767,7 @@ detail are identical. **7 added / 3 removed native signatures**, all resolved ag
 Full corpus **45,248** graphs / **4,849** abilities, no reader errors/skips; raw Achaekek enum mismatch is an expected
 negative test, not hidden. SDK **8.0.426 / Roslyn 4.11**, full hashes in provenance.
 
-**Play [review2](../test-builds/AI-Control-FACC-v0.3.60-dev-review2-f0b6097-UMM-test.zip?raw=true)**, UMM **0.3.60**,
+**Play review2 (`test-builds/AI-Control-FACC-v0.3.60-dev-review2-f0b6097-UMM-test.zip`)**, UMM **0.3.60**,
 SHA-256 `3e8e46b97994ad21281e7e06ef67096a4b21021a13689284316f75ee7bad9b4b`. Identity/checksum sidecars; frozen DLL through later documentation commits. Nothing merged,
 tagged or released. Follow the review's both-mode replay, then author clearance; merge correction after #81–89 only.
 
@@ -6803,7 +6803,7 @@ New checked source **`d669ec1`**, MVID **`e1aa77fe-fef8-4496-aae9-9c751d2974ec`*
 review2 baseline on the same inputs. **0 added/removed native signatures**. Compiler/reference hashes recorded; raw
 Achaekek enum mismatch remains a known negative input test.
 
-[review2fix1 UMM test ZIP](../test-builds/AI-Control-FACC-v0.3.60-dev-review2fix1-d669ec1-UMM-test.zip?raw=true), UMM **0.3.60**,
+review2fix1 UMM test ZIP (`test-builds/AI-Control-FACC-v0.3.60-dev-review2fix1-d669ec1-UMM-test.zip`), UMM **0.3.60**,
 SHA-256 `e2a3d3922c62c0dcc3415a0254facc3bbc15a661957b852f064326824216905e`. Identity/checksum sidecars; frozen DLL through later docs commits. New package unplayed. Follow
 the review's TB/RT replay; inherited R1–R7 and the death-trigger proposal remain. No merge, main/development push, tag or
 release. Draft task PR follows #81–90 only after author clearance.
@@ -7211,7 +7211,7 @@ Checked source `f646225` passed a zero-warning real-reference Release build, 1,1
 the same input baseline. Both Fusion matrices and summon kit detail are byte-identical.
 [Checks](competence/SUMMONS_CONSUMABLES_C1_CHECKS.json) · [Compiler provenance](competence/SUMMONS_CONSUMABLES_C1_BUILD_PROVENANCE.json)
 
-The [UMM test package](../test-builds/AI-Control-FACC-v0.3.60-dev-items-c1-f646225-UMM-test.zip?raw=true) is **unplayed**. In turn-based and real time,
+The UMM test package (`test-builds/AI-Control-FACC-v0.3.60-dev-items-c1-f646225-UMM-test.zip`) is **unplayed**. In turn-based and real time,
 give a front liner Shield of Faith and a healing potion. Compare an easy mixed fight against a harder melee
 fight. Check that healing urgency still behaves as before and that a low-value potion stays unused.
 Test Neutralize Poison against an eligible active poison and on a healthy actor with matching quick slots.
@@ -7239,7 +7239,7 @@ Checked source `3ee4882` passed a zero-warning real-reference Release build, 1,1
 the audit reports, Fusion matrices and summon kit detail match the same-input baseline.
 [Checks](competence/SUMMONS_CONSUMABLES_C3_CHECKS.json) · [Compiler provenance](competence/SUMMONS_CONSUMABLES_C3_BUILD_PROVENANCE.json)
 
-The [UMM test package](../test-builds/AI-Control-FACC-v0.3.60-dev-items-c3-3ee4882-UMM-test.zip?raw=true) is **unplayed**. In TB and RT, put a Magic Missile
+The UMM test package (`test-builds/AI-Control-FACC-v0.3.60-dev-items-c3-3ee4882-UMM-test.zip`) is **unplayed**. In TB and RT, put a Magic Missile
 scroll in the quick slot of a caster who can use Magic Missile from their own spellbook. Check `slot copy available`
 while a slot remains, then exhaust the slots and replay. Use an easy and a hard fight to compare the choice against
 weapons and cantrips. Also check an injured ally and a present harmful effect to confirm restorative urgency.
@@ -7264,7 +7264,7 @@ Checked source `2f890af` passed a zero-warning real-reference Release build, 1,1
 kit detail match C3 on the same inputs.
 [Checks](competence/SUMMONS_CONSUMABLES_C2_CHECKS.json) · [Compiler provenance](competence/SUMMONS_CONSUMABLES_C2_BUILD_PROVENANCE.json)
 
-The [UMM test package](../test-builds/AI-Control-FACC-v0.3.60-dev-items-c2-2f890af-UMM-test.zip?raw=true) is **unplayed**. In TB and RT put a cure potion in a
+The UMM test package (`test-builds/AI-Control-FACC-v0.3.60-dev-items-c2-2f890af-UMM-test.zip`) is **unplayed**. In TB and RT put a cure potion in a
 healthy giver's quick slot, keep a badly injured companion adjacent and a summon nearby, and check which recipient
 is chosen. Repeat with the companion one walk away, then with an injured giver and a Personal potion. Verify that
 each completed use spends one item and that an approach alone spends none. Send both logs and module `a7db0656-cced-4fc8-a299-1314503fa3e3`.
@@ -7285,7 +7285,7 @@ Checked source `eb8c2b5` passed the zero-warning real-reference Release build, 1
 byte for byte. The only changes outside ITEMS are shared protection and sight readings and their totals.
 [Checks](competence/SUMMONS_CONSUMABLES_C4_CHECKS.json) · [Compiler provenance](competence/SUMMONS_CONSUMABLES_C4_BUILD_PROVENANCE.json)
 
-The [UMM test package](../test-builds/AI-Control-FACC-v0.3.60-dev-items-c4-eb8c2b5-UMM-test.zip?raw=true) is **unplayed**. In TB and RT, try Freedom of
+The UMM test package (`test-builds/AI-Control-FACC-v0.3.60-dev-items-c4-eb8c2b5-UMM-test.zip`) is **unplayed**. In TB and RT, try Freedom of
 Movement against a grappler and without one, and True Seeing against a concealed enemy and against an exposed
 one. Try Spell Resistance against a resistible caster and Protection from Spells against a save spell with and
 without a competing Resistance bonus. Check Magical Vestment on armor and shield with and without an existing
@@ -7322,7 +7322,7 @@ tests, scripts 27/21/3, both ProfileAudit scopes and native 98/14/10. Both scope
 effect fixtures. See the [checks](competence/SUMMONS_CONSUMABLES_S1_CHECKS.json) and
 [compiler provenance](competence/SUMMONS_CONSUMABLES_S1_BUILD_PROVENANCE.json).
 
-The [UMM test package](../test-builds/AI-Control-FACC-v0.3.60-dev-summon-s1-3340951-UMM-test.zip?raw=true) is **unplayed**. In TB and RT, compare Screech
+The UMM test package (`test-builds/AI-Control-FACC-v0.3.60-dev-summon-s1-3340951-UMM-test.zip`) is **unplayed**. In TB and RT, compare Screech
 and Drone into a group of susceptible targets with and without an eligible ally in reach. Try Chaos against
 a weapon attacker and a caster. Try Song with two adjacent enemies and with a party member nearest, and
 compare the actual next-round recipient. Check whether Study or a smite precedes a weapon attack on the
@@ -7357,7 +7357,7 @@ both ProfileAudit scopes and native 98/14/10. The new audit passed ten stock or 
 scope. The Fusion matrices match S1 byte for byte.
 [Checks](competence/SUMMONS_CONSUMABLES_S2_CHECKS.json) · [Compiler provenance](competence/SUMMONS_CONSUMABLES_S2_BUILD_PROVENANCE.json)
 
-The [UMM test package](../test-builds/AI-Control-FACC-v0.3.60-dev-summon-s2-3c8595d-UMM-test.zip?raw=true) is **unplayed**. In TB and RT:
+The UMM test package (`test-builds/AI-Control-FACC-v0.3.60-dev-summon-s2-3c8595d-UMM-test.zip`) is **unplayed**. In TB and RT:
 
 1. Give a Vrock a weapon approach to a stationary caster behind the front line. Compare a safe walk against
    one with a costly crossing. Verify Greater Teleport lands in reach, spends its standard action and lets
@@ -7433,7 +7433,7 @@ consumables review (#110). It contains #106 → #112 and both reviews. Nothing i
   - ProfileAudit exit 0. Report, Fusion matrix and summon detail are byte-identical to a local build of #112's head on the
     same inputs, apart from the new check. The packaged DLL gives the same report.
   - Harnesses 98/14/10 on the checked and the packaged DLL; no external reference added.
-- **Package:** [v0.3.70 summons1](../test-builds/AI-Control-FACC-v0.3.70-dev-summons1-4d2b1ce-UMM-test.zip?raw=true), startup
+- **Package:** v0.3.70 summons1 (`test-builds/AI-Control-FACC-v0.3.70-dev-summons1-4d2b1ce-UMM-test.zip`), startup
   module `38994eec-a452-421b-a096-424a31dd2fb1`, UMM **0.3.70**, **unplayed**. It replaces the S2 package, whose teleports
   never ran.
 

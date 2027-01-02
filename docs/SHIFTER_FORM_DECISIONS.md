@@ -149,9 +149,9 @@ mutated to preview it. Unknown/native mod overrides remain subject to the existi
   input check; no raw dump is silently normalized or committed. Neither offline checks nor compilation establish
   actor execution or a Unity performance improvement.
 
-[UMM test ZIP](../test-builds/AI-Control-FACC-v0.3.52-dev-shifterforms-f00f4a6-UMM-test.zip),
-[identity](../test-builds/AI-Control-FACC-v0.3.52-dev-shifterforms-f00f4a6-UMM-test.identity.json),
-[checksum](../test-builds/AI-Control-FACC-v0.3.52-dev-shifterforms-f00f4a6-UMM-test.sha256).
+UMM test ZIP (`test-builds/AI-Control-FACC-v0.3.52-dev-shifterforms-f00f4a6-UMM-test.zip`),
+identity (`test-builds/AI-Control-FACC-v0.3.52-dev-shifterforms-f00f4a6-UMM-test.identity.json`),
+checksum (`test-builds/AI-Control-FACC-v0.3.52-dev-shifterforms-f00f4a6-UMM-test.sha256`).
 Startup MVID **`3a7db475-3b13-4362-a4dc-0fd20613e2c9`**; manifest remains **0.3.52**. The archive includes the #65-67
 stack and the Shifter changes, built with SDK 8.0.426 / Roslyn 4.11 against UMM 0.33.2.0. Its checked DLL is frozen
 across subsequent receipt/documentation commits. The old g2 package used different compiler/UMM inputs and remains

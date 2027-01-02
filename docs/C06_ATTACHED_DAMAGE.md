@@ -29,7 +29,7 @@ Completed, recognised native buff HP packets are kept in total fight statistics,
 
 ## Verification and limits
 
-Checked source `736358a`, startup MVID `3705efbc-ad31-48e0-a8b7-c01ea9654b1d`. [C06R4 ZIP](../test-builds/AI-Control-FACC-v0.3.30-dev-C06R4-736358a-UMM-test.zip) · [identity](../test-builds/AI-Control-FACC-v0.3.30-dev-C06R4-736358a-UMM-test.identity.json) · [final receipt](competence/C06_ATTACHED_DAMAGE_CHECKS.json). 588 unit and 11 inventory tests pass; the actual-reference Release build has 0 warnings/errors. All 24 attached checks and inherited provider/native regressions pass; 26/26 added member references resolve. The original full-corpus enum mismatch remains separately INCOMPLETE; the compatible scope uses unmodified inputs.
+Checked source `736358a`, startup MVID `3705efbc-ad31-48e0-a8b7-c01ea9654b1d`. C06R4 ZIP (`test-builds/AI-Control-FACC-v0.3.30-dev-C06R4-736358a-UMM-test.zip`) · identity (`test-builds/AI-Control-FACC-v0.3.30-dev-C06R4-736358a-UMM-test.identity.json`) · [final receipt](competence/C06_ATTACHED_DAMAGE_CHECKS.json). 588 unit and 11 inventory tests pass; the actual-reference Release build has 0 warnings/errors. All 24 attached checks and inherited provider/native regressions pass; 26/26 added member references resolve. The original full-corpus enum mismatch remains separately INCOMPLETE; the compatible scope uses unmodified inputs.
 
 Native fixture checks use the actual Cling and secondary-disease graphs, native schedule properties and existing runtime poison data. They execute no actor constructor, Rulebook action, native command or mod initializer. Warm recipient-cache lookups are checked for 10,000 calls with zero allocations. This does not measure Unity frame time or establish gameplay correctness.
 

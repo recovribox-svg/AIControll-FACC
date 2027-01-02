@@ -3,7 +3,7 @@
 21 November 2026, Claude. The author asked for the C6 carriers and then the shared Hit Dice gate, unless a practical reason
 prevents a high-quality implementation, and invited fixes to any limit worth improving. Both modes. Not played.
 
-**Package:** [coverage7](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage7-1ae78e7-UMM-test.zip)
+**Package:** coverage7 (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage7-1ae78e7-UMM-test.zip`)
 - startup MVID `0aa40527-d88f-4dfb-977b-3c6b101daaee`;
 - UMM 0.3.60;
 - checks: [COVERAGE7_CHECKS.json](competence/COVERAGE7_CHECKS.json);

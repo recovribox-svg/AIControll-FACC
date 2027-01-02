@@ -64,9 +64,9 @@ optional coverage/output-path/separator rows. Original raw Achaekek enum-load fa
 Manifest stays 0.3.52. The Frigid template
 coverage is reused from #69 because the reader/joint-outcome model is unchanged; it is not a new gameplay claim.
 
-[Cumulative gaps1 test ZIP](../test-builds/AI-Control-FACC-v0.3.52-dev-gaps1-351b709-UMM-test.zip),
-[identity](../test-builds/AI-Control-FACC-v0.3.52-dev-gaps1-351b709-UMM-test.identity.json),
-[checksum](../test-builds/AI-Control-FACC-v0.3.52-dev-gaps1-351b709-UMM-test.sha256).
+Cumulative gaps1 test ZIP (`test-builds/AI-Control-FACC-v0.3.52-dev-gaps1-351b709-UMM-test.zip`),
+identity (`test-builds/AI-Control-FACC-v0.3.52-dev-gaps1-351b709-UMM-test.identity.json`),
+checksum (`test-builds/AI-Control-FACC-v0.3.52-dev-gaps1-351b709-UMM-test.sha256`).
 Startup MVID **`9aea0261-f5a3-4c3e-a025-502de27a716d`**. It includes #65-69 and the leap repair, built with
 SDK 8.0.426 / Roslyn 4.11 against UMM 0.33.2.0. The exact checked DLL is preserved across later receipt/docs commits.
 It is unplayed and is not a stable release; all earlier packages and receipts remain intact.

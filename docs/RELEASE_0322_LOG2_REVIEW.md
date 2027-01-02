@@ -246,7 +246,7 @@ Focused TB/RT replay:
 
 - Runtime source: `649ed232b0b2ae5ac6075f5e2b4086a6c62bfba0`.
 - Package commit: `1cffbc094abf07cdb9cd7d0776ed3c61116d4a1b`.
-- [Download UMM test ZIP](../test-builds/AI-Control-FACC-log2-fixes-649ed23-UMM-test.zip?raw=true)
+- Download UMM test ZIP (`test-builds/AI-Control-FACC-log2-fixes-649ed23-UMM-test.zip`)
   and [install/checklist](../test-builds/README.md).
 - UMM remains 0.3.22. Confirm complete startup:
   `[Build] v0.3.22 module=793a9fe8-cc9d-49fc-b535-b323a25148f3`.

@@ -1,6 +1,6 @@
 # Selected implementation stage and validation
 
-Runtime scope: C01 save-boost probability, C02 supported active burn consequences, C03 area-grant path identity and its duplicate-buff consumer guard. These are shared component/rule corrections, without a class rotation or new movement behavior. Runtime source `4f8a8b72581ff783fc8a7d8f54005bdb3f189a9c`; [candidate package identity](../../test-builds/AI-Control-FACC-v0.3.30-dev-competence1-4f8a8b7-UMM-test.identity.json); the manifest remains 0.3.30.
+Runtime scope: C01 save-boost probability, C02 supported active burn consequences, C03 area-grant path identity and its duplicate-buff consumer guard. These are shared component/rule corrections, without a class rotation or new movement behavior. Runtime source `4f8a8b72581ff783fc8a7d8f54005bdb3f189a9c`; candidate package identity (`test-builds/AI-Control-FACC-v0.3.30-dev-competence1-4f8a8b7-UMM-test.identity.json`); the manifest remains 0.3.30.
 
 ## Combined checks performed
 

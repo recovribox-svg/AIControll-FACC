@@ -168,7 +168,7 @@ FREEING 12 → 13 / RELIEF 24 → 32 counts (plus separators) differ; every othe
 
 [Check receipt](competence/COVERAGE7_REVIEW_CHECKS.json) · [compiler/reference provenance](competence/COVERAGE7_REVIEW_BUILD_PROVENANCE.json). Offline scalar/layout fixtures and static routes are distinguished from live actor execution; no Unity benchmark or gameplay of this corrected DLL was run.
 
-[Complete 0.3.60 UMM test package](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage7fix1-fd9cdda-UMM-test.zip?raw=true), module **`c61d3aec-6677-4035-b7fa-4614b894f909`**; ZIP SHA-256 `402eda0ef52d211e953c2bf6b73bc5d2b5b83c2c5bae491e917c8afff6f9d1cc`. Identity/checksum sidecars are beside it. **Unplayed**; preserve the checked DLL across documentation commits.
+Complete 0.3.60 UMM test package (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage7fix1-fd9cdda-UMM-test.zip`), module **`c61d3aec-6677-4035-b7fa-4614b894f909`**; ZIP SHA-256 `402eda0ef52d211e953c2bf6b73bc5d2b5b83c2c5bae491e917c8afff6f9d1cc`. Identity/checksum sidecars are beside it. **Unplayed**; preserve the checked DLL across documentation commits.
 
 Replay both modes with summon control enabled:
 

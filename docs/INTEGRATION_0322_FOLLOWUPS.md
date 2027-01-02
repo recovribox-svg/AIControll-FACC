@@ -70,9 +70,9 @@ repository's unit tests and checked the real TTT 0.7.15 binding offline.
 [RELEASE_0323_BUILD3_REVIEW.md](RELEASE_0323_BUILD3_REVIEW.md); development only): this build plus the fixes2 log fixes
 ([RELEASE_0322_FIXES2_REVIEW.md](RELEASE_0322_FIXES2_REVIEW.md)). The ecabeb4 package below is kept unchanged.
 
-[`test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip`](../test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip?raw=true)
+`test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip`
 — direct link:
-<https://github.com/recovribox-svg/AIControll-FACC/raw/claude/dreamy-pasteur-b9h3rn/test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip>
+<https://github.com/recovribox-svg/AIControll-FACC/raw/08b8d43a6741ecd9e4dd32b8a97dab4df4019eb1/test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip>
 
 | Field | Value |
 | --- | --- |

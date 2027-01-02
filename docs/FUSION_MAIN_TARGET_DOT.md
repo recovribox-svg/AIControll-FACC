@@ -7,7 +7,7 @@ asked for it after the plan. It covers both modes and changes valuation only.
 - **Not played.** UMM stays 0.3.60. Nothing is merged.
 - Checks: [FUSION_C1_CHECKS.json](competence/FUSION_C1_CHECKS.json).
 - Compiler and references: [FUSION_C1_BUILD_PROVENANCE.json](competence/FUSION_C1_BUILD_PROVENANCE.json).
-- Package: [fusiondot1](../test-builds/AI-Control-FACC-v0.3.60-dev-fusiondot1-83ac4c1-UMM-test.zip), startup MVID
+- Package: fusiondot1 (`test-builds/AI-Control-FACC-v0.3.60-dev-fusiondot1-83ac4c1-UMM-test.zip`), startup MVID
   `add36407-e766-45d7-a720-fa140c7a1f53`. It contains everything on development (#81–#91) plus this slice.
 
 ## The problems

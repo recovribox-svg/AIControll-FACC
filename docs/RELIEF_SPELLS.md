@@ -7,7 +7,7 @@
 
 The fix is in the relief1 test package. Both modes are covered. Not played.
 
-**Package:** [relief1](../test-builds/AI-Control-FACC-v0.3.60-dev-relief1-746d7a7-UMM-test.zip)
+**Package:** relief1 (`test-builds/AI-Control-FACC-v0.3.60-dev-relief1-746d7a7-UMM-test.zip`)
 - startup MVID `5537a531-29f4-466c-9111-41c141e2ad26`;
 - UMM 0.3.60;
 - checks: [RELIEF1_CHECKS.json](competence/RELIEF1_CHECKS.json);

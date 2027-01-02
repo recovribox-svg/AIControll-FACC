@@ -14,7 +14,7 @@ Branch `claude/cleanse-horizon` is stacked on the burst follow-ups (PR #88) → 
 
 Checks: [CLEANSE_F3_CHECKS.json](competence/CLEANSE_F3_CHECKS.json). Compiler and references:
 [CLEANSE_F3_BUILD_PROVENANCE.json](competence/CLEANSE_F3_BUILD_PROVENANCE.json). Package:
-[cleanse1](../test-builds/AI-Control-FACC-v0.3.60-dev-cleanse1-02163d7-UMM-test.zip), startup MVID
+cleanse1 (`test-builds/AI-Control-FACC-v0.3.60-dev-cleanse1-02163d7-UMM-test.zip`), startup MVID
 `2799ef2d-f330-4e9f-b654-af448b5bac4d`. It contains everything in the open stack, and it is the one to play.
 
 ## The problem

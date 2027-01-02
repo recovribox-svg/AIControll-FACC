@@ -14,7 +14,7 @@ UMM stays 0.3.60.
 
 Checks: [DISRUPT_F2_CHECKS.json](competence/DISRUPT_F2_CHECKS.json). Compiler and references:
 [DISRUPT_F2_BUILD_PROVENANCE.json](competence/DISRUPT_F2_BUILD_PROVENANCE.json). Package:
-[disrupt2](../test-builds/AI-Control-FACC-v0.3.60-dev-disrupt2-bcb46df-UMM-test.zip), startup MVID
+disrupt2 (`test-builds/AI-Control-FACC-v0.3.60-dev-disrupt2-bcb46df-UMM-test.zip`), startup MVID
 `9a4d8a66-96f1-4613-8357-34d8743df828`. It contains slices A–D, the PR #85 corrections and F1.
 
 ## The problems

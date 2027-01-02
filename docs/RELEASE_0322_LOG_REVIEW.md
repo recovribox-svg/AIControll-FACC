@@ -263,7 +263,7 @@ Focused replay, with complete startup/package identity and both AI/native logs:
 
 - Runtime source: `ea20a79082a56ef226446d31ef29d5b4c08277c5`.
 - Package commit: `fa291362ad53c3d00b8e6ac12ed284cb1d130bca`.
-- [UMM test ZIP](../test-builds/AI-Control-FACC-release0322-fixes-ea20a79-UMM-test.zip?raw=true)
+- UMM test ZIP (`test-builds/AI-Control-FACC-release0322-fixes-ea20a79-UMM-test.zip`)
   and [install/checklist](../test-builds/README.md).
 - UMM version stays **0.3.22**; fully exit before replacement and confirm startup:
   `[Build] v0.3.22 module=91661767-d748-41f6-8822-ec1492a08022`.

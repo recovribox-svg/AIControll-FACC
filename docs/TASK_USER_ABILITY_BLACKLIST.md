@@ -95,7 +95,7 @@ Commits on `claude/user-ability-blacklist`:
 - `442e31a`: panels;
 - `a030c79`: offline check.
 
-Test ZIP: [AI-Control-FACC-v0.3.25-dev-blacklist1-a030c79-UMM-test.zip](../test-builds/AI-Control-FACC-v0.3.25-dev-blacklist1-a030c79-UMM-test.zip?raw=true).
+Test ZIP: AI-Control-FACC-v0.3.25-dev-blacklist1-a030c79-UMM-test.zip.
 - Startup line: `[Build] v0.3.25 module=aab34bce-39d7-45c1-9346-551a9b5aa05a`.
 - ZIP SHA-256: `974abbb1cf2966f414b6dab399331261542f171cf462521115b9ba1278742d5a`.
 - DLL SHA-256: `ffc9ccf0ced7890dad7273bdac7747e41e4d4450d2d36eae1c2f03c72eeadad7`.

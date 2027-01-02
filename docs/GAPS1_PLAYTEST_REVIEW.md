@@ -104,7 +104,7 @@ and native providers **98/14/10** pass. One added native UnitReference equality 
 an expected separate failing-input check, not hidden acceptance of that input.
 
 [Receipt](competence/GAPS1_PLAYTEST_CHECKS.json) and [compiler/reference provenance](competence/GAPS1_PLAYTEST_BUILD_PROVENANCE.json)
-record the output and reference hashes. The [cumulative gaps2 UMM test ZIP](../test-builds/AI-Control-FACC-v0.3.52-dev-gaps2-96108ba-UMM-test.zip)
+record the output and reference hashes. The cumulative gaps2 UMM test ZIP (`test-builds/AI-Control-FACC-v0.3.52-dev-gaps2-96108ba-UMM-test.zip`)
 has startup MVID **`9ce04a64-f9a0-43ce-8275-5f1b0c7bbe73`**, ZIP SHA-256
 `bf5e955f32cd91512495656e30528cc1afad11733af108bc523012527cd681fa` and identity/checksum sidecars.
 It is the exact frozen checked DLL, SDK 8.0.426 / Roslyn 4.11, UMM reference 0.33.2.0; manifest remains 0.3.52.

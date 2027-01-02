@@ -79,9 +79,9 @@ verify the compiled route; they do not pretend to execute native actors or walks
 
 ## Replay and next work
 
-[outcome3 UMM test ZIP](../test-builds/AI-Control-FACC-v0.3.60-dev-outcome3-faf867c-UMM-test.zip?raw=true),
-[identity](../test-builds/AI-Control-FACC-v0.3.60-dev-outcome3-faf867c-UMM-test.identity.json),
-[checksum](../test-builds/AI-Control-FACC-v0.3.60-dev-outcome3-faf867c-UMM-test.sha256),
+outcome3 UMM test ZIP (`test-builds/AI-Control-FACC-v0.3.60-dev-outcome3-faf867c-UMM-test.zip`),
+identity (`test-builds/AI-Control-FACC-v0.3.60-dev-outcome3-faf867c-UMM-test.identity.json`),
+checksum (`test-builds/AI-Control-FACC-v0.3.60-dev-outcome3-faf867c-UMM-test.sha256`),
 [checks](competence/OUTCOME2_PLAYTEST_CHECKS.json),
 [compiler/reference provenance](competence/OUTCOME2_PLAYTEST_BUILD_PROVENANCE.json).
 Checked runtime source **`faf867c`**, MVID **`56f51d96-d662-449f-af2b-7222e5d11aed`**; **935 unit + 27/3/18 script tests**,

@@ -3,7 +3,7 @@
 21 November 2026, Claude. This page reviews the author's coverage3 logs and describes the fixes. The fixes are in the
 coverage4 test package. Both modes are covered. Not played.
 
-**Package:** [coverage4](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage4-361776c-UMM-test.zip)
+**Package:** coverage4 (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage4-361776c-UMM-test.zip`)
 - startup MVID `248aa48c-27d9-45d0-86cd-303978c0fe79`;
 - UMM 0.3.60;
 - checks: [COVERAGE4_CHECKS.json](competence/COVERAGE4_CHECKS.json);

@@ -27,8 +27,8 @@ No Claude/development/main branch, tag or release is updated. This work changes 
 forecast, not movement orders, pathfinding, target commitment, retreat or stuck cancellation.
 
 Checked source **`f0b609715427ed9d1422df484d234993545640f8`**, startup MVID **`0c600255-e6b8-4788-a5bc-4e0a9ad5f7e9`**. UMM **0.3.60** is unchanged.
-Package: [review2 ZIP](../test-builds/AI-Control-FACC-v0.3.60-dev-review2-f0b6097-UMM-test.zip?raw=true),
-[identity](../test-builds/AI-Control-FACC-v0.3.60-dev-review2-f0b6097-UMM-test.identity.json), [checksum](../test-builds/AI-Control-FACC-v0.3.60-dev-review2-f0b6097-UMM-test.sha256).
+Package: review2 ZIP (`test-builds/AI-Control-FACC-v0.3.60-dev-review2-f0b6097-UMM-test.zip`),
+identity (`test-builds/AI-Control-FACC-v0.3.60-dev-review2-f0b6097-UMM-test.identity.json`), checksum (`test-builds/AI-Control-FACC-v0.3.60-dev-review2-f0b6097-UMM-test.sha256`).
 ZIP SHA-256 **`3e8e46b97994ad21281e7e06ef67096a4b21021a13689284316f75ee7bad9b4b`**.
 [Checks](competence/REVIEW_86_89_CHECKS.json) and [compiler/reference provenance](competence/REVIEW_86_89_BUILD_PROVENANCE.json)
 identify the frozen checked DLL. Later documentation commits do not rebuild or substitute it.

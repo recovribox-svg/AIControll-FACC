@@ -8,7 +8,7 @@ See [the PR #104 review, corrections and next replay](COVERAGE8_PLAYTEST_REVIEW.
 (`codex/coverage7-review`). The author asked me to take over, and approved anything not yet implemented that needs
 approval, movement included, if it is of acceptable quality and worth adding. Both modes unless marked. Not played.
 
-**Package:** [coverage8](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage8-17e3e1e-UMM-test.zip)
+**Package:** coverage8 (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage8-17e3e1e-UMM-test.zip`)
 - startup MVID `828dc676-d296-4f0a-9e9a-70b6f6487c09`;
 - UMM 0.3.60;
 - checks: [COVERAGE8_CHECKS.json](competence/COVERAGE8_CHECKS.json);

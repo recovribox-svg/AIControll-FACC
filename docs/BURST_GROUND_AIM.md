@@ -5,7 +5,7 @@
 the plan branch over development `ad63ee8`. **Not played.** Manifest stays 0.3.60; no `main`, tag or release change.
 
 Checks: [BURST_AIM_CHECKS.json](competence/BURST_AIM_CHECKS.json). Package:
-[burst1](../test-builds/AI-Control-FACC-v0.3.60-dev-burst1-d7534ed-UMM-test.zip), startup MVID
+burst1 (`test-builds/AI-Control-FACC-v0.3.60-dev-burst1-d7534ed-UMM-test.zip`), startup MVID
 `bc92b339-5bf5-4981-b7af-f641071cbb06`.
 
 ## What changed for the player

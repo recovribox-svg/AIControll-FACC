@@ -5,7 +5,7 @@
 tag or release change.
 
 Checks: [FUSION_F7_CHECKS.json](competence/FUSION_F7_CHECKS.json). Package:
-[sleep1](../test-builds/AI-Control-FACC-v0.3.52-dev-sleep1-cf41e4b-UMM-test.zip), startup MVID
+sleep1 (`test-builds/AI-Control-FACC-v0.3.52-dev-sleep1-cf41e4b-UMM-test.zip`), startup MVID
 `61f28efb-85ea-4900-97d6-e9f1328da60e`. It contains the F4 work of PR #76 as well.
 
 ## What changed for the player

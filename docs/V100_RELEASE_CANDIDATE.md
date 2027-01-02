@@ -108,7 +108,7 @@ Results on `ca49ab6` (the receipt's `checks`):
 
 ## 5. Stress playtest checklist (both modes)
 
-Install [`test-builds/AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip`](../test-builds/AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip?raw=true)
+Install `test-builds/AI-Control-FACC-v1.0.0-rc1-ca49ab6-UMM-test.zip`
 over the current install, keeping `settings.json`. UMM should show **1.0.0**, and the log starts with
 `[Build] v1.0.0 module=375ca6fe-b015-4519-b2ff-81bc2129ad9d`.
 

@@ -6,7 +6,7 @@ in both modes. Branch `claude/buff-suppression`, stacked on slice B (`claude/cas
 (`claude/burst-ground-aim`). **Not played.** Manifest stays 0.3.60; no `main`, tag or release change.
 
 Checks: [BUFF_SUPPRESSION_CHECKS.json](competence/BUFF_SUPPRESSION_CHECKS.json). Package:
-[suppress1](../test-builds/AI-Control-FACC-v0.3.60-dev-suppress1-3e70345-UMM-test.zip), startup MVID
+suppress1 (`test-builds/AI-Control-FACC-v0.3.60-dev-suppress1-3e70345-UMM-test.zip`), startup MVID
 `00a9466f-e43d-49c8-baef-d00f502399e0`. It contains slices A and B too.
 
 ## What changed for the player

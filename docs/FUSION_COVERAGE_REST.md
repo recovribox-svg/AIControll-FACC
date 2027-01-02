@@ -3,7 +3,7 @@
 21 November 2026, Claude. The author asked for the remaining Magic Fusion groups to be implemented, and approved any
 addition needed for quality, such as moving to line up enemies for a line spell. Both modes are covered. Not played.
 
-**Package:** [coverage6](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage6-b32057b-UMM-test.zip)
+**Package:** coverage6 (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage6-b32057b-UMM-test.zip`)
 - startup MVID `b63b47f2-f445-4007-8b04-8722dfeb4598`;
 - UMM 0.3.60;
 - checks: [COVERAGE6_CHECKS.json](competence/COVERAGE6_CHECKS.json);

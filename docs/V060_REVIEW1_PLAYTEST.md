@@ -75,7 +75,7 @@ Google Drive folder [`Playtest v0.6.0`](https://drive.google.com/drive/folders/1
 - **ProfileAudit (`tools/ProfileAudit`):** exit `0` (`44,819` blueprints loaded, `1` allowed failure `AchaekekSacredWeaponFeature.jbp`; `4,808` abilities, `0` errors); `V060-REVIEW2` `7/7`, `V060-REVIEW` `7/7`, `V0580-REVIEW3` `15/15`, `AUDIT-V050` `43/43`, `V0370-FEATURES5` `10/10`, and all existing gates `0` failures.
 - **Baselines vs `v0.6.0-dev-review1` (`39fd7ae`):** SigDump `2,160` (`sigs.diff = 0`), `fusion.diff = 0`, `summon_kits.diff = 0`, `report.diff = 147` diff lines (strictly the `9` harmful-`AddFactContextActions` abilities, `MaskTransfromGolemAbility`, `ITEMS` summary counts, `V060-REVIEW2 7/7`, and `BLOCKLIST` timing noise).
 - **Native harnesses (first pass, 0 failures):** `ToggleCosts.Native` `98/0` (+ `PSIONICS-SCOPE`), `TomeBurn.Native` `14/0`, `ToyBoxSpend.Native` `10/0`.
-- **Packaged UMM build:** [`test-builds/AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip) (`640,325` B, ZIP SHA-256 `9c94d08ff9828926cf6d3fa39dbd2f5a79c5bc1a30cfdd4bde3e726121ac909c`, `gameplay_status: "unplayed"`).
+- **Packaged UMM build:** `test-builds/AI-Control-FACC-v0.6.0-dev-review2-9a29231-UMM-test.zip` (`640,325` B, ZIP SHA-256 `9c94d08ff9828926cf6d3fa39dbd2f5a79c5bc1a30cfdd4bde3e726121ac909c`, `gameplay_status: "unplayed"`).
 
 ## Unresolved Limits & Next In-Game Replay Checks
 

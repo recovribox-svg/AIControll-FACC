@@ -162,7 +162,7 @@ to begin another feature or merge this stack.
 
 ## Focused TB/RT replay
 
-Use [the complete review package](../test-builds/AI-Control-FACC-v0.3.60-dev-review92-99-131309f-UMM-test.zip?raw=true), not a mixture of the earlier stage DLLs.
+Use the complete review package (`test-builds/AI-Control-FACC-v0.3.60-dev-review92-99-131309f-UMM-test.zip`), not a mixture of the earlier stage DLLs.
 Startup module must be `7ad87f85-5833-4798-baa5-4a5c9f0a9ffc`; ZIP SHA-256 `3406a64691bd47655900e584fcf12e8034ff0623eb293b63dcf35dbbb0c87533`. Keep both `Log.txt` and `combatLog.txt`, including
 spawn/rest/manual-order context.
 

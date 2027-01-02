@@ -7,24 +7,24 @@
 | What | Contents | Status |
 | --- | --- | --- |
 | **[v0.3.26 stable ZIP](release/CompanionAI_Pathfinder_v0.3.26.zip?raw=true)** | The v0.3.26 release ([notes](release/CHANGELOG_v0.3.26.md)): "Abilities AI must not use" list + smaller log | Released (the author creates tag `v0.3.26`) |
-| [Test ZIP — blacklist test 2 (d1d930f)](test-builds/AI-Control-FACC-v0.3.25-dev-blacklist2-d1d930f-UMM-test.zip?raw=true) | v0.3.25 + the list + most of the log review ([handover](docs/TASK_USER_ABILITY_BLACKLIST.md)) | Superseded by v0.3.26 |
-| [Test ZIP — blacklist test 1 (a030c79)](test-builds/AI-Control-FACC-v0.3.25-dev-blacklist1-a030c79-UMM-test.zip?raw=true) | v0.3.25 + the list | Superseded test build (played) |
-| [Test ZIP — v0.3.25-dev-test3 (ffed9ac)](test-builds/AI-Control-FACC-v0.3.25-dev-test3-ffed9ac-UMM-test.zip?raw=true) | Test 2 + much less memory garbage per decision (fewer stutters) ([report](docs/LIVE_CODE_AUDIT_V0325.md)) | Released as v0.3.25 |
-| [Test ZIP — v0.3.25-dev-test2 (2692562)](test-builds/AI-Control-FACC-v0.3.25-dev-test2-2692562-UMM-test.zip?raw=true) | Test 1 + faster decisions, no wasted healing potions, weapon damage reduction by the game's rule ([audit](docs/LIVE_CODE_AUDIT_V0325.md)) | Superseded test build (played) |
-| [Test ZIP — v0.3.25-dev-test1 (907cd75)](test-builds/AI-Control-FACC-v0.3.25-dev-test1-907cd75-UMM-test.zip?raw=true) | v0.3.24 + Unraveling/Chain Arrows chosen automatically, psionic focus regained and trance restored, smarter potions ([notes](docs/V0325_TEST1.md)) | Superseded test build (played) |
+| Test ZIP — blacklist test 2 (d1d930f) (`test-builds/AI-Control-FACC-v0.3.25-dev-blacklist2-d1d930f-UMM-test.zip`) | v0.3.25 + the list + most of the log review ([handover](docs/TASK_USER_ABILITY_BLACKLIST.md)) | Superseded by v0.3.26 |
+| Test ZIP — blacklist test 1 (a030c79) (`test-builds/AI-Control-FACC-v0.3.25-dev-blacklist1-a030c79-UMM-test.zip`) | v0.3.25 + the list | Superseded test build (played) |
+| Test ZIP — v0.3.25-dev-test3 (ffed9ac) (`test-builds/AI-Control-FACC-v0.3.25-dev-test3-ffed9ac-UMM-test.zip`) | Test 2 + much less memory garbage per decision (fewer stutters) ([report](docs/LIVE_CODE_AUDIT_V0325.md)) | Released as v0.3.25 |
+| Test ZIP — v0.3.25-dev-test2 (2692562) (`test-builds/AI-Control-FACC-v0.3.25-dev-test2-2692562-UMM-test.zip`) | Test 1 + faster decisions, no wasted healing potions, weapon damage reduction by the game's rule ([audit](docs/LIVE_CODE_AUDIT_V0325.md)) | Superseded test build (played) |
+| Test ZIP — v0.3.25-dev-test1 (907cd75) (`test-builds/AI-Control-FACC-v0.3.25-dev-test1-907cd75-UMM-test.zip`) | v0.3.24 + Unraveling/Chain Arrows chosen automatically, psionic focus regained and trance restored, smarter potions ([notes](docs/V0325_TEST1.md)) | Superseded test build (played) |
 | [v0.3.25 ZIP](release/CompanionAI_Pathfinder_v0.3.25.zip?raw=true) | The v0.3.25 release ([notes](release/CHANGELOG_v0.3.25.md)); same file as the test3 ZIP | Previous release (tag `v0.3.25`) |
 | [v0.3.24 ZIP](release/CompanionAI_Pathfinder_v0.3.24.zip?raw=true) | The v0.3.24 release ([notes](release/CHANGELOG_v0.3.24.md)); same file as the build3 test ZIP | Previous release (tag `v0.3.24`) |
-| [Test ZIP — v0.3.24-dev-build2 (2d6b49b)](test-builds/AI-Control-FACC-v0.3.24-dev-build2-2d6b49b-UMM-test.zip?raw=true) | Build 1 + no step out of melee away from a better spell or attack ([review](docs/V0324_BUILD1_LOGS_REVIEW.md)) | Superseded test build |
-| [Previous test ZIP — v0.3.24-dev-build1 (432a219)](test-builds/AI-Control-FACC-v0.3.24-dev-build1-432a219-UMM-test.zip?raw=true) | v0.3.23 + psionic focus kept, sleepers in harmful areas, Treat Affliction ([review](docs/V0324_BUILD1_REVIEW.md)) | Superseded test build |
+| Test ZIP — v0.3.24-dev-build2 (2d6b49b) (`test-builds/AI-Control-FACC-v0.3.24-dev-build2-2d6b49b-UMM-test.zip`) | Build 1 + no step out of melee away from a better spell or attack ([review](docs/V0324_BUILD1_LOGS_REVIEW.md)) | Superseded test build |
+| Previous test ZIP — v0.3.24-dev-build1 (432a219) (`test-builds/AI-Control-FACC-v0.3.24-dev-build1-432a219-UMM-test.zip`) | v0.3.23 + psionic focus kept, sleepers in harmful areas, Treat Affliction ([review](docs/V0324_BUILD1_REVIEW.md)) | Superseded test build |
 | [v0.3.23 ZIP](release/CompanionAI_Pathfinder_v0.3.23.zip?raw=true) | The previous release (tag `v0.3.23`, [notes](release/CHANGELOG_v0.3.23.md)) | Previous release; unchanged |
 | [v0.3.22 ZIP](release/CompanionAI_Pathfinder_v0.3.22.zip?raw=true) | The previous release (tag `v0.3.22`) | Previous release; unchanged |
-| [Older test ZIP — v0.3.23-dev-build6 (967050c)](test-builds/AI-Control-FACC-v0.3.23-dev-build6-967050c-UMM-test.zip?raw=true) | Bombs / Carnage build + fixes from its logs: 5-foot step, sleepers, summons ([review](docs/RELEASE_0323_BUILD5_REVIEW.md)) | Released as v0.3.23 |
-| [Previous test ZIP — bombs, Carnage (cabdb2e)](test-builds/AI-Control-FACC-v0.3.23-dev-bombs-carnage-cabdb2e-UMM-test.zip?raw=true) | Build 4 + Alchemist flask/bomb fixes, Dreadful Carnage credit, Kinetic Sharpshooter note ([evidence and handover](docs/TASK_BOMBS_CARNAGE_QUIVER.md)); merged into development (PR #16); played as build5 | Superseded test build |
-| [Older test ZIP — v0.3.23-dev-build4 (da4e0a5)](test-builds/AI-Control-FACC-v0.3.23-dev-build4-da4e0a5-UMM-test.zip?raw=true) | Build 3 + fixes from its logs and the play-test notes; UMM shows 0.3.23 (development source) | Superseded test build |
-| [Previous test ZIP — v0.3.23-dev-build3 (089a402)](test-builds/AI-Control-FACC-v0.3.23-dev-build3-089a402-UMM-test.zip?raw=true) | The build2 test + fixes from its logs | Superseded test build |
-| [Previous test ZIP — movement 0c2e0f5 (played as v0.3.23-dev-build2)](test-builds/AI-Control-FACC-dev-movement-0c2e0f5-UMM-test.zip?raw=true) | v0.3.22 + reviewed PR #13–#15 + fixes2 log fixes + approved movement follow-ups | Superseded test build |
-| [Previous test ZIP — fixes2 c3f1636](test-builds/AI-Control-FACC-dev-fixes2-c3f1636-UMM-test.zip?raw=true) | The same without the movement follow-ups | Superseded test build |
-| [Previous test ZIP — ecabeb4](test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip?raw=true) | v0.3.22 + reviewed PR #13–#15 (also on `main`) | Superseded test build |
+| Older test ZIP — v0.3.23-dev-build6 (967050c) (`test-builds/AI-Control-FACC-v0.3.23-dev-build6-967050c-UMM-test.zip`) | Bombs / Carnage build + fixes from its logs: 5-foot step, sleepers, summons ([review](docs/RELEASE_0323_BUILD5_REVIEW.md)) | Released as v0.3.23 |
+| Previous test ZIP — bombs, Carnage (cabdb2e) (`test-builds/AI-Control-FACC-v0.3.23-dev-bombs-carnage-cabdb2e-UMM-test.zip`) | Build 4 + Alchemist flask/bomb fixes, Dreadful Carnage credit, Kinetic Sharpshooter note ([evidence and handover](docs/TASK_BOMBS_CARNAGE_QUIVER.md)); merged into development (PR #16); played as build5 | Superseded test build |
+| Older test ZIP — v0.3.23-dev-build4 (da4e0a5) (`test-builds/AI-Control-FACC-v0.3.23-dev-build4-da4e0a5-UMM-test.zip`) | Build 3 + fixes from its logs and the play-test notes; UMM shows 0.3.23 (development source) | Superseded test build |
+| Previous test ZIP — v0.3.23-dev-build3 (089a402) (`test-builds/AI-Control-FACC-v0.3.23-dev-build3-089a402-UMM-test.zip`) | The build2 test + fixes from its logs | Superseded test build |
+| Previous test ZIP — movement 0c2e0f5 (played as v0.3.23-dev-build2) (`test-builds/AI-Control-FACC-dev-movement-0c2e0f5-UMM-test.zip`) | v0.3.22 + reviewed PR #13–#15 + fixes2 log fixes + approved movement follow-ups | Superseded test build |
+| Previous test ZIP — fixes2 c3f1636 (`test-builds/AI-Control-FACC-dev-fixes2-c3f1636-UMM-test.zip`) | The same without the movement follow-ups | Superseded test build |
+| Previous test ZIP — ecabeb4 (`test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip`) | v0.3.22 + reviewed PR #13–#15 (also on `main`) | Superseded test build |
 
 `main` holds the v0.3.26 release source. Test builds can share a version number; tell them apart by the startup line
 in the log (`[Build] v0.3.23 module=...`, module IDs in [release/README.md](release/README.md) and
@@ -33,7 +33,7 @@ GitHub Releases are published by the author; older release and test archives are
 
 ## Current development test build (not a release)
 
-**[Download the UMM test ZIP — v0.3.23-dev-build6 (967050c)](test-builds/AI-Control-FACC-v0.3.23-dev-build6-967050c-UMM-test.zip?raw=true)**
+**Download the UMM test ZIP — v0.3.23-dev-build6 (967050c) (`test-builds/AI-Control-FACC-v0.3.23-dev-build6-967050c-UMM-test.zip`)**
 (startup `[Build] v0.3.23 module=09a7ab12-2cc2-477c-a688-74765960ea97`). It is the bombs / Carnage build plus:
 - a caster steps out of melee only for a spell it then casts, never away from a revive it would walk to, and a cone
   caster keeps its targets when it steps;
@@ -42,7 +42,7 @@ GitHub Releases are published by the author; older release and test archives are
 
 [Review](docs/RELEASE_0323_BUILD5_REVIEW.md).
 
-**Previous: [bombs, Carnage (cabdb2e)](test-builds/AI-Control-FACC-v0.3.23-dev-bombs-carnage-cabdb2e-UMM-test.zip?raw=true)**
+**Previous: bombs, Carnage (cabdb2e) (`test-builds/AI-Control-FACC-v0.3.23-dev-bombs-carnage-cabdb2e-UMM-test.zip`)**
 (startup `[Build] v0.3.23 module=89ffb864-46e5-4840-ba2e-15318074028e`). It is build 4 plus (PR #16):
 - Grenadier Alchemical Weapon counts the flask it uses up, follows "use thrown items", and is used only before a weapon
   attack;
@@ -52,7 +52,7 @@ GitHub Releases are published by the author; older release and test archives are
 
 [Evidence, changes and replay steps](docs/TASK_BOMBS_CARNAGE_QUIVER.md).
 
-**Previous: [v0.3.23-dev-build4 (da4e0a5)](test-builds/AI-Control-FACC-v0.3.23-dev-build4-da4e0a5-UMM-test.zip?raw=true)**
+**Previous: v0.3.23-dev-build4 (da4e0a5) (`test-builds/AI-Control-FACC-v0.3.23-dev-build4-da4e0a5-UMM-test.zip`)**
 (startup `[Build] v0.3.23 module=f1604b11-326e-425e-a77e-2533856d4155`). It is build 3 plus:
 - no revives into an immediate attack of opportunity;
 - real-time front-liners stay on the enemy front line;
@@ -74,7 +74,7 @@ movement follow-ups:
 - a hurt caster steps away from melee to heal;
 - charges and step-then-shoot leave sleeping enemies alone.
 
-**Previous: [fixes2 c3f1636](test-builds/AI-Control-FACC-dev-fixes2-c3f1636-UMM-test.zip?raw=true)**, the ecabeb4 build
+**Previous: fixes2 c3f1636 (`test-builds/AI-Control-FACC-dev-fixes2-c3f1636-UMM-test.zip`)**, the ecabeb4 build
 below plus two fixes from the fixes2 logs:
 - archers no longer shoot sleeping enemies awake while other enemies still fight;
 - Holy Water is used only on undead and evil outsiders.
@@ -82,7 +82,7 @@ below plus two fixes from the fixes2 logs:
 Its startup marker was `[Build] v0.3.22 module=bd00b45e-bce8-4213-91e1-74425d708574`.
 [Review](docs/RELEASE_0322_FIXES2_REVIEW.md) · [identity and replay steps](test-builds/README.md).
 
-**Previous: [integrated UMM test ZIP — ecabeb4](test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip?raw=true).**
+**Previous: integrated UMM test ZIP — ecabeb4 (`test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip`).**
 Adds to v0.3.22: optional Tabletop Tweaks resistance preview (used only when TTT's replacement part is installed),
 no false "did nothing" strike for orders that never cast, missed-roll splash kept out of damage calibration, and
 native arcane spell-failure chance in spell valuation. Reach/Grease and stalled-navigation rows in the log are

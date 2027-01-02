@@ -3,7 +3,7 @@
 20 November 2026, Claude. This is one cumulative test package with everything done since the #81–#91 integration. It
 includes only what could be done soundly without a playtest. The new log lines then provide what the next round needs.
 
-**Package:** [coverage2](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage2-72acfd1-UMM-test.zip)
+**Package:** coverage2 (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage2-72acfd1-UMM-test.zip`)
 - startup MVID `5cfd7765-2f1c-487d-8945-dde2c78a643b`;
 - UMM 0.3.60;
 - checks: [COVERAGE2_CHECKS.json](competence/COVERAGE2_CHECKS.json);

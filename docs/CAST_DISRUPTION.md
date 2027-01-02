@@ -6,7 +6,7 @@ changes valuation only, in real time only. Branch `claude/cast-disruption`, stac
 **Not played.** Manifest stays 0.3.60; no `main`, tag or release change.
 
 Checks: [CAST_DISRUPTION_CHECKS.json](competence/CAST_DISRUPTION_CHECKS.json). Package:
-[disrupt1](../test-builds/AI-Control-FACC-v0.3.60-dev-disrupt1-6845b83-UMM-test.zip), startup MVID
+disrupt1 (`test-builds/AI-Control-FACC-v0.3.60-dev-disrupt1-6845b83-UMM-test.zip`), startup MVID
 `549869b4-4b34-4e97-91e4-6acc4657e53d`. It contains slice A too.
 
 ## What changed for the player

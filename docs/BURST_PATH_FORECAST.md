@@ -17,7 +17,7 @@ merged. **Not played.** UMM stays 0.3.60.
 
 Checks: [BURST_PATH_CHECKS.json](competence/BURST_PATH_CHECKS.json). Compiler and references:
 [BURST_PATH_BUILD_PROVENANCE.json](competence/BURST_PATH_BUILD_PROVENANCE.json). Package:
-[burstpath1](../test-builds/AI-Control-FACC-v0.3.60-dev-burstpath1-62dede5-UMM-test.zip), startup MVID
+burstpath1 (`test-builds/AI-Control-FACC-v0.3.60-dev-burstpath1-62dede5-UMM-test.zip`), startup MVID
 `1b3df06e-9d10-41ec-bf9e-8783f7787a50`. It contains slices A–D, the PR #85 corrections, F1 and F2.
 
 ## The problems

@@ -176,8 +176,8 @@ Checked **`27a427ebffc18bad9090908fbf99329511ab8274`**, clean at build; compared
 [Checks and report hashes](competence/COVERAGE8_REVIEW_CHECKS.json), [compiler/reference provenance](competence/COVERAGE8_REVIEW_BUILD_PROVENANCE.json),
 [private-input fingerprints and author context](competence/COVERAGE8_PLAYTEST_INPUTS.json). No Unity speed-up or gameplay stability is claimed.
 
-Frozen test package: [`AI-Control-FACC-v0.3.60-dev-coverage8fix1-27a427e-UMM-test.zip`](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage8fix1-27a427e-UMM-test.zip?raw=true),
-[identity](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage8fix1-27a427e-UMM-test.identity.json), [checksum](../test-builds/AI-Control-FACC-v0.3.60-dev-coverage8fix1-27a427e-UMM-test.sha256).
+Frozen test package: `AI-Control-FACC-v0.3.60-dev-coverage8fix1-27a427e-UMM-test.zip`,
+identity (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage8fix1-27a427e-UMM-test.identity.json`), checksum (`test-builds/AI-Control-FACC-v0.3.60-dev-coverage8fix1-27a427e-UMM-test.sha256`).
 UMM **0.3.60**, startup MVID **`a2be2e6f-a510-45cc-a706-7edef3b0e100`**, **unplayed**. ZIP SHA-256
 `a0df22db14f579a7490983d260936fed7e88ff02a50fd4f819da083d44e2fe86`. Contains the checked mod DLL and unchanged `Info.json` only; no rebuild after documentation.
 This includes the unmerged #104 stack. It is a test candidate for review, not a stable release or permission to integrate.

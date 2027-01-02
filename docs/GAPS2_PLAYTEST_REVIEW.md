@@ -142,7 +142,7 @@ remains a separate expected negative-input check. A provider build was interrupt
 only generated duplicates, remaining checks resumed on the exact unchanged source/DLL. No code/check failure remains.
 
 [Receipt](competence/GAPS2_PLAYTEST_CHECKS.json), [compiler/reference provenance](competence/GAPS2_PLAYTEST_BUILD_PROVENANCE.json)
-and [cumulative gaps3 test ZIP](../test-builds/AI-Control-FACC-v0.3.52-dev-gaps3-9a02565-UMM-test.zip) identify the
+and cumulative gaps3 test ZIP (`test-builds/AI-Control-FACC-v0.3.52-dev-gaps3-9a02565-UMM-test.zip`) identify the
 frozen output. ZIP SHA-256 `e97222e507007a321f1b97334a1158a796c22fe90ba9a569809a805573b62ca6`; identity/checksum
 sidecars accompany it. SDK 8.0.426 / Roslyn 4.11, UMM 0.33.2.0; manifest 0.3.52. The supplied pair is **played gaps2**;
 the new diagnostic **gaps3 code is unplayed**. Scoring/transfer policy is preserved, not newly tuned.
