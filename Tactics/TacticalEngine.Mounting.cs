@@ -71,7 +71,7 @@ namespace CompanionAI_Pathfinder.Tactics
 
             var facts = new MountFacts
             {
-                RiderHp = ctx.HpPct / 100f, MountHp = HpShare(mount),
+                RiderHp = ctx.HpPct, MountHp = HpShare(mount),
                 WasRiding = ctx.Settings.MountUpOutsideFights || GameInterface.MountKeeper.FellOffThisFight(unit),
                 Engagers = ctx.Engagers.Count, ExpectedRounds = ctx.ExpectedRounds, RealTime = CombatMemory.IsRealTime,
                 AllyWorth = AllyWorth(ctx, unit), PerRound = ValueModel.PerRound(Level(unit)),
@@ -101,7 +101,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 Label = $"Mount {mount.CharacterName} " +
                         (reason == MountReason.BackInTheSaddle ? "(back in the saddle)"
                          : reason == MountReason.LongWay ? $"(the enemy is {facts.Gap:F0} m away)"
-                         : $"(hurt or surrounded: {ctx.HpPct:F0}% on a mount at {facts.MountHp * 100f:F0}%)")
+                         : $"(hurt or surrounded: {ctx.HpPct * 100f:F0}% on a mount at {facts.MountHp * 100f:F0}%)")
             });
         }
 

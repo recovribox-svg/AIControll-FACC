@@ -208,6 +208,15 @@ namespace CompanionAI_Pathfinder.Analysis
                 // saw it.
                 if ((bool)caster.Descriptor.State.Features.PrimalMagicEssence || IgnoresSpellResistance(caster, ability, excludedBypassSources))
                 {
+                    // ★ v1.0.8 review3: with Tabletop Tweaks' rule an immunity holds against such a caster too (Magic Missile on
+                    // Shield, nine casts for nothing); the game's own rule says which of the two applies.
+                    if (ImmuneTo(caster, target, ability, out var context) && ImmunityHoldsAgainstBypass(context, target))
+                    {
+                        NoteImmune(target, ability);
+                        result.IsImmune = true;
+                        result.PenetrationChance = 0f;
+                        return result;
+                    }
                     result.PenetrationChance = 1.0f;
                     if (readPenetrationWithoutResistance) result.AllowsSR = false;
                     return result;
@@ -235,10 +244,7 @@ namespace CompanionAI_Pathfinder.Analysis
                 {
                     result.IsImmune = true;
                     result.PenetrationChance = 0f;
-                    // ★ v0.3.20: once per target and ability (asked on every decision: the same line hundreds of times).
-                    if (Main.VerboseOn && ImmuneReported.Add($"{target.UniqueId}|{ability.Blueprint.AssetGuid}"))
-                        Main.Verbose($"[HitChance] SR: {target.CharacterName} is IMMUNE to {ability.Name}");
-                    if (ImmuneReported.Count > 512) ImmuneReported.Clear();
+                    NoteImmune(target, ability);
                     return result;
                 }
 
@@ -351,6 +357,43 @@ namespace CompanionAI_Pathfinder.Analysis
             if (Main.VerboseOn && PenetrationLog.Observe(Tactics.CombatMemory.Fight, caster.UniqueId, bonus) && bonus > 0)
                 Main.Verbose($"[HitChance] SpellPen: {caster.CharacterName} has +{bonus} spell penetration");
             return bonus;
+        }
+
+        /// <summary>The target has an immunity that covers this spell (not asked of a caster's own spell on itself).</summary>
+        private static bool ImmuneTo(UnitEntityData caster, UnitEntityData target, AbilityData ability,
+            out Kingmaker.UnitLogic.Mechanics.MechanicsContext context)
+        {
+            context = null;
+            if (ReferenceEquals(caster, target)) return false;
+            var part = target.Get<Kingmaker.UnitLogic.Parts.UnitPartSpellResistance>();
+            if (part == null || part.Immunities.Count == 0) return false;
+            context = CompanionAI_Pathfinder.Tactics.CombatMath.SrContext(ability);
+            return context != null && part.IsImmune(context);
+        }
+
+        private static readonly System.Reflection.MethodInfo SetTargetIsImmune =
+            HarmonyLib.AccessTools.PropertySetter(typeof(RuleSpellResistanceCheck), nameof(RuleSpellResistanceCheck.TargetIsImmune));
+
+        /// <summary>
+        /// ★ v1.0.8 review3: whether an immune target stops a spell that ignores spell resistance. The base game lets it through; Tabletop
+        /// Tweaks' "SpellImmunity" fix changes RuleSpellResistanceCheck.IsSpellResisted so that it does not. Asked of that property
+        /// itself on a check that is never triggered (no roll, no event), so it follows whatever rule is in force.
+        /// </summary>
+        internal static bool ImmunityHoldsAgainstBypass(Kingmaker.UnitLogic.Mechanics.MechanicsContext context, UnitEntityData target)
+        {
+            if (SetTargetIsImmune == null || context?.MaybeCaster == null) return false;
+            var check = new RuleSpellResistanceCheck(context, target) { IgnoreSpellResistance = true };
+            SetTargetIsImmune.Invoke(check, new object[] { true });
+            return check.IsSpellResisted;
+        }
+
+        /// <summary>★ v0.3.20: once per target and ability (asked on every decision: the same line hundreds of times).</summary>
+        private static void NoteImmune(UnitEntityData target, AbilityData ability)
+        {
+            if (!Main.VerboseOn) return;
+            if (ImmuneReported.Count > 512) ImmuneReported.Clear();
+            if (ImmuneReported.Add($"{target.UniqueId}|{ability.Blueprint.AssetGuid}"))
+                Main.Verbose($"[HitChance] SR: {target.CharacterName} is IMMUNE to {ability.Name}");
         }
 
         /// <summary>★ v0.3.14: an IgnoreSpellResistanceForSpells component on the caster covers this ability (or its parent).</summary>

@@ -35,6 +35,7 @@ namespace CompanionAI_Pathfinder.Tactics
                 CanWalk = mount.Descriptor.State.CanMove,
                 MovementOnly = rider.MovementOnly,
                 OneActionOnly = false,
+                PanicsAtSight = rider.PanicsAtSight,
                 Notes = rider.Notes
             };
 

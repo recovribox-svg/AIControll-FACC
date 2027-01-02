@@ -1161,6 +1161,15 @@ namespace CompanionAI_Pathfinder.Tactics
             return held.Count == 0 ? usable : usable.Where(c => !held.Contains(c)).ToList();
         }
 
+        /// <summary>
+        /// ★ v1.0.8 review3 (review2 log, turn-based fight 20): the option walks or teleports towards an enemy. Only asked for a frightened
+        /// unit out of sight of them all: none of 20 such walks led to an action. The game interrupted 16 as an enemy came into sight, and the
+        /// other four ended with the standard action gone.
+        /// </summary>
+        private static bool NearsEnemy(TacticalContext ctx, Candidate c) =>
+            ctx.Permissions.PanicsAtSight &&
+            (c.Teleport?.AnchorEnemy == true || (WalksBeforeActing(c) && c.Target != null && ctx.Unit.IsEnemy(c.Target)));
+
         private static bool Affordable(TacticalContext ctx, Candidate c)
         {
             if (c.MagusNeedsStrikeOff && ctx.Unit.Get<Kingmaker.UnitLogic.Parts.UnitPartMagus>()?.Spellstrike.Active == true) return false;
@@ -1169,7 +1178,8 @@ namespace CompanionAI_Pathfinder.Tactics
             // Orvath queued Gather Power while nauseated and stood 26 s in the Stinking Cloud waiting for it to start.
             if (ActionRules.Refusal(ctx.Permissions, plainMove: c.Kind == CandidateKind.Move,
                                     walks: c.Kind == CandidateKind.Move || c.NeedsMove,
-                                    mainAction: c.Slot == ActionSlot.Standard || c.Slot == ActionSlot.FullRound) != null)
+                                    mainAction: c.Slot == ActionSlot.Standard || c.Slot == ActionSlot.FullRound,
+                                    nearsEnemy: NearsEnemy(ctx, c)) != null)
                 return false;
             // ★ v0.3.19 (test5): the game gathers power before an infused blast when the gather mode is set, and in
             // turn-based combat that takes the Move action (TurnController.CalculateKineticistPrediction; a second

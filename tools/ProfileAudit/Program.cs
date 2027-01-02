@@ -794,6 +794,12 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, shadowLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += shadowFailures;
 
+            // ★ v1.0.8 review3: immunities that hold, frightened units, a rider's hit points, shadow line-ups.
+            var review108cLines = V108Review3Check.Run(out int review108cFailures);
+            foreach (var line in review108cLines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, review108cLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += review108cFailures;
+
             var reasonLines = UnreadReasons.Run(File.ReadAllText(output), options.UnreadDocument, out int reasonFailures);
             foreach (var line in reasonLines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, reasonLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));

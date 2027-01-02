@@ -684,7 +684,8 @@ namespace CompanionAI_Pathfinder.Tactics
                 // (AbilityExecutionProcess.DoApplyEffect), also targets without spell resistance and ones the effect
                 // then skips (Sleep's Hit Dice limit). Only a resisted spell is an outcome on the target; Sleep on the
                 // Cultist Champion counted as "reached" through this check, every cast.
-                if (evt.IsSpellResisted) MarkReached(evt.Initiator, evt.Target, evt.Context);
+                // ★ v1.0.8 review3: an immune target was not reached: two such casts are enough to look elsewhere.
+                if (evt.IsSpellResisted && !evt.TargetIsImmune) MarkReached(evt.Initiator, evt.Target, evt.Context);
             }
         }
 

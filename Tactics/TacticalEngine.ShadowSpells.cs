@@ -15,14 +15,10 @@ namespace CompanionAI_Pathfinder.Tactics
     // (CombatMath.ShadowShare). AbilityDiscovery hands out every copy; here the ones worth pricing are picked.
     public static partial class TacticalEngine
     {
-        private sealed class ShadowLineUp
-        {
-            internal int Signature;
-            internal HashSet<BlueprintAbility> Weaker;
-        }
-
-        // Blueprint facts only: what a shadow spell's copies are, never who casts them.
-        private static readonly Dictionary<BlueprintAbility, ShadowLineUp> ShadowLineUps = new Dictionary<BlueprintAbility, ShadowLineUp>();
+        // The weaker copies of a shadow spell, by the copies it offers: two casters, or two sources of one caster, can offer different ones
+        // (★ review3: kept for one of them only, the line-up was worked out and logged again at every decision). Blueprint facts only.
+        private static readonly Dictionary<(BlueprintAbility Container, int Signature), HashSet<BlueprintAbility>> ShadowLineUps =
+            new Dictionary<(BlueprintAbility, int), HashSet<BlueprintAbility>>();
 
         /// <summary>The copies left out this decision (ShadowLineUpRules), by reference; null when there is none.</summary>
         private static HashSet<AbilityData> WeakerShadowCopies(TacticalContext ctx)
@@ -42,16 +38,17 @@ namespace CompanionAI_Pathfinder.Tactics
                 var container = pair.Key.Blueprint;
                 int signature = pair.Value.Count;
                 unchecked { foreach (var copy in pair.Value) signature = signature * 31 + copy.Blueprint.GetHashCode(); }
-                if (!ShadowLineUps.TryGetValue(container, out var lineUp) || lineUp.Signature != signature)
+                if (!ShadowLineUps.TryGetValue((container, signature), out var weakerCopies))
                 {
-                    lineUp = new ShadowLineUp { Signature = signature, Weaker = WeakerCopiesOf(container, pair.Value.Select(c => c.Blueprint).Distinct().ToList()) };
-                    ShadowLineUps[container] = lineUp;
-                    Main.Log($"[Shadow] {container.Name}: prices {pair.Value.Count - lineUp.Weaker.Count} of the {pair.Value.Count} spells it can be cast as: " +
-                             string.Join(", ", pair.Value.Where(c => !lineUp.Weaker.Contains(c.Blueprint)).Select(c => c.Name)));
+                    if (ShadowLineUps.Count >= 256) ShadowLineUps.Clear();
+                    weakerCopies = WeakerCopiesOf(container, pair.Value.Select(c => c.Blueprint).Distinct().ToList());
+                    ShadowLineUps[(container, signature)] = weakerCopies;
+                    Main.Log($"[Shadow] {ctx.Unit.CharacterName}: {container.Name} prices {pair.Value.Count(c => !weakerCopies.Contains(c.Blueprint))} of the {pair.Value.Count} spells it can be cast as: " +
+                             string.Join(", ", pair.Value.Where(c => !weakerCopies.Contains(c.Blueprint)).Select(c => c.Name)));
                 }
-                if (lineUp.Weaker.Count == 0) continue;
+                if (weakerCopies.Count == 0) continue;
                 foreach (var copy in pair.Value)
-                    if (lineUp.Weaker.Contains(copy.Blueprint)) (weaker ??= new HashSet<AbilityData>(AbilityIdentity.Instance)).Add(copy);
+                    if (weakerCopies.Contains(copy.Blueprint)) (weaker ??= new HashSet<AbilityData>(AbilityIdentity.Instance)).Add(copy);
             }
             return weaker;
         }

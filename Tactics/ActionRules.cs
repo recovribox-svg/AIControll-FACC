@@ -20,6 +20,11 @@ namespace CompanionAI_Pathfinder.Tactics
         public bool MovementOnly;
         /// <summary>Turn-based: one move or one standard action, never both (Staggered).</summary>
         public bool OneActionOnly;
+        /// <summary>
+        /// ★ v1.0.8 review3: frightened, with no enemy in sight (UnitFearController: the moment it sees a conscious one it panics, its
+        /// commands are interrupted and it runs).
+        /// </summary>
+        public bool PanicsAtSight;
         /// <summary>For the log, e.g. "nauseated: move only". Empty when nothing restricts the unit.</summary>
         public string Notes = "";
 
@@ -34,12 +39,14 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <param name="plainMove">The option is a plain UnitMoveTo (a move, step, withdraw, advance).</param>
         /// <param name="walks">The option walks: a plain move, or an attack/ability that has to get closer first.</param>
         /// <param name="mainAction">The option spends a standard or full-round action.</param>
-        public static string Refusal(ActionPermissions p, bool plainMove, bool walks, bool mainAction)
+        /// <param name="nearsEnemy">The option walks or teleports towards an enemy.</param>
+        public static string Refusal(ActionPermissions p, bool plainMove, bool walks, bool mainAction, bool nearsEnemy = false)
         {
             if (p == null) return null;
             if (p.MovementOnly && !plainMove) return "only movement starts (nauseated)";
             if (!p.CanWalk && walks) return "cannot move";
             if (p.OneActionOnly && walks && mainAction) return "one action only (staggered): cannot move and act";
+            if (p.PanicsAtSight && nearsEnemy) return "frightened: would panic at the sight of the enemy";
             return null;
         }
     }

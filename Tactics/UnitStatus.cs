@@ -122,6 +122,10 @@ namespace CompanionAI_Pathfinder.Tactics
                 p.MovementOnly |= busyButMobile;
                 // Real time has no such limit on walking: UnitMoveTo ignores action cooldowns there.
                 p.OneActionOnly = turnBased && unit.IsMoveActionRestricted();
+                // ★ v1.0.8 review3: UnitFearController leaves a unit that another effect already drives (UnitPartFleeOrApproach) alone.
+                p.PanicsAtSight = state.HasCondition(UnitCondition.Frightened) && !state.IsPanicked &&
+                                  unit.Get<Kingmaker.UnitLogic.Parts.UnitPartFleeOrApproach>() == null;
+                if (p.PanicsAtSight) notes.Add("frightened: keeps away from enemies");
                 if (p.MovementOnly && !busyButMobile) notes.Add("nauseated: move only");
                 if (!p.CanWalk) notes.Add("cannot move");
                 if (p.OneActionOnly) notes.Add(unit.Descriptor.State.HasCondition(UnitCondition.Staggered)
