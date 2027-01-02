@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest something the AI should do, or a mod it should understand
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: situation
+    attributes:
+      label: The situation
+      description: What do companions do today, and why is that a problem?
+    validations:
+      required: true
+  - type: textarea
+    id: wish
+    attributes:
+      label: What should happen instead?
+    validations:
+      required: true
+  - type: input
+    id: mod
+    attributes:
+      label: Mod or class it is about
+      description: For a mod, add a link and its version.

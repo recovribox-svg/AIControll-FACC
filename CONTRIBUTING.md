@@ -1,10 +1,19 @@
 # Contributing
 
+## For players and outside contributors
+
+- **Problems and ideas:** open an [issue](https://github.com/recovribox-svg/AIControll-FACC/issues/new/choose). `Log.txt` from the affected session helps most.
+- **Code:** ask in an issue first. The [permissions](README.md#permissions) require the author's agreement before the mod is changed. Agreed work goes into a pull request against
+  `claude/dreamy-pasteur-b9h3rn`, not `main`.
+- **Security problems:** see [SECURITY.md](SECURITY.md).
+
+The rest of this page is for the author and the AI assistants that work on the mod.
+
 ## Branches and ownership
 
 | Branch | Purpose | Who updates it |
 | --- | --- | --- |
-| `main` | Public, latest released version; no test builds | Release maintainer, currently Claude, when MonsieurAndroid authorizes a release |
+| `main` | Public, latest released version. It also carries the test builds made since the release before | Release maintainer, currently Claude, when MonsieurAndroid authorizes a release |
 | `claude/dreamy-pasteur-b9h3rn` | Shared development and integration; may contain unfinished work and test builds | Claude; reviewed Codex and Antigravity work is integrated here |
 | `claude/<task>` | One focused Claude task, reviewed in a draft pull request before it is merged into development | Claude |
 | `codex/<task>` | One focused Codex task | Codex |
@@ -110,5 +119,6 @@ The Fusion [provenance supplement](docs/competence/FUSION_BUILD_PROVENANCE.json)
 3. Update version metadata and release notes as appropriate; ordinary task branches should not independently choose release versions.
 4. Bring `main` to the approved release revision, preserving history. Create the release tag and publish the package from that revision.
 5. Keep development consistent with the released revision so future task branches include it.
+6. Remove the test builds of the previous release from `test-builds/` and say in its README which commit still holds them.
 
 Do not move unfinished development to `main`, publish test packages as stable releases, or alter an existing release tag to substitute different code.
