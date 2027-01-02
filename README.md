@@ -32,6 +32,7 @@ checks and are not yet played. Validation results: [v1.0.8](docs/competence/V108
 - [Versions and test builds](#versions-and-test-builds)
 - [For developers](#for-developers)
 - [Credits](#credits)
+- [Permissions](#permissions)
 
 ---
 

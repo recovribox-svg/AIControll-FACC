@@ -154,7 +154,7 @@ Most documents below record the state of their date. Where one disagrees with TA
 
 ## Plans and proposals
 
-- [ACTIVE_ABILITY_PLAN.md](ACTIVE_ABILITY_PLAN.md) — ACTIVE_ABILITY_PLAN.md
+- [ACTIVE_ABILITY_PLAN.md](ACTIVE_ABILITY_PLAN.md) — Active abilities: reading and using them (plan)
 - [BURST_AIM_AND_TACTICS_PLAN.md](BURST_AIM_AND_TACTICS_PLAN.md) — Plan: delayed-burst ground aim, and three tactical features
 - [C06R2_ATTACHED_DAMAGE_PROPOSAL.md](C06R2_ATTACHED_DAMAGE_PROPOSAL.md) — Proposed follow-up: damage already attached to a recipient
 - [C06_SWARM_PROPOSAL.md](C06_SWARM_PROPOSAL.md) — C06 swarm investigation and movement proposal
