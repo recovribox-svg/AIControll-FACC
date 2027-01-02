@@ -13,8 +13,20 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (1 January 2027, Claude): a player's Shadow Oracle logs (v1.0.6) reviewed, shadow spells offered again, Dark Codex and Buff It 2 The Limit
-compatibility (author requests), on development as v1.0.8-dev review2. Not played.** Read `docs/TACTICAL_AI.md` §298 and the [receipt](docs/competence/V108_REVIEW2_CHECKS.json). Both modes.
+**Current handover (2 January 2027, Claude): review2 playtest reviewed, four fixes, on development as v1.0.8-dev review3. Not played.** Read `docs/TACTICAL_AI.md` §299 and the
+[receipt](docs/competence/V108_REVIEW3_CHECKS.json). Both modes.
+- **Commit range for review:** `c5a7313` (code), then the docs and package commit.
+- **Log** (review2, module `a46f3ea6`): 25 fights, no AI Control exception; shadow spells offered and cast.
+- **Frightened units** (`ActionPermissions.PanicsAtSight`, `NearsEnemy`): no walk or teleport to an enemy while the game would make them panic at its sight. `Affordable` is the one test; use it in any new route that offers options.
+- **Immunity and "ignores spell resistance":** ask `HitChanceCalculator.ImmunityHoldsAgainstBypass`; the base game and Tabletop Tweaks differ.
+- **`TacticalContext.HpPct` is 0 to 1**, never divide it. Shadow line-ups are kept per set of copies.
+- **Checks** on `c5a7313`: Release 0 warnings; 2,077 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-REVIEW3` 9/9, `RELEASE-GATE passed`, everything else equal to review2;
+  harnesses 98/14/10; nine content mods and Dark Codex; SigDump 2,701 (+3).
+- **Package:** `test-builds/AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.zip`, MVID `ff33fb56-da63-44d6-9066-6b7fdfc1d99e`, UMM 1.0.8. The played review2 package is kept. No `main`, tag or release.
+- **Next:** the author plays review3 (replay in §299).
+
+**Earlier handover (1 January 2027, Claude): a player's Shadow Oracle logs (v1.0.6) reviewed, shadow spells offered again, Dark Codex and Buff It 2 The Limit
+compatibility (author requests), on development as v1.0.8-dev review2. Played (findings in §299); contained in review3 (above).** Read `docs/TACTICAL_AI.md` §298 and the [receipt](docs/competence/V108_REVIEW2_CHECKS.json). Both modes.
 - **Commit range for review:** `7af0377` (code), then the docs and package commit.
 - **Shadow spells:** the game's `HasVariant` says yes for every spell a shadow container copies. Use `AbilityDiscovery.IsOwnVariant`, never `HasVariant`. Copies are narrowed by `ShadowLineUpRules`
   before pricing; shadow creatures count by `ShadowSummonShare`.
@@ -24,7 +36,7 @@ compatibility (author requests), on development as v1.0.8-dev review2. Not playe
 - **Checks** on `7af0377`: Release 0 warnings; 2,070 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-SHADOW` 28/28 (give it `BuffIt2TheLimit.dll` and the rewritten `CodexLib.dll` with
   `--mod-assembly`), `RELEASE-GATE passed`; harnesses 98/14/10; nine content mods and Dark Codex; SigDump 2,698 (+12).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.8-dev-review2-7af0377-UMM-test.zip`, MVID `a46f3ea6-6611-43bf-b5bb-cd3464f2c306`, UMM 1.0.8. It contains review1, whose unplayed package it replaces. No `main`, tag or release.
-- **Next:** the author plays review2 (replay in §298, then §297).
+- **Next:** done (review3, above).
 
 **Earlier handover (1 January 2027, Claude): v1.0.7 playtest reviewed, and teleports before a melee burst lands (author request, both modes), on
 development as v1.0.8-dev review1. Not played; contained in review2 (above).** Read `docs/TACTICAL_AI.md` §297 and the [receipt](docs/competence/V108_REVIEW1_CHECKS.json).

@@ -1,11 +1,19 @@
 # Test builds
 
+## v1.0.8-dev review3: review2 playtest fixes, on top of review2 (2 January 2027, Claude)
+
+[UMM ZIP](AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.sha256)
+ · Design log §299 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V108_REVIEW3_CHECKS.json).
+
+UMM **1.0.8**, checked source `c5a7313` on development, startup module `ff33fb56-da63-44d6-9066-6b7fdfc1d99e`, **not played**. It contains review1 and review2.
+Release 0 warnings; 2,077 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-REVIEW3` 9/9 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,701.
+
 ## v1.0.8-dev review2: shadow spells, Dark Codex and Buff It 2 The Limit, on top of review1 (1 January 2027, Claude)
 
 [UMM ZIP](AI-Control-FACC-v1.0.8-dev-review2-7af0377-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.8-dev-review2-7af0377-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.8-dev-review2-7af0377-UMM-test.sha256)
  · Design log §298 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V108_REVIEW2_CHECKS.json).
 
-UMM **1.0.8**, checked source `7af0377` on development, startup module `a46f3ea6-6611-43bf-b5bb-cd3464f2c306`, **not played**. It contains review1 (teleports before a melee burst lands, §297), whose unplayed package it replaces (in git history at `4a1c342`).
+UMM **1.0.8**, checked source `7af0377` on development, startup module `a46f3ea6-6611-43bf-b5bb-cd3464f2c306`, **played** (findings in design log §299); contained in review3. It contains review1 (teleports before a melee burst lands, §297), whose unplayed package it replaces (in git history at `4a1c342`).
 Release 0 warnings; 2,070 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-SHADOW` 28/28 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,698.
 
 ## v1.0.7-dev review2: review1 playtest fixes, on top of review1 (1 January 2027, Claude)

@@ -1,0 +1,23 @@
+{
+  "build_label": "v1.0.8-dev review3",
+  "kind": "development-test-package",
+  "version": "1.0.8",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "c5a7313d4a7c5c31fad744e4573b600f529f02cc",
+  "note": "review2 plus its playtest fixes: frightened units, immunities, a rider's hit points, shadow line-ups. Not played.",
+  "dll": {
+    "mvid": "ff33fb56-da63-44d6-9066-6b7fdfc1d99e",
+    "sha256": "dece109c2bbb47a8485f62c3a86ca28b877f15a42bb7c6ef2a0319f620350b52",
+    "size": 2349056
+  },
+  "manifest_sha256": "8c8babf4a74691f7382c1a7b0eb13108108c2db17eec043ef17b9b21c10ecb9c",
+  "zip_sha256": "e06d27bb416be852f3c1fcc3f867e0d71fdc9181808edfdff2c80c5b48ce12b6",
+  "zip_size": 937721,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V108_REVIEW3_CHECKS.json",
+  "gameplay_status": "unplayed",
+  "release": false
+}

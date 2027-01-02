@@ -10939,3 +10939,28 @@ list flying, prone or trip immunity as unread; no value changed. Harnesses 98/14
 2. The same against enemies with high Will saves: real spells should win more often.
 3. Buff It 2 The Limit set to end a toggle after fights: it stays off.
 4. Dark Codex: a hexer with Fortune, a demon with Demonic Charge.
+
+## 299. v1.0.8-dev review3: review2 playtest fixes (2 January 2027)
+
+**Input.** The author's review2 logs (module `a46f3ea6`): 25 fights, 12 real time and 13 turn-based. No AI Control exception. Shadow spells were offered and cast. Both modes.
+
+**Fixed**
+1. **Frightened units were sent towards enemies** (turn-based fight 20). A frightened unit that sees no enemy can act, but the game makes it panic as soon as one comes into sight: its command is interrupted and it runs 20 m away
+   (`UnitFearController`). Wenduag, the Bandits, Tripper and arcan advanced 14 to 33 m round after round. None of 20 such walks led to an action: the game interrupted 16, and after the other four the standard action was gone.
+   An option that walks or teleports to an enemy is now refused for such a unit (`ActionPermissions.PanicsAtSight`, `TacticalEngine.NearsEnemy`). The advances offered when nothing else is left follow the same rule. Heals, buffs, withdrawals, ways
+   out of an area and actions from where it stands stay. Death from Above stays too: that leap landed and struck.
+2. **Magic Missile on an immune target** (fight 1). Orvath cast it nine times at the Nahyndrian Shadowcaster behind Shield. A caster who ignores spell resistance was taken to pass an immunity as well. That is the base game's rule; Tabletop Tweaks
+   changes it. The rule in force is now asked (`HitChanceCalculator.ImmunityHoldsAgainstBypass`), so both games are read right. A cast stopped by an immunity also counts as one that reached nothing, where a resisted one still does not.
+3. **Mounting read hit points wrongly.** The rider's share was divided by a hundred, so a healthy rider with an enemy at it seemed close to death: Orvath, at 100 %, mounted Aeiluvetar "hurt or surrounded: 1%".
+4. **Shadow spell line-ups** were kept for one set of copies per spell. Two casters with different sets replaced each other's, and the choice was worked out and logged again at every decision (319 lines). They are kept per set now.
+
+**Looked at, not defects:** units that wait outside a harmful aura or with no useful spell left; real-time orders dropped because the target died, an enemy came in the way or the unit was hit; a cast ordered before its caster was paralysed, which went
+off 19 s later; arcan's bursts that hit allies (the author has switched its friendly-fire avoidance off). 60 slow decisions, the worst 842 ms (Orvath, first round); no change here.
+
+**Checks** on the packaged DLL: Release 0 warnings; 2,077 unit (7 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V108-REVIEW3` 9/9 (in the gate), `RELEASE-GATE passed`; every other line, the Fusion matrix, the summon detail and the unread list
+equal review2. Before a last change to one comment: harnesses 98/14/10; nine content mods and Dark Codex. SigDump 2,701 (+3). [Receipt](competence/V108_REVIEW3_CHECKS.json).
+
+**Replay** (not played yet)
+1. A fight with a dragon's or demon's fear aura: a companion shown as `{frightened: keeps away from enemies}` heals, buffs or waits out of sight until the fear ends, and fights again after it.
+2. Magic Missile against a caster with Shield: no cast, or `is IMMUNE to Magic Missile` in the detailed log.
+3. A healthy rider on foot next to an enemy keeps fighting.

@@ -1,0 +1,44 @@
+{
+  "review": "v1.0.8-dev review3: review2 playtest fixes",
+  "date": "2027-01-02",
+  "author": "Claude",
+  "branch": "claude/dreamy-pasteur-b9h3rn",
+  "base": "537bff0",
+  "request": "Author: review the review2 logs and implement any necessary bugfixes.",
+  "played_input": {
+    "module": "a46f3ea6-6611-43bf-b5bb-cd3464f2c306",
+    "build": "v1.0.8-dev review2",
+    "log_sha256": "4506a172dde08b200d254b42221146470891b20d629378ff8bd548da7209205e",
+    "combat_log_sha256": "c48f9aa9ca6b9f7ebc83ce9102561bfe2ec0da32857c047e0ce8ac0b8af62329",
+    "fights": 25,
+    "ai_control_errors": "none"
+  },
+  "commits": {
+    "code": "c5a7313"
+  },
+  "checked_source": "c5a7313d4a7c5c31fad744e4573b600f529f02cc",
+  "later_source_change": "none",
+  "checks": {
+    "release_build": "0 warnings, 0 errors",
+    "unit_tests": "2,077 passed (7 new)",
+    "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+    "profile_audit": "exit 0 on the packaged DLL; 0 load failures; V108-REVIEW3 9/9 (new, in the gate), RELEASE-GATE passed",
+    "report_vs_review2": "same inputs: the new section only, apart from timing lines; Fusion matrix, summon detail and unread list byte-identical",
+    "mod_content": "nine content mods and Dark Codex run; Maiar, Expanded Content and Kitchen Sink, which differ from an older stored baseline, equal a fresh review2 run; the other six equal that baseline",
+    "harnesses": "98/14/10, the Tome harness with both TabletopTweaks-Core versions",
+    "sigdump": "2,701 (+3: two members of RuleSpellResistanceCheck in the supplied game assembly, one of Harmony)",
+    "note": "harnesses, mod content and script tests ran on a build of the same code with one comment worded differently"
+  },
+  "not_checked_offline": [
+    "a frightened companion in a running game",
+    "the immunity rule with and without Tabletop Tweaks in a running game: the check reads the property, it does not run it"
+  ],
+  "package": {
+    "zip": "test-builds/AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.zip",
+    "mvid": "ff33fb56-da63-44d6-9066-6b7fdfc1d99e",
+    "dll_sha256": "dece109c2bbb47a8485f62c3a86ca28b877f15a42bb7c6ef2a0319f620350b52",
+    "zip_sha256": "e06d27bb416be852f3c1fcc3f867e0d71fdc9181808edfdff2c80c5b48ce12b6",
+    "umm": "1.0.8"
+  },
+  "gameplay_status": "unplayed"
+}
