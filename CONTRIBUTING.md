@@ -58,7 +58,7 @@ Assistants do not automatically share chat history. Use pull requests and reposi
 
 Claude commits its own work directly to `claude/dreamy-pasteur-b9h3rn`, so there is no pull request to review it in.
 The author may ask Codex or Antigravity to review that work.
-- **Finding the work.** The current handover at the top of `CLAUDE.md` names:
+- **Finding the work.** The current handover at the top of `CLAUDE.md` (earlier ones: `docs/archive/HANDOVERS.md`) names:
   - the commit range (`<base>..<head>`) and the checked source commit;
   - the design or review page;
   - the receipt of checks;
