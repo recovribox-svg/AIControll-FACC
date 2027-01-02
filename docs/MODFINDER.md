@@ -38,7 +38,7 @@ The file is kept sorted by `Name`: this goes after "Advanced Horse" and before "
 ## What ModFinder needs from this repository
 
 Repository: <https://github.com/recovribox-svg/AIControll-FACC> (renamed from `CombatAIPWOTR`; GitHub redirects the
-old address). `Info.json`'s `HomePage` still names the old address until the next version is built.
+old address).
 
 1. **A public repository.** ModFinder reads releases through the public GitHub API. A private repository cannot be
    listed.

@@ -1,4 +1,4 @@
-> Archived: the project README as it stood until v0.3.26 (3 November 2026). The current one is [../../README.md](../../README.md). Links below are relative to the repository root.
+> Archived: the project README as it stood until v0.3.26 (3 November 2026). The current one is [../../README.md](../../README.md).
 
 # AI Control - Fully Autonomous Combat Companions
 
@@ -6,20 +6,20 @@
 
 | What | Contents | Status |
 | --- | --- | --- |
-| **[v0.3.26 stable ZIP](release/CompanionAI_Pathfinder_v0.3.26.zip?raw=true)** | The v0.3.26 release ([notes](release/CHANGELOG_v0.3.26.md)): "Abilities AI must not use" list + smaller log | Released (the author creates tag `v0.3.26`) |
-| Test ZIP — blacklist test 2 (d1d930f) (`test-builds/AI-Control-FACC-v0.3.25-dev-blacklist2-d1d930f-UMM-test.zip`) | v0.3.25 + the list + most of the log review ([handover](docs/TASK_USER_ABILITY_BLACKLIST.md)) | Superseded by v0.3.26 |
+| **[v0.3.26 stable ZIP](../../release/CompanionAI_Pathfinder_v0.3.26.zip?raw=true)** | The v0.3.26 release ([notes](../../release/CHANGELOG_v0.3.26.md)): "Abilities AI must not use" list + smaller log | Released (the author creates tag `v0.3.26`) |
+| Test ZIP — blacklist test 2 (d1d930f) (`test-builds/AI-Control-FACC-v0.3.25-dev-blacklist2-d1d930f-UMM-test.zip`) | v0.3.25 + the list + most of the log review ([handover](../../docs/TASK_USER_ABILITY_BLACKLIST.md)) | Superseded by v0.3.26 |
 | Test ZIP — blacklist test 1 (a030c79) (`test-builds/AI-Control-FACC-v0.3.25-dev-blacklist1-a030c79-UMM-test.zip`) | v0.3.25 + the list | Superseded test build (played) |
-| Test ZIP — v0.3.25-dev-test3 (ffed9ac) (`test-builds/AI-Control-FACC-v0.3.25-dev-test3-ffed9ac-UMM-test.zip`) | Test 2 + much less memory garbage per decision (fewer stutters) ([report](docs/LIVE_CODE_AUDIT_V0325.md)) | Released as v0.3.25 |
-| Test ZIP — v0.3.25-dev-test2 (2692562) (`test-builds/AI-Control-FACC-v0.3.25-dev-test2-2692562-UMM-test.zip`) | Test 1 + faster decisions, no wasted healing potions, weapon damage reduction by the game's rule ([audit](docs/LIVE_CODE_AUDIT_V0325.md)) | Superseded test build (played) |
-| Test ZIP — v0.3.25-dev-test1 (907cd75) (`test-builds/AI-Control-FACC-v0.3.25-dev-test1-907cd75-UMM-test.zip`) | v0.3.24 + Unraveling/Chain Arrows chosen automatically, psionic focus regained and trance restored, smarter potions ([notes](docs/V0325_TEST1.md)) | Superseded test build (played) |
-| [v0.3.25 ZIP](release/CompanionAI_Pathfinder_v0.3.25.zip?raw=true) | The v0.3.25 release ([notes](release/CHANGELOG_v0.3.25.md)); same file as the test3 ZIP | Previous release (tag `v0.3.25`) |
-| [v0.3.24 ZIP](release/CompanionAI_Pathfinder_v0.3.24.zip?raw=true) | The v0.3.24 release ([notes](release/CHANGELOG_v0.3.24.md)); same file as the build3 test ZIP | Previous release (tag `v0.3.24`) |
-| Test ZIP — v0.3.24-dev-build2 (2d6b49b) (`test-builds/AI-Control-FACC-v0.3.24-dev-build2-2d6b49b-UMM-test.zip`) | Build 1 + no step out of melee away from a better spell or attack ([review](docs/V0324_BUILD1_LOGS_REVIEW.md)) | Superseded test build |
-| Previous test ZIP — v0.3.24-dev-build1 (432a219) (`test-builds/AI-Control-FACC-v0.3.24-dev-build1-432a219-UMM-test.zip`) | v0.3.23 + psionic focus kept, sleepers in harmful areas, Treat Affliction ([review](docs/V0324_BUILD1_REVIEW.md)) | Superseded test build |
-| [v0.3.23 ZIP](release/CompanionAI_Pathfinder_v0.3.23.zip?raw=true) | The previous release (tag `v0.3.23`, [notes](release/CHANGELOG_v0.3.23.md)) | Previous release; unchanged |
-| [v0.3.22 ZIP](release/CompanionAI_Pathfinder_v0.3.22.zip?raw=true) | The previous release (tag `v0.3.22`) | Previous release; unchanged |
-| Older test ZIP — v0.3.23-dev-build6 (967050c) (`test-builds/AI-Control-FACC-v0.3.23-dev-build6-967050c-UMM-test.zip`) | Bombs / Carnage build + fixes from its logs: 5-foot step, sleepers, summons ([review](docs/RELEASE_0323_BUILD5_REVIEW.md)) | Released as v0.3.23 |
-| Previous test ZIP — bombs, Carnage (cabdb2e) (`test-builds/AI-Control-FACC-v0.3.23-dev-bombs-carnage-cabdb2e-UMM-test.zip`) | Build 4 + Alchemist flask/bomb fixes, Dreadful Carnage credit, Kinetic Sharpshooter note ([evidence and handover](docs/TASK_BOMBS_CARNAGE_QUIVER.md)); merged into development (PR #16); played as build5 | Superseded test build |
+| Test ZIP — v0.3.25-dev-test3 (ffed9ac) (`test-builds/AI-Control-FACC-v0.3.25-dev-test3-ffed9ac-UMM-test.zip`) | Test 2 + much less memory garbage per decision (fewer stutters) ([report](../../docs/LIVE_CODE_AUDIT_V0325.md)) | Released as v0.3.25 |
+| Test ZIP — v0.3.25-dev-test2 (2692562) (`test-builds/AI-Control-FACC-v0.3.25-dev-test2-2692562-UMM-test.zip`) | Test 1 + faster decisions, no wasted healing potions, weapon damage reduction by the game's rule ([audit](../../docs/LIVE_CODE_AUDIT_V0325.md)) | Superseded test build (played) |
+| Test ZIP — v0.3.25-dev-test1 (907cd75) (`test-builds/AI-Control-FACC-v0.3.25-dev-test1-907cd75-UMM-test.zip`) | v0.3.24 + Unraveling/Chain Arrows chosen automatically, psionic focus regained and trance restored, smarter potions ([notes](../../docs/V0325_TEST1.md)) | Superseded test build (played) |
+| [v0.3.25 ZIP](../../release/CompanionAI_Pathfinder_v0.3.25.zip?raw=true) | The v0.3.25 release ([notes](../../release/CHANGELOG_v0.3.25.md)); same file as the test3 ZIP | Previous release (tag `v0.3.25`) |
+| [v0.3.24 ZIP](../../release/CompanionAI_Pathfinder_v0.3.24.zip?raw=true) | The v0.3.24 release ([notes](../../release/CHANGELOG_v0.3.24.md)); same file as the build3 test ZIP | Previous release (tag `v0.3.24`) |
+| Test ZIP — v0.3.24-dev-build2 (2d6b49b) (`test-builds/AI-Control-FACC-v0.3.24-dev-build2-2d6b49b-UMM-test.zip`) | Build 1 + no step out of melee away from a better spell or attack ([review](../../docs/V0324_BUILD1_LOGS_REVIEW.md)) | Superseded test build |
+| Previous test ZIP — v0.3.24-dev-build1 (432a219) (`test-builds/AI-Control-FACC-v0.3.24-dev-build1-432a219-UMM-test.zip`) | v0.3.23 + psionic focus kept, sleepers in harmful areas, Treat Affliction ([review](../../docs/V0324_BUILD1_REVIEW.md)) | Superseded test build |
+| [v0.3.23 ZIP](../../release/CompanionAI_Pathfinder_v0.3.23.zip?raw=true) | The previous release (tag `v0.3.23`, [notes](../../release/CHANGELOG_v0.3.23.md)) | Previous release; unchanged |
+| [v0.3.22 ZIP](../../release/CompanionAI_Pathfinder_v0.3.22.zip?raw=true) | The previous release (tag `v0.3.22`) | Previous release; unchanged |
+| Older test ZIP — v0.3.23-dev-build6 (967050c) (`test-builds/AI-Control-FACC-v0.3.23-dev-build6-967050c-UMM-test.zip`) | Bombs / Carnage build + fixes from its logs: 5-foot step, sleepers, summons ([review](../../docs/RELEASE_0323_BUILD5_REVIEW.md)) | Released as v0.3.23 |
+| Previous test ZIP — bombs, Carnage (cabdb2e) (`test-builds/AI-Control-FACC-v0.3.23-dev-bombs-carnage-cabdb2e-UMM-test.zip`) | Build 4 + Alchemist flask/bomb fixes, Dreadful Carnage credit, Kinetic Sharpshooter note ([evidence and handover](../../docs/TASK_BOMBS_CARNAGE_QUIVER.md)); merged into development (PR #16); played as build5 | Superseded test build |
 | Older test ZIP — v0.3.23-dev-build4 (da4e0a5) (`test-builds/AI-Control-FACC-v0.3.23-dev-build4-da4e0a5-UMM-test.zip`) | Build 3 + fixes from its logs and the play-test notes; UMM shows 0.3.23 (development source) | Superseded test build |
 | Previous test ZIP — v0.3.23-dev-build3 (089a402) (`test-builds/AI-Control-FACC-v0.3.23-dev-build3-089a402-UMM-test.zip`) | The build2 test + fixes from its logs | Superseded test build |
 | Previous test ZIP — movement 0c2e0f5 (played as v0.3.23-dev-build2) (`test-builds/AI-Control-FACC-dev-movement-0c2e0f5-UMM-test.zip`) | v0.3.22 + reviewed PR #13–#15 + fixes2 log fixes + approved movement follow-ups | Superseded test build |
@@ -27,8 +27,8 @@
 | Previous test ZIP — ecabeb4 (`test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip`) | v0.3.22 + reviewed PR #13–#15 (also on `main`) | Superseded test build |
 
 `main` holds the v0.3.26 release source. Test builds can share a version number; tell them apart by the startup line
-in the log (`[Build] v0.3.23 module=...`, module IDs in [release/README.md](release/README.md) and
-[test-builds/README.md](test-builds/README.md)).
+in the log (`[Build] v0.3.23 module=...`, module IDs in [release/README.md](../../release/README.md) and
+[test-builds/README.md](../../test-builds/README.md)).
 GitHub Releases are published by the author; older release and test archives are kept unchanged.
 
 ## Current development test build (not a release)
@@ -40,7 +40,7 @@ GitHub Releases are published by the author; older release and test archives are
 - the archers shoot sleeping enemies when no melee ally is near enough to finish them with a Coup de Grace;
 - no summon after summon while the caster's demons already fight, nor in an easy fight.
 
-[Review](docs/RELEASE_0323_BUILD5_REVIEW.md).
+[Review](../../docs/RELEASE_0323_BUILD5_REVIEW.md).
 
 **Previous: bombs, Carnage (cabdb2e) (`test-builds/AI-Control-FACC-v0.3.23-dev-bombs-carnage-cabdb2e-UMM-test.zip`)**
 (startup `[Build] v0.3.23 module=89ffb864-46e5-4840-ba2e-15318074028e`). It is build 4 plus (PR #16):
@@ -50,7 +50,7 @@ GitHub Releases are published by the author; older release and test archives are
 - a Dreadful Carnage fighter counts the free Dazzling Display a kill fires;
 - Kinetic Sharpshooter: no change (arrows carry no blast damage in the game); a log line explains the choice.
 
-[Evidence, changes and replay steps](docs/TASK_BOMBS_CARNAGE_QUIVER.md).
+[Evidence, changes and replay steps](../../docs/TASK_BOMBS_CARNAGE_QUIVER.md).
 
 **Previous: v0.3.23-dev-build4 (da4e0a5) (`test-builds/AI-Control-FACC-v0.3.23-dev-build4-da4e0a5-UMM-test.zip`)**
 (startup `[Build] v0.3.23 module=f1604b11-326e-425e-a77e-2533856d4155`). It is build 3 plus:
@@ -58,14 +58,14 @@ GitHub Releases are published by the author; older release and test archives are
 - real-time front-liners stay on the enemy front line;
 - no orders while getting up.
 
-[Review](docs/RELEASE_0323_BUILD3_REVIEW.md).
+[Review](../../docs/RELEASE_0323_BUILD3_REVIEW.md).
 
 **Previous: v0.3.23-dev-build3 (089a402)** (startup `[Build] v0.3.22 module=582c262e-656d-4da3-83d0-0d2f43f4711f`). It is the build2 test plus:
 - real-time Coup de Grace on sleepers;
 - the last sleeper left for a melee ally;
 - no false failure for casts stopped on their walk.
 
-[Review](docs/RELEASE_0323_BUILD2_REVIEW.md).
+[Review](../../docs/RELEASE_0323_BUILD2_REVIEW.md).
 
 **Previous: movement 0c2e0f5 (played as v0.3.23-dev-build2)**
 (startup `[Build] v0.3.22 module=ba81d8ad-acb4-4dfc-80e1-1a46c8acd506`). It is the fixes2 build plus the approved
@@ -80,28 +80,28 @@ below plus two fixes from the fixes2 logs:
 - Holy Water is used only on undead and evil outsiders.
 
 Its startup marker was `[Build] v0.3.22 module=bd00b45e-bce8-4213-91e1-74425d708574`.
-[Review](docs/RELEASE_0322_FIXES2_REVIEW.md) · [identity and replay steps](test-builds/README.md).
+[Review](../../docs/RELEASE_0322_FIXES2_REVIEW.md) · [identity and replay steps](../../test-builds/README.md).
 
 **Previous: integrated UMM test ZIP — ecabeb4 (`test-builds/AI-Control-FACC-dev-integrated-ecabeb4-UMM-test.zip`).**
 Adds to v0.3.22: optional Tabletop Tweaks resistance preview (used only when TTT's replacement part is installed),
 no false "did nothing" strike for orders that never cast, missed-roll splash kept out of damage calibration, and
 native arcane spell-failure chance in spell valuation. Reach/Grease and stalled-navigation rows in the log are
 **diagnostics only**; movement is unchanged. Startup marker `[Build] v0.3.22 module=2cc6eb92-af79-4a1c-a65d-aad66d8ef315`.
-[Install, identity and replay steps](test-builds/README.md) · [Integration handover](docs/INTEGRATION_0322_FOLLOWUPS.md).
+[Install, identity and replay steps](../../test-builds/README.md) · [Integration handover](../../docs/INTEGRATION_0322_FOLLOWUPS.md).
 In-game acceptance is pending.
 
 ## v0.3.22 stable
 
-**[Download the UMM ZIP — v0.3.22](release/CompanionAI_Pathfinder_v0.3.22.zip?raw=true)**
+**[Download the UMM ZIP — v0.3.22](../../release/CompanionAI_Pathfinder_v0.3.22.zip?raw=true)**
 
 Automatic supported kineticist infusions, shared-HD/cone/energy-protection spell improvements, safer allied
 control areas, concentration/touch-cast fixes and local performance improvements. UMM displays **0.3.22**;
 existing settings are retained. Fully exit the game before installing.
 
-[Release notes](release/CHANGELOG_v0.3.22.md) · [Install and exact package identity](release/README.md).
+[Release notes](../../release/CHANGELOG_v0.3.22.md) · [Install and exact package identity](../../release/README.md).
 
 The published v0.3.22 tag and stable package remain unchanged; they do not contain the later follow-ups above.
-[v0.3.22 publication handover](docs/RELEASE_0_3_22_HANDOVER.md) (historical).
+[v0.3.22 publication handover](../../docs/RELEASE_0_3_22_HANDOVER.md) (historical).
 
 *Pathfinder: Wrath of the Righteous* · by MonsieurAndroid · Unity Mod Manager id `CompanionAI_Pathfinder`
 
@@ -110,7 +110,7 @@ Unity Mod Manager mod that replaces party-companion combat AI with a utility-sco
 combat (primary) and real-time combat.
 
 **0.3.0** replaces the turn-based decision making with a step-wise tactical engine
-([docs/TACTICAL_AI.md](docs/TACTICAL_AI.md)):
+([docs/TACTICAL_AI.md](../../docs/TACTICAL_AI.md)):
 - **Weapon attacks** (single, move + attack, full attack, charge) valued with the game's own attack and damage rules.
   Archers now shoot, and animal companions bite and claw.
 - **Spells and abilities** chosen by expected effect: damage, hard control, heals, buffs. No re-casting buffs that are
@@ -121,7 +121,7 @@ combat (primary) and real-time combat.
   hit, withdraw at very low HP.
 - **Ridden mounts** no longer follow the mouse cursor when an AI-controlled rider gives an order.
 
-**0.3.1** fixes what the first 0.3.0 play logs showed ([docs/TACTICAL_AI.md](docs/TACTICAL_AI.md) §6):
+**0.3.1** fixes what the first 0.3.0 play logs showed ([docs/TACTICAL_AI.md](../../docs/TACTICAL_AI.md) §6):
 - No more healing potions drunk at full HP.
 - Cure / Inflict Wounds and Lay On Hands are judged per target (Inflict heals undead, Cure harms them), and heals are
   never aimed at enemies.
@@ -131,7 +131,7 @@ combat (primary) and real-time combat.
   cast when no attack is left this turn.
 - Condition-removal abilities (e.g. Treat Affliction, if it removes by descriptor) only when there is something to remove.
 
-**0.3.2** fixes what the first 0.3.1 log showed ([docs/TACTICAL_AI.md](docs/TACTICAL_AI.md) §7):
+**0.3.2** fixes what the first 0.3.1 log showed ([docs/TACTICAL_AI.md](../../docs/TACTICAL_AI.md) §7):
 - Buffs are valued by what they actually do and whether they stack: no Treat Affliction "just because", no Feather Step
   or Mage Armor (over real armor) items wasted.
 - Orvath no longer flips Shift Form between Overlord and Mortal Guise every turn; party-wide self buffs (Soul Power)
@@ -139,51 +139,51 @@ combat (primary) and real-time combat.
 - An advance that runs out of its move action can continue with the standard action; abilities are not aimed at a
   target on which none of their effects apply.
 
-**0.3.22** ([release/CHANGELOG_v0.3.22.md](release/CHANGELOG_v0.3.22.md)): supported kineticist substance
+**0.3.22** ([release/CHANGELOG_v0.3.22.md](../../release/CHANGELOG_v0.3.22.md)): supported kineticist substance
 infusions are chosen automatically with native applicability/burn; Sleep shares its HD budget, cones use native
 geometry, protection matches energy types, and spell boosts require feasible follow-ups. A narrow new-area safety
 check respects Selective. Concentration/touch-cast fixes and local forecast reuse improve reliability and performance.
 
-**0.3.21** ([release/CHANGELOG_v0.3.21.md](release/CHANGELOG_v0.3.21.md)): works alongside Wrath Tactics in real time
+**0.3.21** ([release/CHANGELOG_v0.3.21.md](../../release/CHANGELOG_v0.3.21.md)): works alongside Wrath Tactics in real time
 (its rules first, AI Control fills the gaps). Power Attack, Deadly Aim and Combat Expertise are chosen per attack. Many
 more abilities are read from the game's own rules: invisibility, weapon enchantments and buffs, ally hexes, auras,
 poisons, regeneration, spell DC and caster level boosts, on-hit effects, Quicken / Extend, shadow spells; debuffs are
 worth what they take away.
 
-**0.3.20** ([release/CHANGELOG_v0.3.20.md](release/CHANGELOG_v0.3.20.md)): attacks of opportunity are weighed and,
+**0.3.20** ([release/CHANGELOG_v0.3.20.md](../../release/CHANGELOG_v0.3.20.md)): attacks of opportunity are weighed and,
 when a spot that provokes less exists, avoided; the path the game really walks is counted. Enemies are rated by what
 each can do and has done. Weapon damage follows the game's rule (swarms, critical immunity, damage reduction). Walks
 that do not fit one move action no longer cost the turn, interrupted casts no longer block an ability, and real-time
 companions stop re-thinking while they wait for their action. New setting for steering your own walks around spotted
 traps.
 
-**0.3.19** ([release/CHANGELOG_v0.3.19.md](release/CHANGELOG_v0.3.19.md)): buffs are valued by what they really do
+**0.3.19** ([release/CHANGELOG_v0.3.19.md](../../release/CHANGELOG_v0.3.19.md)): buffs are valued by what they really do
 for the ally who gets them (with stacking, real duration and penalties), and a pure buff must clearly beat attacking.
 Performances, spirits and auras that work through their area, Rage bonuses, Warpriest Fervor and Witch Cackle are
 understood. Kineticists price burn and Elemental Overflow, fallen allies get revived, and next-spell boosts go before
 the spell they help. One setting decides who manages toggles and one whether companions rebuff after fights
 (Buff It 2 The Limit compatibility). Smaller log.
 
-**0.3.18** ([release/CHANGELOG_v0.3.18.md](release/CHANGELOG_v0.3.18.md), includes 0.3.17): Melee
+**0.3.18** ([release/CHANGELOG_v0.3.18.md](../../release/CHANGELOG_v0.3.18.md), includes 0.3.17): Melee
 characters walk around Grease, Entangle and clouds, and real-time walks are checked against the path the game takes and
 an ally's area spell about to land. Fight length and enemy danger are calibrated from the damage actually dealt. Spells
 that do nothing to a target are dropped for it, touch spells walk into reach in real time too, prone units stand up, and
 no consumables go to summons. Two new settings let you keep toggles and combat modes to yourself.
 
-**0.3.16** ([release/CHANGELOG_v0.3.16.md](release/CHANGELOG_v0.3.16.md)): casters no longer walk into a crowd to read a
+**0.3.16** ([release/CHANGELOG_v0.3.16.md](../../release/CHANGELOG_v0.3.16.md)): casters no longer walk into a crowd to read a
 scroll or cast: casting among enemies is weighed by the game's defensive-casting rule and the attacks of everyone around.
 Turn-based touch spells walk into reach the way the game measures it and are cast after the walk (fixing turns lost in
 0.3.15), no movement is offered after a 5-foot step, paths no longer end on an ally's square, and real-time escapes go
 only to walkable spots.
 
-**0.3.15** ([release/CHANGELOG_v0.3.15.md](release/CHANGELOG_v0.3.15.md)): spells and items that did nothing are fixed
+**0.3.15** ([release/CHANGELOG_v0.3.15.md](../../release/CHANGELOG_v0.3.15.md)): spells and items that did nothing are fixed
 or caught. Kineticists no longer cast the Kinetic Blade's internal Fire Blast, touch scrolls and spells on others walk
 into reach before casting in turn-based mode, held touch charges are used first and stuck ones removed, and any ability
 the game silently does nothing with is logged and dropped after two tries. Melee characters weigh every round they
 would spend in Grease or other harmful areas. Crowd control uses each enemy's real duration and saves. Tanks accept
 more risk.
 
-**0.3.14** ([release/CHANGELOG_v0.3.14.md](release/CHANGELOG_v0.3.14.md)): real-time combat now uses the turn-based
+**0.3.14** ([release/CHANGELOG_v0.3.14.md](../../release/CHANGELOG_v0.3.14.md)): real-time combat now uses the turn-based
 tactical AI (the old one stays selectable in the settings). Companions handle their own conditions: they stand up when
 prone (in turn-based mode they used to lie there until the fight ended), walk out of clouds while nauseated, and skip
 actions being staggered or held rules out. Attacks of opportunity are judged along the whole path, with the chance of
@@ -226,7 +226,7 @@ spells the Progressive policy covers, and describes abilities the AI cannot read
 **0.3.7**: new per-character **Spell Use: Progressive** option (off by default): casters use the lowest spell level
 that has a damage or control spell with a real chance to work, and save higher levels for when lower ones cannot work
 or for enemies the game marks as bosses. Area spells (Grease, Web, Stinking Cloud...) are now understood as control,
-and not dropped on allies. See [docs/PROGRESSIVE_SPELLS.md](docs/PROGRESSIVE_SPELLS.md).
+and not dropped on allies. See [docs/PROGRESSIVE_SPELLS.md](../../docs/PROGRESSIVE_SPELLS.md).
 
 **0.3.6**: Perfect Strike (and other "once, then gone" buffs) no longer cast after fights; casters step out of melee
 before a spell that would provoke, and value such spells a little lower when they cannot; the debug line
@@ -243,14 +243,14 @@ fallback.
 "treated today" marker is not a buff; summon spells count as summons; the out-of-combat routine no longer flips
 toggles such as Shift Form; bonus stacking follows the game's own rule (and Tabletop Tweaks' changes to it).
 
-0.2.119 fixed companions not physically moving in turn-based combat ([docs/INVESTIGATION.md](docs/INVESTIGATION.md)).
+0.2.119 fixed companions not physically moving in turn-based combat ([docs/INVESTIGATION.md](../../docs/INVESTIGATION.md)).
 
 ---
 
 ## Install (players)
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) into the game.
-2. Download [CompanionAI_Pathfinder_v0.3.22.zip](release/CompanionAI_Pathfinder_v0.3.22.zip?raw=true), or build it yourself (below; output in `dist\`); building from the current source gives the newer development code, not the published v0.3.22 bytes.
+2. Download [CompanionAI_Pathfinder_v0.3.22.zip](../../release/CompanionAI_Pathfinder_v0.3.22.zip?raw=true), or build it yourself (below; output in `dist\`); building from the current source gives the newer development code, not the published v0.3.22 bytes.
 3. Install it either way:
    - Unity Mod Manager → *Mods* tab → drag the ZIP onto the window / *Install Mod*, **or**
    - extract it to `<game>\Mods\CompanionAI_Pathfinder\` so the folder contains
@@ -289,7 +289,7 @@ toggles such as Shift Form; bonus stacking follows the game's own rule (and Tabl
     Pre-Buff.
   - What it does not touch: you can still use them by hand, other mods (Wrath Tactics) and automatic effects (Dreadful
     Carnage's free Dazzling Display) are not affected, and what is already on stays on.
-  - Details: [docs/TASK_USER_ABILITY_BLACKLIST.md](docs/TASK_USER_ABILITY_BLACKLIST.md).
+  - Details: [docs/TASK_USER_ABILITY_BLACKLIST.md](../../docs/TASK_USER_ABILITY_BLACKLIST.md).
 - *Consumables (quick-slot items)*: master switch plus potions / scrolls & wands / alchemical & thrown items, and the HP %
   below which a character drinks a healing potion. **Put the items you want companions to use into their quick slots**:
   the game only allows quick-slot items in combat, and never lets animal companions use items.
@@ -362,7 +362,7 @@ Manager log (`<game>\Wrath_Data\Managed\UnityModManager\Log.txt`, next to `Unity
 [Cmd] Lann: ENDED UnitAttack 'FullAttack(2)->Zombie' result=Success acted=True moved=0.0m after 2.4s
 ```
 `[SMWF5]` = Standard, Move, sWift, Full attack and 5-foot step still available. The options are listed best first, with
-their values, and `=>` shows the choice. See [docs/TACTICAL_AI.md](docs/TACTICAL_AI.md) §5.
+their values, and `=>` shows the choice. See [docs/TACTICAL_AI.md](../../docs/TACTICAL_AI.md) §5.
 
 | # | Scenario | Expected |
 |---|----------|----------|

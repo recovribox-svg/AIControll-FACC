@@ -39,7 +39,7 @@ names the failed blueprint and still audits the rest. Large allowances must not 
 
 Claude should review `TacticalEngine.KineticPlans`, `KineticPreview`, `NativeDispelPreview`, `NativeActionCost`, the
 new dispatcher overload, and the changes to end-of-combat restoration. The detailed rules/limits are in
-[TACTICAL_AI §66](TACTICAL_AI.md#66-kineticist-competence-modifier-plans-gather-power-and-exposed-delivery-gaps).
+TACTICAL_AI §66 as it stood then (that section went out with the withdrawn work, see [the postmortem](V0_3_22_POSTMORTEM.md)).
 Build against the DLLs from the actual installed game, then test the reviewed source/package. Do not use any offline
 harness, rewritten game dependency, reference shim or Harmony helper fix in the game.
 
