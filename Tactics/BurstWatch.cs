@@ -541,7 +541,7 @@ namespace CompanionAI_Pathfinder.Tactics
         /// A-P1: live combatants and original party members (including downed members no longer flagged in combat),
         /// gathered once per frame for every watch. Native area delivery does not require an ally to be in combat.
         /// </summary>
-        private static List<UnitEntityData> RosterNow()
+        internal static List<UnitEntityData> RosterNow()
         {
             int frame = Time.frameCount;
             if (frame == s_RosterFrame) return Roster;

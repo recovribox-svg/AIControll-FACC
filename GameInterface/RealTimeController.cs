@@ -34,10 +34,10 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         #region Constants
 
-        // Decision interval (seconds). ★ v0.3.12: the "Real-Time Decision Interval" setting (0.2-2 s, default 0.5), which
-        // the UI offered but nothing read.
+        // Decision interval (seconds). ★ v0.3.12: the "Real-Time Decision Interval" setting (0.2-2 s; 0.3 by default since
+        // v1.0.8, RealTimePacing.Wait), which the UI offered but nothing read.
         private static float DecisionInterval =>
-            Mathf.Clamp(Settings.ModSettings.Instance?.RealTimeDecisionInterval ?? 0.5f, 0.2f, 2f);
+            Mathf.Clamp(Settings.ModSettings.Instance?.RealTimeDecisionInterval ?? Settings.SettingsSanitizer.DefaultDecisionInterval, 0.2f, 2f);
 
         // ★ v0.2.32: 위상 분산 - 유닛별 최대 오프셋 (0~0.45초 분산)
         private const float MAX_PHASE_OFFSET = 0.45f;
@@ -52,6 +52,16 @@ namespace CompanionAI_Pathfinder.GameInterface
 
         // Last decision time per unit
         private readonly Dictionary<string, float> _lastDecisionTime = new Dictionary<string, float>();
+
+        /// <summary>★ v1.0.8 release: units whose last look issued or dropped an action: they look again after the interval alone.</summary>
+        private readonly HashSet<string> _acted = new HashSet<string>(StringComparer.Ordinal);
+
+        private void Looked(string unitId, float now, bool acted)
+        {
+            _lastDecisionTime[unitId] = now;
+            if (acted) _acted.Add(unitId);
+            else _acted.Remove(unitId);
+        }
 
         // ★ v0.2.32: 유닛별 위상 오프셋 (Phase Staggering)
         // 캐시: 유닛 ID → 오프셋 값
@@ -79,6 +89,7 @@ namespace CompanionAI_Pathfinder.GameInterface
         {
             int removed = Tactics.SummonRules.Prune(_lastDecisionTime, _summonPacingIds);
             Tactics.SummonRules.Prune(_unitPhaseOffsets, _summonPacingIds);
+            _acted.Clear();
             if (removed > 0 && Main.VerboseOn) Main.Verbose($"[RT] pacing entries of {removed} summoned creatures dropped");
             _summonPacingIds.Clear();
             _pendingProcessUnits.Clear();
@@ -143,8 +154,9 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (unitId != null && SummonControl.IsOrdinarySummon(unit)) _summonPacingIds.Add(unitId);
 
             // ★ v0.2.32: 위상 분산 적용된 Decision throttling
-            float phaseOffset = GetUnitPhaseOffset(unitId);
-            float effectiveInterval = DecisionInterval + phaseOffset;
+            // ★ v1.0.8 release: the spread over units is for those that found nothing to do; one that acted looks again after the
+            // interval alone (RealTimePacing.Wait).
+            float effectiveInterval = Tactics.RealTimePacing.Wait(DecisionInterval, GetUnitPhaseOffset(unitId), !_acted.Contains(unitId));
 
             if (_lastDecisionTime.TryGetValue(unitId, out float lastTime))
             {
@@ -170,7 +182,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             // ★ v0.2.60: _lastDecisionTime 업데이트하여 매 프레임 호출 방지 (스터터링 수정)
             if (IsMountBeingRidden(unit))
             {
-                _lastDecisionTime[unitId] = currentTime;
+                Looked(unitId, currentTime, false);
                 return;
             }
 
@@ -178,7 +190,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (state == null)
             {
                 NoteActionState(unitId, unitName, "State=null");
-                _lastDecisionTime[unitId] = currentTime;  // ★ v0.2.54: Throttle even on early return
+                Looked(unitId, currentTime, false);  // ★ v0.2.54: Throttle even on early return
                 return;
             }
 
@@ -188,7 +200,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (cannotActReason != null)
             {
                 NoteActionState(unitId, unitName, cannotActReason);
-                _lastDecisionTime[unitId] = currentTime;  // Throttle even when can't act
+                Looked(unitId, currentTime, false);  // Throttle even when can't act
                 return;
             }
             // ★ v0.3.23 (build3 logs): after lying prone the unit plays its get-up animation, and the game starts no command
@@ -197,7 +209,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             if (unit.View?.IsGetUp ?? false)
             {
                 NoteActionState(unitId, unitName, "getting up");
-                _lastDecisionTime[unitId] = currentTime;
+                Looked(unitId, currentTime, false);
                 return;
             }
             // ★ v0.2.43: IsInExclusiveState는 체크하지 않음 - Commands.Empty 체크가 커버함
@@ -209,7 +221,8 @@ namespace CompanionAI_Pathfinder.GameInterface
             bool hasPlayerCommand = CommandDispatcher.HasPlayerCommand(unit);
             if (hasPlayerCommand) NotePlayerCommandActivity(unit);
             float lastPlayerAt = unitId != null && _lastPlayerCommandAt.TryGetValue(unitId, out float pa) ? pa : -1f;
-            if (Tactics.PlayerOrderRules.RealTimeShouldStandAside(hasPlayerCommand, currentTime, lastPlayerAt, DecisionInterval))
+            if (Tactics.PlayerOrderRules.RealTimeShouldStandAside(hasPlayerCommand, currentTime, lastPlayerAt,
+                                                                  Mathf.Max(DecisionInterval, Tactics.RealTimePacing.IdleSeconds)))
                 return;
 
             // ★ v0.3.14: nauseated: the game still starts UnitMoveTo, nothing else (UnitCommandController.ShouldStartCommand).
@@ -225,7 +238,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 // v0.2.2: 전투 외 상황에서 영구 버프 자동 적용
                 // ★ v0.3.19 (release review): throttled like a decision - this returned before the timer was set, so the
                 // check (every ability's profile) could run every frame for each party member out of combat.
-                _lastDecisionTime[unitId] = currentTime;
+                Looked(unitId, currentTime, false);
                 ApplyPermanentBuffsOutOfCombat(unit);
                 return;
             }
@@ -245,7 +258,15 @@ namespace CompanionAI_Pathfinder.GameInterface
                 {
                     Main.Log($"[Burst] {unitName}: {burstWhy} - deciding again");
                     burstCommand.Interrupt();
-                    _lastDecisionTime[unitId] = currentTime;
+                    Looked(unitId, currentTime, true);
+                    return;
+                }
+                // ★ v1.0.8 release: the same for a cone or line being cast (Tactics.SweepWatch).
+                if (Tactics.SweepWatch.ShouldCancel(unit, out var sweep, out string sweepWhy) && !CommandDispatcher.IsPlayerCommand(sweep))
+                {
+                    Main.Log($"[Burst] {unitName}: {sweepWhy} - deciding again");
+                    sweep.Interrupt();
+                    Looked(unitId, currentTime, true);
                     return;
                 }
 
@@ -269,7 +290,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                     Tactics.RealTimeTactics.ReconsiderPending(unit);
                     unit.Commands.InterruptAll(c => c != null && Tactics.PlayerOrderRules.CanDropUnstarted(
                         CommandDispatcher.IsPlayerCommand(c), c.IsStarted, c.IsFinished, c.IsInterruptible, c.Cutscene));
-                    _lastDecisionTime[unitId] = currentTime;
+                    Looked(unitId, currentTime, true);
                     return;
                 }
 
@@ -343,8 +364,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             try
             {
                 // ★ v0.5.0 audit (LEG-01): unified tactical engine decides real-time combat (legacy engine removed).
-                Tactics.RealTimeTactics.Act(unit);
-                _lastDecisionTime[unitId] = currentTime;
+                Looked(unitId, currentTime, Tactics.RealTimeTactics.Act(unit));
             }
             catch (Exception ex)
             {
@@ -970,16 +990,6 @@ namespace CompanionAI_Pathfinder.GameInterface
             return null;
         }
 
-        /// <summary>
-        /// ★ v0.3.28 test 7: why quivers cannot be prepared now (null when they can). The test-6 play-test made no quiver
-        /// in 14 fights and logged no reason: every one of these checks returned silently.
-        /// </summary>
-        private static string QuiverModeBlock()
-        {
-            if (!(Settings.ModSettings.Instance?.AiRecastsSelfBuffs ?? false)) return "\"recast self buffs after fights\" is off";
-            return OutOfCombatModeBlock();
-        }
-
         /// <summary>★ v0.3.28 test 7: (unit, reason) pairs already logged - each reason once a session per unit.</summary>
         private static readonly HashSet<string> QuiverBlockNotes = new HashSet<string>();
 
@@ -1140,6 +1150,8 @@ namespace CompanionAI_Pathfinder.GameInterface
             }
         }
 
+        /// <summary>★ v1.0.8 release: independent of "recast self buffs after fights" (off by default now): arrows and the corpses'
+        /// souls are ammunition for the next fight, no self buff.</summary>
         internal void PrepareQuiversOutOfCombat()
         {
             try
@@ -1148,7 +1160,7 @@ namespace CompanionAI_Pathfinder.GameInterface
                 var party = player?.PartyAndPets;
                 // In combat the engine decides (TryQuiverRefill); nothing to note twice a second.
                 if (party == null || player.IsInCombat) return;
-                string mode = QuiverModeBlock();
+                string mode = OutOfCombatModeBlock();
                 UnitEntityData fighting = mode == null ? party.FirstOrDefault(u => u != null && u.IsInCombat) : null;
                 foreach (var unit in party)
                 {
@@ -1177,7 +1189,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             // (sampled before the unit's own gates: its own walk counts too).
             bool moving = PartyOnTheMove();
             bool idle = IdleFor(unit, HarvestIdleSeconds);
-            if (QuiverModeBlock() != null || QuiverUnitBlock(unit) != null || moving || !idle) return false;
+            if (OutOfCombatModeBlock() != null || QuiverUnitBlock(unit) != null || moving || !idle) return false;
             if (!HarvestMayStart(unit)) return false;
             var ability = Tactics.TacticalEngine.SoulHarvestToCast(unit, out var before);
             if (ability == null) return false;
@@ -1312,7 +1324,7 @@ namespace CompanionAI_Pathfinder.GameInterface
         private bool TryPrepareQuiver(UnitEntityData unit)
         {
             if (unit == null || !QuiverMaker(unit)) return false;
-            string block = QuiverModeBlock() ?? QuiverUnitBlock(unit);
+            string block = OutOfCombatModeBlock() ?? QuiverUnitBlock(unit);
             if (block != null) { NoteQuiverBlock(unit, block); return false; }
             var quiver = Tactics.TacticalEngine.QuiverToPrepare(unit);
             if (quiver == null) return false;
@@ -1418,7 +1430,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             // the busy-unit queue): off when the player buffs by hand or with a buff mod (Buff It 2 The Limit).
             // ★ v0.3.25: a toggle the AI's own spending ended (a trance with the focus) is put back under the toggle
             // setting instead (TacticalEngine.RestoreEndedToggles).
-            bool recasts = Settings.ModSettings.Instance?.AiRecastsSelfBuffs ?? true;
+            bool recasts = Settings.ModSettings.Instance?.AiRecastsSelfBuffs ?? false;
             if (!recasts && !Tactics.TacticalEngine.HasEndedToggles(unit))
             {
                 _pendingBuffUnits.Remove(unit.UniqueId);

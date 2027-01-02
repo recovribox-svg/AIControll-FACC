@@ -800,6 +800,12 @@ namespace ProfileAudit
             File.WriteAllText(output, string.Join(Environment.NewLine, review108cLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
             blocklistFailures += review108cFailures;
 
+            // ★ v1.0.8 release: cones read while they are cast, urgent heals first, the pace of decisions, the new defaults.
+            var release108Lines = V108ReleaseCheck.Run(out int release108Failures);
+            foreach (var line in release108Lines) Console.WriteLine(line);
+            File.WriteAllText(output, string.Join(Environment.NewLine, release108Lines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));
+            blocklistFailures += release108Failures;
+
             var reasonLines = UnreadReasons.Run(File.ReadAllText(output), options.UnreadDocument, out int reasonFailures);
             foreach (var line in reasonLines) Console.WriteLine(line);
             File.WriteAllText(output, string.Join(Environment.NewLine, reasonLines) + Environment.NewLine + Environment.NewLine + File.ReadAllText(output));

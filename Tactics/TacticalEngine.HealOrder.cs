@@ -61,6 +61,32 @@ namespace CompanionAI_Pathfinder.Tactics
         }
 
         /// <summary>
+        /// ★ v1.0.8 release (review3 playtest, real time): the heal this unit would give goes before its quick action while the one it
+        /// is for is badly hurt or down. Every quick action costs a moment of its own in real time: with Orvath at 2 % hit points
+        /// Lann placed three free Profane Invocations (worth 3.9, 2.8 and 10.5) before a Cure Serious Wounds worth 60, and
+        /// Orvath went down first. The quick action is still there after the heal. Turn-based, it costs no time.
+        /// </summary>
+        private static bool UrgentHealFirst(TacticalContext ctx, Candidate quick, Candidate main)
+        {
+            if (!CombatMemory.IsRealTime || main == null || main.Value < MinMainValue) return false;
+            if (quick.Kind == CandidateKind.Move || quick.Teleport != null || IsPartyHeal(ctx, quick, out _)) return false;
+            if (!IsPartyHeal(ctx, main, out string recipient)) return false;
+            float lowest = 1f;
+            if (recipient == "area")
+            {
+                foreach (var ally in ctx.Allies) lowest = Math.Min(lowest, HpRatio(ally));
+            }
+            else lowest = HpRatio(main.Target ?? ctx.Unit);
+            return HealOrderRules.UrgentBeforeQuick(lowest, main.Value, quick.Value);
+        }
+
+        private static float HpRatio(UnitEntityData unit)
+        {
+            int most = unit?.MaxHP ?? 0;
+            return most > 0 ? unit.HPLeft / (float)most : 1f;
+        }
+
+        /// <summary>
         /// ★ v0.5.80 review2 (author request): spells first, abilities second, potions third, scrolls fourth, wands last. Per
         /// recipient, among the heals this unit can give now (the usable list: affordable, not failed, past every policy), the
         /// earliest source

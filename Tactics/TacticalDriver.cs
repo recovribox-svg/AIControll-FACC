@@ -801,7 +801,7 @@ namespace CompanionAI_Pathfinder.Tactics
                         float seconds = 0f;
                         try
                         {
-                            float interval = Settings.ModSettings.Instance?.RealTimeDecisionInterval ?? 0.5f;
+                            float interval = Settings.ModSettings.Instance?.RealTimeDecisionInterval ?? Settings.SettingsSanitizer.DefaultDecisionInterval;
                             seconds = RealTimePacing.QuietSeconds(unit.HasStandardAction(), unit.CombatState.Cooldown.StandardAction, interval);
                         }
                         catch { }

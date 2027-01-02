@@ -44,6 +44,12 @@ namespace CompanionAI_Pathfinder.Tactics
             return -1;
         }
 
+        /// <summary>
+        /// ★ v1.0.8 release: a heal for someone this hurt (or down) goes before a free or swift action worth less (real time).
+        /// </summary>
+        public static bool UrgentBeforeQuick(float recipientHpRatio, float healValue, float quickValue) =>
+            recipientHpRatio < RealTimePacing.CriticalAllyHpRatio && healValue > quickValue;
+
         /// <summary>The source's name in the decision log.</summary>
         public static string Name(HealSource source)
         {

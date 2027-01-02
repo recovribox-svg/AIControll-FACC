@@ -15,6 +15,21 @@ namespace CompanionAI_Pathfinder.Tactics
         /// <summary>Longest quiet wait: the unit still looks again at least this often.</summary>
         public const float MaxQuietSeconds = 2f;
 
+        /// <summary>★ v1.0.8 release: how soon a unit that found nothing to do looks again, at least (plus its own offset).</summary>
+        public const float IdleSeconds = 0.5f;
+
+        /// <summary>
+        /// ★ v1.0.8 release (author request: the best decision interval): the seconds until a unit looks again. In the review3
+        /// playtest the three real-time fights took 637 decisions: 276 chose an action, 361 chose nothing and took most of the time. A
+        /// unit with a command in hand waits for that command, so after an action the interval only matters when the
+        /// command was quick: a free or swift action, a short walk - 76 of 249 commands ended within 0.95 s, and the next
+        /// action then waited 0.5 to 0.95 s. So a unit that acted looks again after the interval alone (0.3 s by default, as
+        /// the game's own AI does, AiBrainController.TickTime), and one that found nothing keeps the old pace, never below
+        /// half a second and spread over the units, so the shorter interval costs no more looks that find nothing.
+        /// </summary>
+        public static float Wait(float interval, float offset, bool idle) =>
+            idle ? (interval > IdleSeconds ? interval : IdleSeconds) + offset : interval;
+
         /// <summary>★ v0.5.0 audit (LOGIC-04): HP ratio below which a conscious ally counts as critical for waking quiet waits.</summary>
         public const float CriticalAllyHpRatio = 0.40f;
 

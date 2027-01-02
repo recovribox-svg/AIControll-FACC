@@ -552,6 +552,7 @@ namespace CompanionAI_Pathfinder.GameInterface
             SummonControl.NewFight();
             Analysis.AoeDangerAnalyzer.ClearPending();
             Tactics.BurstWatch.Clear();   // ★ burst aim
+            Tactics.SweepWatch.Clear();
             Tactics.TimelineObserver.Clear();   // ★ evidence (docs/R_ITEMS_PLAN.md)
             CompanionAI_Pathfinder.Analysis.AbilityClassifier.ResetCombatReports();
             Tactics.CoverageReport.NewFight();

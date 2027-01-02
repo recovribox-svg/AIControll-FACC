@@ -10,13 +10,18 @@ namespace CompanionAI_Pathfinder.Settings
     {
         public const float MinDecisionInterval = 0.2f;
         public const float MaxDecisionInterval = 2.0f;
-        public const float DefaultDecisionInterval = 0.5f;
+        public const float DefaultDecisionInterval = 0.3f;
 
         public const int MinPotionHealPercent = 10;
         public const int MaxPotionHealPercent = 90;
+        public const int DefaultPotionHealPercent = 60;
 
         public const int MinHealAtHpPercent = 5;
         public const int MaxHealAtHpPercent = 80;
+
+        /// <summary>★ v1.0.8: an older file's number, moved to the new default only while it is still the old one.</summary>
+        public static int NewPotionDefault(int saved) => saved == 50 ? DefaultPotionHealPercent : saved;
+        public static float NewIntervalDefault(float saved) => Math.Abs(saved - 0.5f) < 0.005f ? DefaultDecisionInterval : saved;
 
         public static float ClampDecisionInterval(float value)
         {

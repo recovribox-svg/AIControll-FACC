@@ -193,7 +193,7 @@ namespace CompanionAI_Pathfinder.Tactics
             // handed to an adjacent ally (PotionForOther), while spells/scrolls/wands use HealAtHPPercent + 20% (min 35%).
             bool isPotion = (ability?.SourceItem as Kingmaker.Items.ItemEntityUsable)?.Blueprint?.Type ==
                             Kingmaker.Blueprints.Items.Equipment.UsableItemType.Potion;
-            int potionPct = CompanionAI_Pathfinder.Settings.ModSettings.Instance?.PotionHealThresholdPercent ?? 50;
+            int potionPct = CompanionAI_Pathfinder.Settings.ModSettings.Instance?.PotionHealThresholdPercent ?? CompanionAI_Pathfinder.Settings.SettingsSanitizer.DefaultPotionHealPercent;
             int healPct = settings?.HealAtHPPercent ?? 30;
             return BookCopyRules.HealThresholdFraction(isPotion, potionPct, healPct);
         }

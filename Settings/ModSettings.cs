@@ -541,14 +541,14 @@ namespace CompanionAI_Pathfinder.Settings
         // 전투 모드 설정
         public bool EnableInTurnBased { get; set; } = true;
         public bool EnableInRealTime { get; set; } = true;
-        public float RealTimeDecisionInterval { get; set; } = 0.5f;
+        public float RealTimeDecisionInterval { get; set; } = SettingsSanitizer.DefaultDecisionInterval;
 
         // ★ v0.3.0: 소모품 (퀵슬롯 아이템) 사용 설정
         public bool UseConsumables { get; set; } = true;
         public bool UsePotions { get; set; } = true;
         public bool UseScrollsAndWands { get; set; } = true;
         public bool UseThrownItems { get; set; } = true;
-        public int PotionHealThresholdPercent { get; set; } = 50;
+        public int PotionHealThresholdPercent { get; set; } = SettingsSanitizer.DefaultPotionHealPercent;
         public bool UseResurrectionItems { get; set; } = false;
         /// <summary>★ v0.3.13: lift the game's "animal companions cannot use items in combat" rule (GameInterface/PetItemsPatch).</summary>
         public bool PetsUseItems { get; set; } = true;
@@ -577,9 +577,12 @@ namespace CompanionAI_Pathfinder.Settings
         /// <summary>
         /// ★ v0.3.19: after a fight (and while out of combat in real time) AI-controlled characters cast their missing
         /// long-lasting self buffs (RealTimeController.ApplyPermanentBuffsOutOfCombat). Off for players whose buffing is
-        /// done by hand or by a buff mod (Buff It 2 The Limit), which may have planned those spell slots.
+        /// done by hand or by a buff mod (Buff It 2 The Limit), which may have planned those spell slots. ★ v1.0.8 (author
+        /// request): off by default; a settings file from before is switched off once (<see cref="V108DefaultsApplied"/>).
         /// </summary>
-        public bool AiRecastsSelfBuffs { get; set; } = true;
+        public bool AiRecastsSelfBuffs { get; set; }
+        /// <summary>★ v1.0.8 (author request): the one-time change of older files to the defaults of this version has been made.</summary>
+        public bool V108DefaultsApplied { get; set; } = true;
 
         /// <summary>★ v0.8.0: after combat ends, AI-controlled party members with Dismiss Area Effect / Dismiss Infusion
         /// automatically end their own lingering harmful or difficult areas. ★ v0.8.0 review2 (author request): on by
@@ -609,10 +612,10 @@ namespace CompanionAI_Pathfinder.Settings
 
         /// <summary>
         /// ★ v0.3.20 (audit INT-001): the player's own walk orders (real time and out of combat) are steered around traps the
-        /// party has spotted (GameInterface/TrapAvoidancePatch). It was always on, with no switch. On by default: today's
-        /// behaviour. Turn-based moves are never changed.
+        /// party has spotted (GameInterface/TrapAvoidancePatch). It was always on, with no switch. ★ v1.0.8 (author
+        /// request): off by default, as above. Turn-based moves are never changed.
         /// </summary>
-        public bool SteerPlayerWalksAroundTraps { get; set; } = true;
+        public bool SteerPlayerWalksAroundTraps { get; set; }
 
         /// <summary>
         /// ★ v0.3.21: real time with the Wrath Tactics mod - an idle companion that has Wrath Tactics rules is offered to
@@ -818,6 +821,24 @@ namespace CompanionAI_Pathfinder.Settings
                     settings.DismissPartyHazardsInCombat = true;
                     settings.InCombatDismissDefaultApplied = true;
                     Main.Log("Settings: in-combat dismissal of the party's own areas is on by default from this version (it can be switched off in the panel)");
+                }
+            }
+            catch { }
+            // ★ v1.0.8 (author request): new defaults - no recasting of long self buffs after fights, no steering of the player's own
+            // walks, healing potions below 60 % and a shorter decision interval. Applied to a file from before once; a number
+            // the player had moved off its old default stays.
+            try
+            {
+                if (SettingsSanitizer.SavedBefore(json, nameof(V108DefaultsApplied)))
+                {
+                    settings.AiRecastsSelfBuffs = false;
+                    settings.SteerPlayerWalksAroundTraps = false;
+                    settings.PotionHealThresholdPercent = SettingsSanitizer.NewPotionDefault(settings.PotionHealThresholdPercent);
+                    settings.RealTimeDecisionInterval = SettingsSanitizer.NewIntervalDefault(settings.RealTimeDecisionInterval);
+                    settings.V108DefaultsApplied = true;
+                    Main.Log("Settings: new defaults from this version - recasting long self buffs after fights and steering your own walks around " +
+                             $"traps are off, healing potions below {settings.PotionHealThresholdPercent} %, decision interval " +
+                             $"{settings.RealTimeDecisionInterval:0.0} s (all can be changed in the panel)");
                 }
             }
             catch { }

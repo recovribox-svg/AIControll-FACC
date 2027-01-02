@@ -1823,6 +1823,28 @@ namespace CompanionAI_Pathfinder.Tactics
             return change.HasValue ? Math.Max(0f, change.Value - (off.DamagePerRound > 0f ? gain * off.PhysicalFactor : 0f)) : 0f;
         }
 
+        /// <summary>
+        /// ★ v1.0.8 release (review3 playtest): the enemy <paramref name="ally"/> is known to attack: the deciding unit's best weapon
+        /// option, another ally's last target. Lann's bonuses were weighed against the enemy nearest to him, where one point of
+        /// attack changed nothing: he gave his Dexterity away as worth 0, and his full attack on the enemy he then shot fell from 49
+        /// to 46.
+        /// </summary>
+        private static UnitEntityData AttackedEnemy(TacticalContext ctx, UnitEntityData ally)
+        {
+            var enemy = ally == ctx.Unit ? ctx.WeaponTarget : ally.CombatState?.LastTarget;
+            return enemy != null && ctx.Enemies.Contains(enemy) && !ctx.TurnedAllies.Contains(enemy) && !CombatMath.IsDisabled(enemy) ? enemy : null;
+        }
+
+        private static void NoteWeaponTarget(TacticalContext ctx, List<Candidate> candidates)
+        {
+            Candidate best = null;
+            foreach (var c in candidates)
+                if (c.Kind == CandidateKind.WeaponAttack && c.Target != null && c.Value > (best?.Value ?? 0f)) best = c;
+            if (best == null || best.Target == ctx.WeaponTarget) return;
+            ctx.WeaponTarget = best.Target;
+            s_Offence.Remove(ctx.Unit.UniqueId);   // read before the weapon options were known
+        }
+
         private static Offence OffenceOf(TacticalContext ctx, UnitEntityData ally)
         {
             if (s_Offence.TryGetValue(ally.UniqueId, out var cached)) return cached;
@@ -1830,9 +1852,10 @@ namespace CompanionAI_Pathfinder.Tactics
             try
             {
                 off.Caster = ally.Descriptor.Spellbooks.Any(b => b.CasterLevel > 0 && b.MaxSpellLevel >= 1);
-                // The enemy it would attack: the nearest one still fighting.
+                // The enemy it would attack: the nearest one still fighting. ★ v1.0.8 release: unless it is known (AttackedEnemy).
                 // ★ v0.5.0 audit (LOGIC-02): never benchmark weapon offence or Shifter's Fury against a dominated companion.
-                var enemy = ctx.Enemies.Where(e => !CombatMath.IsDisabled(e) && !ctx.TurnedAllies.Contains(e))
+                var enemy = AttackedEnemy(ctx, ally) ??
+                            ctx.Enemies.Where(e => !CombatMath.IsDisabled(e) && !ctx.TurnedAllies.Contains(e))
                                        .OrderBy(e => Vector3.Distance(e.Position, ally.Position)).FirstOrDefault()
                             ?? ctx.Enemies.FirstOrDefault(e => !ctx.TurnedAllies.Contains(e));
                 var recipientSettings = PureMagePolicy.SettingsFor(ally);

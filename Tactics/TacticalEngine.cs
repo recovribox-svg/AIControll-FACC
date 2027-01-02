@@ -74,6 +74,9 @@ namespace CompanionAI_Pathfinder.Tactics
         internal TacticalEngine.MagusPayload MagusCharge;
         /// <summary>★ burst aim: a burst aimed at the ground where its anchor will be when it lands (TacticalEngine.Burst.cs).</summary>
         internal TacticalEngine.BurstPlan Burst;
+        /// <summary>★ v1.0.8 release: what the re-check of a cone or line being cast weighs by (SweepWatch).</summary>
+        internal float FightRounds;
+        internal bool AvoidFriendlyFire = true;
         /// <summary>★ burst aim: the unit the option is aimed at - its target, or a ground-aimed burst's anchor enemy.</summary>
         internal UnitEntityData Aimed => Target ?? Burst?.Anchor;
         internal TacticalEngine.MagusPayload MagusRangedCharge;
@@ -190,6 +193,8 @@ namespace CompanionAI_Pathfinder.Tactics
         public TurnController Turn;
         public CharacterSettings Settings;
         internal bool PureMageWeapon = true;
+        /// <summary>★ v1.0.8 release: the enemy of its best weapon option (TacticalEngine.NoteWeaponTarget).</summary>
+        internal UnitEntityData WeaponTarget;
         /// <summary>★ v1.0.4: the unit's choices of how a weapon attack is made, read once a decision.</summary>
         internal List<TacticalEngine.WeaponOption> WeaponOptions;
         /// <summary>★ v1.0.4: the best properties for each ability that enchants a weapon or armour, planned once a decision.</summary>
@@ -637,6 +642,7 @@ namespace CompanionAI_Pathfinder.Tactics
             try { ChooseWeaponToggles(ctx, candidates); }
             catch (Exception ex) { Main.Error($"[Tactics] weapon choices: {ex}"); }
             KeepOutOfMelee(ctx, candidates);
+            NoteWeaponTarget(ctx, candidates);   // ★ v1.0.8 release: the enemy its own buffs are weighed against
             // ★ v0.3.70 F2 (author request): a mixed-range unit's other weapon set (bow or blade), against the weapon options above.
             if (!preview)
             {
@@ -806,6 +812,8 @@ namespace CompanionAI_Pathfinder.Tactics
 
             // ★ v1.0.8: real time, a teleport away from a lethal burst comes before what the burst would interrupt.
             OrderForeseenEscape(ctx, usable, ref quick, ref main);
+            // ★ v1.0.8 release: and a heal for an ally in danger of going down comes before a free or swift action (real time).
+            if (quick != null && UrgentHealFirst(ctx, quick, main)) quick = null;
 
             Candidate chosen = null;
             if (quick != null) chosen = quick;
@@ -5593,6 +5601,8 @@ namespace CompanionAI_Pathfinder.Tactics
                              coneWalk && moveFirst && approach.Detours != true ? " [walks to its casting spot first]" : "") +
                             (burst != null ? $" [ground{(burst.Lead >= BurstRules.MinLeadMeters ? $" +{burst.Lead:F1} m" : "")}, lands in {burst.Landing:F1} s]" : ""),
                     Burst = burst,
+                    FightRounds = ctx.ExpectedRounds,
+                    AvoidFriendlyFire = ctx.Settings?.AvoidFriendlyFire ?? true,
                     CastRiskCost = provokeLoss,
                     AimAffected = aimAffected,
                     MoveFirst = moveFirst, SightWalk = moveFirst && approach?.SightDetour == true,
@@ -8707,8 +8717,12 @@ namespace CompanionAI_Pathfinder.Tactics
                         (profile.DealsDamage || profile.ControlStrength != ControlStrength.None) &&
                         profile.AoETargets != Kingmaker.UnitLogic.Abilities.Components.TargetType.Enemy &&
                         ProjectileArea.TryCreate(profile, c.Ability, use.Target, unit.Position, out var shape))
+                    {
                         AoeDangerAnalyzer.RegisterPendingProjectile(shape, unit.Position, c.Ability.Name, profile.DealsDamage,
                                                                     profile.ControlStrength != ControlStrength.None, command);
+                        // ★ v1.0.8 release: and read again until the cast goes off (SweepWatch.cs).
+                        SweepWatch.Track(unit, use, profile, shape, c.Value, c.FightRounds, c.AvoidFriendlyFire);
+                    }
                 }
                 catch (Exception ex) { Main.Verbose($"[Tactics] pending cone: {ex.Message}"); }
                 profile?.DescribeOnce();
