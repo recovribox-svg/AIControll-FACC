@@ -5,7 +5,7 @@
 [UMM ZIP](AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.zip?raw=true) · [Identity](AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.identity.json) · [SHA-256](AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.sha256)
  · Design log §299 in [TACTICAL_AI.md](../docs/TACTICAL_AI.md) · [Checks](../docs/competence/V108_REVIEW3_CHECKS.json).
 
-UMM **1.0.8**, checked source `c5a7313` on development, startup module `ff33fb56-da63-44d6-9066-6b7fdfc1d99e`, **not played**. It contains review1 and review2.
+UMM **1.0.8**, checked source `c5a7313` on development, startup module `ff33fb56-da63-44d6-9066-6b7fdfc1d99e`, **played** (findings in design log §300); contained in [v1.0.8](../release/README.md). It contains review1 and review2.
 Release 0 warnings; 2,077 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-REVIEW3` 9/9 and `RELEASE-GATE passed`; harnesses 98/14/10; SigDump 2,701.
 
 ## v1.0.8-dev review2: shadow spells, Dark Codex and Buff It 2 The Limit, on top of review1 (1 January 2027, Claude)

@@ -10964,3 +10964,37 @@ equal review2. Before a last change to one comment: harnesses 98/14/10; nine con
 1. A fight with a dragon's or demon's fear aura: a companion shown as `{frightened: keeps away from enemies}` heals, buffs or waits out of sight until the fear ends, and fights again after it.
 2. Magic Missile against a caster with Shield: no cast, or `is IMMUNE to Magic Missile` in the detailed log.
 3. A healthy rider on foot next to an enemy keeps fighting.
+
+## 300. v1.0.8: review3 playtest, new defaults, stable release (2 January 2027)
+
+**Input.** The author's review3 logs (module `ff33fb56`): 5 fights, 2 turn-based and 3 in real time. No AI Control exception.
+
+**Fixed**
+1. **Cones and lines are read again while they are cast** (`SweepWatch.cs`, real time). arcan's Lightning Bolt was chosen with Wenduag and Tripper on its line. About 2 s later it also killed the Riding Dog (44 damage), which the decision had not counted:
+   the game aims such a spell only as it goes off, from where the caster stands at where the target has got to. Ground-aimed bursts have had a re-check since §189. Every 0.25 s the area is now read from the caster at its target's predicted place.
+   Allies the decision had not counted are judged by the bursts' rule (`BurstRules.Judge`, at most the same number of cancels): with Avoid Friendly Fire on a new one cancels the cast, with it off only when it costs more than the cast is worth (the
+   author has it off for arcan). A cast with no enemy left in its area is cancelled as well. A permanent death is never accepted. Nothing is spent before the cast goes off.
+2. **An urgent heal goes first** (`UrgentHealFirst`, real time). Orvath was at 2 %. Lann placed three free Profane Invocations (3.9, 2.8, 10.5) before a Cure Serious Wounds worth about 60, each with its own wait, and Orvath went down. A heal for someone below 40 %, or down, now
+   comes before a quick action worth less. Escapes and quick heals keep their place.
+3. **Bonuses are weighed against the enemy a unit attacks** (`AttackedEnemy`, both modes). It was the nearest one, where a point of attack may change nothing: Lann gave his Dexterity away as worth 0 and his full attack on the enemy he then shot fell from
+   49.1 to 46.3. The deciding unit uses its best weapon option, an ally its last target, otherwise the nearest as before.
+
+**The decision interval** (author: find the best value). In the three real-time fights 249 commands ended, 39 within 0.1 s, 47 within 0.5 s and 76 within 0.95 s. Of 637 decisions 361 chose nothing. A unit with a command in hand waits for it, so the interval matters after a quick
+action, and there it was 0.5 s plus 0 to 0.4 s of spread. The game's own AI looks again every 0.3 to 0.4 s.
+- Default **0.3 s**. After an action the interval alone counts; after a look that found nothing the old pace stays (at least 0.5 s plus the spread, `RealTimePacing.Wait`), so idle looks, more than half of all, become no more frequent.
+- Standing aside after a player's order stays at 0.5 s or more.
+
+**Other defaults** (author): no recasting of self buffs after fights, no steering of the player's walks around traps, healing potions below 60 %. Applied once to older files (`V108DefaultsApplied`); a potion or interval number the player had moved off its old default stays.
+Quiver preparation and the after-fight soul harvest used to hang on the self-buff switch; they are independent now, so that the new default does not end them.
+
+**Looked at, not defects:** arcan's other bursts that hit allies (labelled as such in the decision, avoidance switched off), casts dropped because the target died, units dazed or prone.
+
+**Seen, not changed:** Orvath's decisions take 200 to 570 ms; Lann's Reduce Person potion was interrupted after 3.9 s for a reason the log does not show.
+
+**Checks** on the packaged DLL: Release 0 warnings; 2,088 unit (11 new) + 27/21/3 script tests; ProfileAudit exit 0, new `V108-RELEASE` 11/11 (in the gate), `RELEASE-GATE passed`; every other line, the Fusion matrix, the summon detail and the unread list equal review3; harnesses 98/14/10;
+SigDump 2,701 (unchanged). Before a last change to one comment: nine content mods and Dark Codex. [Receipt](competence/V108_RELEASE_CHECKS.json).
+
+**Replay** (not played yet)
+1. Real time, a caster with Lightning Bolt or a breath weapon and Avoid Friendly Fire on, allies running about: `[Burst] ... cancelled before it goes off (... in its way now)`.
+2. Real time, an ally below 40 % beside a companion with a cure and free actions: the cure comes first.
+3. Start with an older settings file: one `Settings: new defaults from this version` line, once.

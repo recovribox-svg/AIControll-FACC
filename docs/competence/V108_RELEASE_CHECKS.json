@@ -1,0 +1,43 @@
+{
+ "review": "v1.0.8: review3 playtest, new defaults, stable release",
+ "date": "2027-01-02",
+ "author": "Claude",
+ "branch": "claude/dreamy-pasteur-b9h3rn",
+ "base": "2e91772",
+ "request": "Author: review and bugfix the review3 logs, then release; off by default: recasting long self buffs after fights, steering own walks around traps; healing potions below 60 %; find the best real-time decision interval and make it the default.",
+ "played_input": {
+  "module": "ff33fb56-da63-44d6-9066-6b7fdfc1d99e",
+  "build": "v1.0.8-dev review3",
+  "fights": "5 (2 turn-based, 3 real time)",
+  "log_sha256": "1d79d980f7d2b4e3e056ed992addd4ecb8260110031990f76199c25e813838cf",
+  "combat_log_sha256": "a53694db36c6b02073c555b5234b3cc2d37a3d3614d38f23d0383850afa5a60a",
+  "ai_control_errors": "none"
+ },
+ "commits": {
+  "code": "1adb542"
+ },
+ "checked_source": "1adb542747376100a0e95288d7e7ac928b872cf9",
+ "later_source_change": "none",
+ "checks": {
+  "release_build": "0 warnings, 0 errors",
+  "unit_tests": "2,088 passed (11 new)",
+  "script_tests": "inventory 27, ledger 21, scripts 3: OK",
+  "profile_audit": "exit 0 on the packaged DLL; V108-RELEASE 11/11 (new, in the gate), RELEASE-GATE passed",
+  "report_vs_review3": "same inputs: only the new section and timing lines differ; Fusion matrix, summon detail and unread list byte-identical",
+  "mod_content": "nine content mods identical to review3, Dark Codex exit 0; run before a last change to one comment",
+  "harnesses": "98/14/10 on the packaged DLL",
+  "sigdump": "2,701 (unchanged)"
+ },
+ "not_checked_offline": [
+  "the cone re-check, the heal order, the new pace and the buff target in a running game",
+  "the performance of the new interval in play (estimated from the log)"
+ ],
+ "package": {
+  "zip": "release/CompanionAI_Pathfinder_v1.0.8.zip",
+  "mvid": "4a2e543b-2f36-4a4d-9a6f-6ea44264abd4",
+  "dll_sha256": "3339f5308e3f72c70b759e7eda12d94eb829ed99edfb114f3bb32ad86a5bdfe0",
+  "zip_sha256": "316a9920b291baef04ca0c7857817e2f21a401cd27529a19638d24e3363d4ef1",
+  "umm": "1.0.8"
+ },
+ "gameplay_status": "review3 played; the fixes after it unplayed"
+}

@@ -9,14 +9,14 @@ replaces your companions' combat AI with a tactical one. Each companion estimate
 supported attacks, spells, abilities, items and movement, then chooses among them. It works in **turn-based** and
 **real-time** combat.
 
-**Current repository package: v1.0.7** —
-[download ZIP](release/CompanionAI_Pathfinder_v1.0.7.zip?raw=true) ·
-[identity](release/CompanionAI_Pathfinder_v1.0.7.identity.json) ·
-[checksums](release/CompanionAI_Pathfinder_v1.0.7.sha256) ·
-[release notes](release/CHANGELOG_v1.0.7.md)
+**Current repository package: v1.0.8** —
+[download ZIP](release/CompanionAI_Pathfinder_v1.0.8.zip?raw=true) ·
+[identity](release/CompanionAI_Pathfinder_v1.0.8.identity.json) ·
+[checksums](release/CompanionAI_Pathfinder_v1.0.8.sha256) ·
+[release notes](release/CHANGELOG_v1.0.8.md)
 
-v1.0.7's last test build was played in both modes without an AI Control error. The fixes made after it passed the automated
-checks and are not yet played. Validation results: [v1.0.7](docs/competence/V107_RELEASE_CHECKS.json).
+v1.0.8's last test build was played in both modes without an AI Control error. The fixes made after it passed the automated
+checks and are not yet played. Validation results: [v1.0.8](docs/competence/V108_RELEASE_CHECKS.json).
 Published tags and release assets are listed separately under [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
 
 ---
@@ -24,7 +24,7 @@ Published tags and release assets are listed separately under [GitHub Releases](
 ## Contents
 
 - [What it does](#what-it-does)
-- [What's new in v1.0.7](#whats-new-in-v107)
+- [What's new in v1.0.8](#whats-new-in-v108)
 - [Install](#install)
 - [Settings](#settings)
 - [Abilities AI must not use](#abilities-ai-must-not-use)
@@ -83,7 +83,18 @@ spending; *Aggressive* makes offensive spell slots more attractive. Target defen
 
 ---
 
-## What's new in v1.0.7
+## What's new in v1.0.8
+
+- **New defaults:** no recasting of long self buffs after fights, no steering of your own walks around traps, healing potions below 60 %
+  HP, and a decision interval of 0.3 s. Applied once to existing settings; numbers you chose yourself are kept.
+- **Teleports in time:** casters and archers that can teleport leave before a group of melee enemies reaches them.
+- **Shadow spells** (Shadow Conjuration, Shadow Evocation, Shades) are used again.
+- **Real time:** a cone or line is cancelled if an ally gets in its way while it is cast, and a heal for an ally in danger comes first.
+- **Mods:** Dark Codex, and Buff It 2 The Limit's toggles.
+
+Details: [v1.0.8 notes](release/CHANGELOG_v1.0.8.md).
+
+v1.0.7, since v1.0.6:
 
 - **Auras:** a character immune to an enemy's aura ignores it. Others weigh the risk of confusion before walking in, but are not kept
   out all fight.
@@ -142,7 +153,7 @@ v1.0.0, since v0.6.70:
   between casters.
 - **Magic Fusion only** for Magic Deceivers, the panel in ten languages, and faster decisions in big fights.
 
-Full list and known limitations: [v1.0.7 notes](release/CHANGELOG_v1.0.7.md) · [v1.0.6 notes](release/CHANGELOG_v1.0.6.md) · [v1.0.5 notes](release/CHANGELOG_v1.0.5.md) · [v1.0.3 notes](release/CHANGELOG_v1.0.3.md) · [v1.0.1 notes](release/CHANGELOG_v1.0.1.md) · [v1.0.0 notes](release/CHANGELOG_v1.0.0.md).
+Full list and known limitations: [v1.0.8 notes](release/CHANGELOG_v1.0.8.md) · [v1.0.7 notes](release/CHANGELOG_v1.0.7.md) · [v1.0.6 notes](release/CHANGELOG_v1.0.6.md) · [v1.0.5 notes](release/CHANGELOG_v1.0.5.md) · [v1.0.3 notes](release/CHANGELOG_v1.0.3.md) · [v1.0.1 notes](release/CHANGELOG_v1.0.1.md) · [v1.0.0 notes](release/CHANGELOG_v1.0.0.md).
 The release archive includes a build identity and checksum. Packaging and automated checks do not establish that every
 supported mechanic has been exercised in game.
 
@@ -151,7 +162,7 @@ supported mechanic has been exercised in game.
 ## Install
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) for the game (the mod requires version 0.27.0 or newer).
-2. Download [CompanionAI_Pathfinder_v1.0.7.zip](release/CompanionAI_Pathfinder_v1.0.7.zip?raw=true).
+2. Download [CompanionAI_Pathfinder_v1.0.8.zip](release/CompanionAI_Pathfinder_v1.0.8.zip?raw=true).
 3. **Fully exit the game.** In Unity Mod Manager, open the *Mods* tab and drag the ZIP onto the window.
    - Or extract it to `<game>\Mods\CompanionAI_Pathfinder\`.
 4. Start the game and press **Ctrl+F10** to open the settings.
@@ -199,9 +210,9 @@ Open with **Ctrl+F10**. The defaults suit most players.
 |---|---|---|
 | AI manages activatable abilities (toggles) | On | The AI switches performances, Rage, Power Attack, Fighting Defensively and similar, and puts them back afterwards. Off: it never touches toggles. |
 | Leave a toggle alone once you switch it yourself | On | A toggle you click stays as you set it for the rest of the fight. |
-| After fights, recast long-lasting self buffs | On | Missing hour-long and permanent self buffs are recast. Switch off if you buff by hand or with a buff mod. |
+| After fights, recast long-lasting self buffs | Off | On: missing hour-long and permanent self buffs are recast. Leave it off if you buff by hand or with a buff mod. |
 | Conservative: allow higher spell levels against bosses | On | Conservative casters may use stronger spells on bosses. |
-| Steer my own walk orders around spotted traps | On | Your own walk orders avoid traps the party has spotted. |
+| Steer my own walk orders around spotted traps | Off | On: your own walk orders avoid traps the party has spotted. |
 | After fights, AI companions dismiss their lingering harmful areas | On | Companions with Dismiss Area Effect or Dismiss Infusion end their own Grease, Web, Cloudkill and similar areas once the fight is over. |
 | During fights, AI companions may dismiss their own areas when it helps the party | On | A companion dismisses its own area when it hurts the allies inside more than the enemies it holds, or blocks allies who must cross it and holds no enemy. It takes an action, so it is chosen only when it beats the turn's other actions. |
 
@@ -211,7 +222,7 @@ Open with **Ctrl+F10**. The defaults suit most players.
 |---|---|---|
 | Use consumables in combat | On | Master switch for quick-slot items. |
 | Potions / Scrolls and wands / Alchemical and thrown items | On | Each item type separately. |
-| Drink healing potions below HP % | 50 | When a companion drinks a healing potion. |
+| Drink healing potions below HP % | 60 | When a companion drinks a healing potion. |
 | Animal companions can use their belt items | On | Pets may use items in their belt slots. |
 | Raise fallen companions in combat (spells and items, sparingly) | Off | Resurrection spells (Raise Dead, Resurrection) and items, used sparingly: a key companion, a hard fight, a safe caster and a heal to follow. |
 
@@ -276,7 +287,7 @@ What it does **not** change:
 2. Send `Log.txt` from the affected session:
    - where: `<game>\Wrath_Data\Managed\UnityModManager\Log.txt`, or the *Logs* tab in Unity Mod Manager;
    - its first lines identify your version, for example
-     `[Build] v1.0.7 module=496f2a7c-d6e5-4e96-8e03-ce0b5296e858`.
+     `[Build] v1.0.8 module=4a2e543b-2f36-4a4d-9a6f-6ea44264abd4`.
 3. If you have an exported `combatLog.txt`, include the matching session's file to help compare decisions with
    actual outcomes. Keep different builds/sessions clearly labelled.
 4. Debug logging is not needed unless asked for. When requested, enable it before reproducing the issue and retain
@@ -292,10 +303,10 @@ Selected actions are logged with candidate values; quiet real-time waits may be 
 
 ## Versions and test builds
 
-- **Repository packages:** [release folder](release/README.md), including v0.3.50–v1.0.6 and current v1.0.7,
+- **Repository packages:** [release folder](release/README.md), including v0.3.50–v1.0.7 and current v1.0.8,
   with identities, checksums and validation limits. Updating `main` does not create a GitHub Release.
 - **Published releases:** [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
-- **Release notes:** [v1.0.7](release/CHANGELOG_v1.0.7.md) · [v1.0.6](release/CHANGELOG_v1.0.6.md) · [v1.0.5](release/CHANGELOG_v1.0.5.md) · [v1.0.3](release/CHANGELOG_v1.0.3.md) · [v1.0.1](release/CHANGELOG_v1.0.1.md) · [v1.0.0](release/CHANGELOG_v1.0.0.md) · [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
+- **Release notes:** [v1.0.8](release/CHANGELOG_v1.0.8.md) · [v1.0.7](release/CHANGELOG_v1.0.7.md) · [v1.0.6](release/CHANGELOG_v1.0.6.md) · [v1.0.5](release/CHANGELOG_v1.0.5.md) · [v1.0.3](release/CHANGELOG_v1.0.3.md) · [v1.0.1](release/CHANGELOG_v1.0.1.md) · [v1.0.0](release/CHANGELOG_v1.0.0.md) · [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
   [v0.3.26](release/CHANGELOG_v0.3.26.md) · [v0.3.25](release/CHANGELOG_v0.3.25.md) ·
   [older](release/).
 - **Test builds:** development builds for play-testing, in [test-builds](test-builds/README.md). They are not releases.

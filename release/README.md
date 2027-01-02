@@ -1,36 +1,40 @@
-# AI Control v1.0.7 — UMM package
+# AI Control v1.0.8 — UMM package
 
-**[Download CompanionAI_Pathfinder_v1.0.7.zip](CompanionAI_Pathfinder_v1.0.7.zip?raw=true)**
+**[Download CompanionAI_Pathfinder_v1.0.8.zip](CompanionAI_Pathfinder_v1.0.8.zip?raw=true)**
 
-Everything since v1.0.6. `Info.json` is 1.0.7. [Release notes](CHANGELOG_v1.0.7.md).
+Everything since v1.0.7. `Info.json` is 1.0.8. [Release notes](CHANGELOG_v1.0.8.md).
 
 ## Install
 
 1. Fully exit the game.
 2. Install/update the ZIP through Unity Mod Manager's **Mods** tab.
-3. UMM should display **1.0.7**. Existing settings remain under `CompanionAI_Pathfinder`.
+3. UMM should display **1.0.8**. Existing settings remain under `CompanionAI_Pathfinder`.
 4. The complete startup log identifies the package:
 
 ```text
-[Build] v1.0.7 module=496f2a7c-d6e5-4e96-8e03-ce0b5296e858
+[Build] v1.0.8 module=4a2e543b-2f36-4a4d-9a6f-6ea44264abd4
 ```
 
 The flat ZIP contains exactly `CompanionAI_Pathfinder.dll` and `Info.json`.
-- ZIP SHA-256: `c16b09b26a4319b6b59bdbdeb2f4a8535ff582655ddd2770c014404902279ead`
-- DLL SHA-256: `03b520103cf4b635ec8c4048501dbf385488aa3b0872034d36cc41d0fd80ea6b`
-- [Identity](CompanionAI_Pathfinder_v1.0.7.identity.json) · [Checksums](SHA256SUMS.txt) ·
-  [Checks](../docs/competence/V107_RELEASE_CHECKS.json)
+- ZIP SHA-256: `316a9920b291baef04ca0c7857817e2f21a401cd27529a19638d24e3363d4ef1`
+- DLL SHA-256: `3339f5308e3f72c70b759e7eda12d94eb829ed99edfb114f3bb32ad86a5bdfe0`
+- [Identity](CompanionAI_Pathfinder_v1.0.8.identity.json) · [Checksums](SHA256SUMS.txt) ·
+  [Checks](../docs/competence/V108_RELEASE_CHECKS.json)
 
-The last test build (review2) was played in both modes without an AI Control error. The fixes made after it passed the
+The last test build (review3) was played in both modes without an AI Control error. The fixes made after it passed the
 automated checks and are not yet played.
 
 ## Publishing on GitHub (author)
 
-1. Open **Releases → Draft a new release**, create tag `v1.0.7` with target `main`.
-2. Title `AI Control v1.0.7`; paste [CHANGELOG_v1.0.7.md](CHANGELOG_v1.0.7.md) as the description.
-3. Attach `CompanionAI_Pathfinder_v1.0.7.zip` and publish.
+1. Open **Releases → Draft a new release**, create tag `v1.0.8` with target `main`.
+2. Title `AI Control v1.0.8`; paste [CHANGELOG_v1.0.8.md](CHANGELOG_v1.0.8.md) as the description.
+3. Attach `CompanionAI_Pathfinder_v1.0.8.zip` and publish.
 
 ## Previous releases
+
+- [v1.0.7](CompanionAI_Pathfinder_v1.0.7.zip?raw=true) (tag `v1.0.7`, startup
+  `[Build] v1.0.7 module=496f2a7c-d6e5-4e96-8e03-ce0b5296e858`, [notes](CHANGELOG_v1.0.7.md),
+  [identity](CompanionAI_Pathfinder_v1.0.7.identity.json)).
 
 - [v1.0.6](CompanionAI_Pathfinder_v1.0.6.zip?raw=true) (tag `v1.0.6`, startup
   `[Build] v1.0.6 module=f58dfe84-6ad8-4e3b-b7cb-02d96f332354`, [notes](CHANGELOG_v1.0.6.md),

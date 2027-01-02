@@ -13,7 +13,22 @@ instead, without asking (author permission, 3 December 2026). It never watches t
 author communicates in chat.
 Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coordinating agent work.
 
-**Current handover (2 January 2027, Claude): review2 playtest reviewed, four fixes, on development as v1.0.8-dev review3. Not played.** Read `docs/TACTICAL_AI.md` §299 and the
+**Current handover (2 January 2027, Claude): review3 playtest reviewed, new defaults (author request), and stable v1.0.8 released to the repository at the author's
+request; `main` brought to the release revision.** Read `docs/TACTICAL_AI.md` §300, the [receipt](docs/competence/V108_RELEASE_CHECKS.json) and the
+[release notes](release/CHANGELOG_v1.0.8.md) (everything since v1.0.7).
+- **Commit range for review:** `1adb542` (code), then the release commit.
+- **Log** (review3, module `ff33fb56`): 5 fights, no AI Control exception.
+- **Cones and lines, real time** (`SweepWatch`): read again until they go off, by the bursts' rule. A new cast with a projectile area is tracked in `Execute`.
+- **Urgent heals, real time** (`UrgentHealFirst`): before free and swift actions. **Buffs** are weighed against `AttackedEnemy`, not the nearest enemy.
+- **Pace** (`RealTimePacing.Wait`): 0.3 s by default after an action; a look that found nothing waits at least 0.5 s plus the unit's spread. Use `RealTimeController.Looked`, never `_lastDecisionTime` directly.
+- **Defaults:** `V108DefaultsApplied` changes older files once. Quiver and soul harvest no longer depend on `AiRecastsSelfBuffs`.
+- **Checks** on `1adb542`: Release 0 warnings; 2,088 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-RELEASE` 11/11, `RELEASE-GATE passed`, everything else equal to review3;
+  harnesses 98/14/10; nine content mods and Dark Codex; SigDump 2,701 (unchanged).
+- **Release:** `release/CompanionAI_Pathfinder_v1.0.8.zip`, MVID `4a2e543b-2f36-4a4d-9a6f-6ea44264abd4`, ZIP SHA-256 `316a9920…`.
+- **Author action:** create tag `v1.0.8` on `main` and the GitHub release (`release/README.md`).
+- **Next:** the author plays v1.0.8 (replay in §300).
+
+**Earlier handover (2 January 2027, Claude): review2 playtest reviewed, four fixes, on development as v1.0.8-dev review3. Played (findings in §300); contained in v1.0.8 (above).** Read `docs/TACTICAL_AI.md` §299 and the
 [receipt](docs/competence/V108_REVIEW3_CHECKS.json). Both modes.
 - **Commit range for review:** `c5a7313` (code), then the docs and package commit.
 - **Log** (review2, module `a46f3ea6`): 25 fights, no AI Control exception; shadow spells offered and cast.
@@ -23,7 +38,7 @@ Keep `main` for author-authorized releases. Read [AGENTS.md](AGENTS.md) when coo
 - **Checks** on `c5a7313`: Release 0 warnings; 2,077 unit + 27/21/3 script tests; ProfileAudit exit 0, `V108-REVIEW3` 9/9, `RELEASE-GATE passed`, everything else equal to review2;
   harnesses 98/14/10; nine content mods and Dark Codex; SigDump 2,701 (+3).
 - **Package:** `test-builds/AI-Control-FACC-v1.0.8-dev-review3-c5a7313-UMM-test.zip`, MVID `ff33fb56-da63-44d6-9066-6b7fdfc1d99e`, UMM 1.0.8. The played review2 package is kept. No `main`, tag or release.
-- **Next:** the author plays review3 (replay in §299).
+- **Next:** done (v1.0.8, above).
 
 **Earlier handover (1 January 2027, Claude): a player's Shadow Oracle logs (v1.0.6) reviewed, shadow spells offered again, Dark Codex and Buff It 2 The Limit
 compatibility (author requests), on development as v1.0.8-dev review2. Played (findings in §299); contained in review3 (above).** Read `docs/TACTICAL_AI.md` §298 and the [receipt](docs/competence/V108_REVIEW2_CHECKS.json). Both modes.

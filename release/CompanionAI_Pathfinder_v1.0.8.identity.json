@@ -1,0 +1,26 @@
+{
+  "build_label": "AI Control v1.0.8",
+  "kind": "stable-release-package",
+  "version": "1.0.8",
+  "source_branch": "claude/dreamy-pasteur-b9h3rn",
+  "source_commit": "1adb542747376100a0e95288d7e7ac928b872cf9",
+  "integration_note": "v1.0.8-dev review3 (c5a7313, played) plus its playtest fixes and the author's new defaults.",
+  "previous_release": "1.0.7",
+  "dll": {
+    "mvid": "4a2e543b-2f36-4a4d-9a6f-6ea44264abd4",
+    "sha256": "3339f5308e3f72c70b759e7eda12d94eb829ed99edfb114f3bb32ad86a5bdfe0",
+    "size": 2355712
+  },
+  "manifest_sha256": "8c8babf4a74691f7382c1a7b0eb13108108c2db17eec043ef17b9b21c10ecb9c",
+  "zip_sha256": "316a9920b291baef04ca0c7857817e2f21a401cd27529a19638d24e3363d4ef1",
+  "zip_size": 940313,
+  "archive_contents": [
+    "CompanionAI_Pathfinder.dll",
+    "Info.json"
+  ],
+  "checks_receipt": "docs/competence/V108_RELEASE_CHECKS.json",
+  "gameplay_status": "review3 was played (5 fights, both modes, no AI Control error); the fixes after it are not yet played.",
+  "scope": "Stable v1.0.8. The author creates tag v1.0.8 and the GitHub release. See release/CHANGELOG_v1.0.8.md.",
+  "release": true,
+  "public_release_published": false
+}
