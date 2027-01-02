@@ -9,15 +9,14 @@ replaces your companions' combat AI with a tactical one. Each companion estimate
 supported attacks, spells, abilities, items and movement, then chooses among them. It works in **turn-based** and
 **real-time** combat.
 
-**Current repository package: v1.0.8** —
-[download ZIP](release/CompanionAI_Pathfinder_v1.0.8.zip?raw=true) ·
+**Current version: v1.0.8** — **[download from GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases/latest)** ·
+[repository copy](release/CompanionAI_Pathfinder_v1.0.8.zip?raw=true) ·
 [identity](release/CompanionAI_Pathfinder_v1.0.8.identity.json) ·
 [checksums](release/CompanionAI_Pathfinder_v1.0.8.sha256) ·
 [release notes](release/CHANGELOG_v1.0.8.md)
 
 v1.0.8's last test build was played in both modes without an AI Control error. The fixes made after it passed the automated
 checks and are not yet played. Validation results: [v1.0.8](docs/competence/V108_RELEASE_CHECKS.json).
-Published tags and release assets are listed separately under [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
 
 ---
 
@@ -78,7 +77,8 @@ spending; *Aggressive* makes offensive spell slots more attractive. Target defen
 
 **Leaves you in control.**
 
-- You can still give orders yourself.
+- In real time you can still give orders yourself; the AI stands aside for them. In turn-based combat a character whose AI is on
+  ignores your orders, so switch its AI off to play it by hand.
 - You choose which characters the AI controls, and which abilities it must never use.
 
 ---
@@ -94,66 +94,8 @@ spending; *Aggressive* makes offensive spell slots more attractive. Target defen
 
 Details: [v1.0.8 notes](release/CHANGELOG_v1.0.8.md).
 
-v1.0.7, since v1.0.6:
+What earlier versions brought: [release notes](#versions-and-test-builds).
 
-- **Auras:** a character immune to an enemy's aura ignores it. Others weigh the risk of confusion before walking in, but are not kept
-  out all fight.
-- **Self buffs** are really renewed after a fight, and weapon bonds are cast once instead of nearly every round.
-- **Real time:** no sleep spells on enemies under attack, better timed Fireballs, and no long chases after a target that walks off.
-- **Fixed:** the findings of a review of the whole mod, and part of the pauses in large fights.
-
-Details: [v1.0.7 notes](release/CHANGELOG_v1.0.7.md).
-
-v1.0.6, since v1.0.5:
-
-- **Two settings:** "Do Not Buff Allies" per character, and lasting toggles that cost nothing stay on after a fight.
-- **Effects that help and hurt** (Crimson Banner, Sunset Belt and others) are weighed against the enemies in reach.
-- **Gazes and auras** are judged by what they do to each character, and nobody runs from an enemy that carries one along.
-- **Walls:** bursts no longer count enemies or allies behind a corner.
-- **Mods:** Kitchen Sink with its firearms, Microscopic Content Expansion, Chronomancy, and the latest Wrath Tactics, Expanded
-  Content and Tabletop Tweaks-Core.
-- **Fixed:** poison on immune enemies, weapon bonds, walking on the spot, and the confirmed findings of a full code audit.
-
-Details: [v1.0.6 notes](release/CHANGELOG_v1.0.6.md).
-
-v1.0.5, since v1.0.3:
-
-- **Choices the AI now makes itself:** special arrows for each target, the properties of Divine Weapon Bond, Arcane Pool and
-  similar bonds, Hampered for rogues, demon aspects, fighting styles, spell elements and other free switches.
-- **Teleports** to get out of melee and to reach enemies too far to walk to.
-- **Tough last enemies:** good damage or lasting control instead of the same short stun every round.
-- **Spell use:** Standard, Conservative and Aggressive reviewed; no strong spells held back in hard fights.
-- **Fixed:** damage buffs valued far too high, and Grease, Entangle and auras that stopped working in fights with Bandit Alchemists.
-
-Details: [v1.0.5 notes](release/CHANGELOG_v1.0.5.md).
-
-v1.0.3, since v1.0.1:
-
-- **Settings:** "Do Not Heal Allies" and "Mount Up Outside Fights" per character (both off by default). The game's own AI
-  button switches AI Control for the selected characters.
-- **Mods:** WorldCrawl, Psionics, ExpandedContent, Chronomancy, Maiar and Isekai abilities are valued, and Tabletop Tweaks'
-  changes are followed.
-- **Better choices:** rages, quiver arrows, injuries and claws; Quarry and Bane; mounted combat; teamwork feats; protective
-  buffs against the enemies' own spells; Death from Above; pits.
-- **Damage estimates:** casters' own spell damage bonuses count, creatures that take no damage from a spell are left alone, and
-  estimates no longer use up Stoneskin and similar protections.
-- Fourteen player reports answered.
-
-v1.0.1: **metamagic rods are used carefully.** Charges are kept for bosses, hard fights and big spells.
-
-v1.0.0, since v0.6.70:
-
-- **Roles:** two new roles, Balanced and Controller, and each character's role and range suggested from their build.
-- **Metamagic rods:** all 46 base-game rods, used for the one cast each improves.
-- **Items:** every usable item the mod could only guess at is read now, including shape-changing items, drawback items
-  and an optional switch to raise fallen companions in combat.
-- **Areas:** companions dismiss the party's lingering areas after a fight, and their own areas during a fight when those
-  hurt or block allies (both on by default).
-- **More reading:** Lingering Performance, Destructive Shockwave, Unholy Nimbus, Smite Evil, Enslave Soul, and team plays
-  between casters.
-- **Magic Fusion only** for Magic Deceivers, the panel in ten languages, and faster decisions in big fights.
-
-Full list and known limitations: [v1.0.8 notes](release/CHANGELOG_v1.0.8.md) · [v1.0.7 notes](release/CHANGELOG_v1.0.7.md) · [v1.0.6 notes](release/CHANGELOG_v1.0.6.md) · [v1.0.5 notes](release/CHANGELOG_v1.0.5.md) · [v1.0.3 notes](release/CHANGELOG_v1.0.3.md) · [v1.0.1 notes](release/CHANGELOG_v1.0.1.md) · [v1.0.0 notes](release/CHANGELOG_v1.0.0.md).
 The release archive includes a build identity and checksum. Packaging and automated checks do not establish that every
 supported mechanic has been exercised in game.
 
@@ -162,7 +104,7 @@ supported mechanic has been exercised in game.
 ## Install
 
 1. Install [Unity Mod Manager](https://www.nexusmods.com/site/mods/21) for the game (the mod requires version 0.27.0 or newer).
-2. Download [CompanionAI_Pathfinder_v1.0.8.zip](release/CompanionAI_Pathfinder_v1.0.8.zip?raw=true).
+2. Download the ZIP from the [latest GitHub release](https://github.com/recovribox-svg/AIControll-FACC/releases/latest).
 3. **Fully exit the game.** In Unity Mod Manager, open the *Mods* tab and drag the ZIP onto the window.
    - Or extract it to `<game>\Mods\CompanionAI_Pathfinder\`.
 4. Start the game and press **Ctrl+F10** to open the settings.
@@ -267,9 +209,9 @@ What it does **not** change:
   settings. A "Do nothing" rule gives no order, so AI Control acts anyway.
 - **Buff It 2 The Limit:** the settings page reminds you when it is installed. If it manages toggles or buffs, switch
   off the matching AI Control setting.
-- **WorldCrawl, Psionics, ExpandedContent, Kitchen Sink, Microscopic Content Expansion, Chronomancy, Maiar and IsekaiMod:** AI Control reads most of the combat spells,
+- **WorldCrawl, Psionics, ExpandedContent, Kitchen Sink, Microscopic Content Expansion, Chronomancy, Maiar, IsekaiMod and Dark Codex:** AI Control reads most of the combat spells,
   abilities and toggles they add and uses them like the game's own. A few stay the player's choice, such as Chronomancy's
-  contingencies, wishes, and toggles that change a spell's damage type. Checked on the versions of December 2026.
+  contingencies, wishes, toggles that change a spell's damage type, and Dark Codex's spells that make a weapon. Checked on the versions of December 2026 (Dark Codex: January 2027).
 - **Kitchen Sink firearms**: shots, misfires, reloading and the gunslinger's deeds follow the mod's own rules. Switches such as
   Deadeye and Steady Aim stay the player's.
 - **Custom NPC Portraits, Portraits All In One and UI Overhaul:** no conflict found. They change none of the game code AI Control changes, and AI Control
@@ -303,14 +245,12 @@ Selected actions are logged with candidate values; quiet real-time waits may be 
 
 ## Versions and test builds
 
-- **Repository packages:** [release folder](release/README.md), including v0.3.50–v1.0.7 and current v1.0.8,
-  with identities, checksums and validation limits. Updating `main` does not create a GitHub Release.
 - **Published releases:** [GitHub Releases](https://github.com/recovribox-svg/AIControll-FACC/releases).
+- **Repository copies:** the [release folder](release/README.md) holds the packages with their identities and checksums.
 - **Release notes:** [v1.0.8](release/CHANGELOG_v1.0.8.md) · [v1.0.7](release/CHANGELOG_v1.0.7.md) · [v1.0.6](release/CHANGELOG_v1.0.6.md) · [v1.0.5](release/CHANGELOG_v1.0.5.md) · [v1.0.3](release/CHANGELOG_v1.0.3.md) · [v1.0.1](release/CHANGELOG_v1.0.1.md) · [v1.0.0](release/CHANGELOG_v1.0.0.md) · [v0.6.70](release/CHANGELOG_v0.6.70.md) · [v0.6.0](release/CHANGELOG_v0.6.0.md) · [v0.5.50](release/CHANGELOG_v0.5.50.md) · [v0.3.70](release/CHANGELOG_v0.3.70.md) · [v0.3.60](release/CHANGELOG_v0.3.60.md) · [v0.3.29](release/CHANGELOG_v0.3.29.md) · [v0.3.28](release/CHANGELOG_v0.3.28.md) · [v0.3.27](release/CHANGELOG_v0.3.27.md) ·
   [v0.3.26](release/CHANGELOG_v0.3.26.md) · [v0.3.25](release/CHANGELOG_v0.3.25.md) ·
   [older](release/).
 - **Test builds:** development builds for play-testing, in [test-builds](test-builds/README.md). They are not releases.
-  Match each archive's identity/MVID to its log's startup line.
 - The previous, more detailed version of this page (version-by-version notes) is
   [archived](docs/archive/README_until_v0.3.26.md).
 
@@ -332,11 +272,10 @@ Requirements: the game with Unity Mod Manager installed, and the [.NET SDK](http
 | Where | What |
 |---|---|
 | [CLAUDE.md](CLAUDE.md) | Architecture overview and the current handover |
+| [docs/README.md](docs/README.md) | Index of all documents |
 | [docs/TACTICAL_AI.md](docs/TACTICAL_AI.md) | How decisions are made and valued |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, pull requests and releases |
 | [tools/README.md](tools/README.md) | Offline verification tools |
-| [docs/CLAUDE_KICKOFF_PROMPT.md](docs/CLAUDE_KICKOFF_PROMPT.md) | Starting instructions for the current Claude development work |
-| [docs/CLAUDE_MASTER_PROMPT_V0351.md](docs/CLAUDE_MASTER_PROMPT_V0351.md) | Current ranked backlog, evidence and working principles; filename retained for existing links |
 
 ---
 
@@ -348,7 +287,7 @@ Requirements: the game with Unity Mod Manager installed, and the [.NET SDK](http
 - Based on the original CompanionAI for Pathfinder by veria (seyelive5), which built on patterns from CompanionAI for
   Rogue Trader.
 
-  ---
+---
 
 ## Permissions
 
